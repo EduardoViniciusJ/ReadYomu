@@ -18,8 +18,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # Only in the cache: the model is never published as an artifact.
-  MODEL_KEY: opus-mt-en-pt-${{ hashFiles('native/opus-ct2/convert_model.py*') }}
 
 jobs:
   model:
@@ -31,11 +29,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # Only in the cache: the model is never published as an artifact.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: model
         with:
           path: local-data/model
-          key: ${{ env.MODEL_KEY }}
+          key: opus-mt-en-pt-${{ hashFiles('native/opus-ct2/convert_model.py*') }}
           enableCrossOsArchive: true
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -73,7 +72,7 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: local-data/model
-          key: ${{ env.MODEL_KEY }}
+          key: opus-mt-en-pt-${{ hashFiles('native/opus-ct2/convert_model.py*') }}
           enableCrossOsArchive: true
           fail-on-cache-miss: true
 
