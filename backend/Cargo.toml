@@ -1,0 +1,26 @@
+[package]
+name = "readyomu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "readyomu_lib"
+
+[build-dependencies]
+tauri-build = { version = "2.7.3", features = [] }
+
+[dependencies]
+tauri = { version = "2.12.4", default-features = false, features = ["wry", "compression"] }
+readyomu-domain = { path = "../crates/domain" }
+
+[dev-dependencies]
+serde_json = "1"
+tauri = { version = "2.12.4", default-features = false, features = ["test"] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[lints]
+workspace = true
