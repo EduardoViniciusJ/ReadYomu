@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import type { AppSnapshot, Backend, UiLanguage } from "./contracts";
+import type { AppSnapshot, Backend, UiLanguage, UiTheme } from "./contracts";
 
-const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR"): AppSnapshot => ({
+const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: UiTheme = "dark"): AppSnapshot => ({
   revision,
   uiLanguage,
+  uiTheme,
 });
 
 function fakeBackend(overrides: Partial<Backend> = {}) {
@@ -14,6 +15,7 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
   const backend: Backend = {
     getState: vi.fn(async () => snapshot(3)),
     setUiLanguage: vi.fn(async (language: UiLanguage) => snapshot(4, language)),
+    setUiTheme: vi.fn(async (theme: UiTheme) => snapshot(4, "pt-BR", theme)),
     subscribe: vi.fn(async (next: (value: AppSnapshot) => void) => {
       listener = next;
       return unsubscribe;
@@ -24,23 +26,28 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
   return { backend, emit, unsubscribe };
 }
 
-const languageSelect = () => screen.findByLabelText<HTMLSelectElement>("Idioma");
-const choose = (select: HTMLElement, value: UiLanguage) =>
+const languageSelect = () => screen.findByLabelText<HTMLSelectElement>(/Idioma|Language/);
+const choose = (select: HTMLElement, value: UiLanguage | UiTheme) =>
   fireEvent.change(select, { target: { value } });
 
-afterEach(cleanup);
+const root = document.documentElement;
+
+afterEach(() => {
+  cleanup();
+  root.removeAttribute("lang");
+  delete root.dataset.theme;
+});
 
 describe("App", () => {
   it("shows the product name as the main heading", async () => {
     render(<App backend={fakeBackend().backend} />);
-    expect(screen.getByRole("heading", { level: 1, name: "ReadYomu" })).toBeTruthy();
-    await languageSelect();
+    expect(await screen.findByRole("heading", { level: 1, name: "ReadYomu" })).toBeTruthy();
   });
 
   it("shows the state that comes from the backend", async () => {
     const { backend } = fakeBackend({ getState: async () => snapshot(3, "en") });
     render(<App backend={backend} />);
-    expect(await screen.findByText("Revisão 3")).toBeTruthy();
+    expect(await screen.findByText("Revision 3")).toBeTruthy();
     expect((await languageSelect()).value).toBe("en");
   });
 
@@ -48,7 +55,7 @@ describe("App", () => {
     const { backend } = fakeBackend();
     render(<App backend={backend} />);
     choose(await languageSelect(), "en");
-    expect(await screen.findByText("Revisão 4")).toBeTruthy();
+    expect(await screen.findByText("Revision 4")).toBeTruthy();
     expect((await languageSelect()).value).toBe("en");
     expect(backend.setUiLanguage).toHaveBeenCalledExactlyOnceWith("en");
   });
@@ -58,10 +65,59 @@ describe("App", () => {
     render(<App backend={backend} />);
     await screen.findByText("Revisão 3");
     emit(snapshot(7, "en"));
-    expect(screen.getByText("Revisão 7")).toBeTruthy();
+    expect(screen.getByText("Revision 7")).toBeTruthy();
     emit(snapshot(5, "pt-BR"));
-    expect(screen.getByText("Revisão 7")).toBeTruthy();
+    expect(screen.getByText("Revision 7")).toBeTruthy();
     expect((await languageSelect()).value).toBe("en");
+  });
+
+  it("translates every text when the language changes", async () => {
+    const { backend } = fakeBackend();
+    const { container } = render(<App backend={backend} />);
+    const select = await languageSelect();
+    expect(root.lang).toBe("pt-BR");
+    expect(container.textContent).toContain("Tema");
+    choose(select, "en");
+    expect(await screen.findByText("Revision 4")).toBeTruthy();
+    expect(root.lang).toBe("en");
+    expect(container.textContent).not.toMatch(/Revisão|Idioma|Tema|Escuro|Claro/);
+  });
+
+  it("changes the colors when the theme changes", async () => {
+    const { backend } = fakeBackend();
+    render(<App backend={backend} />);
+    const select = await screen.findByLabelText("Tema");
+    expect(root.dataset.theme).toBe("readyomu-dark");
+    choose(select, "light");
+    await vi.waitFor(() => expect(root.dataset.theme).toBe("readyomu-light"));
+    expect(backend.setUiTheme).toHaveBeenCalledExactlyOnceWith("light");
+  });
+
+  it("shows nothing until it knows the theme, so the wrong one never flashes", async () => {
+    let resolve: (value: AppSnapshot) => void = () => {};
+    const state = new Promise<AppSnapshot>((done) => {
+      resolve = done;
+    });
+    const { backend } = fakeBackend({ getState: () => state });
+    const { container } = render(<App backend={backend} />);
+    expect(container.childElementCount).toBe(0);
+    expect(root.dataset.theme).toBeUndefined();
+    await act(async () => resolve(snapshot(0, "en", "light")));
+    expect(root.dataset.theme).toBe("readyomu-light");
+    expect(screen.getByText("Revision 0")).toBeTruthy();
+  });
+
+  it("keeps the new theme and warns when it could not be saved", async () => {
+    const { backend, emit } = fakeBackend();
+    vi.mocked(backend.setUiTheme).mockImplementationOnce(async () => {
+      emit(snapshot(4, "en", "light"));
+      throw { code: "preferences_not_saved" };
+    });
+    render(<App backend={backend} />);
+    choose(await screen.findByLabelText("Tema"), "light");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("could not be saved");
+    expect(root.dataset.theme).toBe("readyomu-light");
   });
 
   it("stops listening when it unmounts", async () => {
@@ -93,6 +149,7 @@ describe("App", () => {
     render(<App backend={backend} />);
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Algo deu errado. Tente de novo.");
+    expect(root.dataset.theme).toBe("readyomu-dark");
   });
 
   it("shows a friendly error when it cannot subscribe", async () => {
@@ -111,7 +168,7 @@ describe("App", () => {
     expect((await languageSelect()).value).toBe("pt-BR");
 
     choose(await languageSelect(), "en");
-    expect(await screen.findByText("Revisão 4")).toBeTruthy();
+    expect(await screen.findByText("Revision 4")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

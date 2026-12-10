@@ -6,6 +6,7 @@ import type { AppSnapshot, Backend } from "./contracts";
 export const bridge: Backend = {
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
+  setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
   subscribe: (listener) =>
     getCurrentWindow().listen<AppSnapshot>("app-state-changed", (event) => listener(event.payload)),
 };

@@ -1,0 +1,178 @@
+//! Interface preferences, kept in `preferences.json` in the app data folder.
+
+use std::{
+    fs::{self, File},
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
+};
+
+use readyomu_domain::{AppSnapshot, UiLanguage, UiTheme};
+use serde::{Deserialize, Serialize};
+
+/// Far above the real size (under 100 bytes); anything larger is not ours.
+const MAX_BYTES: u64 = 4 * 1024;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Preferences {
+    pub ui_language: UiLanguage,
+    pub ui_theme: UiTheme,
+}
+
+impl From<&AppSnapshot> for Preferences {
+    fn from(snapshot: &AppSnapshot) -> Self {
+        Self {
+            ui_language: snapshot.ui_language,
+            ui_theme: snapshot.ui_theme,
+        }
+    }
+}
+
+pub struct PreferencesFile(PathBuf);
+
+impl PreferencesFile {
+    pub fn in_dir(dir: &Path) -> Self {
+        Self(dir.join("preferences.json"))
+    }
+
+    /// A missing, oversized or invalid file means the defaults: the app always opens.
+    pub fn load(&self) -> Preferences {
+        self.read().unwrap_or_default()
+    }
+
+    /// Writes a temporary file and renames it over the old one, so a crash in
+    /// the middle never leaves a half-written file.
+    pub fn save(&self, preferences: &Preferences) -> io::Result<()> {
+        if let Some(parent) = self.0.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let bytes = serde_json::to_vec_pretty(preferences)?;
+        let temporary = self.0.with_extension("json.tmp");
+        let mut file = File::create(&temporary)?;
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(temporary, &self.0)
+    }
+
+    fn read(&self) -> Option<Preferences> {
+        let mut bytes = Vec::new();
+        let mut limited = File::open(&self.0).ok()?.take(MAX_BYTES + 1);
+        limited.read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > MAX_BYTES {
+            return None;
+        }
+        serde_json::from_slice(&bytes).ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Folder of one test, inside the system temp folder; removed at the end.
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(test: &str) -> Self {
+            let name = format!("readyomu-preferences-{}-{test}", std::process::id());
+            let dir = std::env::temp_dir().join(name);
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn changed() -> Preferences {
+        Preferences {
+            ui_language: UiLanguage::En,
+            ui_theme: UiTheme::Light,
+        }
+    }
+
+    fn load_text(dir: &TempDir, text: &str) -> Preferences {
+        fs::write(dir.0.join("preferences.json"), text).unwrap();
+        PreferencesFile::in_dir(&dir.0).load()
+    }
+
+    #[test]
+    fn saves_and_reads_back() {
+        let dir = TempDir::new("round-trip");
+        // The app data folder does not exist on the first run.
+        let file = PreferencesFile::in_dir(&dir.0.join("new"));
+        file.save(&Preferences::default()).unwrap();
+        file.save(&changed()).unwrap();
+        assert_eq!(file.load(), changed());
+        let files = fs::read_dir(dir.0.join("new")).unwrap().count();
+        assert_eq!(files, 1, "no temporary file left behind");
+    }
+
+    #[test]
+    fn file_format_is_stable() {
+        let dir = TempDir::new("format");
+        PreferencesFile::in_dir(&dir.0).save(&changed()).unwrap();
+        let text = fs::read_to_string(dir.0.join("preferences.json")).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({ "ui_language": "en", "ui_theme": "light" })
+        );
+    }
+
+    #[test]
+    fn missing_file_uses_the_defaults() {
+        let dir = TempDir::new("missing");
+        let loaded = PreferencesFile::in_dir(&dir.0).load();
+        assert_eq!(loaded, Preferences::default());
+    }
+
+    #[test]
+    fn missing_field_uses_its_default() {
+        let dir = TempDir::new("partial");
+        let loaded = load_text(&dir, r#"{ "ui_theme": "light" }"#);
+        assert_eq!(loaded.ui_language, UiLanguage::PtBr);
+        assert_eq!(loaded.ui_theme, UiTheme::Light);
+    }
+
+    #[test]
+    fn invalid_content_uses_the_defaults() {
+        let dir = TempDir::new("invalid");
+        let invalid = [
+            "",
+            "{",
+            "null",
+            r#"{ "ui_language": "xx", "ui_theme": "light" }"#,
+            r#"{ "ui_language": "en", "ui_theme": 1 }"#,
+            r#"{ "ui_language": "en", "ui_theme": "light", "extra": true }"#,
+        ];
+        for text in invalid {
+            assert_eq!(load_text(&dir, text), Preferences::default(), "{text}");
+        }
+    }
+
+    #[test]
+    fn oversized_file_uses_the_defaults() {
+        let dir = TempDir::new("oversized");
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light" }"#;
+        let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
+        assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
+        assert_eq!(
+            load_text(&dir, &padded(MAX_BYTES + 1)),
+            Preferences::default()
+        );
+    }
+
+    #[test]
+    fn save_failure_is_reported() {
+        let dir = TempDir::new("failure");
+        let blocker = dir.0.join("file");
+        fs::write(&blocker, "").unwrap();
+        let result = PreferencesFile::in_dir(&blocker).save(&changed());
+        assert!(result.is_err());
+    }
+}

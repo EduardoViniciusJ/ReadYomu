@@ -13,8 +13,8 @@ describe("bridge", () => {
   afterEach(clearMocks);
 
   it("reads the state", async () => {
-    command.mockReturnValueOnce({ revision: 0, uiLanguage: "pt-BR" });
-    expect(await bridge.getState()).toEqual({ revision: 0, uiLanguage: "pt-BR" });
+    command.mockReturnValueOnce({ revision: 0, uiLanguage: "pt-BR", uiTheme: "dark" });
+    expect(await bridge.getState()).toEqual({ revision: 0, uiLanguage: "pt-BR", uiTheme: "dark" });
     expect(command).toHaveBeenCalledWith("get_state", {});
   });
 
@@ -23,9 +23,14 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("set_ui_language", { language: "en" });
   });
 
+  it("sends the chosen theme", async () => {
+    await bridge.setUiTheme("light");
+    expect(command).toHaveBeenCalledWith("set_ui_theme", { theme: "light" });
+  });
+
   it("delivers state events until it unsubscribes", async () => {
     const listener = vi.fn();
-    const next = { revision: 1, uiLanguage: "en" };
+    const next = { revision: 1, uiLanguage: "en", uiTheme: "dark" };
     const unsubscribe = await bridge.subscribe(listener);
     await emit("app-state-changed", next);
     expect(listener).toHaveBeenCalledExactlyOnceWith(next);

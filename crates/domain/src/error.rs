@@ -2,6 +2,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DomainError {
     UnsupportedLanguage,
+    UnsupportedTheme,
     RevisionExhausted,
 }
 
@@ -10,6 +11,7 @@ impl DomainError {
     pub const fn code(self) -> &'static str {
         match self {
             Self::UnsupportedLanguage => "unsupported_language",
+            Self::UnsupportedTheme => "unsupported_theme",
             Self::RevisionExhausted => "revision_exhausted",
         }
     }
