@@ -1,0 +1,12 @@
+[package]
+name = "readyomu-domain"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Pure rules and state. Do NOT add tauri, disk IO or network crates here.
+[dependencies]
+
+[lints]
+workspace = true

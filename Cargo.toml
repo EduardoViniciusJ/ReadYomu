@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+members = ["crates/domain", "crates/protocol", "crates/mcp", "backend"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# Release: whole-program optimization and no debug symbols in the shipped binary.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,47 @@
+# Documentos de planejamento (ficam fora do git; só o README é versionado)
+AGENTS.md
+CLAUDE.md
+BRIEF.md
+PRD.md
+SCOPE.md
+TASKS.md
+DESIGN-GUIDELINES.md
+UI-SPEC.md
+
+# Segredos e chaves
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+/secrets/
+
+# Rust
+/backend/target/
+**/target/
+
+# Node / frontend / site
+node_modules/
+/frontend/dist/
+/site/dist/
+/site/.astro/
+*.tsbuildinfo
+
+# Tauri gerado
+/backend/gen/schemas/
+
+# Modelos, dicionários e binários nativos baixados ou compilados
+/backend/models/
+/backend/dictionaries/
+/backend/native/**/build/
+/local-data/
+
+# Resultados de revisão de segurança
+.rust-review-results/
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

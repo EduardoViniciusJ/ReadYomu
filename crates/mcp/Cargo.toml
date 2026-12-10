@@ -1,0 +1,13 @@
+[package]
+name = "readyomu-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# MCP sidecar (stdio). Built for real in stage 4.
+[dependencies]
+readyomu-protocol = { path = "../protocol" }
+
+[lints]
+workspace = true

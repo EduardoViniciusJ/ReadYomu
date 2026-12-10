@@ -1,0 +1,20 @@
+//! ReadYomu rules and state. Pure: no Tauri, no disk IO, no network.
+
+/// Bundle identifier. It names the user's data folder, so it must never change.
+pub const APP_IDENTIFIER: &str = "com.readyomu.desktop";
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identifier_is_reverse_domain_and_stable() {
+        assert_eq!(APP_IDENTIFIER, "com.readyomu.desktop");
+    }
+
+    #[test]
+    fn identifier_does_not_end_with_app() {
+        // macOS treats a trailing `.app` as the bundle extension.
+        assert!(!APP_IDENTIFIER.ends_with(".app"));
+    }
+}

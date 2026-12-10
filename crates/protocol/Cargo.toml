@@ -1,0 +1,12 @@
+[package]
+name = "readyomu-protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Messages shared by the app and the readyomu-mcp sidecar.
+[dependencies]
+
+[lints]
+workspace = true

@@ -1,0 +1,5 @@
+@import "tailwindcss";
+/* Themes readyomu-dark / readyomu-light come in T04 (DESIGN-GUIDELINES tokens). */
+@plugin "daisyui" {
+  themes: dark --default, light;
+}
