@@ -54,10 +54,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # macOS is paused: GitHub had no runners for it. Restore before release.
           - os: windows-latest
             library: Release/opus_ct2.dll
-          - os: macos-latest
-            library: libopus_ct2.dylib
           - os: ubuntu-latest
             library: libopus_ct2.so
     runs-on: ${{ matrix.os }}

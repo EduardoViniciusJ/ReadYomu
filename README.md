@@ -26,7 +26,7 @@ Leitor de estudo para desktop: importe seus livros (PDF, EPUB, TXT), traduza pas
 - **IA:** xterm.js + portable-pty, MCP com rmcp.
 - **Canvas:** React Flow.
 - **Site:** Astro.
-- **CI:** GitHub Actions nos 3 sistemas.
+- **CI:** GitHub Actions em Windows e Linux (macOS pausado).
 
 ## Pré-requisitos
 - Rust 1.98.1 (instalado sozinho pelo `rustup` a partir do `rust-toolchain.toml`).
@@ -44,7 +44,7 @@ npm --prefix frontend run tauri -- build --no-bundle   # executável de produç�
 ```
 
 ## Testes e checagens
-Os mesmos comandos rodam no CI (GitHub Actions, Windows, macOS e Linux) a cada PR.
+Os mesmos comandos rodam no CI (GitHub Actions, Windows e Linux; macOS pausado) a cada PR.
 
 | Ação | Comando |
 |---|---|
