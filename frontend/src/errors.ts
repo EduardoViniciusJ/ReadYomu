@@ -1,13 +1,17 @@
 import type { CommandError } from "./contracts";
+import type { MessageKey } from "./i18n";
 
-const MESSAGES = new Map([["unsupported_language", "Este idioma não é suportado."]]);
-const FALLBACK = "Algo deu errado. Tente de novo.";
+const KEYS = new Map<string, MessageKey>([
+  ["unsupported_language", "errorUnsupportedLanguage"],
+  ["unsupported_theme", "errorUnsupportedTheme"],
+  ["preferences_not_saved", "errorPreferencesNotSaved"],
+]);
 
 function isCommandError(error: unknown): error is CommandError {
   return typeof error === "object" && error !== null && "code" in error;
 }
 
-/** Friendly text for a failed call; unknown errors never leak their content. */
-export function errorMessage(error: unknown): string {
-  return (isCommandError(error) && MESSAGES.get(error.code)) || FALLBACK;
+/** Text key for a failed call; unknown errors never leak their content. */
+export function errorKey(error: unknown): MessageKey {
+  return (isCommandError(error) && KEYS.get(error.code)) || "errorUnknown";
 }

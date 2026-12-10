@@ -1,0 +1,48 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+// Vitest runs from frontend/.
+const css = readFileSync("src/styles.css", "utf8");
+
+function tokens(theme: string): Map<string, string> {
+  const block = css.split('@plugin "daisyui/theme"').find((part) => part.includes(`"${theme}"`));
+  const pairs = [...(block ?? "").matchAll(/--([\w-]+):\s*(#[0-9A-F]{6});/gi)];
+  return new Map(pairs.map(([, name = "", hex = ""]) => [name, hex]));
+}
+
+/** WCAG 2 relative luminance. */
+function luminance(hex: string): number {
+  const channel = (start: number) => {
+    const value = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+function contrast(a: string, b: string): number {
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+const surfaces = ["color-base-100", "color-base-200"];
+const texts = ["color-base-content", "text-secondary", "color-info", "color-success", "color-warning", "color-error"];
+const fills = ["primary", "secondary", "accent", "neutral", "info", "success", "warning", "error"];
+
+const pairs = [
+  ...texts.flatMap((text) => surfaces.map((surface) => [text, surface] as const)),
+  ...fills.map((fill) => [`color-${fill}-content`, `color-${fill}`] as const),
+];
+
+describe.each(["readyomu-dark", "readyomu-light"])("%s contrast (WCAG AA)", (theme) => {
+  const colors = tokens(theme);
+  const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
+
+  it.each(pairs)("%s on %s reads at 4.5:1 or more", (text, background) => {
+    expect(contrast(color(text), color(background))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+it("measures the WCAG reference values", () => {
+  expect(contrast("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
+  expect(contrast("#777777", "#FFFFFF")).toBeCloseTo(4.48, 2);
+});

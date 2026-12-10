@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AppSnapshot, Backend } from "./contracts";
-import { errorMessage } from "./errors";
+import { errorKey } from "./errors";
+import type { MessageKey } from "./i18n";
 
 /** Follows the state owned by Rust: first read, change events and actions. */
 export function useAppState(backend: Backend) {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<MessageKey | null>(null);
 
   // Replies and events may arrive out of order: an older revision never wins.
   const apply = useCallback((next: AppSnapshot) => {
@@ -18,7 +19,7 @@ export function useAppState(backend: Backend) {
       if (active) apply(next);
     };
     const fail = (reason: unknown) => {
-      if (active) setError(errorMessage(reason));
+      if (active) setError(errorKey(reason));
     };
 
     const subscription = backend.subscribe(receive);
@@ -39,7 +40,7 @@ export function useAppState(backend: Backend) {
       try {
         apply(await action());
       } catch (reason) {
-        setError(errorMessage(reason));
+        setError(errorKey(reason));
       }
     },
     [apply],

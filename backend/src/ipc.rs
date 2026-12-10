@@ -2,7 +2,8 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-use readyomu_domain::{AppSnapshot, AppState, DomainError, UiLanguage};
+use crate::preferences::{Preferences, PreferencesFile};
+use readyomu_domain::{AppSnapshot, AppState, DomainError, UiLanguage, UiTheme};
 use serde::Serialize;
 use tauri::{Emitter, Runtime, State, WebviewWindow};
 
@@ -22,6 +23,9 @@ impl CommandError {
     const STATE_UNAVAILABLE: Self = Self {
         code: "state_unavailable",
     };
+    const PREFERENCES_NOT_SAVED: Self = Self {
+        code: "preferences_not_saved",
+    };
 }
 
 impl From<DomainError> for CommandError {
@@ -31,34 +35,51 @@ impl From<DomainError> for CommandError {
 }
 
 /// Owns the app state. Commands read and change it only through here.
-#[derive(Default)]
-pub struct Controller(Mutex<AppState>);
+pub struct Controller {
+    state: Mutex<AppState>,
+    preferences: PreferencesFile,
+}
 
 impl Controller {
+    pub fn new(saved: &Preferences, preferences: PreferencesFile) -> Self {
+        Self {
+            state: Mutex::new(AppState::new(saved.ui_language, saved.ui_theme)),
+            preferences,
+        }
+    }
+
     pub fn snapshot(&self) -> Result<AppSnapshot, CommandError> {
         Ok(self.lock()?.snapshot())
     }
 
-    /// Runs `action` and calls `on_change` only if it bumped the revision.
+    /// Runs `action`. If it bumped the revision, saves the preferences and calls
+    /// `on_change`. A failed save is reported, but the change stays for the session.
     fn update(
         &self,
         action: impl FnOnce(&mut AppState) -> Result<(), DomainError>,
         on_change: impl FnOnce(&AppSnapshot),
     ) -> Result<AppSnapshot, CommandError> {
-        let (snapshot, changed) = {
+        // Saving inside the lock keeps the file in the same order as the state.
+        let (snapshot, saved) = {
             let mut state = self.lock()?;
             let before = state.revision();
             action(&mut state)?;
-            (state.snapshot(), state.revision() != before)
+            let snapshot = state.snapshot();
+            if snapshot.revision == before {
+                return Ok(snapshot);
+            }
+            let saved = self.preferences.save(&Preferences::from(&snapshot));
+            (snapshot, saved)
         };
-        if changed {
-            on_change(&snapshot);
-        }
+        on_change(&snapshot);
+        saved.map_err(|_| CommandError::PREFERENCES_NOT_SAVED)?;
         Ok(snapshot)
     }
 
     fn lock(&self) -> Result<MutexGuard<'_, AppState>, CommandError> {
-        self.0.lock().map_err(|_| CommandError::STATE_UNAVAILABLE)
+        self.state
+            .lock()
+            .map_err(|_| CommandError::STATE_UNAVAILABLE)
     }
 }
 
@@ -86,7 +107,8 @@ pub fn get_state<R: Runtime>(
     controller.snapshot()
 }
 
-#[tauri::command]
+// Commands that save run off the main thread: the disk must not block the window.
+#[tauri::command(async)]
 pub fn set_ui_language<R: Runtime>(
     window: WebviewWindow<R>,
     controller: State<'_, Controller>,
@@ -96,6 +118,20 @@ pub fn set_ui_language<R: Runtime>(
     let language = UiLanguage::from_tag(&language)?;
     controller.update(
         |state| state.set_ui_language(language),
+        |snapshot| emit_state(&window, snapshot),
+    )
+}
+
+#[tauri::command(async)]
+pub fn set_ui_theme<R: Runtime>(
+    window: WebviewWindow<R>,
+    controller: State<'_, Controller>,
+    theme: String,
+) -> Result<AppSnapshot, CommandError> {
+    authorize(window.label())?;
+    let theme = UiTheme::from_tag(&theme)?;
+    controller.update(
+        |state| state.set_ui_theme(theme),
         |snapshot| emit_state(&window, snapshot),
     )
 }
@@ -127,6 +163,14 @@ mod tests {
         assert_eq!(
             json(DomainError::UnsupportedLanguage.into()),
             code("unsupported_language")
+        );
+        assert_eq!(
+            json(CommandError::PREFERENCES_NOT_SAVED),
+            code("preferences_not_saved")
+        );
+        assert_eq!(
+            json(DomainError::UnsupportedTheme.into()),
+            code("unsupported_theme")
         );
         assert_eq!(
             json(DomainError::RevisionExhausted.into()),

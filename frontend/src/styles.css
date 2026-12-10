@@ -1,5 +1,85 @@
 @import "tailwindcss";
-/* Themes readyomu-dark / readyomu-light come in T04 (DESIGN-GUIDELINES tokens). */
+
+/* No theme is the default: App sets `data-theme` from the state, and until then
+   the page stays transparent over the window color chosen by Rust. */
 @plugin "daisyui" {
-  themes: dark --default, light;
+  themes: false;
+}
+
+/* Tokens from DESIGN-GUIDELINES. contrast.test.ts measures both themes, and
+   backend/src/window.rs repeats --color-base-100. */
+@plugin "daisyui/theme" {
+  name: "readyomu-dark";
+  default: false;
+  prefersdark: false;
+  color-scheme: dark;
+  --color-base-100: #020205;
+  --color-base-200: #18181B;
+  --color-base-300: #27272A;
+  --color-base-content: #FFFFFF;
+  --color-primary: #1845F5;
+  --color-primary-content: #FFFFFF;
+  --color-secondary: #000000;
+  --color-secondary-content: #FFFFFF;
+  --color-accent: #2B52FF;
+  --color-accent-content: #FFFFFF;
+  --color-neutral: #18181B;
+  --color-neutral-content: #FFFFFF;
+  --color-info: #7B93FF;
+  --color-info-content: #020205;
+  --color-success: #22C55E;
+  --color-success-content: #020205;
+  --color-warning: #F5B700;
+  --color-warning-content: #020205;
+  --color-error: #EF4444;
+  --color-error-content: #020205;
+  --text-secondary: #A1A1AA;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "readyomu-light";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #F7F7F8;
+  --color-base-200: #FFFFFF;
+  --color-base-300: #E4E4E7;
+  --color-base-content: #09090B;
+  --color-primary: #1845F5;
+  --color-primary-content: #FFFFFF;
+  --color-secondary: #E4E4E7;
+  --color-secondary-content: #09090B;
+  --color-accent: #2B52FF;
+  --color-accent-content: #FFFFFF;
+  --color-neutral: #18181B;
+  --color-neutral-content: #FFFFFF;
+  --color-info: #1845F5;
+  --color-info-content: #FFFFFF;
+  --color-success: #15803D;
+  --color-success-content: #FFFFFF;
+  --color-warning: #A16207;
+  --color-warning-content: #FFFFFF;
+  --color-error: #B91C1C;
+  --color-error-content: #FFFFFF;
+  --text-secondary: #52525B;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.5rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme inline {
+  --color-muted: var(--text-secondary);
 }
