@@ -1,0 +1,11 @@
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import type { AppSnapshot, Backend } from "./contracts";
+
+/** The only place that talks to Rust. */
+export const bridge: Backend = {
+  getState: () => invoke("get_state"),
+  setUiLanguage: (language) => invoke("set_ui_language", { language }),
+  subscribe: (listener) =>
+    getCurrentWindow().listen<AppSnapshot>("app-state-changed", (event) => listener(event.payload)),
+};

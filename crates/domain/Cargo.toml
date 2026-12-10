@@ -7,6 +7,10 @@ publish.workspace = true
 
 # Pure rules and state. Do NOT add tauri, disk IO or network crates here.
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
 
 [lints]
 workspace = true

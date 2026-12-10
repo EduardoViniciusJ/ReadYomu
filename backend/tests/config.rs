@@ -1,4 +1,4 @@
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn read_json(path: &str) -> Value {
     let full = format!("{}/{path}", env!("CARGO_MANIFEST_DIR"));
@@ -43,10 +43,12 @@ fn dev_csp_never_allows_inline_scripts() {
 fn main_capability_is_local_and_minimal() {
     let cap = read_json("capabilities/main.json");
     assert_eq!(cap["local"], true);
-    assert_eq!(cap["windows"], serde_json::json!(["main"]));
-    let allowed = ["core:event:allow-listen", "core:event:allow-unlisten"];
-    for perm in cap["permissions"].as_array().unwrap() {
-        let perm = perm.as_str().unwrap();
-        assert!(allowed.contains(&perm), "unexpected permission {perm}");
-    }
+    assert_eq!(cap["windows"], json!(["main"]));
+    let granted = json!([
+        "core:event:allow-listen",
+        "core:event:allow-unlisten",
+        "allow-get-state",
+        "allow-set-ui-language"
+    ]);
+    assert_eq!(cap["permissions"], granted);
 }
