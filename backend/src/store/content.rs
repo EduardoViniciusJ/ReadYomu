@@ -1,0 +1,193 @@
+use std::{
+    fs, io,
+    path::Path,
+    sync::{Mutex, MutexGuard},
+};
+
+use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
+
+use super::{StoreError, lock, migrations};
+
+const SCHEMA: &str = include_str!("content.sql");
+/// A file of any other version is deleted and built again.
+const VERSION: usize = 1;
+
+/// `content.db`: the text and the table of contents of the books.
+#[derive(Debug)]
+pub struct Content(Mutex<Connection>);
+
+/// A piece of a book: an EPUB chapter, a PDF page or a whole TXT.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Segment {
+    /// Internal file, EPUB only.
+    pub href: Option<String>,
+    pub text: String,
+    pub needs_ocr: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TocEntry {
+    /// Level in the tree, from 0.
+    pub depth: u32,
+    pub title: String,
+    pub segment: u32,
+    /// Anchor inside the chapter, EPUB only.
+    pub fragment: Option<String>,
+}
+
+impl Content {
+    pub(super) fn open(path: &Path) -> Result<Self, StoreError> {
+        if path.exists() && !is_current(path)? {
+            delete_files(path)?;
+        }
+        let mut conn = migrations::connect(path)?;
+        migrations::enable_foreign_keys(&conn)?;
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if migrations::version(&tx)? == 0 {
+            tx.execute_batch(SCHEMA)?;
+            tx.pragma_update(None, "user_version", VERSION as u32)?;
+        }
+        tx.commit()?;
+        Ok(Self(Mutex::new(conn)))
+    }
+
+    /// Saves the text of a book, replacing the one it had.
+    pub fn save(
+        &self,
+        book_id: &str,
+        extractor_version: u32,
+        segments: &[Segment],
+        toc: &[TocEntry],
+    ) -> Result<(), StoreError> {
+        let mut conn = self.conn();
+        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        delete(&tx, book_id)?;
+        tx.execute(
+            "INSERT INTO book_content (book_id, extractor_version) VALUES (?1, ?2)",
+            params![book_id, extractor_version],
+        )?;
+        insert_segments(&tx, book_id, segments)?;
+        insert_toc(&tx, book_id, toc)?;
+        Ok(tx.commit()?)
+    }
+
+    /// Extractor that produced the text; `None` if the book has no text saved.
+    pub fn extractor_version(&self, book_id: &str) -> Result<Option<u32>, StoreError> {
+        let sql = "SELECT extractor_version FROM book_content WHERE book_id = ?1";
+        let version = self.conn().query_row(sql, [book_id], |row| row.get(0));
+        Ok(version.optional()?)
+    }
+
+    pub fn segment(&self, book_id: &str, segment: u32) -> Result<Option<Segment>, StoreError> {
+        let sql = "SELECT * FROM book_segments WHERE book_id = ?1 AND segment = ?2";
+        let conn = self.conn();
+        let row = conn.query_row(sql, params![book_id, segment], read_segment);
+        Ok(row.optional()?)
+    }
+
+    /// The whole text, in reading order.
+    pub fn segments(&self, book_id: &str) -> Result<Vec<Segment>, StoreError> {
+        let conn = self.conn();
+        let sql = "SELECT * FROM book_segments WHERE book_id = ?1 ORDER BY segment";
+        let mut statement = conn.prepare(sql)?;
+        let segments = statement.query_map([book_id], read_segment)?;
+        Ok(segments.collect::<Result<_, _>>()?)
+    }
+
+    pub fn toc(&self, book_id: &str) -> Result<Vec<TocEntry>, StoreError> {
+        let conn = self.conn();
+        let sql = "SELECT * FROM book_toc WHERE book_id = ?1 ORDER BY ord";
+        let mut statement = conn.prepare(sql)?;
+        let entries = statement.query_map([book_id], read_toc_entry)?;
+        Ok(entries.collect::<Result<_, _>>()?)
+    }
+
+    /// Deleting a book without text changes nothing.
+    pub fn delete(&self, book_id: &str) -> Result<(), StoreError> {
+        delete(&self.conn(), book_id)
+    }
+
+    fn conn(&self) -> MutexGuard<'_, Connection> {
+        lock(&self.0)
+    }
+}
+
+fn is_current(path: &Path) -> Result<bool, StoreError> {
+    match migrations::file_version(path) {
+        Ok(version) => Ok(version == VERSION),
+        Err(error) if error.is_damaged_file() => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+fn delete_files(path: &Path) -> Result<(), StoreError> {
+    for suffix in ["", "-wal", "-shm"] {
+        let mut file = path.as_os_str().to_owned();
+        file.push(suffix);
+        match fs::remove_file(file) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Segments and table of contents go along (ON DELETE CASCADE).
+fn delete(conn: &Connection, book_id: &str) -> Result<(), StoreError> {
+    conn.execute("DELETE FROM book_content WHERE book_id = ?1", [book_id])?;
+    Ok(())
+}
+
+fn insert_segments(
+    conn: &Connection,
+    book_id: &str,
+    segments: &[Segment],
+) -> Result<(), StoreError> {
+    let mut statement = conn.prepare(
+        "INSERT INTO book_segments (book_id, segment, href, text, needs_ocr)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+    )?;
+    for (number, segment) in (0_u32..).zip(segments) {
+        let Segment {
+            href,
+            text,
+            needs_ocr,
+        } = segment;
+        statement.execute(params![book_id, number, href, text, needs_ocr])?;
+    }
+    Ok(())
+}
+
+fn insert_toc(conn: &Connection, book_id: &str, toc: &[TocEntry]) -> Result<(), StoreError> {
+    let mut statement = conn.prepare(
+        "INSERT INTO book_toc (book_id, ord, depth, title, segment, fragment)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )?;
+    for (ord, entry) in (0_u32..).zip(toc) {
+        let TocEntry {
+            depth,
+            title,
+            segment,
+            fragment,
+        } = entry;
+        statement.execute(params![book_id, ord, depth, title, segment, fragment])?;
+    }
+    Ok(())
+}
+
+fn read_segment(row: &Row) -> rusqlite::Result<Segment> {
+    Ok(Segment {
+        href: row.get("href")?,
+        text: row.get("text")?,
+        needs_ocr: row.get("needs_ocr")?,
+    })
+}
+
+fn read_toc_entry(row: &Row) -> rusqlite::Result<TocEntry> {
+    Ok(TocEntry {
+        depth: row.get("depth")?,
+        title: row.get("title")?,
+        segment: row.get("segment")?,
+        fragment: row.get("fragment")?,
+    })
+}

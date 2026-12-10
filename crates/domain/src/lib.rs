@@ -1,8 +1,10 @@
 //! ReadYomu rules and state. Pure: no Tauri, no disk IO, no network.
 
+mod book;
 mod error;
 mod state;
 
+pub use book::{BookFormat, BookStatus, Location, sort_key};
 pub use error::DomainError;
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
 
