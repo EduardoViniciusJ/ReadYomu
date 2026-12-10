@@ -1,0 +1,12 @@
+[package]
+name = "readyomu-translation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The translation contract. It must not know any engine.
+[dependencies]
+
+[lints]
+workspace = true

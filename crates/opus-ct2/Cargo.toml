@@ -1,0 +1,19 @@
+[package]
+name = "readyomu-opus-ct2"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+readyomu-translation = { path = "../translation" }
+libloading = "0.9.1"
+
+# The only crate where `unsafe` is allowed: it calls the native library.
+# That rules out the workspace lints, which forbid it.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"

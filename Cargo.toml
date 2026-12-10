@@ -1,6 +1,13 @@
 [workspace]
 resolver = "3"
-members = ["crates/domain", "crates/protocol", "crates/mcp", "backend"]
+members = [
+  "crates/domain",
+  "crates/translation",
+  "crates/opus-ct2",
+  "crates/protocol",
+  "crates/mcp",
+  "backend",
+]
 
 [workspace.package]
 version = "0.1.0"
