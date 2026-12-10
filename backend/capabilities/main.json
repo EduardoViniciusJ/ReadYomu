@@ -4,5 +4,10 @@
   "description": "Main window: local only, no shell, filesystem or remote access.",
   "windows": ["main"],
   "local": true,
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-state",
+    "allow-set-ui-language"
+  ]
 }

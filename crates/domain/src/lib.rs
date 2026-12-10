@@ -1,5 +1,11 @@
 //! ReadYomu rules and state. Pure: no Tauri, no disk IO, no network.
 
+mod error;
+mod state;
+
+pub use error::DomainError;
+pub use state::{AppSnapshot, AppState, UiLanguage};
+
 /// Bundle identifier. It names the user's data folder, so it must never change.
 pub const APP_IDENTIFIER: &str = "com.readyomu.desktop";
 

@@ -1,13 +1,14 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { bridge } from "./bridge";
 import "./styles.css";
 
 const root = document.getElementById("app");
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <App />
+      <App backend={bridge} />
     </StrictMode>,
   );
 }

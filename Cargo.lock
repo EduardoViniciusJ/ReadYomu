@@ -2304,6 +2304,7 @@ name = "readyomu"
 version = "0.1.0"
 dependencies = [
  "readyomu-domain",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -2312,6 +2313,10 @@ dependencies = [
 [[package]]
 name = "readyomu-domain"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "readyomu-mcp"
