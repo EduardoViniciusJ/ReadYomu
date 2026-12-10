@@ -7,6 +7,8 @@ export const bridge: Backend = {
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
+  // TODO(T15): invoke the Rust command. Until it exists, the library is empty.
+  listBooks: async () => [],
   subscribe: (listener) =>
     getCurrentWindow().listen<AppSnapshot>("app-state-changed", (event) => listener(event.payload)),
 };

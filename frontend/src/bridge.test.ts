@@ -28,6 +28,10 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("set_ui_theme", { theme: "light" });
   });
 
+  it("has no books until the import exists", async () => {
+    expect(await bridge.listBooks()).toEqual([]);
+  });
+
   it("delivers state events until it unsubscribes", async () => {
     const listener = vi.fn();
     const next = { revision: 1, uiLanguage: "en", uiTheme: "dark" };

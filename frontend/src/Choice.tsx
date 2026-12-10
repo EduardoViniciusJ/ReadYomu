@@ -10,7 +10,7 @@ export function Choice<T extends string>({ label, value, options, onChoose }: Ch
   return (
     <label className="flex items-center justify-between gap-4">
       {label}
-      <select className="select" value={value} onChange={(event) => onChoose(event.target.value as T)}>
+      <select className="select select-sm w-38" value={value} onChange={(event) => onChoose(event.target.value as T)}>
         {Object.entries<string>(options).map(([option, text]) => (
           <option key={option} value={option}>
             {text}

@@ -83,3 +83,90 @@
 @theme inline {
   --color-muted: var(--text-secondary);
 }
+
+/* daisyUI's texture is a `data:` image, which the CSP blocks. No theme uses it. */
+:root {
+  --fx-noise: none;
+}
+
+/* Keyboard focus, always visible. Outside the layers, so it beats daisyUI. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* daisyUI already draws the ring around the whole field. */
+.input input:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Drawn book covers: cloth, a darker spine and a title set like a paperback. */
+@layer components {
+  .cover {
+    --cloth: #1E3A8A;
+    overflow: hidden;
+    aspect-ratio: 2 / 3;
+    container-type: inline-size;
+    border-radius: 2px 6px 6px 2px;
+    padding: 14% 10% 10% 16%;
+    display: flex;
+    flex-direction: column;
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 5%, rgb(255 255 255 / 0.12) 5% 6.5%, transparent 6.5%)
+      var(--cloth);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+    color: #FFFFFF;
+    font-family: Georgia, "Times New Roman", serif;
+  }
+  .cover[data-tone="1"] { --cloth: #7C2D12; }
+  .cover[data-tone="2"] { --cloth: #14532D; }
+  .cover[data-tone="3"] { --cloth: #581C87; }
+  .cover[data-tone="4"] { --cloth: #3F3F46; }
+  .cover[data-tone="5"] { --cloth: #881337; }
+  .cover[data-tone="6"] { --cloth: #164E63; }
+  .cover[data-tone="7"] { --cloth: #713F12; }
+  .cover[data-pattern="1"] { text-align: center; padding-top: 34%; }
+  .cover[data-pattern="2"]::before {
+    content: "";
+    order: 1;
+    margin-top: 8%;
+    width: 30%;
+    border-top: 2px solid currentColor;
+  }
+  .cover-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    overflow: hidden;
+    flex-shrink: 0;
+    font-size: clamp(0.8rem, 11cqi, 1.5rem);
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+  .cover-author {
+    order: 2;
+    margin-top: auto;
+    font-size: clamp(0.65rem, 7cqi, 0.9rem);
+    line-height: 1.2;
+  }
+
+  /* Three books on an empty shelf. */
+  .empty-shelf {
+    width: 8rem;
+    height: 5rem;
+    border-bottom: 3px solid var(--color-base-300);
+    background:
+      linear-gradient(#1E3A8A 0 0) 2.1rem 100% / 1.1rem 4.2rem no-repeat,
+      linear-gradient(#7C2D12 0 0) 3.4rem 100% / 1.4rem 3.5rem no-repeat,
+      linear-gradient(#14532D 0 0) 5rem 100% / 0.9rem 4.6rem no-repeat;
+  }
+}
