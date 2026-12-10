@@ -1,0 +1,101 @@
+name: Translation spike
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/translation-spike.yml
+      - native/opus-ct2/**
+      - crates/translation/**
+      - crates/opus-ct2/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: translation-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  model:
+    name: convert model
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are pinned to commit SHAs (supply chain); the tag is in the comment.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Only in the cache: the model is never published as an artifact.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: model
+        with:
+          path: local-data/model
+          key: opus-mt-en-pt-${{ hashFiles('native/opus-ct2/convert_model.py*') }}
+          enableCrossOsArchive: true
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.model.outputs.cache-hit != 'true'
+        with:
+          version: 0.13.5
+          enable-cache: false
+
+      - name: Download and convert
+        if: steps.model.outputs.cache-hit != 'true'
+        run: uv run --locked --script native/opus-ct2/convert_model.py local-data/model
+
+  translate:
+    name: translate (${{ matrix.os }})
+    needs: model
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS is paused: GitHub had no runners for it. Restore before release.
+          - os: windows-latest
+            library: Release/opus_ct2.dll
+          - os: ubuntu-latest
+            library: libopus_ct2.so
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: local-data/model
+          key: opus-mt-en-pt-${{ hashFiles('native/opus-ct2/convert_model.py*') }}
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+
+      - name: Rust toolchain (from rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Build the native library
+        run: |
+          cmake -S native/opus-ct2 -B native/opus-ct2/build
+          cmake --build native/opus-ct2/build --config Release --target opus_ct2 --parallel 4
+
+      # The folder has an accent, as in C:\Users\José.
+      - name: Translate
+        run: |
+          mv local-data/model local-data/tradução
+          root=$(pwd -W 2>/dev/null || pwd)
+          export OPUS_CT2_LIBRARY="$root/native/opus-ct2/build/${{ matrix.library }}"
+          export OPUS_CT2_MODEL="$root/local-data/tradução"
+          cargo test --release --locked -p readyomu-opus-ct2 -- --ignored --nocapture --test-threads=1
+          ls -l "$OPUS_CT2_LIBRARY" "$OPUS_CT2_MODEL"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: opus-ct2-${{ matrix.os }}
+          path: native/opus-ct2/build/${{ matrix.library }}
+          if-no-files-found: error
+          retention-days: 14
