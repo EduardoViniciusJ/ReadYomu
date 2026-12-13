@@ -1,0 +1,37 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { positionSaver } from "./position";
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+const at = (progress: number) => ({ cfi: `epubcfi(/6/${progress})`, progress });
+
+describe("positionSaver", () => {
+  it("saves only the last position after a quiet moment", () => {
+    const save = vi.fn(async () => {});
+    const saver = positionSaver(save, 1000);
+    saver.push(at(1));
+    vi.advanceTimersByTime(600);
+    saver.push(at(2));
+    vi.advanceTimersByTime(999);
+    expect(save).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(save).toHaveBeenCalledExactlyOnceWith(at(2));
+  });
+
+  it("saves what is pending when the reader closes, and only once", () => {
+    const save = vi.fn(async () => {});
+    const saver = positionSaver(save, 1000);
+    saver.push(at(3));
+    saver.flush();
+    vi.advanceTimersByTime(5000);
+    saver.flush();
+    expect(save).toHaveBeenCalledExactlyOnceWith(at(3));
+  });
+
+  it("does not break when the save fails", async () => {
+    const saver = positionSaver(() => Promise.reject(new Error("disk")), 10);
+    saver.push(at(4));
+    expect(() => saver.flush()).not.toThrow();
+  });
+});
