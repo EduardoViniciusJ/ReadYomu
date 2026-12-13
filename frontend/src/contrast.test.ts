@@ -30,6 +30,7 @@ const fills = ["primary", "secondary", "accent", "neutral", "info", "success", "
 
 const pairs = [
   ...texts.flatMap((text) => surfaces.map((surface) => [text, surface] as const)),
+  ["text-secondary", "color-secondary"] as const,
   ...fills.map((fill) => [`color-${fill}-content`, `color-${fill}`] as const),
 ];
 
