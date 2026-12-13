@@ -46,9 +46,13 @@ function cleanElement(el: Element, styleUrl: (css: string) => string) {
   if (EMBEDS.has(name)) return void el.replaceWith(renamed(el, "span", false));
   cleanAttributes(el);
   if (name === "form") el.replaceWith(renamed(el, "div", true));
-  else if (name === "meta") el.removeAttribute("http-equiv");
+  else if (name === "meta" && el.hasAttribute("http-equiv")) removeAll(el, ["http-equiv", "content"]);
   else if (name === "base") el.removeAttribute("href");
-  else if (/href/i.test(el.getAttribute("attributeName") ?? "")) el.removeAttribute("attributeName");
+  else if (/href/i.test(el.getAttribute("attributeName") ?? "")) removeAll(el, ["attributeName", "from", "to", "by", "values"]);
+}
+
+function removeAll(el: Element, names: string[]) {
+  for (const name of names) el.removeAttribute(name);
 }
 
 function emptyScript(script: Element) {
