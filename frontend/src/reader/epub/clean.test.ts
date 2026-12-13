@@ -56,6 +56,13 @@ describe("cleanMarkup", () => {
     for (const id of ["a", "b", "c", "d"]) expect(one(doc, `#${id}`).hasAttribute("href")).toBe(false);
   });
 
+  it("stops SVG animations from rewriting a link", () => {
+    const { doc } = clean(
+      xhtml("", `<svg xmlns="http://www.w3.org/2000/svg"><a href="#x"><set attributeName="href" to="javascript:alert(1)"/><text>t</text></a></svg>`),
+    );
+    expect(one(doc, "set").hasAttribute("attributeName")).toBe(false);
+  });
+
   it("keeps links inside the book and web links, which the app handles on click", () => {
     const { doc } = clean(
       xhtml("", `<a id="a" href="two.xhtml#x">1</a><a id="b" href="#n1">2</a><a id="c" href="https://example.org">3</a><a id="d" href="mailto:a@example.org">4</a>`),
