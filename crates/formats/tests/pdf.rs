@@ -171,3 +171,11 @@ fn default_limits() {
     assert_eq!(limits.time_budget, Duration::from_secs(120));
     assert_eq!(reader().max_file_size(), limits.max_file_size);
 }
+
+/// A hostile page with endless text is cut, so it cannot fill the memory.
+#[test]
+fn text_of_one_page_is_capped() {
+    let line: &'static str = "a".repeat(25_000).leak();
+    let book = read(&Pdf::pages(vec![Page::Text(vec![line])])).unwrap();
+    assert_eq!(book.segments[0].text.chars().count(), 20_000);
+}

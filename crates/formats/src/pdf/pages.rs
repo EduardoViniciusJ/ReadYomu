@@ -5,6 +5,11 @@ use std::time::Instant;
 use pdfium_render::prelude::{PdfDocument, PdfPage, PdfPageObjectsCommon};
 use readyomu_domain::{FormatError, TextSegment};
 
+/// A dense book page has a few thousand characters; more is a hostile file.
+const MAX_PAGE_CHARS: usize = 20_000;
+/// Text of the whole book in bytes, so many full pages cannot fill the memory.
+const MAX_BOOK_TEXT: usize = 32 * 1024 * 1024;
+
 /// The text of every page in order. Stops with `TimedOut` past the deadline.
 pub fn segments(
     document: &PdfDocument,
@@ -12,15 +17,18 @@ pub fn segments(
 ) -> Result<Vec<TextSegment>, FormatError> {
     let pages = document.pages();
     let mut segments = Vec::with_capacity(usize::try_from(pages.len()).unwrap_or(0));
+    let mut book_text = 0;
     for index in 0..pages.len() {
-        if Instant::now() >= deadline {
-            return Err(FormatError::TimedOut);
-        }
+        super::check(deadline)?;
         // A page PDFium cannot open keeps its place, empty.
         let segment = pages
             .get(index)
             .map(|page| segment(&page))
             .unwrap_or_default();
+        book_text += segment.text.len();
+        if book_text > MAX_BOOK_TEXT {
+            return Err(FormatError::FileTooLarge);
+        }
         segments.push(segment);
     }
     Ok(segments)
@@ -45,8 +53,8 @@ fn page_text(page: &PdfPage) -> String {
         return String::new();
     };
     let chars = text.chars();
-    let chars = chars.iter().filter_map(|char| char.unicode_char());
-    clean(chars)
+    let chars = chars.iter().take(MAX_PAGE_CHARS);
+    clean(chars.filter_map(|char| char.unicode_char()))
 }
 
 /// PDFium marks a hyphen that splits a word at the end of a line (`cora-`

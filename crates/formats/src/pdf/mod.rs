@@ -75,10 +75,14 @@ impl PdfReader {
         }
         let deadline = started + self.limits.time_budget;
         let segments = pages::segments(document, deadline)?;
+        let toc = toc::read(document, page_count);
+        check(deadline)?;
+        let cover = cover::first_page(document);
+        check(deadline)?;
         Ok(ExtractedBook {
             metadata: metadata(document),
-            cover: cover::first_page(document),
-            toc: toc::read(document, page_count),
+            cover,
+            toc,
             segments,
             page_count: Some(page_count),
         })
@@ -114,6 +118,15 @@ impl FormatReader for PdfReader {
             .load_pdf_from_byte_slice(bytes, None)
             .map_err(load_error)?;
         self.extract(&document, started)
+    }
+}
+
+/// The budget covers the whole read; a single PDFium call is not cut halfway.
+fn check(deadline: Instant) -> Result<(), FormatError> {
+    if Instant::now() >= deadline {
+        Err(FormatError::TimedOut)
+    } else {
+        Ok(())
     }
 }
 
