@@ -1,0 +1,59 @@
+use std::io;
+
+use rusqlite::{Error as SqlError, ErrorCode, ffi};
+
+#[derive(Debug)]
+pub enum StoreError {
+    /// The database was written by a newer version of the app.
+    TooNew,
+    MigrationFailed,
+    NotFound,
+    CollectionNameTaken,
+    InvalidValue,
+    Sql(SqlError),
+    Io(io::Error),
+}
+
+impl StoreError {
+    /// Stable code the interface translates. The details stay in Rust.
+    pub const fn code(&self) -> &'static str {
+        match self {
+            Self::TooNew => "database_too_new",
+            Self::MigrationFailed => "database_migration_failed",
+            Self::NotFound => "not_found",
+            Self::CollectionNameTaken => "collection_name_taken",
+            Self::InvalidValue => "invalid_value",
+            Self::Sql(_) | Self::Io(_) => "database_error",
+        }
+    }
+
+    /// The file itself is broken, as opposed to busy or out of reach.
+    pub(super) fn is_damaged_file(&self) -> bool {
+        matches!(
+            self,
+            Self::Sql(SqlError::SqliteFailure(error, _))
+                if matches!(error.code, ErrorCode::NotADatabase | ErrorCode::DatabaseCorrupt)
+        )
+    }
+}
+
+impl From<SqlError> for StoreError {
+    fn from(error: SqlError) -> Self {
+        match &error {
+            SqlError::QueryReturnedNoRows => Self::NotFound,
+            // The row points to a book or collection that does not exist.
+            SqlError::SqliteFailure(failure, _)
+                if failure.extended_code.get() == ffi::SQLITE_CONSTRAINT_FOREIGNKEY =>
+            {
+                Self::NotFound
+            }
+            _ => Self::Sql(error),
+        }
+    }
+}
+
+impl From<io::Error> for StoreError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}

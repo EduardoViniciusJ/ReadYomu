@@ -7,6 +7,7 @@ publish.workspace = true
 
 # Pure rules and state. Do NOT add tauri, disk IO or network crates here.
 [dependencies]
+icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

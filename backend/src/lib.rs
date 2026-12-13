@@ -2,9 +2,10 @@
 
 mod ipc;
 mod preferences;
+pub mod store;
 mod window;
 
-use std::path::Path;
+use std::{path::Path, thread};
 
 use tauri::{AppHandle, Manager, Runtime};
 
@@ -23,7 +24,18 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     let file = preferences::PreferencesFile::in_dir(data_dir);
     let saved = file.load();
     app.manage(ipc::Controller::new(&saved, file));
+    open_database(app, data_dir);
     window::open_main(app, saved.ui_theme)
+}
+
+/// Opens the databases in the background, so the window never waits for the disk.
+/// If it fails, the app stays open and `Database::store` tells why.
+fn open_database<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) {
+    app.manage(store::Database::new(data_dir));
+    let app = app.clone();
+    thread::spawn(move || {
+        let _ = app.state::<store::Database>().store();
+    });
 }
 
 pub fn run() -> tauri::Result<()> {

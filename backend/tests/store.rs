@@ -1,0 +1,477 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+use readyomu_domain::{BookFormat, BookStatus, Location};
+use readyomu_lib::store::{
+    Added, Annotations, NewBook, NewBookmark, Position, Segment, Store, StoreError, TocEntry,
+    new_id,
+};
+use rusqlite::Connection;
+
+/// Empty data folder of one test, inside `target/`. Never the user's folder.
+fn data_dir(test: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("store-{test}"));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn open(test: &str) -> Store {
+    Store::open(&data_dir(test)).expect("store opens")
+}
+
+fn new_book(hash: &str, title: &str) -> NewBook {
+    NewBook {
+        id: new_id(),
+        file_hash: hash.into(),
+        format: BookFormat::Epub,
+        title: title.into(),
+        author: Some("Machado de Assis".into()),
+        language: Some("pt".into()),
+        page_count: None,
+        has_cover: true,
+        needs_ocr: false,
+    }
+}
+
+fn add(store: &Store, hash: &str, title: &str) -> String {
+    let book = new_book(hash, title);
+    assert_eq!(store.library.add_book(&book).unwrap(), Added::New);
+    book.id
+}
+
+fn at(segment: u32, offset: u32) -> Location {
+    Location { segment, offset }
+}
+
+fn position(location: Location) -> Position {
+    Position {
+        location,
+        cfi: None,
+        progress: 0.5,
+    }
+}
+
+fn bookmark(book_id: &str, location: Location) -> NewBookmark<'_> {
+    NewBookmark {
+        book_id,
+        location,
+        cfi: None,
+        quote: "It was the best of times",
+        label: None,
+    }
+}
+
+fn code<T: std::fmt::Debug>(result: Result<T, StoreError>) -> &'static str {
+    result.expect_err("must fail").code()
+}
+
+// --- Opening (see also migrations.rs) ---
+
+#[test]
+fn creates_both_databases_from_nothing() {
+    let dir = data_dir("create").join("missing").join("folder");
+    let store = Store::open(&dir).unwrap();
+    assert!(store.library.books().unwrap().is_empty());
+    assert!(dir.join("readyomu.db").is_file());
+    assert!(dir.join("content.db").is_file());
+    assert!(!dir.join("backups").exists(), "nothing to back up yet");
+}
+
+#[test]
+fn damaged_library_is_reported_and_never_replaced() {
+    let dir = data_dir("damaged-library");
+    let garbage = "not a database ".repeat(500);
+    fs::write(dir.join("readyomu.db"), &garbage).unwrap();
+    assert_eq!(code(Store::open(&dir)), "database_error");
+    let after = fs::read_to_string(dir.join("readyomu.db")).unwrap();
+    assert_eq!(after, garbage);
+}
+
+#[test]
+fn content_of_another_version_or_damaged_is_rebuilt_and_the_library_stays() {
+    let dir = data_dir("content-rebuilt");
+    let store = Store::open(&dir).unwrap();
+    let book = add(&store, "h1", "Dom Casmurro");
+    let segment = Segment {
+        text: "text".into(),
+        ..Segment::default()
+    };
+    store.content.save(&book, 1, &[segment], &[]).unwrap();
+    drop(store);
+
+    let conn = Connection::open(dir.join("content.db")).unwrap();
+    conn.pragma_update(None, "user_version", 999).unwrap();
+    drop(conn);
+    let store = Store::open(&dir).unwrap();
+    assert_eq!(store.content.extractor_version(&book).unwrap(), None);
+    assert_eq!(store.library.books().unwrap().len(), 1);
+    drop(store);
+
+    fs::write(dir.join("content.db"), "not a database ".repeat(500)).unwrap();
+    let store = Store::open(&dir).unwrap();
+    assert_eq!(store.content.extractor_version(&book).unwrap(), None);
+    assert_eq!(store.library.books().unwrap().len(), 1);
+}
+
+// --- Books ---
+
+#[test]
+fn book_is_saved_and_read_back_after_reopening() {
+    let dir = data_dir("book");
+    let store = Store::open(&dir).unwrap();
+    let id = add(&store, "h1", "Dom Casmurro");
+    drop(store);
+
+    let store = Store::open(&dir).unwrap();
+    let book = store.library.book(&id).unwrap();
+    assert_eq!(book.id, id);
+    assert_eq!(book.title, "Dom Casmurro");
+    assert_eq!(book.author.as_deref(), Some("Machado de Assis"));
+    assert_eq!(book.language.as_deref(), Some("pt"));
+    assert_eq!(book.format, BookFormat::Epub);
+    assert_eq!(book.status, BookStatus::Unread);
+    assert_eq!(book.progress, 0.0);
+    assert_eq!(book.last_opened_at, None);
+    assert!(book.has_cover && !book.needs_ocr && !book.removed);
+    assert!(book.created_at > 1_700_000_000_000, "milliseconds in UTC");
+    assert_eq!(store.library.books().unwrap(), [book]);
+}
+
+#[test]
+fn books_are_listed_by_title_without_accents() {
+    let store = open("sorted");
+    for (hash, title) in [("1", "Zebra"), ("2", "Água Viva"), ("3", "bola")] {
+        add(&store, hash, title);
+    }
+    let books = store.library.books().unwrap();
+    let titles: Vec<_> = books.iter().map(|book| book.title.as_str()).collect();
+    assert_eq!(titles, ["Água Viva", "bola", "Zebra"]);
+}
+
+#[test]
+fn the_same_file_is_not_added_twice() {
+    let store = open("duplicate");
+    let id = add(&store, "h1", "Dom Casmurro");
+    let again = store.library.add_book(&new_book("h1", "Other title"));
+    assert_eq!(again.unwrap(), Added::AlreadyThere(id));
+    let books = store.library.books().unwrap();
+    assert_eq!(books.len(), 1);
+    assert_eq!(books[0].title, "Dom Casmurro");
+}
+
+#[test]
+fn status_and_last_reading_are_updated() {
+    let store = open("status");
+    let id = add(&store, "h1", "Dom Casmurro");
+    store.library.set_status(&id, BookStatus::Finished).unwrap();
+    store.library.mark_opened(&id).unwrap();
+    let book = store.library.book(&id).unwrap();
+    assert_eq!(book.status, BookStatus::Finished);
+    assert!(book.last_opened_at.is_some());
+}
+
+#[test]
+fn unknown_book_is_not_found() {
+    let store = open("unknown-book");
+    let library = &store.library;
+    assert_eq!(code(library.book("x")), "not_found");
+    assert_eq!(code(library.mark_opened("x")), "not_found");
+    assert_eq!(
+        code(library.set_status("x", BookStatus::Reading)),
+        "not_found"
+    );
+    assert_eq!(code(store.remove_book("x", Annotations::Keep)), "not_found");
+    assert_eq!(
+        code(store.remove_book("x", Annotations::Delete)),
+        "not_found"
+    );
+    assert_eq!(
+        code(library.save_position("x", &position(at(0, 0)), None)),
+        "not_found"
+    );
+    assert_eq!(
+        code(library.add_bookmark(&bookmark("x", at(0, 0)))),
+        "not_found"
+    );
+}
+
+/// A book with position, bookmark, collection and text.
+fn annotated(store: &Store) -> (String, String) {
+    let id = add(store, "h1", "Dom Casmurro");
+    let library = &store.library;
+    library
+        .save_position(&id, &position(at(3, 10)), Some(at(3, 10)))
+        .unwrap();
+    library.add_bookmark(&bookmark(&id, at(1, 5))).unwrap();
+    let collection = library.create_collection("Classics").unwrap();
+    library.add_to_collection(&collection, &id).unwrap();
+    let segment = Segment {
+        text: "text".into(),
+        ..Segment::default()
+    };
+    store.content.save(&id, 1, &[segment], &[]).unwrap();
+    (id, collection)
+}
+
+#[test]
+fn removed_book_leaves_the_library_and_comes_back_with_its_annotations() {
+    let store = open("remove-keep");
+    let (id, collection) = annotated(&store);
+    let library = &store.library;
+    store.remove_book(&id, Annotations::Keep).unwrap();
+
+    assert!(library.books().unwrap().is_empty());
+    assert!(library.books_in(&collection).unwrap().is_empty());
+    assert!(library.book(&id).unwrap().removed);
+    assert_eq!(store.content.extractor_version(&id).unwrap(), None);
+    assert_eq!(
+        code(store.remove_book(&id, Annotations::Keep)),
+        "not_found",
+        "already removed"
+    );
+
+    let again = NewBook {
+        needs_ocr: true,
+        has_cover: false,
+        ..new_book("h1", "Dom Casmurro")
+    };
+    assert_eq!(
+        library.add_book(&again).unwrap(),
+        Added::Restored(id.clone())
+    );
+    let book = library.book(&id).unwrap();
+    assert!(!book.removed);
+    assert!(book.needs_ocr && !book.has_cover, "what the new import saw");
+    assert_eq!(library.position(&id).unwrap().unwrap().reached, at(3, 10));
+    assert_eq!(library.bookmarks(&id).unwrap().len(), 1);
+    assert_eq!(library.books_in(&collection).unwrap(), [id]);
+}
+
+#[test]
+fn removing_with_the_annotations_deletes_everything() {
+    let store = open("remove-delete");
+    let (id, collection) = annotated(&store);
+    let library = &store.library;
+    store.remove_book(&id, Annotations::Delete).unwrap();
+
+    assert_eq!(code(library.book(&id)), "not_found");
+    assert_eq!(store.content.extractor_version(&id).unwrap(), None);
+    assert_eq!(
+        library.add_book(&new_book("h1", "Again")).unwrap(),
+        Added::New
+    );
+    assert!(library.position(&id).unwrap().is_none());
+    assert!(library.bookmarks(&id).unwrap().is_empty());
+    assert!(library.books_in(&collection).unwrap().is_empty());
+}
+
+#[test]
+fn annotations_of_a_removed_book_can_still_be_deleted() {
+    let store = open("remove-twice");
+    let (id, _) = annotated(&store);
+    store.remove_book(&id, Annotations::Keep).unwrap();
+    store.remove_book(&id, Annotations::Delete).unwrap();
+    assert_eq!(code(store.library.book(&id)), "not_found");
+}
+
+// --- Positions ---
+
+#[test]
+fn position_is_saved_and_read_back() {
+    let store = open("position");
+    let id = add(&store, "h1", "Dom Casmurro");
+    assert_eq!(store.library.position(&id).unwrap(), None);
+
+    let saved = Position {
+        location: at(4, 120),
+        cfi: Some("epubcfi(/6/10!/4/2)".into()),
+        progress: 0.25,
+    };
+    store
+        .library
+        .save_position(&id, &saved, Some(at(4, 200)))
+        .unwrap();
+    let read = store.library.position(&id).unwrap().unwrap();
+    assert_eq!(read.position, saved);
+    assert_eq!(read.reached, at(4, 200));
+    assert_eq!(store.library.book(&id).unwrap().progress, 0.25);
+}
+
+#[test]
+fn how_far_the_user_read_never_goes_back() {
+    let store = open("reached");
+    let id = add(&store, "h1", "Dom Casmurro");
+    let save = |location, reached| {
+        store
+            .library
+            .save_position(&id, &position(location), reached)
+            .unwrap();
+        store.library.position(&id).unwrap().unwrap()
+    };
+    // A jump (no `reached`) moves the position but unlocks nothing.
+    assert_eq!(save(at(9, 0), None).reached, at(0, 0));
+    assert_eq!(save(at(2, 500), Some(at(2, 500))).reached, at(2, 500));
+    // Smaller segment with a bigger offset, then smaller offset.
+    assert_eq!(save(at(1, 900), Some(at(1, 900))).reached, at(2, 500));
+    assert_eq!(save(at(2, 100), Some(at(2, 100))).reached, at(2, 500));
+    // Bigger segment with a smaller offset goes forward as a pair.
+    assert_eq!(save(at(3, 1), Some(at(3, 1))).reached, at(3, 1));
+    let last = save(at(0, 7), None);
+    assert_eq!(last.position.location, at(0, 7));
+    assert_eq!(last.reached, at(3, 1));
+}
+
+#[test]
+fn progress_out_of_range_is_refused() {
+    let store = open("progress");
+    let id = add(&store, "h1", "Dom Casmurro");
+    for progress in [-0.1, 1.1, f64::NAN, f64::INFINITY] {
+        let invalid = Position {
+            progress,
+            ..position(at(0, 0))
+        };
+        let result = store.library.save_position(&id, &invalid, None);
+        assert_eq!(code(result), "invalid_value", "{progress}");
+    }
+    assert_eq!(store.library.position(&id).unwrap(), None);
+}
+
+// --- Bookmarks ---
+
+#[test]
+fn bookmarks_are_listed_in_reading_order_edited_and_deleted() {
+    let store = open("bookmarks");
+    let id = add(&store, "h1", "Dom Casmurro");
+    let library = &store.library;
+    let late = library.add_bookmark(&bookmark(&id, at(10, 0))).unwrap();
+    let early = library.add_bookmark(&bookmark(&id, at(2, 50))).unwrap();
+
+    let listed = library.bookmarks(&id).unwrap();
+    assert_eq!([&listed[0].id, &listed[1].id], [&early, &late]);
+    assert_eq!(listed[0].location, at(2, 50));
+    assert_eq!(listed[0].quote, "It was the best of times");
+    assert_eq!(listed[0].label, None);
+
+    library
+        .set_bookmark_label(&early, Some("Favorite"))
+        .unwrap();
+    library.delete_bookmark(&late).unwrap();
+    let listed = library.bookmarks(&id).unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].label.as_deref(), Some("Favorite"));
+
+    assert_eq!(code(library.delete_bookmark(&late)), "not_found");
+    assert_eq!(code(library.set_bookmark_label(&late, None)), "not_found");
+}
+
+// --- Collections ---
+
+#[test]
+fn collections_are_created_renamed_and_deleted_without_deleting_books() {
+    let store = open("collections");
+    let library = &store.library;
+    let book = add(&store, "h1", "Dom Casmurro");
+    let id = library.create_collection("  Zen  ").unwrap();
+    library.create_collection("Água").unwrap();
+    library.add_to_collection(&id, &book).unwrap();
+    library.add_to_collection(&id, &book).unwrap();
+    assert_eq!(
+        library.books_in(&id).unwrap().as_slice(),
+        std::slice::from_ref(&book)
+    );
+
+    let names = || -> Vec<String> {
+        let list = library.collections().unwrap();
+        list.into_iter().map(|collection| collection.name).collect()
+    };
+    assert_eq!(names(), ["Água", "Zen"]);
+    library.rename_collection(&id, "Classics").unwrap();
+    assert_eq!(names(), ["Água", "Classics"]);
+
+    library.remove_from_collection(&id, &book).unwrap();
+    assert!(library.books_in(&id).unwrap().is_empty());
+    library.add_to_collection(&id, &book).unwrap();
+    library.delete_collection(&id).unwrap();
+    assert_eq!(names(), ["Água"]);
+    assert_eq!(library.books().unwrap().len(), 1);
+}
+
+#[test]
+fn invalid_collection_changes_are_refused() {
+    let store = open("invalid-collections");
+    let library = &store.library;
+    let book = add(&store, "h1", "Dom Casmurro");
+    let id = library.create_collection("One").unwrap();
+    library.create_collection("Two").unwrap();
+    assert_eq!(
+        code(library.create_collection("One")),
+        "collection_name_taken"
+    );
+    assert_eq!(
+        code(library.rename_collection(&id, "Two")),
+        "collection_name_taken"
+    );
+    assert_eq!(code(library.create_collection("  ")), "invalid_value");
+    assert_eq!(code(library.rename_collection(&id, "")), "invalid_value");
+    assert_eq!(code(library.rename_collection("x", "Three")), "not_found");
+    assert_eq!(code(library.delete_collection("x")), "not_found");
+    assert_eq!(code(library.add_to_collection("x", &book)), "not_found");
+    assert_eq!(code(library.add_to_collection(&id, "x")), "not_found");
+}
+
+// --- Content ---
+
+#[test]
+fn text_and_contents_are_saved_read_and_replaced() {
+    let store = open("content");
+    let id = add(&store, "h1", "Dom Casmurro");
+    let segments = [
+        Segment {
+            href: Some("ch1.xhtml".into()),
+            text: "Uma noite destas".into(),
+            needs_ocr: false,
+        },
+        Segment {
+            href: None,
+            text: String::new(),
+            needs_ocr: true,
+        },
+    ];
+    let toc = [
+        TocEntry {
+            depth: 0,
+            title: "I".into(),
+            segment: 0,
+            fragment: None,
+        },
+        TocEntry {
+            depth: 1,
+            title: "II".into(),
+            segment: 1,
+            fragment: Some("part-2".into()),
+        },
+    ];
+    let content = &store.content;
+    assert_eq!(content.extractor_version(&id).unwrap(), None);
+    content.save(&id, 1, &segments, &toc).unwrap();
+    assert_eq!(content.extractor_version(&id).unwrap(), Some(1));
+    assert_eq!(content.segments(&id).unwrap(), segments);
+    assert_eq!(
+        content.segment(&id, 0).unwrap().as_ref(),
+        Some(&segments[0])
+    );
+    assert_eq!(content.segment(&id, 2).unwrap(), None);
+    assert_eq!(content.toc(&id).unwrap(), toc);
+
+    content.save(&id, 2, &segments[..1], &[]).unwrap();
+    assert_eq!(content.extractor_version(&id).unwrap(), Some(2));
+    assert_eq!(content.segments(&id).unwrap(), segments[..1]);
+    assert!(content.toc(&id).unwrap().is_empty());
+
+    content.delete(&id).unwrap();
+    assert_eq!(content.extractor_version(&id).unwrap(), None);
+    assert!(content.segments(&id).unwrap().is_empty());
+}
