@@ -12,3 +12,10 @@ use readyomu_domain::FormatReader;
 pub fn readers() -> Vec<Box<dyn FormatReader>> {
     vec![Box::new(EpubReader), Box::new(TxtReader)]
 }
+
+/// `name.EXT` in any case, with something before the dot.
+fn has_extension(file_name: &str, extension: &str) -> bool {
+    file_name
+        .rsplit_once('.')
+        .is_some_and(|(stem, found)| !stem.is_empty() && found.eq_ignore_ascii_case(extension))
+}

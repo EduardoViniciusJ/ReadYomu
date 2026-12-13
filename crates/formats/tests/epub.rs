@@ -28,13 +28,16 @@ fn toc_item(depth: u32, title: &str, segment: u32, fragment: Option<&str>) -> To
     }
 }
 
+/// By name only: a `.epub` that is not a zip is then refused as `invalid_book`,
+/// which tells the user more than "unsupported format".
 #[test]
-fn detects_epub_by_name_and_zip_signature() {
+fn detects_epub_by_name() {
     let bytes = Epub::valid().bytes();
     assert!(EpubReader.detect("Dom Casmurro.epub", &bytes[..64]));
     assert!(EpubReader.detect("LIVRO.EPUB", &bytes[..64]));
+    assert!(EpubReader.detect("broken.epub", b"plain text, not a zip"));
     assert!(!EpubReader.detect("book.txt", &bytes[..64]));
-    assert!(!EpubReader.detect("book.epub", b"plain text, not a zip"));
+    assert!(!EpubReader.detect("epub", &bytes[..64]));
 }
 
 #[test]

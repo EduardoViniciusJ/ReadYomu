@@ -27,8 +27,10 @@ pub fn pick_reader<'a>(
     file_name: &str,
     head: &[u8],
 ) -> Option<&'a dyn FormatReader> {
-    let _ = (readers, file_name, head);
-    None // TDD: not implemented yet
+    readers
+        .iter()
+        .map(|reader| &**reader)
+        .find(|reader| reader.detect(file_name, head))
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -75,8 +77,27 @@ impl ImageKind {
 
     /// Recognizes the image by its first bytes, never by its name.
     pub fn sniff(bytes: &[u8]) -> Option<Self> {
-        let _ = bytes;
-        None // TDD: not implemented yet
+        match bytes {
+            [0xFF, 0xD8, 0xFF, ..] => Some(Self::Jpeg),
+            [0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, ..] => Some(Self::Png),
+            [b'G', b'I', b'F', b'8', b'7' | b'9', b'a', ..] => Some(Self::Gif),
+            [
+                b'R',
+                b'I',
+                b'F',
+                b'F',
+                _,
+                _,
+                _,
+                _,
+                b'W',
+                b'E',
+                b'B',
+                b'P',
+                ..,
+            ] => Some(Self::Webp),
+            _ => None,
+        }
     }
 }
 
