@@ -35,6 +35,7 @@ describe("bridge", () => {
   it("cannot open books until Rust delivers their files", async () => {
     await expect(bridge.listBookFiles("b1")).rejects.toEqual({ code: "reader_unavailable" });
     await expect(bridge.readBookFile("b1", "OEBPS/one.xhtml")).rejects.toEqual({ code: "reader_unavailable" });
+    await expect(bridge.readBookRange("b1", 0, 10)).rejects.toEqual({ code: "reader_unavailable" });
     expect(command).not.toHaveBeenCalled();
   });
 

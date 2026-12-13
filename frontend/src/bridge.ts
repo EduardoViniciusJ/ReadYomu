@@ -13,6 +13,9 @@ export const bridge: Backend = {
   // commands exist, only the sample books (development) open.
   listBookFiles: () => Promise.reject({ code: "reader_unavailable" }),
   readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
+  // TODO(T15): a Rust command that reads a byte range of the book file and checks
+  // begin/end against the file size. Until then, only the sample PDF (development) opens.
+  readBookRange: () => Promise.reject({ code: "reader_unavailable" }),
   getReadingPosition: async () => null,
   saveReadingPosition: async () => {},
   subscribe: (listener) =>

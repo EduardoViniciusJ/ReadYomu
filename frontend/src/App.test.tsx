@@ -19,6 +19,7 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
     listBooks: vi.fn(async () => []),
     listBookFiles: vi.fn(async () => []),
     readBookFile: vi.fn(async () => new ArrayBuffer(0)),
+    readBookRange: vi.fn(async () => ({ size: 0, bytes: new Uint8Array() })),
     getReadingPosition: vi.fn(async () => null),
     saveReadingPosition: vi.fn(async () => {}),
     subscribe: vi.fn(async (next: (value: AppSnapshot) => void) => {
