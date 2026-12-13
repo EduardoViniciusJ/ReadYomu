@@ -310,3 +310,18 @@ fn missing_metadata_is_none() {
     assert_eq!(book.metadata.title, None);
     assert_eq!(book.metadata.author.as_deref(), Some("Machado de Assis"));
 }
+
+#[test]
+fn package_with_a_huge_spine_is_refused() {
+    let itemrefs = r#"<itemref idref="c2"/>"#.repeat(10_001);
+    let epub = Epub::valid().opf(r#"<itemref idref="c2"/>"#, &itemrefs);
+    assert_eq!(read(&epub), Err(FormatError::ArchiveLimitsExceeded));
+}
+
+#[test]
+fn package_with_a_huge_manifest_is_refused() {
+    let items =
+        r#"<item id="x" href="x.xhtml" media-type="application/xhtml+xml"/>"#.repeat(10_001);
+    let epub = Epub::valid().opf("</manifest>", &format!("{items}</manifest>"));
+    assert_eq!(read(&epub), Err(FormatError::ArchiveLimitsExceeded));
+}

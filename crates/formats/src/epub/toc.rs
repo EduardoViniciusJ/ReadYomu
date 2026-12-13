@@ -4,6 +4,9 @@ use quick_xml::events::{BytesStart, Event};
 
 use super::xml::{attribute, local_name, push_reference, reader};
 
+/// Links past this are dropped: a real table of contents has a few hundred.
+const MAX_LINKS: usize = 10_000;
+
 /// A link of the table of contents, before it is matched to a segment.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Link {
@@ -117,7 +120,7 @@ fn content(element: &BytesStart, points: u32, label: &str, links: &mut Vec<Link>
 /// Titles keep single spaces; a link without a title is skipped.
 fn push(links: &mut Vec<Link>, depth: u32, title: &str, href: String) {
     let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
-    if !title.is_empty() {
+    if !title.is_empty() && links.len() < MAX_LINKS {
         links.push(Link { depth, title, href });
     }
 }

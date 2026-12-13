@@ -1,5 +1,7 @@
 //! `META-INF/container.xml` and the package document (OPF).
 
+use std::collections::HashMap;
+
 use quick_xml::events::{BytesStart, Event};
 use readyomu_domain::{BookMetadata, FormatError};
 
@@ -7,6 +9,10 @@ use super::{
     paths::{dir_of, resolve},
     xml::{attribute, local_name, push_reference, reader},
 };
+
+/// Most manifest items or spine entries: the same bound as zip entries, since
+/// each one names a file. Keeps a hostile package from costing hours.
+const MAX_ITEMS: usize = 10_000;
 
 /// What the reader needs from the OPF. Hrefs are already entry names.
 #[derive(Debug, Default)]
@@ -19,6 +25,8 @@ pub struct Package {
     pub ncx: Option<String>,
     /// Manifest id from `<meta name="cover">` (EPUB 2).
     pub cover_id: Option<String>,
+    /// Position in `manifest` of each id; the first item wins.
+    by_id: HashMap<String, usize>,
 }
 
 #[derive(Debug, Default)]
@@ -32,7 +40,7 @@ pub struct Item {
 
 impl Package {
     pub fn item(&self, id: &str) -> Option<&Item> {
-        self.manifest.iter().find(|item| item.id == id)
+        self.by_id.get(id).map(|&index| &self.manifest[index])
     }
 
     pub fn item_with_property(&self, property: &str) -> Option<&Item> {
@@ -87,7 +95,14 @@ pub fn parse(opf: &str, opf_path: &str) -> Result<Package, FormatError> {
     if !parser.complete {
         return Err(FormatError::InvalidBook);
     }
-    Ok(parser.package)
+    let mut package = parser.package;
+    if package.manifest.len() > MAX_ITEMS || package.spine.len() > MAX_ITEMS {
+        return Err(FormatError::ArchiveLimitsExceeded);
+    }
+    for (index, item) in package.manifest.iter().enumerate() {
+        package.by_id.entry(item.id.clone()).or_insert(index);
+    }
+    Ok(package)
 }
 
 #[derive(Clone, Copy)]
