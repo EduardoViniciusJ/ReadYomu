@@ -32,7 +32,11 @@ impl FormatReader for TxtReader {
         }
         let text = decode_text(bytes);
         Ok(ExtractedBook {
-            segments: vec![TextSegment { href: None, text }],
+            segments: vec![TextSegment {
+                href: None,
+                text,
+                needs_ocr: false,
+            }],
             ..ExtractedBook::default()
         })
     }

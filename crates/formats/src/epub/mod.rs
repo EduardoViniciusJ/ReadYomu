@@ -57,6 +57,7 @@ impl FormatReader for EpubReader {
             cover: read_cover(&mut archive, &package)?,
             toc: read_toc(&mut archive, &package, &segments)?,
             segments,
+            page_count: None,
         })
     }
 }
@@ -94,6 +95,7 @@ fn read_segments(
         segments.push(TextSegment {
             href,
             text: text.unwrap_or_default(),
+            needs_ocr: false,
         });
     }
     Ok(segments)

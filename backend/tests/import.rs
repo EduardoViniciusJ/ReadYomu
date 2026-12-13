@@ -2,6 +2,8 @@
 
 #[path = "../../crates/formats/tests/common/mod.rs"]
 mod fixtures;
+#[path = "../../crates/formats/tests/sample_pdf/mod.rs"]
+mod sample_pdf;
 
 use std::{
     fs,
@@ -43,7 +45,7 @@ impl Setup {
     }
 
     fn import(&self, path: &Path) -> Result<Imported, &'static str> {
-        let readers = readyomu_formats::readers();
+        let readers = readyomu_formats::readers(&sample_pdf::pdfium_dir());
         import_file(&self.store, &self.library, &readers, path).map_err(|error| error.code())
     }
 
@@ -107,6 +109,68 @@ fn epub_import_saves_original_cover_metadata_toc_and_text() {
         }
     );
     assert_eq!(setup.library_entries(), [id]);
+}
+
+#[test]
+fn pdf_import_saves_pages_cover_toc_and_page_count() {
+    let setup = setup("pdf");
+    let bytes = sample_pdf::Pdf::with_text().bytes();
+    let path = setup.source("dom.pdf", &bytes);
+
+    let Ok(Imported::New(id)) = setup.import(&path) else {
+        panic!("PDF is imported as a new book");
+    };
+
+    let book = setup.store.library.book(&id).unwrap();
+    assert_eq!(book.format, BookFormat::Pdf);
+    assert_eq!(book.title, "Dom Casmurro");
+    assert_eq!(book.page_count, Some(2));
+    assert!(!book.needs_ocr);
+    assert!(book.has_cover);
+    let folder = setup.library.join(&id);
+    assert_eq!(fs::read(folder.join("original.pdf")).unwrap(), bytes);
+    assert!(folder.join("cover.png").is_file());
+    assert_eq!(fs::read(&path).unwrap(), bytes);
+    let segments = setup.store.content.segments(&id).unwrap();
+    assert_eq!(segments.len(), 2);
+    assert!(segments[1].text.contains("Do livro."));
+    assert_eq!(setup.store.content.toc(&id).unwrap().len(), 3);
+}
+
+#[test]
+fn scanned_pdf_is_imported_and_marked_for_ocr() {
+    use sample_pdf::{Page, Pdf};
+    let setup = setup("pdf_scanned");
+    let bytes = Pdf::pages(vec![Page::Text(vec!["Texto."]), Page::Scanned]).bytes();
+
+    let id = setup.import(&setup.source("scan.pdf", &bytes)).unwrap();
+
+    let book = setup.store.library.book(id.book_id()).unwrap();
+    assert!(book.needs_ocr);
+    assert_eq!(book.title, "scan");
+    let segments = setup.store.content.segments(id.book_id()).unwrap();
+    let marked: Vec<bool> = segments.iter().map(|s| s.needs_ocr).collect();
+    assert_eq!(marked, [false, true]);
+}
+
+#[test]
+fn pdf_with_a_password_or_broken_is_refused() {
+    let setup = setup("pdf_refused");
+    let locked = sample_pdf::Pdf {
+        password: true,
+        ..sample_pdf::Pdf::with_text()
+    };
+    let cases = [
+        ("locked.pdf", locked.bytes(), "password_protected"),
+        ("broken.pdf", b"%PDF-1.7 broken".to_vec(), "invalid_book"),
+    ];
+    for (name, bytes, code) in cases {
+        let path = setup.source(name, &bytes);
+        assert_eq!(setup.import(&path), Err(code), "{name}");
+        assert_eq!(fs::read(&path).unwrap(), bytes, "{name} was changed");
+    }
+    assert!(setup.store.library.books().unwrap().is_empty());
+    assert!(setup.library_entries().is_empty());
 }
 
 #[test]

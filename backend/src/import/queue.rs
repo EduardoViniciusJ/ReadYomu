@@ -73,7 +73,7 @@ impl Importer {
         let pending = Arc::new(AtomicUsize::new(0));
         let worker = Worker {
             library: library_dir(data_dir),
-            readers: readyomu_formats::readers(),
+            readers: readyomu_formats::readers(&pdfium_dir(app)),
             pending: pending.clone(),
             notify: notify.clone(),
         };
@@ -141,6 +141,12 @@ impl Worker {
         }
         (self.notify)(done);
     }
+}
+
+/// PDFium ships with the app as a resource (see `tauri.*.conf.json`). If the
+/// folder cannot be found, PDFs fail with `pdf_engine_missing`.
+fn pdfium_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
+    app.path().resource_dir().unwrap_or_default()
 }
 
 fn progress(ticket: u64, path: &Path, status: Status, pending: usize) -> Progress {

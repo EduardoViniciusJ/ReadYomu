@@ -40,6 +40,8 @@ pub struct ExtractedBook {
     pub toc: Vec<TocItem>,
     /// In reading order: segment `n` of a position is `segments[n]`.
     pub segments: Vec<TextSegment>,
+    /// Pages of a PDF; `None` in formats without fixed pages.
+    pub page_count: Option<u32>,
 }
 
 /// Each field is `None` when the file does not say.
@@ -101,12 +103,14 @@ impl ImageKind {
     }
 }
 
-/// A piece of the book: an EPUB chapter (spine item) or a whole TXT.
+/// A piece of the book: an EPUB chapter (spine item), a PDF page or a whole TXT.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TextSegment {
     /// Internal file, EPUB only.
     pub href: Option<String>,
     pub text: String,
+    /// A PDF page that is only a picture: its text needs OCR.
+    pub needs_ocr: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,6 +134,14 @@ pub enum FormatError {
     DrmProtected,
     /// Not a valid file of this format.
     InvalidBook,
+    /// The PDF asks for a password.
+    PasswordProtected,
+    /// More pages than the reader accepts.
+    TooManyPages,
+    /// Reading took longer than the reader allows.
+    TimedOut,
+    /// The PDFium library is not where the app expects it.
+    EngineMissing,
 }
 
 impl FormatError {
@@ -141,6 +153,10 @@ impl FormatError {
             Self::UnsafeEntryName => "unsafe_entry_name",
             Self::DrmProtected => "drm_protected",
             Self::InvalidBook => "invalid_book",
+            Self::PasswordProtected => "password_protected",
+            Self::TooManyPages => "too_many_pages",
+            Self::TimedOut => "read_timed_out",
+            Self::EngineMissing => "pdf_engine_missing",
         }
     }
 }
@@ -210,6 +226,10 @@ mod tests {
             (FormatError::UnsafeEntryName, "unsafe_entry_name"),
             (FormatError::DrmProtected, "drm_protected"),
             (FormatError::InvalidBook, "invalid_book"),
+            (FormatError::PasswordProtected, "password_protected"),
+            (FormatError::TooManyPages, "too_many_pages"),
+            (FormatError::TimedOut, "read_timed_out"),
+            (FormatError::EngineMissing, "pdf_engine_missing"),
         ];
         for (error, code) in codes {
             assert_eq!(error.code(), code);

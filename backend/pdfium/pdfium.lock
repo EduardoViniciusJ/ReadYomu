@@ -1,0 +1,9 @@
+# PDFium binaries from github.com/bblanchon/pdfium-binaries (MIT; PDFium is
+# BSD-3-Clause; third-party licenses ship in the archive's licenses/ folder).
+# Built without V8 and XFA, so PDF JavaScript never runs.
+# Must match the pdfium_XXXX feature of pdfium-render in crates/formats.
+# Columns: asset, SHA-256, library path inside the archive.
+version chromium/8179
+pdfium-win-x64.tgz 836a77c9053f624839c66010cddea7b675628a36b8831d2330178bb169d241b6 bin/pdfium.dll
+pdfium-linux-x64.tgz b4766a6bf2856efbcc6c3cc7d6ae9022bdc6bb36ddc1acdd92d1f1873f773f4b lib/libpdfium.so
+pdfium-mac-univ.tgz 7512d05e5efdb977f00148b9325ebd788ec936a84751cb945c7135c6a2525383 lib/libpdfium.dylib
