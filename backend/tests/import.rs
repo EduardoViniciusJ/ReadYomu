@@ -287,8 +287,8 @@ fn missing_and_unknown_files_are_reported() {
     let setup = setup("missing");
     let missing = setup.sources.join("nowhere.epub");
     assert_eq!(setup.import(&missing), Err("file_unreadable"));
-    let pdf = setup.source("book.pdf", b"%PDF-1.7");
-    assert_eq!(setup.import(&pdf), Err("unsupported_format"));
+    let mobi = setup.source("book.mobi", b"BOOKMOBI");
+    assert_eq!(setup.import(&mobi), Err("unsupported_format"));
     let folder = setup.sources.join("folder.epub");
     fs::create_dir_all(&folder).unwrap();
     assert_eq!(setup.import(&folder), Err("file_unreadable"));
@@ -319,8 +319,10 @@ fn paths_from_the_interface_are_validated() {
         "/home/u/Livros/Dom Casmurro.EPUB"
     };
     let txt = absolute.replace("Dom Casmurro.EPUB", "notas.txt");
-    let ok = validate_paths(&[absolute.into(), txt.clone()]);
-    assert_eq!(ok, Ok(vec![PathBuf::from(absolute), PathBuf::from(&txt)]));
+    let pdf = absolute.replace(".EPUB", ".pdf");
+    let ok = validate_paths(&[absolute.into(), txt.clone(), pdf.clone()]);
+    let expected = [absolute, &txt, &pdf].map(PathBuf::from).to_vec();
+    assert_eq!(ok, Ok(expected));
 
     let refused = |paths: Vec<String>| validate_paths(&paths).unwrap_err();
     assert_eq!(refused(vec![]), "invalid_path");
@@ -329,8 +331,8 @@ fn paths_from_the_interface_are_validated() {
     assert_eq!(refused(vec![format!("{absolute}\0")]), "invalid_path");
     let long = format!("{}{}.txt", absolute, "a".repeat(5_000));
     assert_eq!(refused(vec![long]), "invalid_path");
-    let pdf = absolute.replace(".EPUB", ".pdf");
-    assert_eq!(refused(vec![pdf]), "unsupported_format");
+    let mobi = absolute.replace(".EPUB", ".mobi");
+    assert_eq!(refused(vec![mobi]), "unsupported_format");
     let no_extension = absolute.replace(".EPUB", "");
     assert_eq!(refused(vec![no_extension]), "unsupported_format");
     let many = vec![txt; readyomu_lib::import::MAX_FILES_PER_CALL + 1];

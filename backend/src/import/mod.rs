@@ -178,9 +178,9 @@ fn new_book(
         title: metadata.title.clone().or(stem).unwrap_or_default(),
         author: metadata.author.clone(),
         language: metadata.language.clone(),
-        page_count: None,
+        page_count: extracted.page_count,
         has_cover: extracted.cover.is_some(),
-        needs_ocr: false,
+        needs_ocr: extracted.segments.iter().any(|segment| segment.needs_ocr),
     }
 }
 
@@ -196,7 +196,7 @@ fn save_content(
         .map(|segment| Segment {
             href: segment.href.clone(),
             text: segment.text.clone(),
-            needs_ocr: false,
+            needs_ocr: segment.needs_ocr,
         })
         .collect();
     let toc: Vec<TocEntry> = extracted

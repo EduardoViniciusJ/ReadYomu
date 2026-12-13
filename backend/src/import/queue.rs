@@ -143,10 +143,14 @@ impl Worker {
     }
 }
 
-/// PDFium ships with the app as a resource (see `tauri.*.conf.json`). If the
-/// folder cannot be found, PDFs fail with `pdf_engine_missing`.
+/// PDFium ships with the app in `resources/pdfium/` (filled by
+/// backend/pdfium/fetch.sh). If it is not there, PDFs fail with
+/// `pdf_engine_missing`.
 fn pdfium_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
-    app.path().resource_dir().unwrap_or_default()
+    app.path()
+        .resource_dir()
+        .map(|dir| dir.join("pdfium"))
+        .unwrap_or_default()
 }
 
 fn progress(ticket: u64, path: &Path, status: Status, pending: usize) -> Progress {
