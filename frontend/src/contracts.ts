@@ -37,10 +37,22 @@ export interface BookFile {
 
 /** Where the reader stopped. TODO(T15): add `segment` and `offset` (T08) when Rust stores positions. */
 export interface ReadingPosition {
-  /** EPUB CFI; for a TXT, the CFI of the book the reader builds from it. */
+  /** EPUB CFI; for a TXT, the CFI of the book the reader builds from it. Empty for a PDF. */
   cfi: string;
   /** From 0 to 1. */
   progress: number;
+  /** PDF only, for now (T08): the page, counted from 0. */
+  segment?: number;
+  /** PDF only, for now (T08): how far down the page, from 0 to 1000. */
+  offset?: number;
+}
+
+/** Part of a book file, read in pieces so a large PDF does not load whole. */
+export interface ByteRange {
+  /** Size of the whole file, in bytes. */
+  size: number;
+  /** Bytes from `begin` up to `end`, fewer at the end of the file. */
+  bytes: Uint8Array;
 }
 
 /** What a rejected command carries. `code` is stable; never show it raw. */
@@ -59,6 +71,8 @@ export interface Backend {
   listBookFiles(bookId: string): Promise<BookFile[]>;
   /** One file inside the book, or the whole book when `path` is empty. Never a path on disk. */
   readBookFile(bookId: string, path: string): Promise<ArrayBuffer>;
+  /** Bytes `[begin, end)` of a single-file book (the PDF view reads this way). */
+  readBookRange(bookId: string, begin: number, end: number): Promise<ByteRange>;
   getReadingPosition(bookId: string): Promise<ReadingPosition | null>;
   saveReadingPosition(bookId: string, position: ReadingPosition): Promise<void>;
   /** Calls `listener` on every state change; resolves to the unsubscribe function. */

@@ -18,8 +18,7 @@ foliate-js
 PDF.js (pdfjs-dist 6.5.438)
 https://github.com/mozilla/pdf.js
 Copyright Mozilla Foundation. Licensed under the Apache License, Version 2.0.
-Full text: frontend/node_modules/pdfjs-dist/LICENSE, shipped with the app
-build as part of the PDF.js files.
+The license texts ship with the app, in the pdfjs/ folder of the build.
 
 frontend/src/reader/pdf/pdf.css adapts the text layer rules of
 pdfjs-dist/web/pdf_viewer.css (Apache License, Version 2.0).
