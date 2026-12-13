@@ -226,3 +226,95 @@ fn failed_save_is_reported_but_the_change_stays() {
     assert_eq!(state["uiTheme"], "light");
     assert_eq!(*events.lock().unwrap(), 1);
 }
+
+/// Collects the `import-progress` events until `done` of them end the import.
+fn import_events(main: &WebviewWindow<MockRuntime>) -> std::sync::mpsc::Receiver<Value> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    main.listen("import-progress", move |event| {
+        let payload = serde_json::from_str(event.payload()).unwrap();
+        let _ = sender.send(payload);
+    });
+    receiver
+}
+
+fn next_final(events: &std::sync::mpsc::Receiver<Value>) -> Value {
+    let timeout = std::time::Duration::from_secs(20);
+    loop {
+        let event = events.recv_timeout(timeout).expect("import finishes");
+        if !["queued", "reading"].contains(&event["status"].as_str().unwrap()) {
+            return event;
+        }
+    }
+}
+
+#[test]
+fn main_window_imports_files_in_the_background() {
+    let dir = data_dir("main_window_imports_files");
+    let sources = dir.join("sources");
+    fs::create_dir_all(&sources).unwrap();
+    let txt = sources.join("Notas.txt");
+    fs::write(&txt, "Coração").unwrap();
+    let broken = sources.join("broken.epub");
+    fs::write(&broken, "not a zip").unwrap();
+    let app = start(&dir);
+    let main = main_window(&app);
+    let events = import_events(&main);
+
+    let paths = json!({ "paths": [txt, broken, txt] });
+    let tickets = invoke(&main, "import_files", paths).expect("files are queued");
+    let tickets: Vec<u64> = serde_json::from_value(tickets).unwrap();
+    assert_eq!(tickets.len(), 3);
+
+    let first = next_final(&events);
+    assert_eq!(first["ticket"], tickets[0]);
+    assert_eq!(first["fileName"], "Notas.txt");
+    assert_eq!(first["status"], "imported");
+    let book_id = first["bookId"].as_str().unwrap().to_owned();
+
+    let second = next_final(&events);
+    assert_eq!(second["status"], "failed");
+    assert_eq!(second["code"], "invalid_book");
+    assert_eq!(second["bookId"], Value::Null);
+
+    let third = next_final(&events);
+    assert_eq!(third["status"], "already_there");
+    assert_eq!(third["bookId"], book_id.as_str());
+    assert_eq!(third["pending"], 0);
+
+    let database = app.state::<readyomu_lib::store::Database>();
+    let books = database.store().unwrap().library.books().unwrap();
+    assert_eq!(books.len(), 1);
+    assert_eq!(books[0].title, "Notas");
+}
+
+#[test]
+fn invalid_import_paths_are_refused_before_queuing() {
+    let app = start(&data_dir("invalid_import_paths"));
+    let main = main_window(&app);
+    let refused = |paths: Value| invoke(&main, "import_files", json!({ "paths": paths }));
+    assert_eq!(
+        refused(json!(["relative.epub"])),
+        Err(json!({ "code": "invalid_path" }))
+    );
+    assert_eq!(refused(json!([])), Err(json!({ "code": "invalid_path" })));
+    let pdf = std::env::temp_dir().join("book.pdf");
+    assert_eq!(
+        refused(json!([pdf])),
+        Err(json!({ "code": "unsupported_format" }))
+    );
+}
+
+#[test]
+fn import_is_denied_to_other_windows_and_origins() {
+    let app = start(&data_dir("import_is_denied"));
+    let paths = json!({ "paths": [std::env::temp_dir().join("a.txt")] });
+    let other = open(&app, "other");
+    assert_denied_by_acl(invoke(&other, "import_files", paths.clone()));
+    let main = main_window(&app);
+    assert_denied_by_acl(invoke_from(
+        "https://example.com",
+        &main,
+        "import_files",
+        paths,
+    ));
+}

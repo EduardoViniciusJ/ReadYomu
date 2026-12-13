@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
   "crates/domain",
+  "crates/formats",
   "crates/translation",
   "crates/opus-ct2",
   "crates/protocol",

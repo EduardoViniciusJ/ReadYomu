@@ -1,0 +1,19 @@
+[package]
+name = "readyomu-formats"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Book file readers (FormatReader from readyomu-domain). They read bytes already
+# in memory: no disk IO and no network here.
+[dependencies]
+readyomu-domain = { path = "../domain" }
+# Versions pinned: both parse untrusted files, so updates go through review.
+# zip: only deflate, through flate2 + zlib-rs, which tauri already brings.
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Same version tauri already brings, so no new code enters the tree.
+quick-xml = "=0.42.0"
+
+[lints]
+workspace = true
