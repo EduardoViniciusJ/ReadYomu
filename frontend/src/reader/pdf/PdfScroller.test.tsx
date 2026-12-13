@@ -1,0 +1,183 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { messages } from "../../i18n";
+import type { OpenPdf, PdfDocument } from "./engine";
+import { buildLayout, type PdfPosition, scrollTopFor } from "./layout";
+import { type PdfNavigation, PdfScroller, type PdfScrollerProps, POSITION_DELAY } from "./PdfScroller";
+
+const t = messages("en");
+const SIZE = { width: 600, height: 800 };
+
+// jsdom has no layout: the scroller is a 600 px tall box.
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+/** A PDF of `pageCount` pages of 600 x 800 that records what the view asks of it. */
+function fakePdf(pageCount = 1000) {
+  const drawn: { index: number; canvas: boolean; text: boolean }[] = [];
+  const released: number[] = [];
+  const doc: PdfDocument = {
+    pageCount,
+    page: async (index) => ({
+      size: SIZE,
+      draw: (_scale, canvas, text) => {
+        drawn.push({ index, canvas: canvas !== null, text: text !== null });
+        return { done: Promise.resolve(), cancel: () => {} };
+      },
+      release: () => released.push(index),
+    }),
+  };
+  const destroy = vi.fn(async () => {});
+  const open = vi.fn<OpenPdf>(() => ({ promise: Promise.resolve(doc), destroy }));
+  return { open, destroy, drawn, released, loadEngine: async () => open };
+}
+
+async function show(props: Partial<PdfScrollerProps> = {}, pdf = fakePdf()) {
+  const onPosition = vi.fn();
+  const onError = vi.fn();
+  let navigation: PdfNavigation | null = null;
+  const view = render(
+    <PdfScroller
+      read={async () => ({ size: 0, bytes: new Uint8Array() })}
+      initialPosition={null}
+      onPosition={onPosition}
+      onReady={(next) => (navigation = next)}
+      onError={onError}
+      t={t}
+      loadEngine={pdf.loadEngine}
+      {...props}
+    />,
+  );
+  await screen.findByRole("toolbar");
+  await waitFor(() => expect(document.querySelector("[data-page]")).not.toBeNull());
+  const scroller = screen.getByLabelText(t.pdfPages);
+  return { ...view, pdf, scroller, onPosition, onError, navigation: () => navigation as unknown as PdfNavigation };
+}
+
+const pagesOnScreen = () => [...document.querySelectorAll("[data-page]")].map((page) => Number(page.getAttribute("data-page")));
+const pagesWithText = () =>
+  [...document.querySelectorAll("[data-text-layer]")].map((layer) => Number(layer.parentElement?.getAttribute("data-page")));
+const top = (position: PdfPosition, scale = 1, count = 1000) =>
+  scrollTopFor(buildLayout(Array.from({ length: count }, () => SIZE), scale), position);
+
+function scrollTo(scroller: HTMLElement, position: PdfPosition) {
+  scroller.scrollTop = top(position);
+  fireEvent.scroll(scroller);
+}
+
+describe("PdfScroller", () => {
+  it("draws only the pages near the screen, and the text layer only on the visible ones", async () => {
+    const { scroller } = await show();
+    expect(pagesOnScreen()).toEqual([0, 1, 2]);
+    expect(pagesWithText()).toEqual([0]);
+    // The other 997 pages are only empty space of the same height.
+    expect((scroller.firstElementChild as HTMLElement).style.height).toBe(`${12 + 1000 * 812}px`);
+  });
+
+  it("swaps the pages while scrolling and frees the ones that leave", async () => {
+    const { scroller, pdf } = await show();
+    act(() => scrollTo(scroller, { page: 500, offset: 0 }));
+    await screen.findByRole("region", { name: "Page 501" });
+    expect(pagesOnScreen()).toEqual([498, 499, 500, 501, 502]);
+    expect(pagesWithText()).toEqual([500]);
+    await waitFor(() => expect(pdf.released).toEqual(expect.arrayContaining([0, 1, 2])));
+    expect(pdf.drawn).toContainEqual({ index: 500, canvas: false, text: true });
+    expect(pdf.drawn).not.toContainEqual({ index: 498, canvas: false, text: true });
+  });
+
+  it("opens at the saved position", async () => {
+    const { scroller } = await show({ initialPosition: { page: 250, offset: 500 } });
+    expect(scroller.scrollTop).toBe(top({ page: 250, offset: 500 }));
+    expect(screen.getByLabelText(t.goToPage)).toHaveProperty("value", "251");
+  });
+
+  it("zooms with the buttons and keeps the place", async () => {
+    const { scroller } = await show({ initialPosition: { page: 10, offset: 0 } });
+    fireEvent.click(screen.getByRole("button", { name: t.zoomIn }));
+    expect(screen.getByRole("button", { name: `${t.zoomReset} (110%)` })).toBeTruthy();
+    expect(scroller.scrollTop).toBe(top({ page: 10, offset: 0 }, 1.1));
+    fireEvent.click(screen.getByRole("button", { name: `${t.zoomReset} (110%)` }));
+    expect(scroller.scrollTop).toBe(top({ page: 10, offset: 0 }));
+  });
+
+  it("zooms with Ctrl + and Ctrl -, and stops at the ends", async () => {
+    const { scroller } = await show();
+    fireEvent.keyDown(scroller, { key: "=", ctrlKey: true });
+    fireEvent.keyDown(scroller, { key: "+", ctrlKey: true });
+    expect(screen.getByRole("button", { name: `${t.zoomReset} (125%)` })).toBeTruthy();
+    for (let press = 0; press < 12; press++) fireEvent.keyDown(scroller, { key: "-", ctrlKey: true });
+    expect(screen.getByRole("button", { name: `${t.zoomReset} (50%)` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t.zoomOut })).toHaveProperty("disabled", true);
+    fireEvent.keyDown(scroller, { key: "0", ctrlKey: true });
+    expect(screen.getByRole("button", { name: `${t.zoomReset} (100%)` })).toBeTruthy();
+    // Without Ctrl the keys belong to scrolling.
+    fireEvent.keyDown(scroller, { key: "-" });
+    expect(screen.getByRole("button", { name: `${t.zoomReset} (100%)` })).toBeTruthy();
+  });
+
+  it("goes to the page typed, within the book", async () => {
+    const { scroller } = await show();
+    const field = screen.getByLabelText(t.goToPage);
+    fireEvent.change(field, { target: { value: "42" } });
+    fireEvent.submit(field);
+    expect(scroller.scrollTop).toBe(top({ page: 41, offset: 0 }));
+    fireEvent.change(field, { target: { value: "5000" } });
+    fireEvent.submit(field);
+    expect(scroller.scrollTop).toBe(top({ page: 999, offset: 0 }));
+    expect(field).toHaveProperty("value", "1000");
+  });
+
+  it("turns the page for the reader frame", async () => {
+    const { scroller, navigation } = await show({ initialPosition: { page: 3, offset: 400 } });
+    act(() => navigation().step(1));
+    expect(scroller.scrollTop).toBe(top({ page: 4, offset: 0 }));
+    act(() => navigation().step(-1));
+    expect(scroller.scrollTop).toBe(top({ page: 3, offset: 0 }));
+  });
+
+  it("reports the position on opening, after the scrolling settles, and on closing", async () => {
+    const { scroller, onPosition, unmount } = await show({ initialPosition: { page: 7, offset: 0 } });
+    await waitFor(() => expect(onPosition).toHaveBeenCalledWith({ page: 7, offset: 0 }, 1000));
+    onPosition.mockClear();
+    vi.useFakeTimers();
+    act(() => scrollTo(scroller, { page: 20, offset: 0 }));
+    act(() => scrollTo(scroller, { page: 21, offset: 250 }));
+    act(() => vi.advanceTimersByTime(POSITION_DELAY - 1));
+    expect(onPosition).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onPosition).toHaveBeenCalledExactlyOnceWith({ page: 21, offset: 250 }, 1000);
+    act(() => scrollTo(scroller, { page: 30, offset: 0 }));
+    unmount();
+    expect(onPosition).toHaveBeenLastCalledWith({ page: 30, offset: 0 }, 1000);
+  });
+
+  it("closes the document when it leaves", async () => {
+    const { unmount, pdf } = await show();
+    unmount();
+    expect(pdf.destroy).toHaveBeenCalled();
+  });
+
+  it("reports a PDF that does not open", async () => {
+    const onError = vi.fn();
+    const failing = vi.fn<OpenPdf>(() => ({ promise: Promise.reject({ code: "reader_unavailable" }), destroy: async () => {} }));
+    render(
+      <PdfScroller
+        read={async () => ({ size: 0, bytes: new Uint8Array() })}
+        initialPosition={null}
+        onPosition={() => {}}
+        onReady={() => {}}
+        onError={onError}
+        t={t}
+        loadEngine={async () => failing}
+      />,
+    );
+    await waitFor(() => expect(onError).toHaveBeenCalledWith({ code: "reader_unavailable" }));
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+});
