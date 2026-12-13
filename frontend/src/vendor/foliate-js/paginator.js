@@ -239,9 +239,10 @@ class View {
             display: 'none',
             width: '100%', height: '100%',
         })
-        // `allow-scripts` is needed for events because of WebKit bug
+        // ReadYomu: no `allow-scripts`, so nothing in the book runs. Upstream
+        // adds it for events because of WebKit bug
         // https://bugs.webkit.org/show_bug.cgi?id=218086
-        this.#iframe.setAttribute('sandbox', 'allow-same-origin allow-scripts')
+        this.#iframe.setAttribute('sandbox', 'allow-same-origin')
         this.#iframe.setAttribute('scrolling', 'no')
     }
     get element() {
@@ -451,7 +452,10 @@ export class Paginator extends HTMLElement {
     #lastVisibleRange
     constructor() {
         super()
-        this.#root.innerHTML = `<style>
+        // ReadYomu: the CSP blocks <style>; a constructed sheet is allowed
+        const sheet = new CSSStyleSheet()
+        this.#root.adoptedStyleSheets = [sheet]
+        sheet.replaceSync(`
         :host {
             display: block;
             container-type: size;
@@ -540,7 +544,8 @@ export class Paginator extends HTMLElement {
             font-size: .75em;
             opacity: .6;
         }
-        </style>
+        `)
+        this.#root.innerHTML = `
         <div id="top">
             <div id="background" part="filter"></div>
             <div id="header"></div>
@@ -976,10 +981,12 @@ export class Paginator extends HTMLElement {
             const view = this.#createView()
             const afterLoad = doc => {
                 if (doc.head) {
-                    const $styleBefore = doc.createElement('style')
-                    doc.head.prepend($styleBefore)
-                    const $style = doc.createElement('style')
-                    doc.head.append($style)
+                    // ReadYomu: the CSP blocks <style>; constructed sheets
+                    // (from the book's own window) are allowed
+                    const { CSSStyleSheet } = doc.defaultView
+                    const $styleBefore = new CSSStyleSheet()
+                    const $style = new CSSStyleSheet()
+                    doc.adoptedStyleSheets = [$styleBefore, $style]
                     this.#styleMap.set(doc, [$styleBefore, $style])
                 }
                 onLoad?.({ doc, index })
@@ -1104,9 +1111,11 @@ export class Paginator extends HTMLElement {
         const [$beforeStyle, $style] = $$styles
         if (Array.isArray(styles)) {
             const [beforeStyle, style] = styles
-            $beforeStyle.textContent = beforeStyle
-            $style.textContent = style
-        } else $style.textContent = styles
+            // ReadYomu: adopted sheets come after the book's, so the layer
+            // keeps the book's own styles above the "before" ones
+            $beforeStyle.replaceSync(`@layer foliate-before {\n${beforeStyle}\n}`)
+            $style.replaceSync(style)
+        } else $style.replaceSync(styles)
 
         // NOTE: needs `requestAnimationFrame` in Chromium
         requestAnimationFrame(() =>
