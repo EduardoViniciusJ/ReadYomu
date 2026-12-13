@@ -61,6 +61,7 @@ describe("cleanMarkup", () => {
       xhtml("", `<svg xmlns="http://www.w3.org/2000/svg"><a href="#x"><set attributeName="href" to="javascript:alert(1)"/><text>t</text></a></svg>`),
     );
     expect(one(doc, "set").hasAttribute("attributeName")).toBe(false);
+    expect(one(doc, "set").hasAttribute("to")).toBe(false);
   });
 
   it("keeps links inside the book and web links, which the app handles on click", () => {
@@ -111,6 +112,7 @@ describe("cleanMarkup", () => {
       xhtml(`<meta http-equiv="refresh" content="0;url=https://evil.example"/><base href="https://evil.example/"/>`, "<p>x</p>"),
     );
     expect(one(doc, "meta").hasAttribute("http-equiv")).toBe(false);
+    expect(one(doc, "meta").hasAttribute("content")).toBe(false);
     expect(one(doc, "base").hasAttribute("href")).toBe(false);
   });
 
