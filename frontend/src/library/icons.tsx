@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-function icon(content: ReactNode) {
+export function icon(content: ReactNode) {
   return function Icon() {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4 shrink-0 fill-none stroke-current stroke-2">

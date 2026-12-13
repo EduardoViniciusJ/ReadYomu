@@ -9,6 +9,12 @@ export const bridge: Backend = {
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
   // TODO(T15): invoke the Rust command. Until it exists, the library is empty.
   listBooks: async () => [],
+  // TODO(T15): the reader asks Rust for the book's files and position. Until the
+  // commands exist, only the sample books (development) open.
+  listBookFiles: () => Promise.reject({ code: "reader_unavailable" }),
+  readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
+  getReadingPosition: async () => null,
+  saveReadingPosition: async () => {},
   subscribe: (listener) =>
     getCurrentWindow().listen<AppSnapshot>("app-state-changed", (event) => listener(event.payload)),
 };

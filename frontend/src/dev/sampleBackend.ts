@@ -1,6 +1,6 @@
 // Development only: main.tsx loads this file behind `import.meta.env.DEV`, so no
 // production build has it. Open http://127.0.0.1:1420/?books=1000 in a browser.
-import type { AppSnapshot, Backend, BookFormat, BookStatus, BookSummary } from "../contracts";
+import type { AppSnapshot, Backend, BookFormat, BookStatus, BookSummary, ReadingPosition } from "../contracts";
 
 const THINGS = [
   "O Farol", "A Última Chuva", "Cartas", "O Relógio", "The Glass Orchard", "A Quiet Engine", "O Jardim", "Notes",
@@ -45,11 +45,18 @@ export function sampleBackend(count: number): Backend {
     state = { ...state, ...next, revision: state.revision + 1 };
     return state;
   };
+  const positions = new Map<string, ReadingPosition>();
   return {
     getState: async () => state,
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
     setUiTheme: async (uiTheme) => change({ uiTheme }),
     listBooks: async () => Array.from({ length: count }, (_, index) => sampleBook(index)),
+    listBookFiles: () => Promise.reject({ code: "reader_unavailable" }),
+    readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
+    getReadingPosition: async (bookId) => positions.get(bookId) ?? null,
+    saveReadingPosition: async (bookId, position) => {
+      positions.set(bookId, position);
+    },
     subscribe: async () => () => {},
   };
 }

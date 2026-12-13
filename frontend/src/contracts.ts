@@ -28,6 +28,21 @@ export interface BookSummary {
   importedAt: number;
 }
 
+/** A file inside a book: for an EPUB, an entry of the ZIP. */
+export interface BookFile {
+  path: string;
+  /** Bytes, uncompressed. */
+  size: number;
+}
+
+/** Where the reader stopped. TODO(T15): add `segment` and `offset` (T08) when Rust stores positions. */
+export interface ReadingPosition {
+  /** EPUB CFI; for a TXT, the CFI of the book the reader builds from it. */
+  cfi: string;
+  /** From 0 to 1. */
+  progress: number;
+}
+
 /** What a rejected command carries. `code` is stable; never show it raw. */
 export interface CommandError {
   code: string;
@@ -40,6 +55,12 @@ export interface Backend {
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
   listBooks(): Promise<BookSummary[]>;
+  /** Files inside the book; empty for a PDF or a TXT, which are a single file. */
+  listBookFiles(bookId: string): Promise<BookFile[]>;
+  /** One file inside the book, or the whole book when `path` is empty. Never a path on disk. */
+  readBookFile(bookId: string, path: string): Promise<ArrayBuffer>;
+  getReadingPosition(bookId: string): Promise<ReadingPosition | null>;
+  saveReadingPosition(bookId: string, position: ReadingPosition): Promise<void>;
   /** Calls `listener` on every state change; resolves to the unsubscribe function. */
   subscribe(listener: (snapshot: AppSnapshot) => void): Promise<() => void>;
 }

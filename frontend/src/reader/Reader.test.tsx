@@ -1,0 +1,147 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BookSummary, UiLanguage } from "../contracts";
+import { sampleBackend } from "../dev/sampleBackend";
+import { type MessageKey, messages } from "../i18n";
+import { Reader } from "./Reader";
+import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
+
+afterEach(cleanup);
+
+const book: BookSummary = {
+  id: "b1",
+  title: "The Salt Road",
+  author: null,
+  language: "en",
+  format: "epub",
+  status: "reading",
+  progress: 0.1,
+  lastOpenedAt: null,
+  importedAt: 0,
+};
+
+const toc: TocItem[] = [
+  { label: "One", href: "one.xhtml" },
+  { label: "Two", href: "two.xhtml", subitems: [{ label: "Two, part A", href: "two.xhtml#a" }] },
+];
+
+/** A view the test drives by hand. */
+function fakeView() {
+  const controls: BookViewControls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn() };
+  let props: BookViewProps | null = null;
+  function View(next: BookViewProps) {
+    props = next;
+    return <div data-testid="view" />;
+  }
+  const view = () => {
+    if (!props) throw new Error("not rendered");
+    return props;
+  };
+  return {
+    View,
+    controls,
+    ready: (items = toc) => act(() => view().onReady(items, controls)),
+    move: (location: BookLocation) => act(() => view().onLocation(location)),
+    fail: (key: MessageKey) => act(() => view().onError(key)),
+  };
+}
+
+function show(language: UiLanguage = "pt-BR") {
+  const fake = fakeView();
+  const onClose = vi.fn();
+  const views = { epub: fake.View, txt: fake.View, pdf: fake.View };
+  render(<Reader backend={sampleBackend(0)} book={book} language={language} t={messages(language)} onClose={onClose} views={views} />);
+  return { ...fake, onClose };
+}
+
+const panel = () => screen.queryByRole("complementary", { name: "Painel lateral" });
+
+describe("Reader", () => {
+  it("shows the title and goes back to the library", () => {
+    const { onClose } = show();
+    expect(screen.getByRole("heading", { level: 1, name: "The Salt Road" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("says it is opening until the view is ready", async () => {
+    const { ready } = show();
+    expect(screen.getByText("Abrindo o livro…")).toBeTruthy();
+    await ready();
+    expect(screen.queryByText("Abrindo o livro…")).toBeNull();
+  });
+
+  it("shows the chapter and the progress the view reports", async () => {
+    const { ready, move } = show("en");
+    await ready();
+    await move({ progress: 0.42, chapter: "Two", tocHref: "two.xhtml" });
+    expect(screen.getByText("Two", { selector: "header p" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Progress" }).textContent).toBe("42%");
+  });
+
+  it("lists the table of contents, marks the current entry and goes to the one clicked", async () => {
+    const { ready, move, controls } = show();
+    await ready();
+    await move({ progress: 0.5, chapter: "Two, part A", tocHref: "two.xhtml#a" });
+    const list = within(screen.getByRole("tabpanel", { name: "Sumário" }));
+    expect(list.getByRole("button", { name: "Two, part A" }).getAttribute("aria-current")).toBe("location");
+    expect(list.getByRole("button", { name: "One" }).getAttribute("aria-current")).toBeNull();
+    fireEvent.click(list.getByRole("button", { name: "One" }));
+    expect(controls.goTo).toHaveBeenCalledExactlyOnceWith("one.xhtml");
+  });
+
+  it("says so when the book has no table of contents", async () => {
+    const { ready } = show();
+    await ready([]);
+    expect(screen.getByText("Este livro não tem sumário.")).toBeTruthy();
+  });
+
+  it("keeps AI and notes as tabs that are not available yet", () => {
+    show();
+    expect(screen.getByRole("tab", { name: "IA" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("tab", { name: "Notas" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("tab", { name: "Sumário" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("hides and shows the side panel", () => {
+    show();
+    const toggle = screen.getByRole("button", { name: "Painel lateral" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(toggle);
+    expect(panel()).toBeNull();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(toggle);
+    expect(panel()).toBeTruthy();
+  });
+
+  it("has the tools of the bar in place, disabled until they exist", () => {
+    show();
+    for (const name of ["Buscar no livro", "Ajustes de leitura", "Par de idiomas", "Marcador", "Canvas", "Tela cheia"]) {
+      expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
+    }
+  });
+
+  it("turns the page with the arrow keys", async () => {
+    const { ready, controls } = show();
+    await ready();
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+    expect(controls.goRight).toHaveBeenCalledOnce();
+    expect(controls.goLeft).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the arrow keys to the tabs and to modified shortcuts", async () => {
+    const { ready, controls } = show();
+    await ready();
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Sumário" }), { key: "ArrowRight" });
+    fireEvent.keyDown(document.body, { key: "ArrowRight", altKey: true });
+    expect(controls.goRight).not.toHaveBeenCalled();
+  });
+
+  it("shows the error of the view in words", async () => {
+    const { fail } = show();
+    await fail("errorBookNotOpened");
+    expect(screen.getByRole("alert").textContent).toBe("Não foi possível abrir este livro.");
+    expect(screen.queryByText("Abrindo o livro…")).toBeNull();
+  });
+});
