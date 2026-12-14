@@ -1,16 +1,25 @@
 //! Book file readers. Each one implements `FormatReader` from the domain.
 
 mod epub;
+mod pdf;
 mod txt;
 
+use std::path::Path;
+
 pub use epub::EpubReader;
+pub use pdf::{PdfLimits, PdfReader};
 pub use txt::{TxtReader, decode_text};
 
 use readyomu_domain::FormatReader;
 
-/// Every reader the app knows, in the order they are tried.
-pub fn readers() -> Vec<Box<dyn FormatReader>> {
-    vec![Box::new(EpubReader), Box::new(TxtReader)]
+/// Every reader the app knows, in the order they are tried. `pdfium_dir` is
+/// the folder of the PDFium library.
+pub fn readers(pdfium_dir: &Path) -> Vec<Box<dyn FormatReader>> {
+    vec![
+        Box::new(EpubReader),
+        Box::new(PdfReader::new(pdfium_dir.to_path_buf())),
+        Box::new(TxtReader),
+    ]
 }
 
 /// `name.EXT` in any case, with something before the dot.

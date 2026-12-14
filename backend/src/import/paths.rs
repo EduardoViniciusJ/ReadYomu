@@ -7,7 +7,7 @@ pub const MAX_FILES_PER_CALL: usize = 1_000;
 /// Longer than any real path (Windows long paths go to 32 767 UTF-16 units).
 const MAX_PATH_BYTES: usize = 4_096;
 /// Extensions with a reader. PDF comes with T12.
-const EXTENSIONS: [&str; 2] = ["epub", "txt"];
+const EXTENSIONS: [&str; 3] = ["epub", "pdf", "txt"];
 
 /// Absolute paths of a known extension, without `..`. On Windows, only drive
 /// paths: network (`\\server\share`) and device (`\\?\`, `\\.\`) paths are
@@ -75,5 +75,6 @@ mod tests {
             assert_eq!(validate(path), Err("invalid_path"), "{path}");
         }
         assert!(validate(r"D:\Livros\a.epub").is_ok());
+        assert!(validate(r"D:\Livros\a.PDF").is_ok());
     }
 }

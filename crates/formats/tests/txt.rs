@@ -34,7 +34,8 @@ fn whole_file_is_one_segment_and_html_stays_text() {
         ExtractedBook {
             segments: vec![TextSegment {
                 href: None,
-                text: TEXT.into()
+                text: TEXT.into(),
+                needs_ocr: false,
             }],
             ..ExtractedBook::default()
         }

@@ -297,9 +297,9 @@ fn invalid_import_paths_are_refused_before_queuing() {
         Err(json!({ "code": "invalid_path" }))
     );
     assert_eq!(refused(json!([])), Err(json!({ "code": "invalid_path" })));
-    let pdf = std::env::temp_dir().join("book.pdf");
+    let mobi = std::env::temp_dir().join("book.mobi");
     assert_eq!(
-        refused(json!([pdf])),
+        refused(json!([mobi])),
         Err(json!({ "code": "unsupported_format" }))
     );
 }

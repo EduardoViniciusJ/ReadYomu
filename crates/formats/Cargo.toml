@@ -6,7 +6,8 @@ rust-version.workspace = true
 publish.workspace = true
 
 # Book file readers (FormatReader from readyomu-domain). They read bytes already
-# in memory: no disk IO and no network here.
+# in memory: no disk IO and no network here. The one exception is loading the
+# PDFium library, from a folder the app gives.
 [dependencies]
 readyomu-domain = { path = "../domain" }
 # Versions pinned: both parse untrusted files, so updates go through review.
@@ -14,6 +15,11 @@ readyomu-domain = { path = "../domain" }
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Same version tauri already brings, so no new code enters the tree.
 quick-xml = "=0.42.0"
+# PDF through PDFium, loaded at runtime from a pinned binary (backend/pdfium).
+# Only the API of that PDFium build, thread-safe access, no image crate.
+pdfium-render = { version = "=0.9.7", default-features = false, features = ["pdfium_8179", "thread_safe"] }
+# Encodes the PDF cover; same version tauri already brings.
+png = { version = "=0.18.1", default-features = false }
 
 [lints]
 workspace = true
