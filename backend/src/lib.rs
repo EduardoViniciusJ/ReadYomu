@@ -1,5 +1,6 @@
 //! ReadYomu desktop app (Tauri). Commands, storage and engines live here.
 
+pub mod import;
 mod ipc;
 mod preferences;
 pub mod store;
@@ -14,7 +15,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         ipc::get_state,
         ipc::set_ui_language,
-        ipc::set_ui_theme
+        ipc::set_ui_theme,
+        ipc::import_files
     ])
 }
 
@@ -25,6 +27,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     let saved = file.load();
     app.manage(ipc::Controller::new(&saved, file));
     open_database(app, data_dir);
+    app.manage(import::Importer::start(app, data_dir));
     window::open_main(app, saved.ui_theme)
 }
 

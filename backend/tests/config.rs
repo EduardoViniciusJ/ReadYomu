@@ -49,7 +49,8 @@ fn main_capability_is_local_and_minimal() {
         "core:event:allow-unlisten",
         "allow-get-state",
         "allow-set-ui-language",
-        "allow-set-ui-theme"
+        "allow-set-ui-theme",
+        "allow-import-files"
     ]);
     assert_eq!(cap["permissions"], granted);
 }

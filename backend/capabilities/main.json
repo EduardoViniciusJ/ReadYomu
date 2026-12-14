@@ -9,6 +9,7 @@
     "core:event:allow-unlisten",
     "allow-get-state",
     "allow-set-ui-language",
-    "allow-set-ui-theme"
+    "allow-set-ui-theme",
+    "allow-import-files"
   ]
 }

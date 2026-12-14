@@ -2,6 +2,7 @@
 
 use std::sync::{Mutex, MutexGuard};
 
+use crate::import::{self, Importer};
 use crate::preferences::{Preferences, PreferencesFile};
 use readyomu_domain::{AppSnapshot, AppState, DomainError, UiLanguage, UiTheme};
 use serde::Serialize;
@@ -134,6 +135,19 @@ pub fn set_ui_theme<R: Runtime>(
         |state| state.set_ui_theme(theme),
         |snapshot| emit_state(&window, snapshot),
     )
+}
+
+/// Queues files to import and returns one ticket per file. The work goes on in
+/// the background and reports through `import-progress` events.
+#[tauri::command]
+pub fn import_files<R: Runtime>(
+    window: WebviewWindow<R>,
+    importer: State<'_, Importer>,
+    paths: Vec<String>,
+) -> Result<Vec<u64>, CommandError> {
+    authorize(window.label())?;
+    let paths = import::validate_paths(&paths).map_err(|code| CommandError { code })?;
+    Ok(importer.enqueue(paths))
 }
 
 #[cfg(test)]

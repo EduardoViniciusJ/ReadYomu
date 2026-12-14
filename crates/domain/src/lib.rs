@@ -2,10 +2,15 @@
 
 mod book;
 mod error;
+mod format;
 mod state;
 
 pub use book::{BookFormat, BookStatus, Location, sort_key};
 pub use error::DomainError;
+pub use format::{
+    BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
+    pick_reader,
+};
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
 
 /// Bundle identifier. It names the user's data folder, so it must never change.
