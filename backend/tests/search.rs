@@ -244,3 +244,65 @@ fn search_is_denied_to_other_windows_and_origins() {
     let remote = "https://example.com";
     assert_denied_by_acl(invoke_from(remote, &main_window(&app), body));
 }
+
+/// Lines of a page in the measurement, with accents, like a real book.
+const LINES: [&str; 5] = [
+    "Uma noite destas, vindo da cidade para o Engenho Novo, encontrei",
+    "no trem da Central um rapaz aqui do bairro, que eu conheço de vista",
+    "e de chapéu. Cumprimentou-me, sentou-se ao pé de mim, falou da lua",
+    "e dos ministros, e acabou recitando-me versos. A viagem era curta,",
+    "e os versos pode ser que não fossem inteiramente maus; o coração.",
+];
+
+/// Times searches in a 1,000-page book through the real command. Not part of
+/// the normal run:
+/// cargo test --release -p readyomu --test search -- --ignored --nocapture
+#[test]
+#[ignore = "measurement, run by hand in release"]
+fn measure_a_thousand_page_book() {
+    let app = start("measure");
+    let mut pages: Vec<String> = (0..1000)
+        .map(|n| {
+            (0..45)
+                .map(|line| LINES[(n + line) % 5])
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .collect();
+    pages[999].push_str(" Um ornitorrinco.");
+    let chars: usize = pages.iter().map(|page| page.chars().count()).sum();
+    let pdf = add_book(&app, BookFormat::Pdf, &pages);
+    let txt = add_book(&app, BookFormat::Txt, &[pages.join("\n")]);
+    println!("book: {} pages, {chars} chars", pages.len());
+    for (name, book) in [("pdf", pdf), ("txt", txt)] {
+        measure(&app, name, &book);
+    }
+}
+
+fn measure(app: &App<MockRuntime>, name: &str, book: &str) {
+    let time = |query: &str, cursor: Value| {
+        let started = std::time::Instant::now();
+        let page = search(app, book, query, cursor).unwrap();
+        (started.elapsed(), page)
+    };
+    for query in ["ornitorrinco", "coracao", "inexistente", "pé de mim"] {
+        let (elapsed, page) = time(query, Value::Null);
+        let hits = page["hits"].as_array().unwrap().len();
+        println!("{name}, first page of {query:?}: {hits} hits in {elapsed:?}");
+    }
+    let started = std::time::Instant::now();
+    let (mut pages_read, mut hits, mut cursor) = (0, 0, Value::Null);
+    loop {
+        let (_, page) = time("coração", cursor);
+        pages_read += 1;
+        hits += page["hits"].as_array().unwrap().len();
+        cursor = page["nextCursor"].clone();
+        if cursor.is_null() {
+            break;
+        }
+    }
+    println!(
+        "{name}, all {hits} hits of \"coração\" in {pages_read} pages: {:?}",
+        started.elapsed()
+    );
+}
