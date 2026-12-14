@@ -16,6 +16,7 @@
   "dependencies": {
     "@tanstack/react-virtual": "3.14.34",
     "@tauri-apps/api": "2.13.0",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

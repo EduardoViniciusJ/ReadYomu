@@ -1,0 +1,88 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Backend, BookSummary, ReadingPosition } from "../contracts";
+import { sampleBackend } from "../dev/sampleBackend";
+import { messages } from "../i18n";
+import type { OpenPdf } from "./pdf/engine";
+import { PdfView } from "./PdfView";
+
+// The real pdf.js stays out of jsdom: the view gets a three-page fake.
+const openPdf = vi.hoisted(() => ({ current: null as OpenPdf | null }));
+vi.mock("./pdf/pdfjs", () => ({ openPdf: (...args: Parameters<OpenPdf>) => openPdf.current?.(...args) }));
+
+const t = messages("en");
+const book: BookSummary = {
+  id: "b1",
+  title: "Atlas",
+  author: null,
+  language: "en",
+  format: "pdf",
+  status: "reading",
+  progress: 0,
+  lastOpenedAt: null,
+  importedAt: 0,
+};
+
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+  openPdf.current = () => ({
+    promise: Promise.resolve({
+      pageCount: 4,
+      page: async () => ({
+        size: { width: 600, height: 800 },
+        draw: () => ({ done: Promise.resolve(), cancel: () => {} }),
+        release: () => {},
+      }),
+    }),
+    destroy: async () => {},
+  });
+});
+
+afterEach(cleanup);
+
+function show(backend: Backend) {
+  const props = { onReady: vi.fn(), onLocation: vi.fn(), onError: vi.fn() };
+  render(<PdfView backend={backend} book={book} t={t} {...props} />);
+  return props;
+}
+
+describe("PdfView", () => {
+  it("opens at the saved page and saves where the reader is", async () => {
+    const backend = sampleBackend(0);
+    await backend.saveReadingPosition(book.id, { cfi: "", progress: 0.5, segment: 2, offset: 0 });
+    const save = vi.spyOn(backend, "saveReadingPosition");
+    const { onReady, onLocation } = show(backend);
+    expect(await screen.findByLabelText(t.goToPage)).toHaveProperty("value", "3");
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith([], expect.any(Object)));
+    expect(onLocation).toHaveBeenCalledWith({ progress: 0.5, chapter: null, tocHref: null });
+    expect(save).toHaveBeenCalledWith(book.id, { cfi: "", progress: 0.5, segment: 2, offset: 0 } satisfies ReadingPosition);
+  });
+
+  it("turns the page with the frame's arrows", async () => {
+    const { onReady } = show(sampleBackend(0));
+    await waitFor(() => expect(onReady).toHaveBeenCalled());
+    const controls = onReady.mock.calls[0]?.[1];
+    controls.goRight();
+    await waitFor(() => expect(screen.getByLabelText(t.goToPage)).toHaveProperty("value", "2"));
+    controls.goLeft();
+    await waitFor(() => expect(screen.getByLabelText(t.goToPage)).toHaveProperty("value", "1"));
+  });
+
+  it("reads the book through the backend, in pieces", async () => {
+    const backend = sampleBackend(0);
+    const read = vi.spyOn(backend, "readBookRange").mockResolvedValue({ size: 10, bytes: new Uint8Array(10) });
+    openPdf.current = (readBytes) => ({ promise: readBytes(0, 10).then(() => new Promise(() => {})), destroy: async () => {} });
+    show(backend);
+    await waitFor(() => expect(read).toHaveBeenCalledWith(book.id, 0, 10));
+  });
+
+  it("explains why the book did not open", async () => {
+    openPdf.current = () => ({ promise: Promise.reject({ code: "reader_unavailable" }), destroy: async () => {} });
+    const first = show(sampleBackend(0));
+    await waitFor(() => expect(first.onError).toHaveBeenCalledWith("errorReaderUnavailable"));
+    cleanup();
+    openPdf.current = () => ({ promise: Promise.reject(new Error("bad xref")), destroy: async () => {} });
+    const second = show(sampleBackend(0));
+    await waitFor(() => expect(second.onError).toHaveBeenCalledWith("errorBookNotOpened"));
+  });
+});

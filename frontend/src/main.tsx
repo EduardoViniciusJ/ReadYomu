@@ -11,6 +11,8 @@ async function chooseBackend(): Promise<{ backend: Backend; startBook?: BookSumm
     const params = new URLSearchParams(location.search);
     const book = params.get("book");
     if (book !== null) return (await import("./dev/sampleReader")).sampleReader(book);
+    const pdf = params.get("pdf");
+    if (pdf !== null) return (await import("./dev/samplePdf")).samplePdf(pdf);
     const count = params.get("books");
     if (count !== null) return { backend: (await import("./dev/sampleBackend")).sampleBackend(Number(count)) };
   }

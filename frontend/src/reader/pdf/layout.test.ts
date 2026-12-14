@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { buildLayout, nextZoom, PAGE_GAP, positionAt, scrollTopFor, visiblePages } from "./layout";
+
+// Three pages of 100 x 200 at zoom 1, the middle one twice as tall.
+const SIZES = [
+  { width: 100, height: 200 },
+  { width: 100, height: 400 },
+  { width: 100, height: 200 },
+];
+
+describe("buildLayout", () => {
+  it("stacks the pages with a gap and scales them", () => {
+    const layout = buildLayout(SIZES, 2);
+    expect(layout.tops).toEqual([PAGE_GAP, PAGE_GAP * 2 + 400, PAGE_GAP * 3 + 1200]);
+    expect(layout.heights).toEqual([400, 800, 400]);
+    expect(layout.total).toBe(PAGE_GAP * 4 + 1600);
+    expect(layout.width).toBe(200);
+  });
+});
+
+describe("visiblePages", () => {
+  const layout = buildLayout(SIZES, 1);
+  const secondTop = layout.tops[1] ?? 0;
+
+  it("keeps only the pages on screen plus the overscan", () => {
+    expect(visiblePages(layout, 0, 100, 0)).toEqual({ first: 0, last: 0 });
+    expect(visiblePages(layout, secondTop + 10, 100, 0)).toEqual({ first: 1, last: 1 });
+    expect(visiblePages(layout, secondTop + 10, 100, 1)).toEqual({ first: 0, last: 2 });
+  });
+
+  it("includes every page the viewport crosses", () => {
+    expect(visiblePages(layout, 150, 400, 0)).toEqual({ first: 0, last: 1 });
+  });
+
+  it("never leaves the book", () => {
+    expect(visiblePages(layout, 0, 100, 5)).toEqual({ first: 0, last: 2 });
+    expect(visiblePages(layout, layout.total, 100, 0)).toEqual({ first: 2, last: 2 });
+  });
+
+  it("is empty when there are no pages", () => {
+    expect(visiblePages(buildLayout([], 1), 0, 100, 2)).toEqual({ first: 0, last: -1 });
+  });
+});
+
+describe("position", () => {
+  const layout = buildLayout(SIZES, 1);
+  const secondTop = layout.tops[1] ?? 0;
+
+  it("is the page at the top of the screen and how far down it is, from 0 to 1000", () => {
+    expect(positionAt(layout, 0)).toEqual({ page: 0, offset: 0 });
+    expect(positionAt(layout, secondTop + 100)).toEqual({ page: 1, offset: 250 });
+  });
+
+  it("counts the gap above a page as its start", () => {
+    expect(positionAt(layout, secondTop - 2)).toEqual({ page: 1, offset: 0 });
+  });
+
+  it("does not change with the zoom", () => {
+    const zoomed = buildLayout(SIZES, 3);
+    const position = { page: 1, offset: 250 };
+    expect(positionAt(zoomed, scrollTopFor(zoomed, position))).toEqual(position);
+  });
+
+  it("goes back to the same place", () => {
+    expect(scrollTopFor(layout, { page: 1, offset: 250 })).toBe(secondTop + 100);
+    expect(scrollTopFor(layout, { page: 0, offset: 0 })).toBe(0);
+  });
+
+  it("clamps a position outside the book", () => {
+    expect(scrollTopFor(layout, { page: 99, offset: 0 })).toBe((layout.tops[2] ?? 0) - PAGE_GAP);
+    expect(scrollTopFor(layout, { page: -3, offset: 5000 })).toBe(PAGE_GAP + 200);
+  });
+});
+
+describe("nextZoom", () => {
+  it("walks the zoom steps", () => {
+    expect(nextZoom(1, 1)).toBe(1.1);
+    expect(nextZoom(1, -1)).toBe(0.9);
+  });
+
+  it("snaps a zoom between steps to the next one", () => {
+    expect(nextZoom(1.05, 1)).toBe(1.1);
+    expect(nextZoom(1.05, -1)).toBe(1);
+  });
+
+  it("stops at the ends", () => {
+    expect(nextZoom(0.5, -1)).toBe(0.5);
+    expect(nextZoom(4, 1)).toBe(4);
+  });
+});

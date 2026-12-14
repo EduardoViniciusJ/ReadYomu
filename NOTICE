@@ -1,5 +1,9 @@
-ReadYomu includes third-party software:
+ReadYomu
+Copyright (c) the ReadYomu authors.
 
+This product includes third-party software. Each part keeps its own license.
+
+------------------------------------------------------------------------
 foliate-js
   https://github.com/johnfactotum/foliate-js
   Commit 78914aef4466eb960965702401634c2cb348e9b1 (2026-05-01)
@@ -9,3 +13,22 @@ foliate-js
   paginator.js and fixed-layout.js, so that books render without scripts and
   under the app's Content Security Policy (see the comments marked "ReadYomu").
   The .d.ts files in that folder are ReadYomu's own.
+
+------------------------------------------------------------------------
+PDF.js (pdfjs-dist 6.5.438)
+https://github.com/mozilla/pdf.js
+Copyright Mozilla Foundation. Licensed under the Apache License, Version 2.0.
+The license texts ship with the app, in the pdfjs/ folder of the build.
+
+frontend/src/reader/pdf/pdf.css adapts the text layer rules of
+pdfjs-dist/web/pdf_viewer.css (Apache License, Version 2.0).
+
+Shipped together with PDF.js:
+- JPEG 2000 and JBIG2 decoders, JavaScript builds (no WebAssembly):
+  OpenJPEG (BSD 2-clause) and PDFium JBIG2 (BSD 3-clause), with the
+  Mozilla wrappers. Texts: pdfjs-dist/wasm/LICENSE_*.
+- CMaps, Adobe Systems Incorporated (BSD 3-clause). Text: pdfjs-dist/cmaps/LICENSE.
+- Foxit standard fonts, PDFium authors (BSD 3-clause).
+  Text: pdfjs-dist/standard_fonts/LICENSE_FOXIT.
+  The Liberation fonts in the same folder are left out (GPL v2 with a font
+  exception); PDFs that ask for them use the system fonts.

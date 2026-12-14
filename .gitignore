@@ -46,3 +46,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Big sample books for development (frontend/src/dev/samplePdf.ts)
+/frontend/dev-books/

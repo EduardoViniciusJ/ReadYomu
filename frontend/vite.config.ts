@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin } from "vite";
@@ -23,9 +24,39 @@ function foliateLeftOut(): Plugin {
   };
 }
 
+/**
+ * pdf.js imports its JavaScript image decoders (JPEG 2000, JBIG2) by file name, so they
+ * need fixed names in the build: `/pdfjs/`, as src/reader/pdf/bundledData.ts expects.
+ * The licenses go along. The WebAssembly versions are left out (T10: useWasm false).
+ */
+function pdfjsDecoders(): Plugin {
+  const folder = new URL("node_modules/pdfjs-dist/", import.meta.url);
+  const files = [
+    "wasm/openjpeg_nowasm_fallback.js",
+    "wasm/jbig2_nowasm_fallback.js",
+    "wasm/LICENSE_OPENJPEG",
+    "wasm/LICENSE_PDFJS_OPENJPEG",
+    "wasm/LICENSE_JBIG2",
+    "wasm/LICENSE_PDFJS_JBIG2",
+    "LICENSE",
+  ];
+  return {
+    name: "pdfjs-decoders",
+    apply: "build",
+    generateBundle() {
+      for (const file of files) {
+        const name = file.slice(file.lastIndexOf("/") + 1);
+        this.emitFile({ type: "asset", fileName: `pdfjs/${name}`, source: readFileSync(new URL(file, folder)) });
+      }
+    },
+  };
+}
+
 export default defineConfig({
   clearScreen: false,
-  plugins: [foliateLeftOut(), react(), tailwindcss()],
+  plugins: [foliateLeftOut(), react(), tailwindcss(), pdfjsDecoders()],
+  // pdf.js data files, built in as base64 (see src/reader/pdf/bundledData.ts).
+  assetsInclude: ["**/*.bcmap", "**/*.pfb"],
   server: { host: "127.0.0.1", port: 1420, strictPort: true },
   // A small asset would become an inline `data:` URI, which the CSP
   // (img-src 'self') blocks; every asset is emitted as a file.
