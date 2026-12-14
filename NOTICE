@@ -1,0 +1,11 @@
+ReadYomu includes third-party software:
+
+foliate-js
+  https://github.com/johnfactotum/foliate-js
+  Commit 78914aef4466eb960965702401634c2cb348e9b1 (2026-05-01)
+  MIT License, Copyright (c) 2022 John Factotum
+  Location: frontend/src/vendor/foliate-js (the license is in that folder)
+  Only the files the reader uses are vendored. ReadYomu changes two of them,
+  paginator.js and fixed-layout.js, so that books render without scripts and
+  under the app's Content Security Policy (see the comments marked "ReadYomu").
+  The .d.ts files in that folder are ReadYomu's own.

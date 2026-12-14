@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import type { AppSnapshot, Backend, UiLanguage, UiTheme } from "./contracts";
+import type { AppSnapshot, Backend, BookSummary, UiLanguage, UiTheme } from "./contracts";
 
 const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: UiTheme = "dark"): AppSnapshot => ({
   revision,
@@ -17,6 +17,10 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
     setUiLanguage: vi.fn(async (language: UiLanguage) => snapshot(4, language)),
     setUiTheme: vi.fn(async (theme: UiTheme) => snapshot(4, "pt-BR", theme)),
     listBooks: vi.fn(async () => []),
+    listBookFiles: vi.fn(async () => []),
+    readBookFile: vi.fn(async () => new ArrayBuffer(0)),
+    getReadingPosition: vi.fn(async () => null),
+    saveReadingPosition: vi.fn(async () => {}),
     subscribe: vi.fn(async (next: (value: AppSnapshot) => void) => {
       listener = next;
       return unsubscribe;
@@ -45,6 +49,24 @@ describe("App", () => {
     render(<App backend={fakeBackend().backend} />);
     expect(await heading("Todos")).toBeTruthy();
     expect(screen.getByText("ReadYomu")).toBeTruthy();
+  });
+
+  it("opens a book in the reader and goes back to the library", async () => {
+    const book: BookSummary = {
+      id: "b1",
+      title: "O Farol",
+      author: null,
+      language: "pt-BR",
+      format: "pdf",
+      status: "unread",
+      progress: 0,
+      lastOpenedAt: null,
+      importedAt: 0,
+    };
+    render(<App backend={fakeBackend().backend} startBook={book} />);
+    expect(await heading("O Farol")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
+    expect(await heading("Todos")).toBeTruthy();
   });
 
   it("shows the state that comes from the backend", async () => {

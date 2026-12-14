@@ -5,6 +5,7 @@ const KEYS = new Map<string, MessageKey>([
   ["unsupported_language", "errorUnsupportedLanguage"],
   ["unsupported_theme", "errorUnsupportedTheme"],
   ["preferences_not_saved", "errorPreferencesNotSaved"],
+  ["reader_unavailable", "errorReaderUnavailable"],
 ]);
 
 function isCommandError(error: unknown): error is CommandError {

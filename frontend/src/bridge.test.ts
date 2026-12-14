@@ -32,6 +32,12 @@ describe("bridge", () => {
     expect(await bridge.listBooks()).toEqual([]);
   });
 
+  it("cannot open books until Rust delivers their files", async () => {
+    await expect(bridge.listBookFiles("b1")).rejects.toEqual({ code: "reader_unavailable" });
+    await expect(bridge.readBookFile("b1", "OEBPS/one.xhtml")).rejects.toEqual({ code: "reader_unavailable" });
+    expect(command).not.toHaveBeenCalled();
+  });
+
   it("delivers state events until it unsubscribes", async () => {
     const listener = vi.fn();
     const next = { revision: 1, uiLanguage: "en", uiTheme: "dark" };
