@@ -4,7 +4,9 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::import::{self, Importer};
 use crate::preferences::{Preferences, PreferencesFile};
-use readyomu_domain::{AppSnapshot, AppState, DomainError, UiLanguage, UiTheme};
+use crate::search;
+use crate::store::Database;
+use readyomu_domain::{AppSnapshot, AppState, DomainError, SearchPage, UiLanguage, UiTheme};
 use serde::Serialize;
 use tauri::{Emitter, Runtime, State, WebviewWindow};
 
@@ -148,6 +150,25 @@ pub fn import_files<R: Runtime>(
     authorize(window.label())?;
     let paths = import::validate_paths(&paths).map_err(|code| CommandError { code })?;
     Ok(importer.enqueue(paths))
+}
+
+/// One page of the places where `query` is in the book. `cursor` comes from the
+/// previous page; `None` starts from the beginning. Reading the text takes time,
+/// so it runs off the main thread.
+#[tauri::command(async)]
+pub fn search_book<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+    query: String,
+    cursor: Option<String>,
+) -> Result<SearchPage, CommandError> {
+    authorize(window.label())?;
+    let store = database
+        .store()
+        .map_err(|error| CommandError { code: error.code() })?;
+    search::search_book(store, &book_id, &query, cursor.as_deref())
+        .map_err(|code| CommandError { code })
 }
 
 #[cfg(test)]

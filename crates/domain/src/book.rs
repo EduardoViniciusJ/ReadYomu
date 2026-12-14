@@ -1,4 +1,5 @@
 use icu_normalizer::DecomposingNormalizerBorrowed;
+use serde::Serialize;
 
 /// File formats the library accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +52,7 @@ impl BookStatus {
 /// A point in a book. `segment` is the EPUB chapter, the PDF page or 0 in a TXT;
 /// `offset` is the UTF-16 unit inside it, or the height in the PDF page (0 to 1000).
 /// The derived order is the reading order, so the fields must stay in this order.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct Location {
     pub segment: u32,
     pub offset: u32,

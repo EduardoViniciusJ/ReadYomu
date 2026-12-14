@@ -3,6 +3,7 @@
 pub mod import;
 mod ipc;
 mod preferences;
+mod search;
 pub mod store;
 mod window;
 
@@ -16,7 +17,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         ipc::get_state,
         ipc::set_ui_language,
         ipc::set_ui_theme,
-        ipc::import_files
+        ipc::import_files,
+        ipc::search_book
     ])
 }
 

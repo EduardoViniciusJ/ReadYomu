@@ -4,6 +4,9 @@ pub enum DomainError {
     UnsupportedLanguage,
     UnsupportedTheme,
     RevisionExhausted,
+    EmptyQuery,
+    QueryTooLong,
+    InvalidCursor,
 }
 
 impl DomainError {
@@ -13,6 +16,9 @@ impl DomainError {
             Self::UnsupportedLanguage => "unsupported_language",
             Self::UnsupportedTheme => "unsupported_theme",
             Self::RevisionExhausted => "revision_exhausted",
+            Self::EmptyQuery => "search_query_empty",
+            Self::QueryTooLong => "search_query_too_long",
+            Self::InvalidCursor => "invalid_cursor",
         }
     }
 }
