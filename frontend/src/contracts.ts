@@ -55,6 +55,30 @@ export interface ByteRange {
   bytes: Uint8Array;
 }
 
+/** A point in a book (T08): an EPUB chapter or a PDF page, then a UTF-16 unit of its text (EPUB, TXT) or 0, the top of the page (PDF). */
+export interface BookLocator {
+  segment: number;
+  offset: number;
+}
+
+/** One place where the query was found. The snippet is plain text: the screen marks `match`. */
+export interface SearchHit {
+  locator: BookLocator;
+  snippet: { before: string; match: string; after: string };
+}
+
+export interface SearchPage {
+  hits: SearchHit[];
+  /** Opaque; pass it back to get the next page. `null` on the last page. */
+  nextCursor: string | null;
+}
+
+/** Search inside one book. TODO(T19): join `Backend` when the search screen exists. */
+export interface BookSearch {
+  /** Refused with `search_query_empty`, `search_query_too_long`, `invalid_cursor` or `not_found`. */
+  searchBook(bookId: string, query: string, cursor: string | null): Promise<SearchPage>;
+}
+
 /** What a rejected command carries. `code` is stable; never show it raw. */
 export interface CommandError {
   code: string;

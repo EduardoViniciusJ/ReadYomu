@@ -50,7 +50,8 @@ fn main_capability_is_local_and_minimal() {
         "allow-get-state",
         "allow-set-ui-language",
         "allow-set-ui-theme",
-        "allow-import-files"
+        "allow-import-files",
+        "allow-search-book"
     ]);
     assert_eq!(cap["permissions"], granted);
 }
