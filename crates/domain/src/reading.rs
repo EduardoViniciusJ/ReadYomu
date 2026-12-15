@@ -142,9 +142,23 @@ pub struct Progress {
     pub reached: Location,
 }
 
-/// How far the user has read now, or `None` if this place does not count.
-pub fn reached(_before: Option<Progress>, _now: Visible, _format: BookFormat) -> Option<Location> {
-    None
+/// PDF pages past the limit that one scroll may skip. More than that is dragging
+/// the scroll bar, not reading.
+const MAX_SKIPPED_PAGES: u32 = 2;
+
+/// How far the user has read now, or `None` if this place does not count (T08).
+/// It counts when the user got here by reading, from a place already read: after
+/// a jump, nothing counts until they are back in what they have read.
+pub fn reached(before: Option<Progress>, now: Visible, format: BookFormat) -> Option<Location> {
+    if now.arrival == Arrival::Jump {
+        return None;
+    }
+    let in_sequence = before.is_none_or(|before| {
+        let skipped = now.start.segment.saturating_sub(before.reached.segment);
+        let dragged = format == BookFormat::Pdf && skipped > MAX_SKIPPED_PAGES;
+        before.position <= before.reached && !dragged
+    });
+    in_sequence.then_some(now.end)
 }
 
 #[cfg(test)]
