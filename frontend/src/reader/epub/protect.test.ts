@@ -4,9 +4,8 @@ import { protectPage } from "./protect";
 function page(body: string) {
   const doc = document.implementation.createHTMLDocument("page");
   doc.body.innerHTML = body;
-  const controls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn(), show: vi.fn(), clearMark: vi.fn() };
-  protectPage(doc, controls);
-  return { doc, controls };
+  protectPage(doc);
+  return { doc };
 }
 
 const click = (el: Element, type = "click") => {
@@ -37,12 +36,15 @@ describe("protectPage", () => {
     expect(click(link, "auxclick")).toBe(true);
   });
 
-  it("turns the page with the arrow keys while the book has the focus", () => {
-    const { doc, controls } = page("<p>x</p>");
-    doc.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
-    doc.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
-    doc.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", ctrlKey: true }));
-    expect(controls.goRight).toHaveBeenCalledOnce();
-    expect(controls.goLeft).toHaveBeenCalledOnce();
+  it("passes the keys on to the app, which says if it used them", () => {
+    const { doc } = page("<p>x</p>");
+    const heard = vi.fn((event: KeyboardEvent) => event.key === "f" && event.preventDefault());
+    window.addEventListener("keydown", heard);
+    const press = (init: KeyboardEventInit) => doc.dispatchEvent(new KeyboardEvent("keydown", { ...init, cancelable: true }));
+    expect(press({ key: "ArrowRight" })).toBe(true);
+    // Prevented, so the browser's own search does not open.
+    expect(press({ key: "f", ctrlKey: true })).toBe(false);
+    window.removeEventListener("keydown", heard);
+    expect(heard.mock.calls.map(([{ key, ctrlKey }]) => [key, ctrlKey])).toEqual([["ArrowRight", false], ["f", true]]);
   });
 });

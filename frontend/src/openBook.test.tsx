@@ -44,6 +44,8 @@ const rust = vi.fn((command: string, args: Record<string, unknown>): unknown => 
     }
     case "get_reading_position":
       return saved;
+    case "list_bookmarks":
+      return [];
     case "save_reading_position":
       if (refuseSave) throw { code: "database_error" };
       saved = args.position as Record<string, unknown>;
@@ -66,6 +68,7 @@ beforeEach(() => {
       page: async () => ({
         size: { width: 600, height: 800 },
         draw: () => ({ done: Promise.resolve(), cancel: () => {} }),
+        links: async () => [],
         release: () => {},
       }),
     })),
@@ -116,4 +119,23 @@ it("tells when Rust could not save the position", async () => {
   render(<App backend={bridge} />);
   await openFromLibrary();
   expect((await screen.findByRole("alert")).textContent).toBe("Não foi possível salvar onde você parou.");
+});
+
+it("marks as read only after the position was saved", async () => {
+  render(<App backend={bridge} />);
+  await openFromLibrary();
+  fireEvent.keyDown(window, { key: "ArrowRight" });
+  fireEvent.scroll(screen.getByLabelText("Páginas do PDF"));
+  const sent = () => rust.mock.calls.map(([command]) => command).filter((command) => /^(save|mark)_/.test(command));
+
+  refuseSave = true;
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Já li até aqui" })));
+  expect(sent()).not.toContain("mark_read_until_here");
+
+  refuseSave = false;
+  fireEvent.keyDown(window, { key: "ArrowRight" });
+  fireEvent.scroll(screen.getByLabelText("Páginas do PDF"));
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Já li até aqui" })));
+  expect(sent().slice(-2)).toEqual(["save_reading_position", "mark_read_until_here"]);
+  expect(rust).toHaveBeenCalledWith("mark_read_until_here", { bookId: "b1" });
 });

@@ -5,6 +5,7 @@ import {
   GlobalWorkerOptions,
   PDFDataRangeTransport,
   type PageViewport,
+  type PDFDocumentProxy,
   type PDFPageProxy,
   TextLayer,
   VerbosityLevel,
@@ -12,7 +13,8 @@ import {
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { BundledData, DECODERS_URL } from "./bundledData";
 import type { ByteRange } from "../../contracts";
-import type { DrawTask, OpenPdf, PdfDocument, PdfPageHandle, ReadBytes } from "./engine";
+import type { DrawTask, OpenPdf, PdfDocument, PdfLink, PdfPageHandle, ReadBytes } from "./engine";
+import type { PdfPosition } from "./layout";
 
 // Served by the app itself: no CSP change (worker-src falls back to script-src 'self').
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -75,14 +77,14 @@ export const openPdf: OpenPdf = (read, onError) => {
   };
 };
 
-function wrapDocument(document: Awaited<ReturnType<typeof getDocument>["promise"]>): PdfDocument {
+function wrapDocument(document: PDFDocumentProxy): PdfDocument {
   return {
     pageCount: document.numPages,
-    page: async (index) => wrapPage(await document.getPage(index + 1)),
+    page: async (index) => wrapPage(document, await document.getPage(index + 1)),
   };
 }
 
-function wrapPage(page: PDFPageProxy): PdfPageHandle {
+function wrapPage(document: PDFDocumentProxy, page: PDFPageProxy): PdfPageHandle {
   const { width, height } = page.getViewport({ scale: CSS_UNITS });
   const drawing = new Set<Promise<void>>();
   return {
@@ -94,9 +96,53 @@ function wrapPage(page: PDFPageProxy): PdfPageHandle {
       void settled.then(() => drawing.delete(settled));
       return task;
     },
+    links: () => linksOf(document, page),
     // pdf.js keeps a page's fonts and images while a drawing is pending, even a cancelled one.
     release: () => void Promise.all(drawing).then(() => page.cleanup()),
   };
+}
+
+/** What pdf.js tells about a link. It leaves `url` out when the address is not a safe one. */
+interface LinkAnnotation {
+  subtype?: string;
+  rect: number[];
+  url?: string;
+  dest?: string | unknown[] | null;
+}
+
+async function linksOf(document: PDFDocumentProxy, page: PDFPageProxy): Promise<PdfLink[]> {
+  const annotations = (await page.getAnnotations()) as LinkAnnotation[];
+  const viewport = page.getViewport({ scale: 1 });
+  return annotations.flatMap(({ subtype, rect, url, dest }) => {
+    if (subtype !== "Link" || (!url && !dest)) return [];
+    const [left = 0, bottom = 0, right = 0, top = 0] = rect;
+    const [x1 = 0, y1 = 0] = viewport.convertToViewportPoint(left, bottom) as number[];
+    const [x2 = 0, y2 = 0] = viewport.convertToViewportPoint(right, top) as number[];
+    const area = {
+      left: Math.min(x1, x2) / viewport.width,
+      top: Math.min(y1, y2) / viewport.height,
+      width: Math.abs(x2 - x1) / viewport.width,
+      height: Math.abs(y2 - y1) / viewport.height,
+    };
+    return [{ area, target: url ?? (() => placeOf(document, dest)) }];
+  });
+}
+
+/** A destination is `[page, { name: "XYZ" }, left, top, zoom]`, or the name of one. Null if the PDF has it wrong. */
+async function placeOf(document: PDFDocumentProxy, dest: LinkAnnotation["dest"]): Promise<PdfPosition | null> {
+  try {
+    const [target, kind, ...place] = (typeof dest === "string" ? await document.getDestination(dest) : dest) ?? [];
+    const index = typeof target === "number" ? target : await document.getPageIndex(target as Parameters<typeof document.getPageIndex>[0]);
+    if (index < 0 || index >= document.numPages) return null;
+    const name = (kind as { name?: string } | undefined)?.name ?? "";
+    const top = name === "XYZ" ? place[1] : name === "FitH" || name === "FitBH" ? place[0] : null;
+    if (typeof top !== "number") return { page: index, offset: 0 };
+    const viewport = (await document.getPage(index + 1)).getViewport({ scale: 1 });
+    const y = (viewport.convertToViewportPoint(0, top) as number[])[1] ?? 0;
+    return { page: index, offset: Math.round(Math.min(Math.max(y / viewport.height, 0), 1) * 1000) };
+  } catch {
+    return null;
+  }
 }
 
 function draw(

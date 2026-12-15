@@ -46,7 +46,6 @@ export function SearchPanel({ backend, book, onShow, onClose, t }: SearchPanelPr
       id="reader-panel"
       aria-label={t.searchBook}
       className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200"
-      onKeyDown={(event) => event.key === "Escape" && onClose()}
     >
       <div className="flex shrink-0 items-center gap-2 border-b border-base-300 p-2">
         <form role="search" onSubmit={submit} className="min-w-0 flex-1">

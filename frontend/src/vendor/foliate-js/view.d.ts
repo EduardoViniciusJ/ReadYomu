@@ -39,6 +39,7 @@ export interface FoliateView extends HTMLElement {
   init(options: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>;
   close(): void;
   goTo(target: string | number): Promise<unknown>;
+  goToFraction(fraction: number): Promise<void>;
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
 }

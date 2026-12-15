@@ -1,11 +1,9 @@
-import type { BookViewControls } from "../types";
-
 /**
  * Runs from the app on every page the book shows (the page itself runs nothing):
  * applies the styles the cleaning moved aside, keeps links from navigating the
- * frame, and lets the arrow keys turn the page while the book has the focus.
+ * frame, and passes the keys on to the app while the book has the focus.
  */
-export function protectPage(doc: Document, controls: BookViewControls) {
+export function protectPage(doc: Document) {
   applyMovedStyles(doc);
   // foliate handles `a[href]`; any other link (SVG xlink:href, <area>, a link the
   // cleaning disarmed) would navigate the frame into an error page.
@@ -17,9 +15,10 @@ export function protectPage(doc: Document, controls: BookViewControls) {
   doc.addEventListener("click", stopLink, true);
   doc.addEventListener("auxclick", stopLink, true);
   doc.addEventListener("keydown", (event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.key === "ArrowLeft") controls.goLeft();
-    else if (event.key === "ArrowRight") controls.goRight();
+    const { key, code, ctrlKey, shiftKey, altKey, metaKey, repeat } = event;
+    const copy = new KeyboardEvent("keydown", { key, code, ctrlKey, shiftKey, altKey, metaKey, repeat, bubbles: true, cancelable: true });
+    // On the app's <body>, so an open popover hears Escape too.
+    if (!document.body.dispatchEvent(copy)) event.preventDefault();
   });
 }
 

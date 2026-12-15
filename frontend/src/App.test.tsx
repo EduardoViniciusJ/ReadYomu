@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { DEFAULT_READING_SETTINGS } from "./dev/sampleBackend";
+import { DEFAULT_READING_SETTINGS, sampleBackend } from "./dev/sampleBackend";
 import type { AppSnapshot, Backend, BookSummary, UiLanguage, UiTheme } from "./contracts";
 
 const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: UiTheme = "dark"): AppSnapshot => ({
@@ -15,6 +15,7 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
   let listener: (next: AppSnapshot) => void = () => {};
   const unsubscribe = vi.fn();
   const backend: Backend = {
+    ...sampleBackend(0),
     getState: vi.fn(async () => snapshot(3)),
     setUiLanguage: vi.fn(async (language: UiLanguage) => snapshot(4, language)),
     setUiTheme: vi.fn(async (theme: UiTheme) => snapshot(4, "pt-BR", theme)),

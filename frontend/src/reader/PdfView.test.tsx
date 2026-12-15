@@ -32,6 +32,7 @@ beforeEach(() => {
       page: async () => ({
         size: { width: 600, height: 800 },
         draw: () => ({ done: Promise.resolve(), cancel: () => {} }),
+        links: async () => [],
         release: () => {},
       }),
     }),
@@ -42,7 +43,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function show(backend: Backend) {
-  const props = { settings: DEFAULT_READING_SETTINGS, onSettings: vi.fn(), onReady: vi.fn(), onLocation: vi.fn(), onError: vi.fn() };
+  const props = { settings: DEFAULT_READING_SETTINGS, onSettings: vi.fn(), onReady: vi.fn(), onLocation: vi.fn(), onError: vi.fn(), onExternalLink: vi.fn() };
   render(<PdfView backend={backend} book={book} t={t} {...props} />);
   return props;
 }
@@ -62,7 +63,7 @@ describe("PdfView", () => {
     const { onReady, onLocation } = show(backend);
     expect(await screen.findByLabelText(t.goToPage)).toHaveProperty("value", "3");
     await waitFor(() => expect(onReady).toHaveBeenCalledWith([], expect.any(Object)));
-    expect(onLocation).toHaveBeenCalledWith({ progress: 0.5, chapter: null, tocHref: null });
+    expect(onLocation).toHaveBeenCalledWith(expect.objectContaining({ progress: 0.5, chapter: null, tocHref: null }));
     // 600 px of screen: the gap above the page and 588 of its 800 px.
     expect(save).toHaveBeenCalledWith(book.id, {
       cfi: "",

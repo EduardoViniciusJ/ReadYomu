@@ -2,11 +2,15 @@ import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState }
 import type { Backend, BookSummary, ReadingSettings, SearchHit, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
+import { LinkDialog, webLink } from "./LinkDialog";
 import { inOrder } from "./position";
+import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
 import { SidePanel } from "./SidePanel";
 import { TopBar } from "./TopBar";
 import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
+import { bookmarksOn, useBookmarks } from "./useBookmarks";
+import { useShortcuts } from "./useShortcuts";
 import { BOOK_VIEWS } from "./views";
 
 interface ReaderProps {
@@ -28,7 +32,15 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
   const [error, setError] = useState<MessageKey | null>(null);
   const [panel, setPanel] = useState<"toc" | "search" | null>("toc");
   const { settings, changeSettings, settingsError } = useSettings(backend, saved);
-  const shownError = error ?? settingsError;
+  // The last action that failed; the book stays open.
+  const [actionError, setActionError] = useState<MessageKey | null>(null);
+  const failed = useCallback((reason: unknown) => setActionError(errorKey(reason)), []);
+  const { bookmarks, add, remove } = useBookmarks(backend, book.id, failed);
+  const [focusMode, setFocusMode] = useState(false);
+  const [fullScreen, setFullScreen] = useFullScreen(backend, failed);
+  const [goToOpen, setGoToOpen] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+  const shownError = error ?? settingsError ?? actionError;
   const controls = useRef<BookViewControls | null>(null);
   const View = views[book.format];
 
@@ -36,30 +48,88 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     controls.current = next;
     setToc(items);
   }, []);
-  useArrowKeys(controls);
 
   const showPanel = (next: "toc" | "search" | null) => {
     if (panel === "search") controls.current?.clearMark();
     setPanel(next);
   };
-  const toggle = (which: "toc" | "search") => () => showPanel(panel === which ? null : which);
   const showHit = (hit: SearchHit, occurrence: number) => controls.current?.show(hit, occurrence);
 
+  const marked = location ? bookmarksOn(bookmarks, location.visible) : [];
+  const toggleBookmark = () => {
+    setActionError(null);
+    const place = controls.current?.place();
+    if (marked.length > 0) marked.forEach(({ id }) => void remove(id));
+    else if (place) void add(place, location?.chapter ?? null);
+  };
+  const markReadUntilHere = async () => {
+    setActionError(null);
+    try {
+      await controls.current?.savePosition();
+      await backend.markReadUntilHere(book.id);
+      return true;
+    } catch (reason) {
+      failed(reason);
+      return false;
+    }
+  };
+  const toggleFocusMode = () => {
+    if (!focusMode && panel === "search") showPanel(null);
+    setFocusMode(!focusMode);
+  };
+  // Links of other kinds (mail, files) do nothing.
+  const onExternalLink = useCallback((href: string) => setLink(webLink(href)), []);
+  const openLink = () => {
+    setActionError(null);
+    if (link) backend.openExternalLink(link).catch(failed);
+    setLink(null);
+  };
+
+  useShortcuts({
+    left: () => controls.current?.goLeft(),
+    right: () => controls.current?.goRight(),
+    search: () => showPanel("search"),
+    goTo: () => setGoToOpen(true),
+    bookmark: toggleBookmark,
+    fullScreen: () => setFullScreen(!fullScreen),
+    escape: () => {
+      // The browser closes the dialog itself.
+      if (link) return false;
+      if (panel === "search") showPanel(null);
+      else if (focusMode) setFocusMode(false);
+      else if (fullScreen) setFullScreen(false);
+      else return false;
+      return true;
+    },
+  });
+
   return (
-    <div className="flex h-screen flex-col bg-base-100 text-base-content">
-      <TopBar
-        title={book.title}
-        chapter={location?.chapter ?? null}
-        panelOpen={panel === "toc"}
-        onTogglePanel={toggle("toc")}
-        searchOpen={panel === "search"}
-        onToggleSearch={toggle("search")}
-        format={book.format}
-        settings={settings}
-        onSettings={changeSettings}
-        onClose={onClose}
-        t={t}
-      />
+    <div data-focus-mode={focusMode || undefined} className="relative flex h-screen flex-col bg-base-100 text-base-content">
+      <div className={focusMode ? "hidden-bar" : "shrink-0"}>
+        <TopBar
+          title={book.title}
+          chapter={location?.chapter ?? null}
+          panelOpen={panel === "toc" && !focusMode}
+          onTogglePanel={() => {
+            // The panel would not show in focus mode.
+            setFocusMode(false);
+            showPanel(panel === "toc" && !focusMode ? null : "toc");
+          }}
+          searchOpen={panel === "search"}
+          onToggleSearch={() => showPanel(panel === "search" ? null : "search")}
+          format={book.format}
+          settings={settings}
+          onSettings={changeSettings}
+          bookmarked={marked.length > 0}
+          onToggleBookmark={toggleBookmark}
+          focusMode={focusMode}
+          onToggleFocusMode={toggleFocusMode}
+          fullScreen={fullScreen}
+          onToggleFullScreen={() => setFullScreen(!fullScreen)}
+          onClose={onClose}
+          t={t}
+        />
+      </div>
       <div className="flex min-h-0 flex-1">
         <main className="relative flex min-w-0 flex-1 flex-col">
           {shownError && (
@@ -77,20 +147,34 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
             onReady={onReady}
             onLocation={setLocation}
             onError={setError}
+            onExternalLink={onExternalLink}
           />
-          <footer className="flex h-8 shrink-0 items-center justify-center text-xs text-muted">
-            {location && (
-              <span role="status" aria-label={t.progress}>
-                {new Intl.NumberFormat(language, { style: "percent" }).format(location.progress)}
-              </span>
-            )}
-          </footer>
+          {(!focusMode || goToOpen) && (
+            <ReaderFooter
+              progress={location?.progress ?? null}
+              language={language}
+              goToOpen={goToOpen}
+              onGoToOpen={setGoToOpen}
+              onGoTo={(progress) => controls.current?.goToProgress(progress)}
+              onReadUntilHere={markReadUntilHere}
+              t={t}
+            />
+          )}
         </main>
         {panel === "search" && <SearchPanel backend={backend} book={book} onShow={showHit} onClose={() => showPanel(null)} t={t} />}
-        {panel === "toc" && (
-          <SidePanel toc={toc} currentHref={location?.tocHref ?? null} onGoTo={(href) => controls.current?.goTo(href)} t={t} />
+        {panel === "toc" && !focusMode && (
+          <SidePanel
+            toc={toc}
+            currentHref={location?.tocHref ?? null}
+            onGoTo={(href) => controls.current?.goTo(href)}
+            bookmarks={bookmarks}
+            onBookmark={(bookmark) => controls.current?.goToPlace(bookmark)}
+            onRemoveBookmark={(id) => void remove(id)}
+            t={t}
+          />
         )}
       </div>
+      {link && <LinkDialog url={link} onOpen={openLink} onClose={() => setLink(null)} t={t} />}
     </div>
   );
 }
@@ -111,21 +195,17 @@ function useSettings(backend: Backend, saved: ReadingSettings) {
   return { settings, changeSettings, settingsError };
 }
 
-/** Left and right arrows turn the page, unless a control that uses them has the focus. */
-function useArrowKeys(controls: { current: BookViewControls | null }) {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || usesArrows(event.target)) return;
-      if (event.key === "ArrowLeft") controls.current?.goLeft();
-      else if (event.key === "ArrowRight") controls.current?.goRight();
-      else return;
-      event.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [controls]);
-}
-
-function usesArrows(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("input, textarea, select, [contenteditable], [role=tablist], [role=dialog]") !== null;
+/** The whole screen for the window, until the reader closes. */
+function useFullScreen(backend: Backend, onError: (reason: unknown) => void) {
+  const [on, setOn] = useState(false);
+  const current = useRef(on);
+  current.current = on;
+  const change = useCallback((next: boolean) => void backend.setFullScreen(next).then(() => setOn(next), onError), [backend, onError]);
+  useEffect(
+    () => () => {
+      if (current.current) backend.setFullScreen(false).catch(() => {});
+    },
+    [backend],
+  );
+  return [on, change] as const;
 }

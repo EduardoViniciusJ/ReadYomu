@@ -22,11 +22,17 @@ export function inOrder<T>(save: (value: T) => Promise<unknown>): (value: T) => 
 export function positionSaver(save: (position: ReadingStep) => Promise<unknown>, delayMs: number) {
   const saveInOrder = inOrder(save);
   let pending: ReadingStep | null = null;
+  let last: Promise<unknown> = Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const flush = () => {
     clearTimeout(timer);
-    if (pending) saveInOrder(pending).catch(() => {});
+    if (pending) {
+      last = saveInOrder(pending);
+      // Whoever does not wait for it has nothing to do about a failure.
+      last.catch(() => {});
+    }
     pending = null;
+    return last;
   };
   return {
     push(position: ReadingStep) {

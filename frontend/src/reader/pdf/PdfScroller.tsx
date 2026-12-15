@@ -1,7 +1,7 @@
 import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ArrivedBy } from "../../contracts";
 import type { Messages } from "../../i18n";
-import type { OpenPdf, PdfDocument, ReadBytes } from "./engine";
+import type { OpenPdf, PdfDocument, PdfLink, ReadBytes } from "./engine";
 import { buildLayout, nextZoom, type PageSize, type PdfPosition, type PdfStep, positionAt, scrollTopFor, visiblePages } from "./layout";
 import { PdfControls } from "./PdfControls";
 import { PdfPage, type PdfMark } from "./PdfPage";
@@ -13,7 +13,11 @@ const OVERSCAN = 2;
 export const POSITION_DELAY = 400;
 
 export interface PdfNavigation {
-  goTo(page: number): void;
+  goTo(position: PdfPosition): void;
+  goToProgress(progress: number): void;
+  position(): PdfPosition;
+  /** Reports a position still waiting for the scrolling to settle. */
+  flush(): void;
   /** Goes to a page and, once its text is there, to the mark in it. */
   show(page: number, mark: PdfMark): void;
   clearMark(): void;
@@ -28,6 +32,7 @@ export interface PdfScrollerProps {
   onPosition(step: PdfStep, pageCount: number): void;
   onReady(navigation: PdfNavigation): void;
   onError(reason: unknown): void;
+  onExternalLink(href: string): void;
   /** Percent. */
   zoom: number;
   onZoom(percent: number): void;
@@ -40,7 +45,7 @@ const loadPdfjs = () => import("./pdfjs").then((module) => module.openPdf);
 
 /** A PDF in one scrolling column; only the pages near the screen exist. */
 export function PdfScroller(props: PdfScrollerProps) {
-  const { read, initialPosition, onPosition, onReady, onError, zoom: percent, onZoom, t, loadEngine = loadPdfjs } = props;
+  const { read, initialPosition, onPosition, onReady, onError, onExternalLink, zoom: percent, onZoom, t, loadEngine = loadPdfjs } = props;
   const { doc, sizes, setSize } = useDocument(read, loadEngine, onError);
   const scale = percent / 100;
   const layout = useMemo(() => buildLayout(sizes, scale), [sizes, scale]);
@@ -88,7 +93,14 @@ export function PdfScroller(props: PdfScrollerProps) {
   };
   const navigation = useRef<PdfNavigation | null>(null);
   navigation.current = {
-    goTo: (page) => jumpTo({ page: withinBook(page), offset: 0 }),
+    goTo: ({ page, offset }) => jumpTo({ page: withinBook(page), offset }),
+    goToProgress: (progress) => {
+      const pages = progress * sizes.length;
+      const page = withinBook(Math.floor(pages));
+      jumpTo({ page, offset: Math.round((pages - page) * 1000) });
+    },
+    position: () => anchor.current,
+    flush: () => void report.flush(),
     show: (page, mark) => {
       setWanted({ page, mark });
       jumpTo({ page: withinBook(page), offset: 0 });
@@ -102,7 +114,10 @@ export function PdfScroller(props: PdfScrollerProps) {
   useEffect(() => {
     if (!doc) return;
     onReady({
-      goTo: (page) => navigation.current?.goTo(page),
+      goTo: (position) => navigation.current?.goTo(position),
+      goToProgress: (progress) => navigation.current?.goToProgress(progress),
+      position: () => anchor.current,
+      flush: () => void report.flush(),
       show: (page, mark) => navigation.current?.show(page, mark),
       clearMark: () => navigation.current?.clearMark(),
       step: (direction) => navigation.current?.step(direction),
@@ -139,6 +154,12 @@ export function PdfScroller(props: PdfScrollerProps) {
     zoom(direction);
   };
 
+  const follow = async (target: PdfLink["target"]) => {
+    if (typeof target === "string") return onExternalLink(target);
+    const place = await target();
+    if (place) navigation.current?.goTo(place);
+  };
+
   const near = visiblePages(layout, view.top, view.height, OVERSCAN);
   const onScreen = visiblePages(layout, view.top, view.height, 0);
   const pages = [];
@@ -156,6 +177,8 @@ export function PdfScroller(props: PdfScrollerProps) {
         label={`${t.page} ${index + 1}`}
         mark={wanted?.page === index ? wanted.mark : null}
         onMarked={onMarked}
+        onLink={(target) => void follow(target)}
+        linkLabel={t.link}
         onSize={setSize}
       />,
     );
@@ -164,13 +187,13 @@ export function PdfScroller(props: PdfScrollerProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       {doc && (
-        <div className="flex shrink-0 justify-center border-b border-base-300 px-2 py-1">
+        <div className="flex shrink-0 justify-center border-b border-base-300 px-2 py-1 in-data-focus-mode:hidden">
           <PdfControls
             page={positionAt(layout, view.top).page}
             pageCount={sizes.length}
             scale={scale}
             onZoom={zoom}
-            onGoTo={(page) => navigation.current?.goTo(page)}
+            onGoTo={(page) => navigation.current?.goTo({ page, offset: 0 })}
             t={t}
           />
         </div>

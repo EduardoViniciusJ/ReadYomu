@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../i18n";
-import type { OpenPdf, PdfDocument } from "./engine";
+import type { OpenPdf, PdfDocument, PdfLink } from "./engine";
 import { buildLayout, type PdfPosition, scrollTopFor } from "./layout";
 import { type PdfNavigation, PdfScroller, type PdfScrollerProps, POSITION_DELAY } from "./PdfScroller";
 
@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 /** A PDF of `pageCount` pages of 600 x 800 that records what the view asks of it. */
-function fakePdf(pageCount = 1000) {
+function fakePdf(pageCount = 1000, links: Record<number, PdfLink[]> = {}) {
   const drawn: { index: number; canvas: boolean; text: boolean }[] = [];
   const released: number[] = [];
   const doc: PdfDocument = {
@@ -31,6 +31,7 @@ function fakePdf(pageCount = 1000) {
         drawn.push({ index, canvas: canvas !== null, text: text !== null });
         return { done: Promise.resolve(), cancel: () => {} };
       },
+      links: async () => links[index] ?? [],
       release: () => released.push(index),
     }),
   };
@@ -48,6 +49,7 @@ function Zoomable(props: Omit<PdfScrollerProps, "zoom" | "onZoom">) {
 async function show(props: Partial<PdfScrollerProps> = {}, pdf = fakePdf()) {
   const onPosition = vi.fn();
   const onError = vi.fn();
+  const onExternalLink = vi.fn();
   let navigation: PdfNavigation | null = null;
   const view = render(
     <Zoomable
@@ -56,6 +58,7 @@ async function show(props: Partial<PdfScrollerProps> = {}, pdf = fakePdf()) {
       onPosition={onPosition}
       onReady={(next) => (navigation = next)}
       onError={onError}
+      onExternalLink={onExternalLink}
       t={t}
       loadEngine={pdf.loadEngine}
       {...props}
@@ -64,7 +67,7 @@ async function show(props: Partial<PdfScrollerProps> = {}, pdf = fakePdf()) {
   await screen.findByRole("toolbar");
   await waitFor(() => expect(document.querySelector("[data-page]")).not.toBeNull());
   const scroller = screen.getByLabelText(t.pdfPages);
-  return { ...view, pdf, scroller, onPosition, onError, navigation: () => navigation as unknown as PdfNavigation };
+  return { ...view, pdf, scroller, onPosition, onError, onExternalLink, navigation: () => navigation as unknown as PdfNavigation };
 }
 
 const pagesOnScreen = () => [...document.querySelectorAll("[data-page]")].map((page) => Number(page.getAttribute("data-page")));
@@ -172,7 +175,7 @@ describe("PdfScroller", () => {
     onPosition.mockClear();
     act(() => navigation().step(1));
     fireEvent.scroll(scroller);
-    act(() => navigation().goTo(40));
+    act(() => navigation().goTo({ page: 40, offset: 0 }));
     fireEvent.scroll(scroller);
     // 600 px from the gap above the page: 588 of its 800.
     const screen = (page: number, arrivedBy: string) => ({ start: { page, offset: 0 }, end: { page, offset: 735 }, arrivedBy });
@@ -182,6 +185,33 @@ describe("PdfScroller", () => {
     act(() => scrollTo(scroller, { page: 41, offset: 0 }));
     act(() => vi.advanceTimersByTime(POSITION_DELAY));
     expect(onPosition).toHaveBeenLastCalledWith(screen(41, "reading"), 1000);
+  });
+
+  it("goes to a percentage, never past the end", async () => {
+    const { scroller, navigation } = await show();
+    act(() => navigation().goToProgress(0.5005));
+    expect(scroller.scrollTop).toBe(top({ page: 500, offset: 500 }));
+    act(() => navigation().goToProgress(1));
+    expect(navigation().position().page).toBe(999);
+  });
+
+  it("follows links inside the PDF and hands the web ones over", async () => {
+    const area = { left: 0.1, top: 0.2, width: 0.5, height: 0.05 };
+    const links = [
+      { area, target: async () => ({ page: 12, offset: 250 }) },
+      { area, target: "https://example.com/" },
+      { area, target: async () => null },
+    ];
+    const { scroller, onExternalLink } = await show({}, fakePdf(1000, { 0: links }));
+    const [inside, broken] = await screen.findAllByRole("button", { name: t.link });
+    const web = screen.getByRole("button", { name: "https://example.com/" });
+    expect(web.style.left).toBe("10%");
+    fireEvent.click(web);
+    expect(onExternalLink).toHaveBeenCalledExactlyOnceWith("https://example.com/");
+    await act(async () => fireEvent.click(broken as HTMLElement));
+    expect(scroller.scrollTop).toBe(0);
+    await act(async () => fireEvent.click(inside as HTMLElement));
+    expect(scroller.scrollTop).toBe(top({ page: 12, offset: 250 }));
   });
 
   it("marks a search result once the text of its page is there", async () => {
@@ -233,6 +263,7 @@ describe("PdfScroller", () => {
         initialPosition={null}
         onPosition={() => {}}
         onReady={() => {}}
+        onExternalLink={() => {}}
         onError={onError}
         t={t}
         loadEngine={async () => failing}
