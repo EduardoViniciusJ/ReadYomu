@@ -6,7 +6,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::book_files::{self, BookFile};
 use crate::import::{self, Importer, library_dir};
-use crate::library::{self, BookSummary, ReadingPosition};
+use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
 use crate::preferences::{Preferences, PreferencesFile};
 use crate::search;
 use crate::store::{Database, Store};
@@ -312,7 +312,7 @@ pub fn save_reading_position<R: Runtime>(
     window: WebviewWindow<R>,
     database: State<'_, Database>,
     book_id: String,
-    position: ReadingPosition,
+    position: ReadingStep,
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
     Ok(library::save_position(

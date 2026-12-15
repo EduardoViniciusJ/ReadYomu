@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::DomainError;
+use crate::{BookFormat, DomainError, Location};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -105,6 +105,46 @@ fn within(value: i64, least: u16, most: u16) -> Result<u16, DomainError> {
         .ok()
         .filter(|value| (least..=most).contains(value))
         .ok_or(DomainError::InvalidReadingSettings)
+}
+
+/// How the reader got to a place.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Arrival {
+    /// Turning pages, scrolling or opening the book.
+    Reading,
+    /// Table of contents, search, "go to", bookmark or link.
+    Jump,
+}
+
+impl Arrival {
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        match tag {
+            "reading" => Some(Self::Reading),
+            "jump" => Some(Self::Jump),
+            _ => None,
+        }
+    }
+}
+
+/// What is on screen now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Visible {
+    pub start: Location,
+    pub end: Location,
+    pub arrival: Arrival,
+}
+
+/// Where the reading was before, as saved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Progress {
+    pub position: Location,
+    /// How far the user has read: nothing after it may be revealed.
+    pub reached: Location,
+}
+
+/// How far the user has read now, or `None` if this place does not count.
+pub fn reached(_before: Option<Progress>, _now: Visible, _format: BookFormat) -> Option<Location> {
+    None
 }
 
 #[cfg(test)]

@@ -18,7 +18,10 @@ pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
     pick_reader,
 };
-pub use reading::{PageTheme, ReadingFont, ReadingSettings, ReadingSettingsInput};
+pub use reading::{
+    Arrival, PageTheme, Progress, ReadingFont, ReadingSettings, ReadingSettingsInput, Visible,
+    reached,
+};
 pub use search::{
     BookSearch, MAX_QUERY_CHARS, PAGE_SIZE, SearchCursor, SearchHit, SearchPage, SearchQuery,
     Snippet,
