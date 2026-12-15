@@ -18,6 +18,7 @@ const book: BookSummary = {
   progress: 0.1,
   lastOpenedAt: null,
   importedAt: 0,
+  pageCount: null,
 };
 
 const toc: TocItem[] = [

@@ -35,6 +35,7 @@ const book = (title: string, fields: Partial<BookSummary> = {}): BookSummary => 
   progress: 0,
   lastOpenedAt: null,
   importedAt: 0,
+  pageCount: null,
   ...fields,
 });
 
@@ -44,11 +45,13 @@ const three = [
   book("Zinco", { status: "finished", progress: 1, lastOpenedAt: 1_600_000_000_000, language: null, author: null }),
 ];
 
+const noImports = { files: [], error: null, version: 0, start: () => {}, clear: () => {} };
+
 async function show(listBooks: () => Promise<BookSummary[]>, language: UiLanguage = "pt-BR") {
   const backend = { ...sampleBackend(0), listBooks };
   const t = messages(language);
   await act(async () => {
-    render(<Library backend={backend} language={language} t={t} error={null} settings={null} />);
+    render(<Library backend={backend} imports={noImports} language={language} t={t} error={null} settings={null} onRead={() => {}} />);
   });
 }
 
@@ -79,7 +82,7 @@ describe("sidebar", () => {
 
   it("keeps what does not exist yet disabled", async () => {
     await show(async () => three);
-    for (const name of ["Vocabulário", "Estatísticas", "Importar"]) {
+    for (const name of ["Vocabulário", "Estatísticas"]) {
       expect(screen.getByRole<HTMLButtonElement>("button", { name }).disabled).toBe(true);
     }
   });

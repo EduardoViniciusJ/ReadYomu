@@ -26,6 +26,8 @@ export interface BookSummary {
   lastOpenedAt: number | null;
   /** Milliseconds, UTC. */
   importedAt: number;
+  /** PDF only. */
+  pageCount: number | null;
 }
 
 /** A file inside a book: for an EPUB, an entry of the ZIP. */
@@ -35,7 +37,7 @@ export interface BookFile {
   size: number;
 }
 
-/** Where the reader stopped. TODO(T15): add `segment` and `offset` (T08) when Rust stores positions. */
+/** Where the reader stopped. */
 export interface ReadingPosition {
   /** EPUB CFI; for a TXT, the CFI of the book the reader builds from it. Empty for a PDF. */
   cfi: string;
@@ -79,6 +81,24 @@ export interface BookSearch {
   searchBook(bookId: string, query: string, cursor: string | null): Promise<SearchPage>;
 }
 
+export type ImportStatus = "queued" | "reading" | "imported" | "already_there" | "restored" | "failed";
+
+/** One step of one file being imported. */
+export interface ImportProgress {
+  /** What `importFiles` returned for the file. */
+  ticket: number;
+  fileName: string;
+  status: ImportStatus;
+  bookId: string | null;
+  /** Why it failed. */
+  code: string | null;
+  /** Files still waiting in the queue. */
+  pending: number;
+}
+
+/** Files dragged over the window. */
+export type DropEvent = { type: "over" } | { type: "leave" } | { type: "drop"; paths: string[] };
+
 /** What a rejected command carries. `code` is stable; never show it raw. */
 export interface CommandError {
   code: string;
@@ -91,6 +111,16 @@ export interface Backend {
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
   listBooks(): Promise<BookSummary[]>;
+  /** Marks the book as opened now. */
+  openBook(bookId: string): Promise<BookSummary>;
+  /** Deletes the library's copy of the book, never the user's own file. */
+  removeBook(bookId: string, keepNotes: boolean): Promise<void>;
+  /** The system dialog; empty when the user gives up. `filterName` names the book files in it. */
+  chooseFiles(filterName: string): Promise<string[]>;
+  /** Queues the files and returns one ticket per file. The rest comes through `subscribeImports`. */
+  importFiles(paths: string[]): Promise<number[]>;
+  subscribeImports(listener: (progress: ImportProgress) => void): Promise<() => void>;
+  subscribeDrops(listener: (event: DropEvent) => void): Promise<() => void>;
   /** Files inside the book; empty for a PDF or a TXT, which are a single file. */
   listBookFiles(bookId: string): Promise<BookFile[]>;
   /** One file inside the book, or the whole book when `path` is empty. Never a path on disk. */

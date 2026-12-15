@@ -1,6 +1,6 @@
 // Development only: main.tsx loads this file behind `import.meta.env.DEV`, so no
 // production build has it. Opens a PDF served by Vite, read in pieces through HTTP
-// ranges, the way the Rust command will serve it (TODO(T15)). Big PDFs stay out of
+// ranges, the way the Rust command will serve it. Big PDFs stay out of
 // the repository: put one under frontend/dev-books/ (git-ignored) and open
 // http://127.0.0.1:1420/?pdf=/dev-books/book.pdf
 import type { Backend, BookSummary } from "../contracts";
@@ -32,6 +32,7 @@ export function samplePdf(url: string): { backend: Backend; startBook: BookSumma
     progress: 0,
     lastOpenedAt: null,
     importedAt: 0,
+    pageCount: null,
   };
   // Lets the measurements read the requests from the browser console.
   Object.assign(globalThis, { pdfReads });

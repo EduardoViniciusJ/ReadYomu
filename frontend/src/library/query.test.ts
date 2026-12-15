@@ -12,6 +12,7 @@ const book = (id: string, fields: Partial<BookSummary> = {}): BookSummary => ({
   progress: 0,
   lastOpenedAt: null,
   importedAt: 0,
+  pageCount: null,
   ...fields,
 });
 

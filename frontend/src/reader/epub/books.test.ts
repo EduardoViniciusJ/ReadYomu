@@ -28,6 +28,7 @@ const book: BookSummary = {
   progress: 0,
   lastOpenedAt: null,
   importedAt: 0,
+  pageCount: null,
 };
 
 describe("openText", () => {

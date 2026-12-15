@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { errorKey } from "../errors";
+import { openErrorKey } from "../errors";
 import type { PdfPosition } from "./pdf/layout";
 import { type PdfNavigation, PdfScroller } from "./pdf/PdfScroller";
 import type { BookViewProps } from "./types";
@@ -24,21 +24,14 @@ export function PdfView({ backend, book, t, onReady, onLocation, onError }: Book
     (position: PdfPosition, pageCount: number) => {
       const progress = pageCount ? Math.min((position.page + position.offset / 1000) / pageCount, 1) : 0;
       onLocation({ progress, chapter: null, tocHref: null });
-      // TODO(T15): a failed save is not shown yet; the frame owns how errors appear.
       backend
         .saveReadingPosition(book.id, { cfi: "", progress, segment: position.page, offset: position.offset })
-        .catch(() => {});
+        .catch(() => onError("errorPositionNotSaved"));
     },
-    [backend, book.id, onLocation],
+    [backend, book.id, onLocation, onError],
   );
 
-  const failed = useCallback(
-    (reason: unknown) => {
-      const key = errorKey(reason);
-      onError(key === "errorUnknown" ? "errorBookNotOpened" : key);
-    },
-    [onError],
-  );
+  const failed = useCallback((reason: unknown) => onError(openErrorKey(reason)), [onError]);
 
   if (start === undefined) return null;
   return <PdfScroller read={read} initialPosition={start} onPosition={moved} onReady={ready} onError={failed} t={t} />;

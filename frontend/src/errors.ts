@@ -6,6 +6,24 @@ const KEYS = new Map<string, MessageKey>([
   ["unsupported_theme", "errorUnsupportedTheme"],
   ["preferences_not_saved", "errorPreferencesNotSaved"],
   ["reader_unavailable", "errorReaderUnavailable"],
+  ["unsupported_format", "errorUnsupportedFormat"],
+  ["invalid_path", "errorInvalidPath"],
+  ["too_many_files", "errorTooManyFiles"],
+  ["file_unreadable", "errorFileUnreadable"],
+  ["file_too_large", "errorFileTooLarge"],
+  ["archive_limits_exceeded", "errorFileTooLarge"],
+  ["too_many_pages", "errorFileTooLarge"],
+  ["invalid_book", "errorInvalidBook"],
+  ["unsafe_entry_name", "errorInvalidBook"],
+  ["read_timed_out", "errorInvalidBook"],
+  ["drm_protected", "errorDrmProtected"],
+  ["password_protected", "errorPasswordProtected"],
+  ["pdf_engine_missing", "errorPdfEngineMissing"],
+  ["not_found", "errorBookNotFound"],
+  ["book_file_missing", "errorBookFileMissing"],
+  ["database_error", "errorDatabase"],
+  ["database_migration_failed", "errorDatabase"],
+  ["database_too_new", "errorDatabaseTooNew"],
 ]);
 
 function isCommandError(error: unknown): error is CommandError {
@@ -15,4 +33,10 @@ function isCommandError(error: unknown): error is CommandError {
 /** Text key for a failed call; unknown errors never leak their content. */
 export function errorKey(error: unknown): MessageKey {
   return (isCommandError(error) && KEYS.get(error.code)) || "errorUnknown";
+}
+
+/** The same for a book that did not open: the general text says so. */
+export function openErrorKey(error: unknown): MessageKey {
+  const key = errorKey(error);
+  return key === "errorUnknown" ? "errorBookNotOpened" : key;
 }
