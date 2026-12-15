@@ -68,7 +68,8 @@ fn main_capability_is_local_and_minimal() {
         "allow-read-book-file",
         "allow-read-book-range",
         "allow-get-reading-position",
-        "allow-save-reading-position"
+        "allow-save-reading-position",
+        "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);
 }

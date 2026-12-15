@@ -139,6 +139,16 @@ fn the_interface_cannot_emit_events() {
 }
 
 #[test]
+fn the_dialog_plugin_can_only_open_files() {
+    let app = start(&data_dir("dialog"));
+    let main = main_window(&app);
+    for command in ["save", "message"] {
+        let denied = invoke(&main, &format!("plugin:dialog|{command}"), json!({}));
+        assert_denied_by_acl(denied);
+    }
+}
+
+#[test]
 fn unsupported_language_is_refused_and_changes_nothing() {
     let app = start(&data_dir(
         "unsupported_language_is_refused_and_changes_nothing",
