@@ -1,0 +1,53 @@
+use std::io::{Read, Seek};
+
+use readyomu_domain::FormatError;
+use zip::{ZipArchive, result::ZipError};
+
+/// The files inside an EPUB, for the reader to show. Unlike the import, it reads
+/// straight from the file on disk, one entry at a time.
+pub struct EpubFiles<R>(ZipArchive<R>);
+
+impl<R: Read + Seek> EpubFiles<R> {
+    /// Far above a real page, font or picture.
+    pub const MAX_ENTRY_SIZE: u64 = 64 * 1024 * 1024;
+
+    pub fn open(file: R) -> Result<Self, FormatError> {
+        let zip = ZipArchive::new(file).map_err(|_| FormatError::InvalidBook)?;
+        Ok(Self(zip))
+    }
+
+    /// Name and decompressed size of every file, as the zip claims them.
+    pub fn list(&mut self) -> Result<Vec<(String, u64)>, FormatError> {
+        let mut files = Vec::with_capacity(self.0.len());
+        for index in 0..self.0.len() {
+            let entry = self.0.by_index_raw(index);
+            let entry = entry.map_err(|_| FormatError::InvalidBook)?;
+            // No page can point to a name that is not valid text.
+            if let Ok(name) = entry.name()
+                && entry.is_file()
+            {
+                files.push((name.into_owned(), entry.size()));
+            }
+        }
+        Ok(files)
+    }
+
+    /// The decompressed file, or `None` if the EPUB has no file with this name.
+    /// Reads at most `MAX_ENTRY_SIZE`, whatever size the entry claims.
+    pub fn read(&mut self, name: &str) -> Result<Option<Vec<u8>>, FormatError> {
+        let entry = match self.0.by_name(name) {
+            Ok(entry) => entry,
+            Err(ZipError::FileNotFound) => return Ok(None),
+            Err(_) => return Err(FormatError::InvalidBook),
+        };
+        let mut bytes = Vec::new();
+        entry
+            .take(Self::MAX_ENTRY_SIZE + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| FormatError::InvalidBook)?;
+        if bytes.len() as u64 > Self::MAX_ENTRY_SIZE {
+            return Err(FormatError::FileTooLarge);
+        }
+        Ok(Some(bytes))
+    }
+}

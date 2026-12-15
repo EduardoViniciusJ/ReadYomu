@@ -8,6 +8,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_ui_theme",
             "import_files",
             "search_book",
+            "list_books",
+            "open_book",
+            "remove_book",
+            "list_book_files",
+            "read_book_file",
+            "read_book_range",
+            "get_reading_position",
+            "save_reading_position",
         ]),
     ))?;
     Ok(())

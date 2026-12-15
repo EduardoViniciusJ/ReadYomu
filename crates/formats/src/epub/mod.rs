@@ -1,5 +1,6 @@
 mod archive;
 mod drm;
+mod files;
 mod package;
 mod paths;
 mod text;
@@ -11,6 +12,8 @@ use std::collections::HashMap;
 use readyomu_domain::{
     BookFormat, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
 };
+
+pub use files::EpubFiles;
 
 use archive::{Archive, MAX_XML_SIZE};
 use package::{Item, Package};

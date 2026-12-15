@@ -12,7 +12,8 @@ use sha2::{Digest, Sha256};
 
 use crate::store::{Added, NewBook, Segment, Store, StoreError, TocEntry, new_id};
 
-pub use files::{clean_leftovers, library_dir};
+pub(crate) use files::set_aside;
+pub use files::{clean_leftovers, library_dir, original_path};
 pub use paths::{MAX_FILES_PER_CALL, validate_paths};
 pub use queue::{Importer, PROGRESS_EVENT, Progress, Status};
 
