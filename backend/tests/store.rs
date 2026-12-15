@@ -6,7 +6,7 @@ use std::{
 use readyomu_domain::{BookFormat, BookStatus, Location};
 use readyomu_lib::store::{
     Added, Annotations, NewBook, NewBookmark, Position, Segment, Store, StoreError, TocEntry,
-    new_id,
+    migrations, new_id,
 };
 use rusqlite::Connection;
 
@@ -114,6 +114,74 @@ fn content_of_another_version_or_damaged_is_rebuilt_and_the_library_stays() {
     let store = Store::open(&dir).unwrap();
     assert_eq!(store.content.extractor_version(&book).unwrap(), None);
     assert_eq!(store.library.books().unwrap().len(), 1);
+}
+
+/// A database as version 1 left it, with a row in every table.
+fn version_1(dir: &Path) {
+    let v1 = include_str!("../src/store/library_v1.sql");
+    let path = dir.join("readyomu.db");
+    let conn = migrations::open(&path, &dir.join("backups"), &[v1]).expect("version 1");
+    conn.execute_batch(
+        "INSERT INTO books (id, file_hash, format, title, title_sort, created_at, updated_at)
+            VALUES ('book', 'h1', 'epub', 'Dom Casmurro', 'dom casmurro', 1, 2);
+         INSERT INTO positions (book_id, segment, offset, cfi, progress, max_segment, max_offset,
+            created_at, updated_at) VALUES ('book', 3, 10, 'epubcfi(/6/4)', 0.5, 4, 20, 1, 2);
+         INSERT INTO bookmarks (id, book_id, segment, offset, quote, label, created_at, updated_at)
+            VALUES ('mark', 'book', 1, 5, 'It was', 'Start', 1, 2);
+         INSERT INTO collections (id, name, created_at, updated_at)
+            VALUES ('shelf', 'Classics', 1, 2);
+         INSERT INTO collection_books (collection_id, book_id, created_at, updated_at)
+            VALUES ('shelf', 'book', 1, 2);",
+    )
+    .unwrap();
+}
+
+/// Every row of the version 1 tables, as text.
+fn version_1_rows(path: &Path) -> Vec<String> {
+    let conn = Connection::open(path).unwrap();
+    let mut rows = Vec::new();
+    for table in [
+        "books",
+        "positions",
+        "bookmarks",
+        "collections",
+        "collection_books",
+    ] {
+        let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
+        let columns = statement.column_count();
+        let mut found = statement.query([]).unwrap();
+        while let Some(row) = found.next().unwrap() {
+            let value = |i| row.get::<_, rusqlite::types::Value>(i).unwrap();
+            let values: Vec<_> = (0..columns).map(value).collect();
+            rows.push(format!("{table} {values:?}"));
+        }
+    }
+    rows
+}
+
+#[test]
+fn version_1_library_gets_highlights_and_notes_without_losing_anything() {
+    let dir = data_dir("version-1");
+    let path = dir.join("readyomu.db");
+    version_1(&dir);
+    let before = version_1_rows(&path);
+    assert_eq!(before.len(), 5);
+
+    let store = Store::open(&dir).unwrap();
+    let saved = store.library.position("book").unwrap().unwrap();
+    assert_eq!(saved.reached, at(4, 20));
+    assert_eq!(store.library.books_in("shelf").unwrap(), ["book"]);
+    drop(store);
+    assert_eq!(version_1_rows(&path), before);
+
+    let conn = Connection::open(&path).unwrap();
+    for table in ["highlights", "notes"] {
+        let sql = format!("SELECT count(*) FROM {table}");
+        let rows = conn.query_row(&sql, [], |row| row.get::<_, u32>(0));
+        assert_eq!(rows.map_err(|error| error.to_string()), Ok(0), "{table}");
+    }
+    let backup = dir.join("backups/readyomu-v1.db");
+    assert_eq!(version_1_rows(&backup), before);
 }
 
 // --- Books ---

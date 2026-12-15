@@ -1,11 +1,16 @@
 //! ReadYomu rules and state. Pure: no Tauri, no disk IO, no network.
 
+mod annotation;
 mod book;
 mod error;
 mod format;
 mod search;
 mod state;
 
+pub use annotation::{
+    HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_NOTE_UNITS, MAX_QUOTE_UNITS,
+    NoteAnchor, NoteSource, PagePart, Rect, check_note, check_quote,
+};
 pub use book::{BookFormat, BookStatus, Location, sort_key};
 pub use error::DomainError;
 pub use format::{

@@ -16,6 +16,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "read_book_range",
             "get_reading_position",
             "save_reading_position",
+            "list_highlights",
+            "create_highlight",
+            "set_highlight_color",
+            "set_highlight_note",
+            "move_highlight",
+            "mark_highlight_orphan",
+            "delete_highlight",
+            "list_notes",
+            "create_note",
+            "edit_note",
+            "delete_note",
         ]),
     ))?;
     Ok(())
