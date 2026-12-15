@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { bridge } from "./bridge";
 import type { Backend, BookSummary } from "./contracts";
+import { ErrorBoundary } from "./ErrorBoundary";
 import "./styles.css";
 
 async function chooseBackend(): Promise<{ backend: Backend; startBook?: BookSummary }> {
@@ -24,7 +25,9 @@ if (root) {
   const { backend, startBook } = await chooseBackend();
   createRoot(root).render(
     <StrictMode>
-      <App backend={backend} startBook={startBook} />
+      <ErrorBoundary>
+        <App backend={backend} startBook={startBook} />
+      </ErrorBoundary>
     </StrictMode>,
   );
 }

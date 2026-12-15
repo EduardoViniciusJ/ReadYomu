@@ -1,0 +1,43 @@
+import { Component, type ReactNode, useLayoutEffect } from "react";
+import { DEFAULT_LANGUAGE, messages } from "./i18n";
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+  /** Tests inject a fake one. */
+  reload?: () => void;
+}
+
+/** Shows a message instead of a blank window when the interface breaks. React only offers this to classes. */
+export class ErrorBoundary extends Component<ErrorBoundaryProps, { broken: boolean }> {
+  override state = { broken: false };
+
+  static getDerivedStateFromError() {
+    return { broken: true };
+  }
+
+  override render() {
+    const { children, reload = () => location.reload() } = this.props;
+    return this.state.broken ? <ErrorScreen reload={reload} /> : children;
+  }
+}
+
+/** The app state may be what broke, so language and theme come from what App left on `<html>`. */
+function ErrorScreen({ reload }: { reload: () => void }) {
+  const root = document.documentElement;
+  const t = messages(root.lang === "en" ? "en" : DEFAULT_LANGUAGE);
+  useLayoutEffect(() => {
+    // Broke before the theme was known: without one, nothing has color.
+    root.dataset.theme ??= "readyomu-dark";
+  }, [root]);
+  return (
+    <main className="grid min-h-screen place-content-center bg-base-100 p-6 text-base-content">
+      <div role="alert" className="flex max-w-md flex-col items-center gap-4 text-center">
+        <h1 className="text-2xl font-semibold">{t.crashTitle}</h1>
+        <p className="text-muted">{t.crashText}</p>
+        <button type="button" autoFocus className="btn btn-primary" onClick={reload}>
+          {t.reload}
+        </button>
+      </div>
+    </main>
+  );
+}

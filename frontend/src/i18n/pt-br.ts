@@ -126,4 +126,7 @@ export const ptBR = {
   keepNotes: "Manter notas, marcadores e posição de leitura",
   keepNotesHint: "Eles voltam se você importar o mesmo arquivo de novo.",
   cancel: "Cancelar",
+  crashTitle: "Algo deu errado",
+  crashText: "Seus livros e notas continuam guardados. Recarregue para voltar à biblioteca.",
+  reload: "Recarregar",
 };

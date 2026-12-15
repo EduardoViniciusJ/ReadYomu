@@ -127,4 +127,7 @@ export const en: Messages = {
   keepNotes: "Keep notes, bookmarks and reading position",
   keepNotesHint: "They come back if you import the same file again.",
   cancel: "Cancel",
+  crashTitle: "Something went wrong",
+  crashText: "Your books and notes are still saved. Reload to go back to the library.",
+  reload: "Reload",
 };
