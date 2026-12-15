@@ -54,7 +54,9 @@ fn open_database<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) {
 }
 
 pub fn run() -> tauri::Result<()> {
-    builder(tauri::Builder::default())
+    // The first plugin: a second process ends here, before it opens the databases.
+    let single_instance = tauri_plugin_single_instance::init(|app, _, _| window::focus_main(app));
+    builder(tauri::Builder::default().plugin(single_instance))
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             Ok(start(app.handle(), &data_dir)?)
