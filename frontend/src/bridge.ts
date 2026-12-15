@@ -2,8 +2,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { AppSnapshot, Backend, ByteRange, ImportProgress } from "./contracts";
+import type { AppSnapshot, Backend, ByteRange, ImportProgress, ReadingTime } from "./contracts";
 import { BOOK_EXTENSIONS } from "./library/files";
+import { utcOffsetMinutes } from "./stats/days";
 
 /** Rust refuses more than this at once. */
 const MAX_PIECE = 4 * 1024 * 1024;
@@ -31,7 +32,7 @@ async function readRange(bookId: string, begin: number, end: number): Promise<By
 }
 
 /** The only place that talks to Rust. */
-export const bridge: Backend = {
+export const bridge: Backend & ReadingTime = {
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
@@ -62,6 +63,10 @@ export const bridge: Backend = {
   deleteBookmark: (bookId, bookmarkId) => invoke("delete_bookmark", { bookId, bookmarkId }),
   openExternalLink: (url) => invoke("open_external_link", { url }),
   setFullScreen: (on) => getCurrentWindow().setFullscreen(on),
+  recordReading: (bookId, seconds) =>
+    invoke("record_reading", { bookId, seconds, utcOffsetMinutes: utcOffsetMinutes() }),
+  getReadingStats: () => invoke("get_reading_stats", { utcOffsetMinutes: utcOffsetMinutes() }),
+  setDailyGoal: (minutes) => invoke("set_daily_goal", { minutes }),
   subscribe: (listener) =>
     getCurrentWindow().listen<AppSnapshot>("app-state-changed", (event) => listener(event.payload)),
 };

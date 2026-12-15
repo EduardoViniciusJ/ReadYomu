@@ -1,6 +1,18 @@
 // Development only: main.tsx loads this file behind `import.meta.env.DEV`, so no
 // production build has it. Open http://127.0.0.1:1420/?books=1000 in a browser.
-import type { AppSnapshot, Backend, BookFormat, BookStatus, BookSummary, Bookmark, ReadingPosition, ReadingSettings } from "../contracts";
+import type {
+  AppSnapshot,
+  Backend,
+  BookFormat,
+  BookStatus,
+  BookSummary,
+  Bookmark,
+  ReadingDay,
+  ReadingPosition,
+  ReadingSettings,
+  ReadingStats,
+  ReadingTime,
+} from "../contracts";
 import { sampleImports } from "./sampleImports";
 
 const THINGS = [
@@ -51,9 +63,33 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   pdfZoom: 100,
 };
 
+/** A year of reading with some days off. The streaks here are only for show. */
+function sampleStats(): ReadingStats {
+  const today = TODAY / DAY;
+  const days: ReadingDay[] = [];
+  for (let day = today - 364; day <= today; day++) {
+    const minutes = (day * 37) % 95;
+    if (day % 6 !== 0 && minutes > 20) days.push({ day, seconds: (minutes - 20) * 60, pages: minutes / 4 });
+  }
+  return {
+    today,
+    currentStreak: 4,
+    longestStreak: 12,
+    weekPages: 63.4,
+    days,
+    books: [{ bookId: "sample-1", secondsLeft: 3 * 3600 + 1500 }],
+  };
+}
+
 /** Everything in memory, so it works in a plain browser, without Rust. */
-export function sampleBackend(count: number): Backend {
-  let state: AppSnapshot = { revision: 0, uiLanguage: "pt-BR", uiTheme: "dark", readingSettings: DEFAULT_READING_SETTINGS };
+export function sampleBackend(count: number): Backend & ReadingTime {
+  let state: AppSnapshot = {
+    revision: 0,
+    uiLanguage: "pt-BR",
+    uiTheme: "dark",
+    readingSettings: DEFAULT_READING_SETTINGS,
+    dailyGoalMinutes: null,
+  };
   const change = (next: Partial<AppSnapshot>) => {
     state = { ...state, ...next, revision: state.revision + 1 };
     return state;
@@ -105,6 +141,9 @@ export function sampleBackend(count: number): Backend {
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),
     searchBook: async () => ({ hits: [], nextCursor: null }),
+    recordReading: async () => {},
+    getReadingStats: async () => sampleStats(),
+    setDailyGoal: async (dailyGoalMinutes) => change({ dailyGoalMinutes }),
     subscribe: async () => () => {},
   };
 }

@@ -130,6 +130,22 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("search_book", { bookId: "b1", query: "coração", cursor: "3.10" });
   });
 
+  it("sends the reading time with the time zone, as minutes to add to UTC", async () => {
+    vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(180);
+    await bridge.recordReading("b1", 30);
+    expect(command).toHaveBeenCalledWith("record_reading", { bookId: "b1", seconds: 30, utcOffsetMinutes: -180 });
+    await bridge.getReadingStats();
+    expect(command).toHaveBeenCalledWith("get_reading_stats", { utcOffsetMinutes: -180 });
+    vi.restoreAllMocks();
+  });
+
+  it("sends the daily goal, or null to turn it off", async () => {
+    await bridge.setDailyGoal(20);
+    expect(command).toHaveBeenCalledWith("set_daily_goal", { minutes: 20 });
+    await bridge.setDailyGoal(null);
+    expect(command).toHaveBeenCalledWith("set_daily_goal", { minutes: null });
+  });
+
   it("delivers state events until it unsubscribes", async () => {
     const listener = vi.fn();
     const next = { revision: 1, uiLanguage: "en", uiTheme: "dark" };

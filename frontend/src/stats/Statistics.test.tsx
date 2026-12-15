@@ -1,0 +1,171 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BookSummary, ReadingStats, UiLanguage } from "../contracts";
+import { messages } from "../i18n";
+import { firstDay } from "./board";
+import { Statistics } from "./Statistics";
+
+afterEach(cleanup);
+
+/** 2026-12-15, a Tuesday. */
+const TODAY = Date.UTC(2026, 11, 15) / 86_400_000;
+
+const book = (id: string, fields: Partial<BookSummary> = {}): BookSummary => ({
+  id,
+  title: id,
+  author: null,
+  language: null,
+  format: "epub",
+  status: "reading",
+  progress: 0.5,
+  lastOpenedAt: 1,
+  importedAt: 0,
+  pageCount: null,
+  ...fields,
+});
+
+const stats: ReadingStats = {
+  today: TODAY,
+  currentStreak: 1,
+  longestStreak: 1_200,
+  weekPages: 12.4,
+  days: [
+    { day: TODAY - 2, seconds: 40, pages: 0 },
+    { day: TODAY - 1, seconds: 4_830, pages: 1.2 },
+    { day: TODAY, seconds: 750, pages: 11.2 },
+  ],
+  books: [{ bookId: "Farol", secondsLeft: 4_830 }],
+};
+
+async function show(
+  options: { stats?: Partial<ReadingStats>; books?: BookSummary[]; goal?: number | null; language?: UiLanguage } = {},
+) {
+  const { goal = null, language = "pt-BR", books = [] } = options;
+  const onGoal = vi.fn();
+  const backend = { getReadingStats: async () => ({ ...stats, ...options.stats }), listBooks: async () => books };
+  await act(async () => {
+    render(<Statistics backend={backend} goal={goal} onGoal={onGoal} error={null} language={language} t={messages(language)} />);
+  });
+  return onGoal;
+}
+
+const board = () => screen.getByRole("grid", { name: /Dias de leitura|Reading days/ });
+const day = (name: RegExp) => within(board()).getByRole("gridcell", { name });
+const tip = () => screen.getByTestId("day-tip").textContent;
+
+describe("figures", () => {
+  it("shows the streaks, today and the pages of the week", async () => {
+    await show();
+    const figures = screen.getAllByRole("definition").map((value) => value.textContent);
+    expect(figures).toEqual(["1 dia", "1.200 dias", "12 min", "12"]);
+  });
+
+  it("invites a new user to read", async () => {
+    await show({ stats: { currentStreak: 0, longestStreak: 0, weekPages: 0, days: [] } });
+    expect(screen.getByText(/leia por 1 minuto/)).toBeTruthy();
+    expect(day(/^15 de dezembro de 2026: sem leitura$/)).toBeTruthy();
+  });
+
+  it("shows why the statistics did not load", async () => {
+    const backend = { getReadingStats: () => Promise.reject({ code: "database_error" }), listBooks: async () => [] };
+    render(<Statistics backend={backend} goal={null} onGoal={vi.fn()} error={null} language="pt-BR" t={messages("pt-BR")} />);
+    expect((await screen.findByRole("alert")).textContent).toBe("Algo deu errado. Tente de novo.");
+  });
+});
+
+describe("reading board", () => {
+  it("has the year up to today, one row per weekday", async () => {
+    await show();
+    expect(within(board()).getAllByRole("row")).toHaveLength(7);
+    const cells = within(board()).getAllByRole("gridcell");
+    expect(cells).toHaveLength(TODAY - firstDay(TODAY) + 1);
+    expect(within(board()).queryByRole("gridcell", { name: /16 de dezembro de 2026/ })).toBeNull();
+  });
+
+  it("says the date, the time and the pages of a day", async () => {
+    await show();
+    expect(day(/^14 de dezembro de 2026: 1 h 20 min, 1 página$/).dataset.level).toBe("4");
+    expect(day(/^15 de dezembro de 2026: 12 min, 11 páginas$/).dataset.level).toBe("1");
+  });
+
+  it("leaves a day under a minute empty, as in the streak", async () => {
+    await show();
+    expect(day(/^13 de dezembro de 2026: menos de 1 min$/).dataset.level).toBe("0");
+  });
+
+  it("is one Tab stop, and the arrows walk through the days", async () => {
+    await show();
+    const stops = () => within(board()).getAllByRole("gridcell").filter((cell) => cell.tabIndex === 0);
+    const today = day(/^15 de dezembro de 2026/);
+    expect(stops()).toEqual([today]);
+    act(() => today.focus());
+    fireEvent.keyDown(today, { key: "ArrowUp" });
+    const yesterday = day(/^14 de dezembro de 2026/);
+    expect(document.activeElement).toBe(yesterday);
+    expect(stops()).toEqual([yesterday]);
+    expect(tip()).toBe("14 de dezembro de 2026: 1 h 20 min, 1 página");
+    fireEvent.keyDown(yesterday, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(day(/^7 de dezembro de 2026/));
+  });
+
+  it("shows the day under the mouse", async () => {
+    await show({ language: "en" });
+    fireEvent.mouseEnter(day(/^December 14, 2026/));
+    expect(tip()).toBe("December 14, 2026: 1 h 20 min, 1 page");
+    fireEvent.mouseLeave(board());
+    expect(tip()).toContain("December 15, 2026");
+  });
+
+  it("explains the levels in minutes", async () => {
+    await show();
+    expect(screen.getByText("Minutos por dia:").parentElement?.textContent).toBe("Minutos por dia:01–1415–2930–5960+");
+  });
+});
+
+it("lists the last 14 days, with and without reading", async () => {
+  await show();
+  const days = within(screen.getByRole("list", { name: "Últimos 14 dias" })).getAllByRole("listitem");
+  expect(days).toHaveLength(14);
+  expect(days[0]?.textContent).toContain("2 de dezembro de 2026: 0 min");
+  expect(days[12]?.textContent).toContain("14 de dezembro de 2026: 1 h 20 min");
+});
+
+describe("daily goal", () => {
+  it("is off until the user turns it on", async () => {
+    const onGoal = await show();
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Meta diária" }));
+    expect(onGoal).toHaveBeenCalledExactlyOnceWith(15);
+  });
+
+  it("shows how far today is and turns off", async () => {
+    const onGoal = await show({ goal: 20 });
+    expect(screen.getByText("12 de 20 min")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(onGoal).toHaveBeenCalledExactlyOnceWith(null);
+  });
+
+  it("saves new minutes and brings the old ones back when they are not valid", async () => {
+    const onGoal = await show({ goal: 20 });
+    const minutes = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Minutos por dia" });
+    for (const invalid of ["", "0", "1441", "2.5"]) {
+      fireEvent.change(minutes, { target: { value: invalid } });
+      fireEvent.blur(minutes);
+      expect(minutes.value).toBe("20");
+    }
+    expect(onGoal).not.toHaveBeenCalled();
+    fireEvent.change(minutes, { target: { value: "45" } });
+    fireEvent.blur(minutes);
+    expect(onGoal).toHaveBeenCalledExactlyOnceWith(45);
+  });
+});
+
+it("shows the time left of the books in progress", async () => {
+  const books = [book("Farol"), book("Novo", { lastOpenedAt: 2 }), book("Lido", { status: "finished", progress: 1 })];
+  await show({ books });
+  const items = within(screen.getByRole("region", { name: "Lendo agora" })).getAllByRole("listitem");
+  expect(items).toHaveLength(2);
+  expect(items[0]?.textContent).toContain("Novo");
+  expect(items[0]?.textContent).toContain("aparece depois de 10 min");
+  expect(items[1]?.textContent).toContain("Faltam cerca de 1 h 20 min");
+});

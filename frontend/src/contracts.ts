@@ -25,6 +25,8 @@ export interface AppSnapshot {
   uiLanguage: UiLanguage;
   uiTheme: UiTheme;
   readingSettings: ReadingSettings;
+  /** Minutes of reading a day; `null` is off. */
+  dailyGoalMinutes: number | null;
 }
 
 export type BookFormat = "epub" | "pdf" | "txt";
@@ -134,6 +136,35 @@ export interface ImportProgress {
 
 /** Files dragged over the window. */
 export type DropEvent = { type: "over" } | { type: "leave" } | { type: "drop"; paths: string[] };
+
+/** One day with reading. `day` counts from 1970-01-01 in the user's time zone. */
+export interface ReadingDay {
+  day: number;
+  seconds: number;
+  /** A book without pages uses pages of 1,500 characters. */
+  pages: number;
+}
+
+export interface ReadingStats {
+  today: number;
+  currentStreak: number;
+  longestStreak: number;
+  /** In the last 7 days. */
+  weekPages: number;
+  /** Only the days with reading, for the last 53 weeks. */
+  days: ReadingDay[];
+  /** Only the books with enough reading to tell. */
+  books: { bookId: string; secondsLeft: number }[];
+}
+
+/** Reading time and habit. */
+export interface ReadingTime {
+  /** Counts reading that ends now. Rust takes at most 60 seconds per call. */
+  recordReading(bookId: string, seconds: number): Promise<void>;
+  getReadingStats(): Promise<ReadingStats>;
+  /** From 1 to 1440; `null` turns the goal off. Refused with `invalid_daily_goal`. */
+  setDailyGoal(minutes: number | null): Promise<AppSnapshot>;
+}
 
 /** What a rejected command carries. `code` is stable; never show it raw. */
 export interface CommandError {

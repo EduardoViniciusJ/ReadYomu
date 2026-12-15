@@ -9,6 +9,7 @@ const KEYS = new Map<string, MessageKey>([
   ["invalid_link", "errorInvalidLink"],
   ["link_not_opened", "errorLinkNotOpened"],
   ["preferences_not_saved", "errorPreferencesNotSaved"],
+  ["invalid_daily_goal", "errorInvalidDailyGoal"],
   ["reader_unavailable", "errorReaderUnavailable"],
   ["unsupported_format", "errorUnsupportedFormat"],
   ["invalid_path", "errorInvalidPath"],

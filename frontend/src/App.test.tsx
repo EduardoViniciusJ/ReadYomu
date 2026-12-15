@@ -9,6 +9,7 @@ const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: U
   uiLanguage,
   uiTheme,
   readingSettings: DEFAULT_READING_SETTINGS,
+  dailyGoalMinutes: null,
 });
 
 function fakeBackend(overrides: Partial<Backend> = {}) {
