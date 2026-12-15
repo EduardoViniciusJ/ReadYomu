@@ -137,6 +137,51 @@ describe("books", () => {
   });
 });
 
+describe("shelf size", () => {
+  // Wider covers are also taller. If the scroll bar takes width only when it shows,
+  // then at some heights the covers fit with it and do not fit without it: the bar
+  // comes and goes forever, and React ends up taking the whole screen down.
+  it("settles at any window height", async () => {
+    const SCROLL_BAR = 15;
+    const PADDING = 48;
+    const observers = new Set<ResizeObserverCallback>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe() {
+          observers.add(this.callback);
+        }
+        unobserve() {}
+        disconnect() {
+          observers.delete(this.callback);
+        }
+      },
+    );
+    let boxHeight = 0;
+    const hasScrollBar = (box: Element) => {
+      const list = box.querySelector<HTMLElement>("[role=list]");
+      const overflows = Number.parseFloat(list?.style.height ?? "0") + PADDING > boxHeight;
+      return box.classList.contains("overflow-y-scroll") || overflows;
+    };
+    const innerWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get");
+    innerWidth.mockImplementation(function (this: HTMLElement) {
+      return hasScrollBar(this) ? 1040 - SCROLL_BAR : 1040;
+    });
+    const layout = () => act(async () => observers.forEach((notify) => notify([], {} as ResizeObserver)));
+
+    await show(sampleBackend(4).listBooks);
+    const unsettled: number[] = [];
+    for (boxHeight = 400; boxHeight <= 500; boxHeight += 2) {
+      for (let pass = 0; pass < 4; pass++) await layout();
+      const settled = shelf().clientWidth;
+      await layout();
+      if (shelf().clientWidth !== settled) unsettled.push(boxHeight);
+    }
+    expect(unsettled).toEqual([]);
+  });
+});
+
 describe("without books to show", () => {
   it("explains an empty library", async () => {
     await show(async () => []);
