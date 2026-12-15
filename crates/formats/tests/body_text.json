@@ -1,0 +1,15 @@
+[
+  { "name": "whitespace between tags", "body": "\n  <h1>Um</h1>\r\n  <p>dois\r\n  três</p>\n", "text": "\n  Um\n  dois\n  três\n" },
+  { "name": "entities", "body": "<p>a&amp;b &lt;c&gt; &#233; &#x1F600; d&quot;e</p>", "text": "a&b <c> é 😀 d\"e" },
+  { "name": "characters of two units", "body": "<p>😀 é coração</p>", "text": "😀 é coração" },
+  { "name": "decomposed accents stay as they are", "body": "<p>cora\u0063\u0327a\u0303o</p>", "text": "corac\u0327a\u0303o" },
+  { "name": "scripts and styles in the body", "body": "<p>a</p><script>var x = \"no\";</script><style>p { color: red }</style><p>b</p>", "text": "ab" },
+  { "name": "self-closing elements", "body": "<p>a<br/>b<img src=\"x.png\" alt=\"no\"/>c</p><hr/>", "text": "abc" },
+  { "name": "comments", "body": "<p>a<!-- no -->b</p>", "text": "ab" },
+  { "name": "cdata", "body": "<p><![CDATA[a < b & c]]></p>", "text": "a < b & c" },
+  { "name": "inline svg text", "body": "<svg xmlns=\"http://www.w3.org/2000/svg\"><title>t</title><text>dentro</text></svg><p>fora</p>", "text": "tdentrofora" },
+  { "name": "elements the cleaning renames", "body": "<form action=\"x\"><p>campo</p></form><object data=\"x\">reserva</object><iframe src=\"x\">quadro</iframe>", "text": "camporeservaquadro" },
+  { "name": "ruby and nested inline tags", "body": "<p><ruby>東<rt>とう</rt></ruby><em>京<b>!</b></em></p>", "text": "東とう京!" },
+  { "name": "no-break and soft hyphen characters", "body": "<p>a\u00A0b\u00ADc</p>", "text": "a\u00A0b\u00ADc" },
+  { "name": "empty body", "body": "", "text": "" }
+]

@@ -2708,6 +2708,7 @@ dependencies = [
  "png",
  "quick-xml",
  "readyomu-domain",
+ "serde_json",
  "zip",
 ]
 
