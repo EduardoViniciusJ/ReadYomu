@@ -66,14 +66,16 @@ export function BookShelf({ books, query, view, selectedId, actions, language, t
     );
   };
 
-  // Focusable, so the arrow and page keys scroll it.
+  // Focusable, so the arrow and page keys scroll it. The scroll bar always takes its
+  // place: if it came and went, the covers would change size with it, and that could
+  // bring it back, in an endless loop.
   return (
     <div
       ref={scroller}
       tabIndex={0}
       role="region"
       aria-label={t.books}
-      className="min-h-0 flex-1 overflow-y-auto p-6 -outline-offset-2"
+      className="min-h-0 flex-1 overflow-y-scroll p-6 -outline-offset-2"
     >
       <VirtualRows
         scroller={scroller}
