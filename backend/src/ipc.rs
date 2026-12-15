@@ -2,13 +2,15 @@
 
 use std::sync::{Mutex, MutexGuard};
 
-use crate::import::{self, Importer};
+use crate::book_files::{self, BookFile};
+use crate::import::{self, Importer, library_dir};
+use crate::library::{self, BookSummary, ReadingPosition};
 use crate::preferences::{Preferences, PreferencesFile};
 use crate::search;
-use crate::store::Database;
+use crate::store::{Database, Store};
 use readyomu_domain::{AppSnapshot, AppState, DomainError, SearchPage, UiLanguage, UiTheme};
 use serde::Serialize;
-use tauri::{Emitter, Runtime, State, WebviewWindow};
+use tauri::{Emitter, Runtime, State, WebviewWindow, ipc::Response};
 
 const MAIN_WINDOW: &str = "main";
 const STATE_EVENT: &str = "app-state-changed";
@@ -34,6 +36,12 @@ impl CommandError {
 impl From<DomainError> for CommandError {
     fn from(error: DomainError) -> Self {
         Self { code: error.code() }
+    }
+}
+
+impl From<&'static str> for CommandError {
+    fn from(code: &'static str) -> Self {
+        Self { code }
     }
 }
 
@@ -95,6 +103,11 @@ fn authorize(label: &str) -> Result<(), CommandError> {
     }
 }
 
+/// The open databases, or why they did not open.
+fn store<'a>(database: &'a State<'_, Database>) -> Result<&'a Store, CommandError> {
+    Ok(database.store().map_err(|error| error.code())?)
+}
+
 /// The change is already committed and returned to the caller, so a failed
 /// delivery is not an error: the window can query the state again.
 fn emit_state<R: Runtime>(window: &WebviewWindow<R>, snapshot: &AppSnapshot) {
@@ -148,7 +161,7 @@ pub fn import_files<R: Runtime>(
     paths: Vec<String>,
 ) -> Result<Vec<u64>, CommandError> {
     authorize(window.label())?;
-    let paths = import::validate_paths(&paths).map_err(|code| CommandError { code })?;
+    let paths = import::validate_paths(&paths)?;
     Ok(importer.enqueue(paths))
 }
 
@@ -164,11 +177,127 @@ pub fn search_book<R: Runtime>(
     cursor: Option<String>,
 ) -> Result<SearchPage, CommandError> {
     authorize(window.label())?;
-    let store = database
-        .store()
-        .map_err(|error| CommandError { code: error.code() })?;
-    search::search_book(store, &book_id, &query, cursor.as_deref())
-        .map_err(|code| CommandError { code })
+    let store = store(&database)?;
+    Ok(search::search_book(
+        store,
+        &book_id,
+        &query,
+        cursor.as_deref(),
+    )?)
+}
+
+// The commands below use the disk, so they run off the main thread.
+
+/// The books in the library, by title.
+#[tauri::command(async)]
+pub fn list_books<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+) -> Result<Vec<BookSummary>, CommandError> {
+    authorize(window.label())?;
+    Ok(library::list(store(&database)?)?)
+}
+
+/// Marks the book as opened now. The reader then asks for its files.
+#[tauri::command(async)]
+pub fn open_book<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+) -> Result<BookSummary, CommandError> {
+    authorize(window.label())?;
+    Ok(library::open(store(&database)?, &book_id)?)
+}
+
+/// Deletes the library's copy of the book and, unless `keep_notes`, its notes.
+#[tauri::command(async)]
+pub fn remove_book<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+    keep_notes: bool,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    Ok(library::remove(
+        store(&database)?,
+        &library_dir(database.dir()),
+        &book_id,
+        keep_notes,
+    )?)
+}
+
+/// The files inside an EPUB; empty for the other formats.
+#[tauri::command(async)]
+pub fn list_book_files<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+) -> Result<Vec<BookFile>, CommandError> {
+    authorize(window.label())?;
+    Ok(book_files::list(
+        store(&database)?,
+        &library_dir(database.dir()),
+        &book_id,
+    )?)
+}
+
+/// Raw bytes of one file inside an EPUB, or of a whole TXT when `path` is empty.
+#[tauri::command(async)]
+pub fn read_book_file<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+    path: String,
+) -> Result<Response, CommandError> {
+    authorize(window.label())?;
+    let bytes = book_files::read(
+        store(&database)?,
+        &library_dir(database.dir()),
+        &book_id,
+        &path,
+    )?;
+    Ok(Response::new(bytes))
+}
+
+/// Raw bytes `[begin, end)` of a PDF, after the file size in 8 bytes (little-endian).
+#[tauri::command(async)]
+pub fn read_book_range<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+    begin: i64,
+    end: i64,
+) -> Result<Response, CommandError> {
+    authorize(window.label())?;
+    let library = library_dir(database.dir());
+    let bytes = book_files::read_range(store(&database)?, &library, &book_id, begin, end)?;
+    Ok(Response::new(bytes))
+}
+
+/// `None` if the reading never started.
+#[tauri::command(async)]
+pub fn get_reading_position<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+) -> Result<Option<ReadingPosition>, CommandError> {
+    authorize(window.label())?;
+    Ok(library::position(store(&database)?, &book_id)?)
+}
+
+#[tauri::command(async)]
+pub fn save_reading_position<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+    position: ReadingPosition,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    Ok(library::save_position(
+        store(&database)?,
+        &book_id,
+        position,
+    )?)
 }
 
 #[cfg(test)]

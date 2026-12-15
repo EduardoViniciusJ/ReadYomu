@@ -43,6 +43,11 @@ impl Database {
         }
     }
 
+    /// The data folder, where the library folder also lives.
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
     /// The open databases, or why they could not be opened.
     pub fn store(&self) -> Result<&Store, &StoreError> {
         self.opened.get_or_init(|| Store::open(&self.dir)).as_ref()

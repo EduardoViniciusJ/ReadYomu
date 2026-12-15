@@ -1,7 +1,9 @@
 //! ReadYomu desktop app (Tauri). Commands, storage and engines live here.
 
+mod book_files;
 pub mod import;
 mod ipc;
+mod library;
 mod preferences;
 mod search;
 pub mod store;
@@ -18,7 +20,15 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         ipc::set_ui_language,
         ipc::set_ui_theme,
         ipc::import_files,
-        ipc::search_book
+        ipc::search_book,
+        ipc::list_books,
+        ipc::open_book,
+        ipc::remove_book,
+        ipc::list_book_files,
+        ipc::read_book_file,
+        ipc::read_book_range,
+        ipc::get_reading_position,
+        ipc::save_reading_position
     ])
 }
 
@@ -44,7 +54,9 @@ fn open_database<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) {
 }
 
 pub fn run() -> tauri::Result<()> {
-    builder(tauri::Builder::default())
+    // The first plugin: a second process ends here, before it opens the databases.
+    let single_instance = tauri_plugin_single_instance::init(|app, _, _| window::focus_main(app));
+    builder(tauri::Builder::default().plugin(single_instance))
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             Ok(start(app.handle(), &data_dir)?)

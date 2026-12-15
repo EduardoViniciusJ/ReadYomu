@@ -6,7 +6,7 @@ mod txt;
 
 use std::path::Path;
 
-pub use epub::EpubReader;
+pub use epub::{EpubFiles, EpubReader};
 pub use pdf::{PdfLimits, PdfReader};
 pub use txt::{TxtReader, decode_text};
 

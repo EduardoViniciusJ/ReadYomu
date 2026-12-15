@@ -1,5 +1,5 @@
 use readyomu_domain::UiTheme;
-use tauri::{AppHandle, Runtime, WebviewWindowBuilder, window::Color};
+use tauri::{AppHandle, Manager, Runtime, WebviewWindowBuilder, window::Color};
 
 /// Same as `--color-base-100` of each theme in `frontend/src/styles.css`.
 const DARK_BACKGROUND: Color = Color(0x02, 0x02, 0x05, 0xFF);
@@ -13,6 +13,15 @@ pub fn open_main<R: Runtime>(app: &AppHandle<R>, theme: UiTheme) -> tauri::Resul
         .background_color(background(theme))
         .build()?;
     Ok(())
+}
+
+/// Brings the window to the front. Best effort: the system may refuse the focus.
+pub fn focus_main<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
 }
 
 fn background(theme: UiTheme) -> Color {

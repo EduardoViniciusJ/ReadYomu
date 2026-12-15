@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use readyomu_domain::Cover;
+use readyomu_domain::{BookFormat, Cover};
 
 use crate::store::NewBook;
 
@@ -32,6 +32,15 @@ pub fn clean_leftovers(library: &Path) {
     }
 }
 
+/// The copy of the book in the library.
+pub fn original_path(library: &Path, id: &str, format: BookFormat) -> PathBuf {
+    library.join(id).join(original_name(format))
+}
+
+fn original_name(format: BookFormat) -> String {
+    format!("original.{}", format.tag())
+}
+
 pub fn has_original(library: &Path, id: &str) -> bool {
     let Ok(entries) = fs::read_dir(library.join(id)) else {
         return false;
@@ -43,6 +52,18 @@ pub fn has_original(library: &Path, id: &str) -> bool {
 
 pub fn remove_book_dir(library: &Path, id: &str) {
     let _ = fs::remove_dir_all(library.join(id));
+}
+
+/// Takes the folder of a book being removed out of its place, in one step. If the
+/// app closes before it is deleted, `clean_leftovers` does it on the next start.
+/// `None` if there is no folder.
+pub fn set_aside(library: &Path, id: &str) -> io::Result<Option<Staged>> {
+    let aside = library.join(format!("{STAGING_PREFIX}removed-{id}"));
+    match fs::rename(library.join(id), &aside) {
+        Ok(()) => Ok(Some(Staged(aside))),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// The files of one import, not yet in the library.
@@ -74,10 +95,7 @@ fn write_files(
     original: &[u8],
     cover: Option<&Cover>,
 ) -> io::Result<()> {
-    fs::write(
-        dir.join(format!("original.{}", book.format.tag())),
-        original,
-    )?;
+    fs::write(dir.join(original_name(book.format)), original)?;
     if let Some(cover) = cover {
         fs::write(
             dir.join(format!("cover.{}", cover.kind.extension())),

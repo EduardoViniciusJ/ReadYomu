@@ -60,7 +60,15 @@ fn main_capability_is_local_and_minimal() {
         "allow-set-ui-language",
         "allow-set-ui-theme",
         "allow-import-files",
-        "allow-search-book"
+        "allow-search-book",
+        "allow-list-books",
+        "allow-open-book",
+        "allow-remove-book",
+        "allow-list-book-files",
+        "allow-read-book-file",
+        "allow-read-book-range",
+        "allow-get-reading-position",
+        "allow-save-reading-position"
     ]);
     assert_eq!(cap["permissions"], granted);
 }
