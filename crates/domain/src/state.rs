@@ -73,7 +73,8 @@ impl AppState {
     }
 
     /// The same state with the saved reading settings.
-    pub fn with_reading_settings(self, _settings: ReadingSettings) -> Self {
+    pub fn with_reading_settings(mut self, settings: ReadingSettings) -> Self {
+        self.reading_settings = settings;
         self
     }
 
@@ -106,7 +107,11 @@ impl AppState {
         Ok(())
     }
 
-    pub fn set_reading_settings(&mut self, _settings: ReadingSettings) -> Result<(), DomainError> {
+    pub fn set_reading_settings(&mut self, settings: ReadingSettings) -> Result<(), DomainError> {
+        if settings != self.reading_settings {
+            self.advance()?;
+            self.reading_settings = settings;
+        }
         Ok(())
     }
 

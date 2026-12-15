@@ -12,6 +12,16 @@ pub enum ReadingFont {
     Sans,
 }
 
+impl ReadingFont {
+    fn from_tag(tag: &str) -> Result<Self, DomainError> {
+        match tag {
+            "serif" => Ok(Self::Serif),
+            "sans" => Ok(Self::Sans),
+            _ => Err(DomainError::InvalidReadingSettings),
+        }
+    }
+}
+
 /// Colors of the page, apart from the ones of the interface.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -20,6 +30,17 @@ pub enum PageTheme {
     Light,
     Sepia,
     Dark,
+}
+
+impl PageTheme {
+    fn from_tag(tag: &str) -> Result<Self, DomainError> {
+        match tag {
+            "light" => Ok(Self::Light),
+            "sepia" => Ok(Self::Sepia),
+            "dark" => Ok(Self::Dark),
+            _ => Err(DomainError::InvalidReadingSettings),
+        }
+    }
 }
 
 /// The settings as the interface or the preferences file gives them, not checked.
@@ -67,9 +88,23 @@ impl Default for ReadingSettings {
 impl TryFrom<ReadingSettingsInput> for ReadingSettings {
     type Error = DomainError;
 
-    fn try_from(_input: ReadingSettingsInput) -> Result<Self, DomainError> {
-        Ok(Self::default())
+    fn try_from(input: ReadingSettingsInput) -> Result<Self, DomainError> {
+        Ok(Self {
+            font: ReadingFont::from_tag(&input.font)?,
+            font_size: within(input.font_size, 14, 32)?,
+            line_spacing: within(input.line_spacing, 120, 220)?,
+            column_width: within(input.column_width, 480, 960)?,
+            page_theme: PageTheme::from_tag(&input.page_theme)?,
+            pdf_zoom: within(input.pdf_zoom, 50, 400)?,
+        })
     }
+}
+
+fn within(value: i64, least: u16, most: u16) -> Result<u16, DomainError> {
+    u16::try_from(value)
+        .ok()
+        .filter(|value| (least..=most).contains(value))
+        .ok_or(DomainError::InvalidReadingSettings)
 }
 
 #[cfg(test)]

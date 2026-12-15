@@ -25,7 +25,7 @@ impl From<&AppSnapshot> for Preferences {
         Self {
             ui_language: snapshot.ui_language,
             ui_theme: snapshot.ui_theme,
-            reading_settings: ReadingSettings::default(),
+            reading_settings: snapshot.reading_settings,
         }
     }
 }
