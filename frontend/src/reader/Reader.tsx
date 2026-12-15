@@ -1,8 +1,9 @@
 import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Backend, BookSummary, ReadingSettings, UiLanguage } from "../contracts";
+import type { Backend, BookSummary, ReadingSettings, SearchHit, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { inOrder } from "./position";
+import { SearchPanel } from "./SearchPanel";
 import { SidePanel } from "./SidePanel";
 import { TopBar } from "./TopBar";
 import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
@@ -25,7 +26,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panel, setPanel] = useState<"toc" | "search" | null>("toc");
   const { settings, changeSettings, settingsError } = useSettings(backend, saved);
   const shownError = error ?? settingsError;
   const controls = useRef<BookViewControls | null>(null);
@@ -37,13 +38,22 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
   }, []);
   useArrowKeys(controls);
 
+  const showPanel = (next: "toc" | "search" | null) => {
+    if (panel === "search") controls.current?.clearMark();
+    setPanel(next);
+  };
+  const toggle = (which: "toc" | "search") => () => showPanel(panel === which ? null : which);
+  const showHit = (hit: SearchHit, occurrence: number) => controls.current?.show(hit, occurrence);
+
   return (
     <div className="flex h-screen flex-col bg-base-100 text-base-content">
       <TopBar
         title={book.title}
         chapter={location?.chapter ?? null}
-        panelOpen={panelOpen}
-        onTogglePanel={() => setPanelOpen(!panelOpen)}
+        panelOpen={panel === "toc"}
+        onTogglePanel={toggle("toc")}
+        searchOpen={panel === "search"}
+        onToggleSearch={toggle("search")}
         format={book.format}
         settings={settings}
         onSettings={changeSettings}
@@ -76,7 +86,8 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
             )}
           </footer>
         </main>
-        {panelOpen && (
+        {panel === "search" && <SearchPanel backend={backend} book={book} onShow={showHit} onClose={() => showPanel(null)} t={t} />}
+        {panel === "toc" && (
           <SidePanel toc={toc} currentHref={location?.tocHref ?? null} onGoTo={(href) => controls.current?.goTo(href)} t={t} />
         )}
       </div>

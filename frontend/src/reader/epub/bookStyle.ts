@@ -36,6 +36,7 @@ body {
 }
 body *:not(${CODE}) { font-family: inherit !important; }
 p, li, dd, dt, blockquote, div { line-height: ${lineSpacing / 100} !important; }
+::highlight(search) { background-color: #F5D90A; color: #09090B; }
 ${pageTheme === "light" ? "" : recolor(text, link)}`;
 }
 

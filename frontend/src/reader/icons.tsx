@@ -7,3 +7,6 @@ export const BookmarkIcon = icon(<path d="M7 4h10v16l-5-4-5 4Z" />);
 export const CanvasIcon = icon(<path d="M4 4h7v7H4ZM13 13h7v7h-7ZM11 7.5h4.5V13" />);
 export const PanelIcon = icon(<path d="M4 5h16v14H4ZM15 5v14" />);
 export const FullScreenIcon = icon(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />);
+export const CloseIcon = icon(<path d="M6 6l12 12M18 6 6 18" />);
+export const PreviousIcon = icon(<path d="m6 15 6-6 6 6" />);
+export const NextIcon = icon(<path d="m6 9 6 6 6-6" />);

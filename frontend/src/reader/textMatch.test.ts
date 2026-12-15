@@ -1,7 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { offsetOf, rangeAt } from "./textMatch";
+import { offsetOf, rangeAt, rangeNear, rangeOfOccurrence } from "./textMatch";
 
 const body = (html: string) => new DOMParser().parseFromString(`<body>${html}</body>`, "text/html").body;
+
+describe("rangeNear", () => {
+  it("finds the text at the offset, across elements and line breaks", () => {
+    const page = body("<p>o <em>cora</em>ção\n  partido</p><p>o coração partido</p>");
+    const second = (page.textContent ?? "").lastIndexOf("coração");
+    expect(rangeNear(page, "coração partido", 2)?.toString()).toBe("coração\n  partido");
+    expect(rangeNear(page, "coração partido", second)?.startOffset).toBe(2);
+  });
+
+  it("goes to the nearest one if the text moved, and to none if it is gone", () => {
+    const page = body("<p>a fim</p><p>bbbbbbbbbb fim</p>");
+    expect(rangeNear(page, "fim", 14)?.startContainer.textContent).toBe("bbbbbbbbbb fim");
+    expect(rangeNear(page, "começo", 0)).toBeNull();
+  });
+
+  it("takes the query as text, not as a pattern", () => {
+    expect(rangeNear(body("<p>1+1 (a.b)</p>"), "1+1 (a.b)", 0)?.toString()).toBe("1+1 (a.b)");
+    expect(rangeNear(body("<p>axb</p>"), "a.b", 0)).toBeNull();
+  });
+});
+
+describe("rangeOfOccurrence", () => {
+  it("counts the places in a text layer, where lines have no space between them", () => {
+    const layer = body("<span>meu coração</span><span>partido</span><span>coração partido</span>");
+    expect(rangeOfOccurrence(layer, "coração partido", 0)?.toString()).toBe("coraçãopartido");
+    expect(rangeOfOccurrence(layer, "coração partido", 1)?.toString()).toBe("coração partido");
+    // pdf.js and PDFium may split the text differently: the last one is better than none.
+    expect(rangeOfOccurrence(layer, "coração partido", 5)?.toString()).toBe("coração partido");
+  });
+});
 
 describe("offsetOf and rangeAt", () => {
   it("are each other's inverse, in UTF-16 units", () => {

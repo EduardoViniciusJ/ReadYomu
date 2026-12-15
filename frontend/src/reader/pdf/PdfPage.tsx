@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import type { DrawTask, PdfDocument, PdfPageHandle } from "./engine";
+import { clearMark, markRange, rangeOfOccurrence } from "../textMatch";
 import type { PageSize } from "./layout";
+
+/** A text to mark in a page: its `occurrence`-th place, from 0. */
+export interface PdfMark {
+  match: string;
+  occurrence: number;
+}
 
 interface PdfPageProps {
   doc: PdfDocument;
@@ -12,14 +19,19 @@ interface PdfPageProps {
   /** Only the pages on screen get a text layer. */
   withText: boolean;
   label: string;
+  mark: PdfMark | null;
+  /** The mark is on screen for the first time. */
+  onMarked: (range: Range) => void;
   onSize: (index: number, size: PageSize) => void;
 }
 
 /** One page on screen. Leaving the screen unmounts it, which frees its canvas. */
-export function PdfPage({ doc, index, top, width, height, scale, withText, label, onSize }: PdfPageProps) {
+export function PdfPage({ doc, index, top, width, height, scale, withText, label, mark, onMarked, onSize }: PdfPageProps) {
   const handle = usePageHandle(doc, index, onSize);
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
+  const [textReady, setTextReady] = useState(false);
+  const shown = useRef<PdfMark | null>(null);
 
   useEffect(() => {
     const element = canvas.current;
@@ -36,12 +48,32 @@ export function PdfPage({ doc, index, top, width, height, scale, withText, label
   useEffect(() => {
     const element = text.current;
     if (!handle || !element || !withText) return;
-    const stop = run(handle.draw(scale, null, element));
+    const task = handle.draw(scale, null, element);
+    const stop = run(task);
+    let gone = false;
+    task.done.then(
+      () => !gone && setTextReady(true),
+      () => {},
+    );
     return () => {
+      gone = true;
+      setTextReady(false);
       stop();
       element.replaceChildren();
     };
   }, [handle, scale, withText]);
+
+  useEffect(() => {
+    const element = text.current;
+    if (!element || !mark || !textReady) return;
+    const range = rangeOfOccurrence(element, mark.match, mark.occurrence);
+    if (!range) return;
+    markRange(range);
+    // Zooming marks again, but must not pull the user back.
+    if (shown.current !== mark) onMarked(range);
+    shown.current = mark;
+    return () => clearMark(element.ownerDocument);
+  }, [mark, textReady, onMarked]);
 
   // Last, so the drawings above are cancelled before the page is let go.
   useEffect(() => () => handle?.release(), [handle]);

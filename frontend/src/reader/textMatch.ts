@@ -1,4 +1,30 @@
-// Offsets in the text of a page, as Rust counts them.
+// Finds a search result in the text on screen and marks it, without touching the page's HTML.
+
+const MARK = "search";
+
+/** Every place of `match` in `text`. `gap` is what a space of it may be in the text. */
+function placesOf(text: string, match: string, gap: string): [number, number][] {
+  const words = match.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  const pattern = new RegExp(words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(gap), "g");
+  return Array.from(text.matchAll(pattern), (found) => [found.index, found.index + found[0].length]);
+}
+
+/** `match` at `offset` of the text or, if the text is not there, the nearest one. */
+export function rangeNear(root: Node, match: string, offset: number): Range | null {
+  const distance = ([start]: [number, number]) => Math.abs(start - offset);
+  const [first, ...rest] = placesOf(root.textContent ?? "", match, "\\s+");
+  if (!first) return null;
+  const [start, end] = rest.reduce((best, place) => (distance(place) < distance(best) ? place : best), first);
+  return rangeAt(root, start, end);
+}
+
+/** The `occurrence`-th `match` (from 0). A PDF text layer may have no space between lines. */
+export function rangeOfOccurrence(root: Node, match: string, occurrence: number): Range | null {
+  const places = placesOf(root.textContent ?? "", match, "\\s*");
+  const place = places[occurrence] ?? places.at(-1);
+  return place ? rangeAt(root, ...place) : null;
+}
 
 /** The range between two UTF-16 units of the text of `root`; past the end, its end. */
 export function rangeAt(root: Node, start: number, end: number): Range {
@@ -32,4 +58,15 @@ export function offsetOf(root: Node, node: Node, offset: number): number {
   // A point before `root` moves the start along and leaves nothing in between.
   range.setEnd(node, offset);
   return range.startContainer === root ? range.toString().length : 0;
+}
+
+/** Marks the range in its own document, or nothing. The color is in `::highlight(search)`. */
+export function markRange(range: Range) {
+  const view = range.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null;
+  // An old web view without the Highlight API still jumps to the place.
+  if (view?.CSS?.highlights) view.CSS.highlights.set(MARK, new view.Highlight(range));
+}
+
+export function clearMark(doc: Document) {
+  doc.defaultView?.CSS?.highlights?.delete(MARK);
 }

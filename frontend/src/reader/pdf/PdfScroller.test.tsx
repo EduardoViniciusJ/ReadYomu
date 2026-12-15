@@ -184,6 +184,40 @@ describe("PdfScroller", () => {
     expect(onPosition).toHaveBeenLastCalledWith(screen(41, "reading"), 1000);
   });
 
+  it("marks a search result once the text of its page is there", async () => {
+    const set = vi.fn();
+    const remove = vi.fn();
+    vi.stubGlobal("CSS", { highlights: { set, delete: remove } });
+    vi.stubGlobal("Highlight", class { constructor(readonly range: Range) {} });
+    const pdf = fakePdf();
+    const open = vi.fn<OpenPdf>((...args) => {
+      const task = pdf.open(...args);
+      const withText = async () => {
+        const doc = await task.promise;
+        const page: PdfDocument["page"] = async (index) => {
+          const handle = await doc.page(index);
+          const draw: typeof handle.draw = (scale, canvas, text) => {
+            if (text) text.innerHTML = "<span>um coração</span><span>partido e um coração</span><span>partido</span>";
+            return handle.draw(scale, canvas, text);
+          };
+          return { ...handle, draw };
+        };
+        return { ...doc, page };
+      };
+      return { ...task, promise: withText() };
+    });
+    const { navigation } = await show({ loadEngine: async () => open });
+    act(() => navigation().show(30, { match: "coração partido", occurrence: 1 }));
+    await waitFor(() => expect(set).toHaveBeenCalled());
+    const { range } = set.mock.calls[0]?.[1] as { range: Range };
+    expect(range.toString()).toBe("coraçãopartido");
+    expect(range.startContainer.textContent).toBe("partido e um coração");
+    expect(range.startContainer.parentElement?.closest("[data-page]")?.getAttribute("data-page")).toBe("30");
+    act(() => navigation().clearMark());
+    expect(remove).toHaveBeenCalledWith("search");
+    vi.unstubAllGlobals();
+  });
+
   it("closes the document when it leaves", async () => {
     const { unmount, pdf } = await show();
     unmount();

@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Backend, BookSummary, UiLanguage } from "../contracts";
+import type { Backend, BookSummary, SearchHit, SearchPage, UiLanguage } from "../contracts";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
 import { type MessageKey, messages } from "../i18n";
 import { Reader } from "./Reader";
@@ -29,7 +29,7 @@ const toc: TocItem[] = [
 
 /** A view the test drives by hand. */
 function fakeView() {
-  const controls: BookViewControls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn() };
+  const controls: BookViewControls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn(), show: vi.fn(), clearMark: vi.fn() };
   let props: BookViewProps | null = null;
   function View(next: BookViewProps) {
     props = next;
@@ -131,7 +131,7 @@ describe("Reader", () => {
 
   it("has the tools of the bar in place, disabled until they exist", () => {
     show();
-    for (const name of ["Buscar no livro", "Par de idiomas", "Marcador", "Canvas", "Tela cheia"]) {
+    for (const name of ["Par de idiomas", "Marcador", "Canvas", "Tela cheia"]) {
       expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
     }
   });
@@ -211,5 +211,88 @@ describe("reading settings", () => {
     expect(document.querySelectorAll("style").length).toBe(styles);
     fireEvent.blur(window);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("search in the book", () => {
+  const hit = (segment: number, match = "coração"): SearchHit => ({
+    locator: { segment, offset: 0 },
+    snippet: { before: "meu ", match, after: " bate" },
+  });
+
+  function searching(...pages: SearchPage[]) {
+    const backend = sampleBackend(0);
+    const search = vi.spyOn(backend, "searchBook");
+    for (const page of pages) search.mockResolvedValueOnce(page);
+    const shown = show("pt-BR", backend, { ...book, format: "pdf" });
+    shown.ready();
+    fireEvent.click(button("Buscar no livro"));
+    const field = screen.getByRole("searchbox", { name: "Buscar no livro" });
+    const submit = (query: string) => {
+      fireEvent.change(field, { target: { value: query } });
+      fireEvent.submit(field);
+    };
+    return { ...shown, search, field, submit };
+  }
+  const results = () => within(screen.getByRole("list", { name: "Resultados da busca" })).getAllByRole("button");
+
+  it("lists the results, marks the term and goes to the first", async () => {
+    const { submit, search, controls } = searching({ hits: [hit(2), hit(2, "Coração"), hit(2)], nextCursor: null });
+    submit("coracao");
+    await screen.findByText("1 de 3");
+    expect(search).toHaveBeenCalledExactlyOnceWith("b1", "coracao", null);
+    expect(results()[0]?.querySelector("mark")?.textContent).toBe("coração");
+    expect(results()[0]?.textContent).toBe("Página 3meu coração bate");
+    expect(controls.show).toHaveBeenLastCalledWith(hit(2), 0);
+    // The second with the same text in the page, not the third result of it.
+    fireEvent.click(results()[2] as HTMLElement);
+    expect(controls.show).toHaveBeenLastCalledWith(hit(2), 1);
+  });
+
+  it("walks the results and loads the next page when they end", async () => {
+    const { submit, search, controls } = searching(
+      { hits: [hit(1)], nextCursor: "4.0" },
+      { hits: [hit(4)], nextCursor: null },
+    );
+    submit("coração");
+    await screen.findByText("1 de 1+");
+    expect(button("Resultado anterior").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(button("Próximo resultado"));
+    await screen.findByText("2 de 2");
+    expect(search).toHaveBeenLastCalledWith("b1", "coração", "4.0");
+    expect(controls.show).toHaveBeenLastCalledWith(hit(4), 0);
+    expect(button("Próximo resultado").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(button("Resultado anterior"));
+    expect(controls.show).toHaveBeenLastCalledWith(hit(1), 0);
+  });
+
+  it("drops the answer to an old query", async () => {
+    const { submit, search } = searching();
+    let answerOld: (page: SearchPage) => void = () => {};
+    search.mockImplementationOnce(() => new Promise((resolve) => (answerOld = resolve)));
+    search.mockResolvedValueOnce({ hits: [hit(7)], nextCursor: null });
+    submit("velha");
+    submit("nova");
+    await screen.findByText("1 de 1");
+    await act(async () => answerOld({ hits: [hit(1), hit(2)], nextCursor: null }));
+    expect(results()).toHaveLength(1);
+  });
+
+  it("says when nothing was found and when the search failed", async () => {
+    const { submit, search } = searching({ hits: [], nextCursor: null });
+    submit("  ");
+    expect(search).not.toHaveBeenCalled();
+    submit("xyz");
+    expect(await screen.findByText("Nada encontrado neste livro.")).toBeTruthy();
+    search.mockRejectedValueOnce({ code: "search_query_too_long" });
+    submit("xyz");
+    expect((await screen.findByRole("alert")).textContent).toBe("Esta busca é longa demais.");
+  });
+
+  it("closes with Escape and clears the mark", () => {
+    const { field, controls } = searching();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(controls.clearMark).toHaveBeenCalled();
   });
 });

@@ -91,6 +91,7 @@ export function sampleBackend(count: number): Backend {
     saveReadingPosition: async (bookId, { cfi, progress, segment, offset }) => {
       positions.set(bookId, { cfi, progress, segment, offset });
     },
+    searchBook: async () => ({ hits: [], nextCursor: null }),
     subscribe: async () => () => {},
   };
 }

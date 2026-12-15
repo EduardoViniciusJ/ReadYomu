@@ -4,7 +4,7 @@ import { protectPage } from "./protect";
 function page(body: string) {
   const doc = document.implementation.createHTMLDocument("page");
   doc.body.innerHTML = body;
-  const controls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn() };
+  const controls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn(), show: vi.fn(), clearMark: vi.fn() };
   protectPage(doc, controls);
   return { doc, controls };
 }

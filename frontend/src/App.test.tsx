@@ -19,6 +19,7 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
     setUiLanguage: vi.fn(async (language: UiLanguage) => snapshot(4, language)),
     setUiTheme: vi.fn(async (theme: UiTheme) => snapshot(4, "pt-BR", theme)),
     setReadingSettings: vi.fn(async () => snapshot(4)),
+    searchBook: vi.fn(async () => ({ hits: [], nextCursor: null })),
     listBooks: vi.fn(async () => []),
     openBook: vi.fn(() => Promise.reject({ code: "not_found" })),
     removeBook: vi.fn(async () => {}),

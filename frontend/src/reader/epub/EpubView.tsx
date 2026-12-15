@@ -4,7 +4,7 @@ import type { ArrivedBy, ReadingSettings } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
 import { openErrorKey } from "../../errors";
 import { positionSaver } from "../position";
-import { offsetOf } from "../textMatch";
+import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
 import type { BookViewControls, BookViewProps, TocItem } from "../types";
 import { bookStyle, PAGE_COLORS } from "./bookStyle";
 import { BlobUrls, openEpub, openText } from "./books";
@@ -50,6 +50,19 @@ export function EpubView(props: BookViewProps) {
       goLeft: () => guard(view.goLeft()),
       goRight: () => guard(view.goRight()),
       goTo: (href) => jump(() => view.goTo(href)),
+      show: ({ locator, snippet }) => {
+        const place = places?.find(locator);
+        if (!place) return;
+        const anchor = (doc: Document) => {
+          const found = rangeNear(doc.body, snippet.match, place.offset);
+          if (found) markRange(found);
+          return found ?? rangeAt(doc.body, place.offset, place.offset);
+        };
+        jump(() => view.renderer?.goTo({ index: place.index, anchor }));
+      },
+      clearMark: () => {
+        for (const { doc } of view.renderer?.getContents() ?? []) clearMark(doc);
+      },
     };
 
     view.addEventListener("load", (event) => protectPage((event as CustomEvent<{ doc: Document }>).detail.doc, controls));

@@ -126,12 +126,6 @@ export interface CommandError {
   details?: unknown;
 }
 
-/** Search inside one book. TODO(T19): join `Backend` when the search screen exists. */
-export interface BookSearch {
-  /** Refused with `search_query_empty`, `search_query_too_long`, `invalid_cursor` or `not_found`. */
-  searchBook(bookId: string, query: string, cursor: string | null): Promise<SearchPage>;
-}
-
 /** Everything the interface can ask of the app. Tests inject a fake one. */
 export interface Backend {
   getState(): Promise<AppSnapshot>;
@@ -157,6 +151,8 @@ export interface Backend {
   readBookRange(bookId: string, begin: number, end: number): Promise<ByteRange>;
   getReadingPosition(bookId: string): Promise<ReadingPosition | null>;
   saveReadingPosition(bookId: string, position: ReadingStep): Promise<void>;
+  /** Refused with `search_query_empty`, `search_query_too_long`, `invalid_cursor` or `not_found`. */
+  searchBook(bookId: string, query: string, cursor: string | null): Promise<SearchPage>;
   /** Calls `listener` on every state change; resolves to the unsubscribe function. */
   subscribe(listener: (snapshot: AppSnapshot) => void): Promise<() => void>;
 }

@@ -18,6 +18,8 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
         goLeft: () => navigation.step(-1),
         goRight: () => navigation.step(1),
         goTo: (href) => navigation.goTo(Number.parseInt(href, 10) || 0),
+        show: ({ locator, snippet }, occurrence) => navigation.show(locator.segment, { match: snippet.match, occurrence }),
+        clearMark: () => navigation.clearMark(),
       }),
     [onReady],
   );

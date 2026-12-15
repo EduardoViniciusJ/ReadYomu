@@ -17,6 +17,8 @@ interface TopBarProps {
   chapter: string | null;
   panelOpen: boolean;
   onTogglePanel: () => void;
+  searchOpen: boolean;
+  onToggleSearch: () => void;
   format: BookFormat;
   settings: ReadingSettings;
   onSettings: (next: ReadingSettings) => void;
@@ -26,7 +28,7 @@ interface TopBarProps {
 
 /** UI-SPEC order: back, title · chapter, reading tools, then canvas, panel and full screen. */
 export function TopBar(props: TopBarProps) {
-  const { title, chapter, panelOpen, onTogglePanel, format, settings, onSettings, onClose, t } = props;
+  const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, format, settings, onSettings, onClose, t } = props;
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-base-300 px-2">
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
@@ -44,10 +46,10 @@ export function TopBar(props: TopBarProps) {
           </p>
         )}
       </div>
-      {/* TODO(T19): search, bookmarks and full screen; TODO(T22): language pair. */}
-      <Soon name={t.searchBook} t={t}>
+      {/* TODO(T19, next PR): bookmarks and full screen; TODO(T22): language pair. */}
+      <Toggle name={t.searchBook} pressed={searchOpen} onClick={onToggleSearch}>
         <SearchIcon />
-      </Soon>
+      </Toggle>
       <SettingsPopover format={format} settings={settings} onSettings={onSettings} t={t} />
       <Soon name={t.languagePair} t={t}>
         <LanguagesIcon />

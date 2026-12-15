@@ -4,7 +4,7 @@ import type { Messages } from "../../i18n";
 import type { OpenPdf, PdfDocument, ReadBytes } from "./engine";
 import { buildLayout, nextZoom, type PageSize, type PdfPosition, type PdfStep, positionAt, scrollTopFor, visiblePages } from "./layout";
 import { PdfControls } from "./PdfControls";
-import { PdfPage } from "./PdfPage";
+import { PdfPage, type PdfMark } from "./PdfPage";
 import "./pdf.css";
 
 /** Pages kept drawn above and below the screen, so scrolling does not show blanks. */
@@ -14,6 +14,9 @@ export const POSITION_DELAY = 400;
 
 export interface PdfNavigation {
   goTo(page: number): void;
+  /** Goes to a page and, once its text is there, to the mark in it. */
+  show(page: number, mark: PdfMark): void;
+  clearMark(): void;
   /** Next (`1`) or previous (`-1`) page. */
   step(direction: 1 | -1): void;
 }
@@ -48,6 +51,7 @@ export function PdfScroller(props: PdfScrollerProps) {
   const report = useDebouncedPosition(onPosition, sizes.length);
   // Where a jump left the scroll. While it stays there, the user has not scrolled.
   const jumpedTo = useRef<number | null>(null);
+  const [wanted, setWanted] = useState<{ page: number; mark: PdfMark } | null>(null);
 
   const measure = useCallback(() => {
     const element = scroller.current;
@@ -85,6 +89,11 @@ export function PdfScroller(props: PdfScrollerProps) {
   const navigation = useRef<PdfNavigation | null>(null);
   navigation.current = {
     goTo: (page) => jumpTo({ page: withinBook(page), offset: 0 }),
+    show: (page, mark) => {
+      setWanted({ page, mark });
+      jumpTo({ page: withinBook(page), offset: 0 });
+    },
+    clearMark: () => setWanted(null),
     step: (direction) => {
       jumpedTo.current = null;
       scrollTo({ page: withinBook(anchor.current.page + direction), offset: 0 });
@@ -94,6 +103,8 @@ export function PdfScroller(props: PdfScrollerProps) {
     if (!doc) return;
     onReady({
       goTo: (page) => navigation.current?.goTo(page),
+      show: (page, mark) => navigation.current?.show(page, mark),
+      clearMark: () => navigation.current?.clearMark(),
       step: (direction) => navigation.current?.step(direction),
     });
     report.now(onScreenNow.current("reading"));
@@ -107,6 +118,17 @@ export function PdfScroller(props: PdfScrollerProps) {
     if (element.scrollTop !== jumpedTo.current) jumpedTo.current = null;
     report.later(onScreenNow.current(jumpedTo.current === null ? "reading" : "jump"));
   };
+
+  /** The top of the page is on screen; a mark further down goes to a third of the way, with the lines before it. */
+  const onMarked = useCallback((range: Range) => {
+    const element = scroller.current;
+    // jsdom has no layout, so no rectangles.
+    if (!element || range.getBoundingClientRect === undefined) return;
+    const below = range.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    if (below >= 0 && below < (element.clientHeight * 2) / 3) return;
+    element.scrollTop += below - element.clientHeight / 3;
+    jumpedTo.current = element.scrollTop;
+  }, []);
 
   const zoom = (direction: 1 | -1 | 0) => onZoom(direction === 0 ? 100 : Math.round(nextZoom(scale, direction) * 100));
   const onKeyDown = (event: KeyboardEvent) => {
@@ -132,6 +154,8 @@ export function PdfScroller(props: PdfScrollerProps) {
         scale={scale}
         withText={index >= onScreen.first && index <= onScreen.last}
         label={`${t.page} ${index + 1}`}
+        mark={wanted?.page === index ? wanted.mark : null}
+        onMarked={onMarked}
         onSize={setSize}
       />,
     );
