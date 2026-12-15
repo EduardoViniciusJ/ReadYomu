@@ -53,7 +53,12 @@ impl PdfReader {
     }
 
     /// PDFium binds once per process; later calls reuse that library.
+    /// Only an absolute folder: a relative one would let the system look for
+    /// the library in other places.
     fn pdfium(&self) -> Result<Pdfium, FormatError> {
+        if !self.library_dir.is_absolute() {
+            return Err(FormatError::EngineMissing);
+        }
         let path = Pdfium::pdfium_platform_library_name_at_path(&self.library_dir);
         match Pdfium::bind_to_library(path) {
             Ok(bindings) => Ok(Pdfium::new(bindings)),

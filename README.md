@@ -39,6 +39,7 @@ Leitor de estudo para desktop: importe seus livros (PDF, EPUB, TXT), traduza pas
 ## Como rodar
 ```bash
 npm --prefix frontend install
+bash backend/pdfium/fetch.sh                           # baixa o PDFium; rode antes do primeiro build (no Windows, pelo Git Bash)
 npm --prefix frontend run tauri dev                    # desenvolvimento
 npm --prefix frontend run tauri -- build --no-bundle   # executável de produção, sem instalador
 ```

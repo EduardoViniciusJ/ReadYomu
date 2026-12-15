@@ -75,7 +75,18 @@ jobs:
         run: npm audit --prefix frontend --omit=dev
 
       - name: Tauri build (no installer)
+        if: runner.os != 'Linux'
         run: npm --prefix frontend run tauri -- build --no-bundle
+
+      - name: Tauri build (.deb with PDFium inside)
+        if: runner.os == 'Linux'
+        run: |
+          npm --prefix frontend run tauri -- build --bundles deb
+          dpkg-deb --contents target/release/bundle/deb/*.deb > deb-files.txt
+          cat deb-files.txt
+          grep -q '/pdfium/libpdfium\.so$' deb-files.txt
+          grep -q '/pdfium/LICENSE$' deb-files.txt
+          grep -q '/pdfium/licenses/pdfium\.txt$' deb-files.txt
 
   deny:
     name: cargo deny
