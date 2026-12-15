@@ -225,7 +225,7 @@ fn point(place: NotePlace, book: &Book) -> Result<NotePoint> {
 }
 
 fn location(segment: i64, offset: i64) -> Result<Location> {
-    let number = |value| u32::try_from(value).map_err(|_| DomainError::InvalidLocation.code());
+    let number = |value| u32::try_from(value).map_err(|_| DomainError::InvalidValue.code());
     Ok(Location {
         segment: number(segment)?,
         offset: number(offset)?,

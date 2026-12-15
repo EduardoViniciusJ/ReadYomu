@@ -7,6 +7,7 @@ mod format;
 mod reading;
 mod search;
 mod state;
+pub mod stats;
 
 pub use annotation::{
     HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_NOTE_UNITS, MAX_QUOTE_UNITS,

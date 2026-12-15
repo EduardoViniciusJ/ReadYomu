@@ -203,7 +203,7 @@ fn check_location(format: BookFormat, at: Location) -> Result<(), DomainError> {
         BookFormat::Txt => at.segment == 0,
         BookFormat::Pdf => at.offset <= MAX_PDF_OFFSET,
     };
-    fits.then_some(()).ok_or(DomainError::InvalidLocation)
+    fits.then_some(()).ok_or(DomainError::InvalidValue)
 }
 
 fn is_cfi(text: &str) -> bool {
