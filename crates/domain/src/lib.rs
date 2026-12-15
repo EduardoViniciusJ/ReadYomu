@@ -4,6 +4,7 @@ mod annotation;
 mod book;
 mod error;
 mod format;
+mod reading;
 mod search;
 mod state;
 
@@ -17,6 +18,7 @@ pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
     pick_reader,
 };
+pub use reading::{PageTheme, ReadingFont, ReadingSettings, ReadingSettingsInput};
 pub use search::{
     BookSearch, MAX_QUERY_CHARS, PAGE_SIZE, SearchCursor, SearchHit, SearchPage, SearchQuery,
     Snippet,

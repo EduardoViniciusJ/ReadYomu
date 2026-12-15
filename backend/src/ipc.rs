@@ -10,7 +10,9 @@ use crate::library::{self, BookSummary, ReadingPosition};
 use crate::preferences::{Preferences, PreferencesFile};
 use crate::search;
 use crate::store::{Database, Store};
-use readyomu_domain::{AppSnapshot, AppState, DomainError, SearchPage, UiLanguage, UiTheme};
+use readyomu_domain::{
+    AppSnapshot, AppState, DomainError, ReadingSettingsInput, SearchPage, UiLanguage, UiTheme,
+};
 use serde::Serialize;
 use tauri::{Emitter, Runtime, State, WebviewWindow, ipc::Response};
 
@@ -56,7 +58,10 @@ pub struct Controller {
 impl Controller {
     pub fn new(saved: &Preferences, preferences: PreferencesFile) -> Self {
         Self {
-            state: Mutex::new(AppState::new(saved.ui_language, saved.ui_theme)),
+            state: Mutex::new(
+                AppState::new(saved.ui_language, saved.ui_theme)
+                    .with_reading_settings(saved.reading_settings),
+            ),
             preferences,
         }
     }
@@ -150,6 +155,21 @@ pub fn set_ui_theme<R: Runtime>(
     let theme = UiTheme::from_tag(&theme)?;
     controller.update(
         |state| state.set_ui_theme(theme),
+        |snapshot| emit_state(&window, snapshot),
+    )
+}
+
+/// Replaces every reading setting at once.
+#[tauri::command(async)]
+pub fn set_reading_settings<R: Runtime>(
+    window: WebviewWindow<R>,
+    controller: State<'_, Controller>,
+    settings: ReadingSettingsInput,
+) -> Result<AppSnapshot, CommandError> {
+    authorize(window.label())?;
+    let settings = settings.try_into()?;
+    controller.update(
+        |state| state.set_reading_settings(settings),
         |snapshot| emit_state(&window, snapshot),
     )
 }

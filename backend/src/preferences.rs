@@ -6,10 +6,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use readyomu_domain::{AppSnapshot, UiLanguage, UiTheme};
+use readyomu_domain::{AppSnapshot, ReadingSettings, UiLanguage, UiTheme};
 use serde::{Deserialize, Serialize};
 
-/// Far above the real size (under 100 bytes); anything larger is not ours.
+/// Far above the real size (under 300 bytes); anything larger is not ours.
 const MAX_BYTES: u64 = 4 * 1024;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +17,7 @@ const MAX_BYTES: u64 = 4 * 1024;
 pub struct Preferences {
     pub ui_language: UiLanguage,
     pub ui_theme: UiTheme,
+    pub reading_settings: ReadingSettings,
 }
 
 impl From<&AppSnapshot> for Preferences {
@@ -24,6 +25,7 @@ impl From<&AppSnapshot> for Preferences {
         Self {
             ui_language: snapshot.ui_language,
             ui_theme: snapshot.ui_theme,
+            reading_settings: ReadingSettings::default(),
         }
     }
 }
@@ -92,6 +94,7 @@ mod tests {
         Preferences {
             ui_language: UiLanguage::En,
             ui_theme: UiTheme::Light,
+            reading_settings: ReadingSettings::default(),
         }
     }
 
@@ -120,7 +123,18 @@ mod tests {
         let json: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert_eq!(
             json,
-            serde_json::json!({ "ui_language": "en", "ui_theme": "light" })
+            serde_json::json!({
+                "ui_language": "en",
+                "ui_theme": "light",
+                "reading_settings": {
+                    "font": "serif",
+                    "fontSize": 18,
+                    "lineSpacing": 160,
+                    "columnWidth": 680,
+                    "pageTheme": "light",
+                    "pdfZoom": 100
+                }
+            })
         );
     }
 
@@ -148,6 +162,7 @@ mod tests {
             "null",
             r#"{ "ui_language": "xx", "ui_theme": "light" }"#,
             r#"{ "ui_language": "en", "ui_theme": 1 }"#,
+            r#"{ "ui_language": "en", "reading_settings": { "fontSize": 900 } }"#,
             r#"{ "ui_language": "en", "ui_theme": "light", "extra": true }"#,
         ];
         for text in invalid {

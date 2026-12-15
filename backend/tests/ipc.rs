@@ -70,23 +70,36 @@ fn assert_denied_by_acl(result: Result<Value, Value>) {
     assert!(error.contains("not allowed"), "not an ACL denial: {error}");
 }
 
+fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
+    json!({
+        "revision": revision,
+        "uiLanguage": language,
+        "uiTheme": theme,
+        "readingSettings": {
+            "font": "serif",
+            "fontSize": 18,
+            "lineSpacing": 160,
+            "columnWidth": 680,
+            "pageTheme": "light",
+            "pdfZoom": 100
+        }
+    })
+}
+
 #[test]
 fn main_window_reads_and_changes_the_state() {
     let app = start(&data_dir("main_window_reads_and_changes_the_state"));
     let main = main_window(&app);
 
     let state = invoke(&main, "get_state", json!({}));
-    assert_eq!(
-        state,
-        Ok(json!({ "revision": 0, "uiLanguage": "pt-BR", "uiTheme": "dark" }))
-    );
+    assert_eq!(state, Ok(snapshot(0, "pt-BR", "dark")));
 
-    let expected = json!({ "revision": 1, "uiLanguage": "en", "uiTheme": "dark" });
+    let expected = snapshot(1, "en", "dark");
     let changed = invoke(&main, "set_ui_language", json!({ "language": "en" }));
     assert_eq!(changed, Ok(expected.clone()));
     assert_eq!(invoke(&main, "get_state", json!({})), Ok(expected));
 
-    let expected = json!({ "revision": 2, "uiLanguage": "en", "uiTheme": "light" });
+    let expected = snapshot(2, "en", "light");
     let changed = invoke(&main, "set_ui_theme", json!({ "theme": "light" }));
     assert_eq!(changed, Ok(expected.clone()));
     assert_eq!(invoke(&main, "get_state", json!({})), Ok(expected));
@@ -178,7 +191,7 @@ fn state_event_is_emitted_only_when_the_revision_changes() {
         let _ = invoke(&main, "set_ui_language", json!({ "language": language }));
     }
 
-    let expected = vec![json!({ "revision": 1, "uiLanguage": "en", "uiTheme": "dark" })];
+    let expected = vec![snapshot(1, "en", "dark")];
     assert_eq!(*events.lock().unwrap(), expected);
 }
 
@@ -203,7 +216,7 @@ fn choices_survive_a_restart() {
 
     let second = start(&dir);
     let restored = invoke(&main_window(&second), "get_state", json!({}));
-    let expected = json!({ "revision": 0, "uiLanguage": "en", "uiTheme": "light" });
+    let expected = snapshot(0, "en", "light");
     assert_eq!(restored, Ok(expected));
 }
 
@@ -214,7 +227,7 @@ fn corrupted_preferences_start_with_the_defaults() {
     fs::write(dir.join("preferences.json"), "{ not json").unwrap();
     let app = start(&dir);
     let state = invoke(&main_window(&app), "get_state", json!({}));
-    let expected = json!({ "revision": 0, "uiLanguage": "pt-BR", "uiTheme": "dark" });
+    let expected = snapshot(0, "pt-BR", "dark");
     assert_eq!(state, Ok(expected));
 }
 

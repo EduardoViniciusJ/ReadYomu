@@ -14,6 +14,13 @@ pub enum DomainError {
     InvalidColor,
     EmptyNote,
     NoteTooLong,
+    InvalidReadingSettings,
+}
+
+impl std::fmt::Display for DomainError {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.write_str(self.code())
+    }
 }
 
 impl DomainError {
@@ -32,6 +39,7 @@ impl DomainError {
             Self::InvalidColor => "invalid_color",
             Self::EmptyNote => "note_empty",
             Self::NoteTooLong => "note_too_long",
+            Self::InvalidReadingSettings => "invalid_reading_settings",
         }
     }
 }

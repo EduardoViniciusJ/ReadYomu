@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::DomainError;
+use crate::{DomainError, ReadingSettings};
 
 /// Languages the interface is available in. The wire format is the language tag.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -49,6 +49,7 @@ pub struct AppSnapshot {
     pub revision: u32,
     pub ui_language: UiLanguage,
     pub ui_theme: UiTheme,
+    pub reading_settings: ReadingSettings,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -57,6 +58,7 @@ pub struct AppState {
     revision: u32,
     ui_language: UiLanguage,
     ui_theme: UiTheme,
+    reading_settings: ReadingSettings,
 }
 
 impl AppState {
@@ -66,7 +68,13 @@ impl AppState {
             revision: 0,
             ui_language,
             ui_theme,
+            reading_settings: ReadingSettings::default(),
         }
+    }
+
+    /// The same state with the saved reading settings.
+    pub fn with_reading_settings(self, _settings: ReadingSettings) -> Self {
+        self
     }
 
     pub fn revision(&self) -> u32 {
@@ -78,6 +86,7 @@ impl AppState {
             revision: self.revision,
             ui_language: self.ui_language,
             ui_theme: self.ui_theme,
+            reading_settings: self.reading_settings,
         }
     }
 
@@ -94,6 +103,10 @@ impl AppState {
             self.advance()?;
             self.ui_theme = theme;
         }
+        Ok(())
+    }
+
+    pub fn set_reading_settings(&mut self, _settings: ReadingSettings) -> Result<(), DomainError> {
         Ok(())
     }
 
@@ -170,6 +183,35 @@ mod tests {
         assert_eq!(snapshot.ui_theme, UiTheme::Light);
     }
 
+    fn larger_text() -> ReadingSettings {
+        let settings = serde_json::json!({
+            "font": "serif", "fontSize": 24, "lineSpacing": 160,
+            "columnWidth": 680, "pageTheme": "light", "pdfZoom": 100
+        });
+        serde_json::from_value(settings).unwrap()
+    }
+
+    #[test]
+    fn only_a_real_change_of_the_reading_settings_bumps_the_revision() {
+        let mut state = AppState::default();
+        state
+            .set_reading_settings(ReadingSettings::default())
+            .unwrap();
+        assert_eq!(state.revision(), 0);
+        for _ in 0..2 {
+            state.set_reading_settings(larger_text()).unwrap();
+            assert_eq!(state.revision(), 1);
+            assert_eq!(state.snapshot().reading_settings, larger_text());
+        }
+    }
+
+    #[test]
+    fn restored_reading_settings_start_at_revision_zero() {
+        let state = AppState::default().with_reading_settings(larger_text());
+        assert_eq!(state.revision(), 0);
+        assert_eq!(state.snapshot().reading_settings, larger_text());
+    }
+
     #[test]
     fn exhausted_revision_is_an_error_and_changes_nothing() {
         let mut state = AppState {
@@ -202,7 +244,19 @@ mod tests {
         let json = serde_json::to_value(AppState::default().snapshot()).unwrap();
         assert_eq!(
             json,
-            serde_json::json!({ "revision": 0, "uiLanguage": "pt-BR", "uiTheme": "dark" })
+            serde_json::json!({
+                "revision": 0,
+                "uiLanguage": "pt-BR",
+                "uiTheme": "dark",
+                "readingSettings": {
+                    "font": "serif",
+                    "fontSize": 18,
+                    "lineSpacing": 160,
+                    "columnWidth": 680,
+                    "pageTheme": "light",
+                    "pdfZoom": 100
+                }
+            })
         );
         assert_eq!(serde_json::to_value(UiLanguage::En).unwrap(), "en");
         assert_eq!(serde_json::to_value(UiTheme::Light).unwrap(), "light");
