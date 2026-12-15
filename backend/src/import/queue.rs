@@ -71,9 +71,11 @@ impl Importer {
         });
         let (jobs, receiver) = mpsc::channel::<Job>();
         let pending = Arc::new(AtomicUsize::new(0));
+        // Without a resource folder the path is relative, which the PDF reader refuses.
+        let resources = app.path().resource_dir().unwrap_or_default();
         let worker = Worker {
             library: library_dir(data_dir),
-            readers: readyomu_formats::readers(&pdfium_dir(app)),
+            readers: readyomu_formats::readers(&pdfium_dir(&resources)),
             pending: pending.clone(),
             notify: notify.clone(),
         };
@@ -143,14 +145,11 @@ impl Worker {
     }
 }
 
-/// PDFium ships with the app in `resources/pdfium/` (filled by
-/// backend/pdfium/fetch.sh). If it is not there, PDFs fail with
+/// PDFium ships with the app as a Tauri resource (`bundle.resources`), filled by
+/// backend/pdfium/fetch.sh. If it is not there, PDFs fail with
 /// `pdf_engine_missing`.
-fn pdfium_dir<R: Runtime>(app: &AppHandle<R>) -> PathBuf {
-    app.path()
-        .resource_dir()
-        .map(|dir| dir.join("pdfium"))
-        .unwrap_or_default()
+pub fn pdfium_dir(resource_dir: &Path) -> PathBuf {
+    resource_dir.join("pdfium")
 }
 
 fn progress(ticket: u64, path: &Path, status: Status, pending: usize) -> Progress {

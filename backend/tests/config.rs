@@ -16,6 +16,15 @@ fn identifier_matches_domain_constant() {
     assert_eq!(conf["identifier"], readyomu_domain::APP_IDENTIFIER);
 }
 
+/// Same folder the app loads PDFium from (`import::pdfium_dir`).
+#[test]
+fn pdfium_ships_in_the_resource_folder() {
+    let resources = read_json("tauri.conf.json")["bundle"]["resources"].clone();
+    assert_eq!(resources, json!({ "../target/pdfium/": "pdfium/" }));
+    let dir = readyomu_lib::import::pdfium_dir(std::path::Path::new("res"));
+    assert_eq!(dir, std::path::Path::new("res").join("pdfium"));
+}
+
 #[test]
 fn production_csp_is_strict() {
     let csp = security()["csp"].as_str().expect("csp is set").to_owned();

@@ -32,3 +32,16 @@ Shipped together with PDF.js:
   Text: pdfjs-dist/standard_fonts/LICENSE_FOXIT.
   The Liberation fonts in the same folder are left out (GPL v2 with a font
   exception); PDFs that ask for them use the system fonts.
+
+------------------------------------------------------------------------
+PDFium (chromium/8179)
+  https://pdfium.googlesource.com/pdfium
+  Copyright 2014 The PDFium Authors. BSD 3-Clause License.
+  Ships with the app as a native library, in the pdfium/ resource folder.
+  The text of its license and those of the libraries inside it (FreeType,
+  ICU, OpenJPEG, libjpeg-turbo and others) are in pdfium/licenses/.
+
+Prebuilt binaries: pdfium-binaries
+  https://github.com/bblanchon/pdfium-binaries
+  MIT License, Copyright 2014-2025 Benoit Blanchon. Text: pdfium/LICENSE.
+  Version and SHA-256 of each file: backend/pdfium/pdfium.lock.
