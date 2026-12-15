@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
 import "../../vendor/foliate-js/view.js";
+import type { ReadingSettings } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
 import { openErrorKey } from "../../errors";
 import { positionSaver } from "../position";
 import type { BookViewControls, BookViewProps, TocItem } from "../types";
+import { bookStyle, PAGE_COLORS } from "./bookStyle";
 import { BlobUrls, openEpub, openText } from "./books";
 import { protectPage } from "./protect";
 
@@ -14,9 +16,10 @@ const TIMEOUT_MS = 20_000;
 /** EPUB and TXT through foliate-js, in a sandboxed iframe without scripts. */
 export function EpubView(props: BookViewProps) {
   const host = useRef<HTMLDivElement>(null);
+  const opened = useRef<FoliateView | null>(null);
   const latest = useRef(props);
   latest.current = props;
-  const { backend, book } = props;
+  const { backend, book, settings } = props;
 
   useEffect(() => {
     const element = host.current;
@@ -49,10 +52,13 @@ export function EpubView(props: BookViewProps) {
     element.append(view);
 
     const open = async () => {
-      const opened = book.format === "txt" ? openText(backend, book, urls) : openEpub(backend, book.id, urls);
-      const [content, saved] = await Promise.all([opened, backend.getReadingPosition(book.id)]);
+      const opening = book.format === "txt" ? openText(backend, book, urls) : openEpub(backend, book.id, urls);
+      const [content, saved] = await Promise.all([opening, backend.getReadingPosition(book.id)]);
       if (closed) return;
       await withTimeout(view.open(content));
+      if (closed) return;
+      opened.current = view;
+      applySettings(view, latest.current.settings);
       await withTimeout(view.init({ lastLocation: saved?.cfi ?? null, showTextStart: true }));
       if (!closed) latest.current.onReady(tocOf(content.toc ?? []), controls);
     };
@@ -62,6 +68,7 @@ export function EpubView(props: BookViewProps) {
 
     return () => {
       closed = true;
+      opened.current = null;
       saver.flush();
       view.close();
       view.remove();
@@ -69,7 +76,21 @@ export function EpubView(props: BookViewProps) {
     };
   }, [backend, book]);
 
-  return <div ref={host} className="reader-view min-h-0 flex-1" />;
+  useEffect(() => {
+    if (opened.current) applySettings(opened.current, settings);
+  }, [settings]);
+
+  // React sets the color through the CSSOM, which the CSP (no inline style) allows.
+  const { background } = PAGE_COLORS[settings.pageTheme];
+  return <div ref={host} className="reader-view min-h-0 flex-1 px-12" style={{ background }} />;
+}
+
+/** One column, as wide as chosen. foliate takes both as attributes and applies them through the CSSOM. */
+function applySettings({ renderer }: FoliateView, settings: ReadingSettings) {
+  renderer?.setAttribute("max-column-count", "1");
+  renderer?.setAttribute("gap", "0%");
+  renderer?.setAttribute("max-inline-size", `${settings.columnWidth}px`);
+  renderer?.setStyles?.(bookStyle(settings));
 }
 
 function tocOf(items: FoliateTocItem[]): TocItem[] {

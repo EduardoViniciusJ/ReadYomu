@@ -1,4 +1,4 @@
-import type { Backend, BookSummary } from "../contracts";
+import type { Backend, BookSummary, ReadingSettings } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
 
 /** One entry of the table of contents. `href` is whatever the view understands. */
@@ -30,6 +30,8 @@ export interface BookViewProps {
   backend: Backend;
   book: BookSummary;
   t: Messages;
+  settings: ReadingSettings;
+  onSettings(next: ReadingSettings): void;
   /** The book is on screen. */
   onReady(toc: TocItem[], controls: BookViewControls): void;
   onLocation(location: BookLocation): void;

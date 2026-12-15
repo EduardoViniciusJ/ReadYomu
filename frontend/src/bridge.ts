@@ -35,6 +35,7 @@ export const bridge: Backend & BookSearch = {
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
+  setReadingSettings: (settings) => invoke("set_reading_settings", { settings }),
   listBooks: () => invoke("list_books"),
   openBook: (bookId) => invoke("open_book", { bookId }),
   removeBook: (bookId, keepNotes) => invoke("remove_book", { bookId, keepNotes }),

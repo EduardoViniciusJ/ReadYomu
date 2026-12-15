@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { positionSaver } from "./position";
+import { inOrder, positionSaver } from "./position";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -33,5 +33,24 @@ describe("positionSaver", () => {
     const saver = positionSaver(() => Promise.reject(new Error("disk")), 10);
     saver.push(at(4));
     expect(() => saver.flush()).not.toThrow();
+  });
+});
+
+describe("inOrder", () => {
+  it("waits for the save before, even a failed one", async () => {
+    const started: number[] = [];
+    const ends: (() => void)[] = [];
+    const save = inOrder((value: number) => {
+      started.push(value);
+      return new Promise<void>((resolve, reject) => ends.push(value === 1 ? () => reject(new Error("disk")) : resolve));
+    });
+    const first = save(1);
+    const second = save(2);
+    expect(started).toEqual([1]);
+    ends[0]?.();
+    await expect(first).rejects.toThrow("disk");
+    await vi.waitFor(() => expect(started).toEqual([1, 2]));
+    ends[1]?.();
+    await second;
   });
 });

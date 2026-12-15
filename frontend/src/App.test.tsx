@@ -1,12 +1,14 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { DEFAULT_READING_SETTINGS } from "./dev/sampleBackend";
 import type { AppSnapshot, Backend, BookSummary, UiLanguage, UiTheme } from "./contracts";
 
 const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: UiTheme = "dark"): AppSnapshot => ({
   revision,
   uiLanguage,
   uiTheme,
+  readingSettings: DEFAULT_READING_SETTINGS,
 });
 
 function fakeBackend(overrides: Partial<Backend> = {}) {
@@ -16,6 +18,7 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
     getState: vi.fn(async () => snapshot(3)),
     setUiLanguage: vi.fn(async (language: UiLanguage) => snapshot(4, language)),
     setUiTheme: vi.fn(async (theme: UiTheme) => snapshot(4, "pt-BR", theme)),
+    setReadingSettings: vi.fn(async () => snapshot(4)),
     listBooks: vi.fn(async () => []),
     openBook: vi.fn(() => Promise.reject({ code: "not_found" })),
     removeBook: vi.fn(async () => {}),

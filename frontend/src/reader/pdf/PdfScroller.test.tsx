@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../i18n";
@@ -38,12 +39,18 @@ function fakePdf(pageCount = 1000) {
   return { open, destroy, drawn, released, loadEngine: async () => open };
 }
 
+/** Keeps the zoom, as the reader frame does. */
+function Zoomable(props: Omit<PdfScrollerProps, "zoom" | "onZoom">) {
+  const [zoom, setZoom] = useState(100);
+  return <PdfScroller {...props} zoom={zoom} onZoom={setZoom} />;
+}
+
 async function show(props: Partial<PdfScrollerProps> = {}, pdf = fakePdf()) {
   const onPosition = vi.fn();
   const onError = vi.fn();
   let navigation: PdfNavigation | null = null;
   const view = render(
-    <PdfScroller
+    <Zoomable
       read={async () => ({ size: 0, bytes: new Uint8Array() })}
       initialPosition={null}
       onPosition={onPosition}
@@ -167,7 +174,7 @@ describe("PdfScroller", () => {
     const onError = vi.fn();
     const failing = vi.fn<OpenPdf>(() => ({ promise: Promise.reject({ code: "reader_unavailable" }), destroy: async () => {} }));
     render(
-      <PdfScroller
+      <Zoomable
         read={async () => ({ size: 0, bytes: new Uint8Array() })}
         initialPosition={null}
         onPosition={() => {}}

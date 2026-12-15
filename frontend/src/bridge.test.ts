@@ -28,6 +28,12 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("set_ui_theme", { theme: "light" });
   });
 
+  it("sends every reading setting", async () => {
+    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", pdfZoom: 150 } as const;
+    await bridge.setReadingSettings(settings);
+    expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
+  });
+
   it("lists, opens and removes books", async () => {
     await bridge.listBooks();
     expect(command).toHaveBeenLastCalledWith("list_books", {});

@@ -3,10 +3,28 @@
 export type UiLanguage = "pt-BR" | "en";
 export type UiTheme = "dark" | "light";
 
+export type ReadingFont = "serif" | "sans";
+export type PageTheme = "light" | "sepia" | "dark";
+
+/** Rust refuses values out of these limits with `invalid_reading_settings`. The zoom is for PDFs; the rest, for EPUB and TXT. */
+export interface ReadingSettings {
+  font: ReadingFont;
+  /** CSS pixels, 14 to 32. */
+  fontSize: number;
+  /** Percent of the font size, 120 to 220. */
+  lineSpacing: number;
+  /** CSS pixels, 480 to 960. */
+  columnWidth: number;
+  pageTheme: PageTheme;
+  /** Percent, 50 to 400. */
+  pdfZoom: number;
+}
+
 export interface AppSnapshot {
   revision: number;
   uiLanguage: UiLanguage;
   uiTheme: UiTheme;
+  readingSettings: ReadingSettings;
 }
 
 export type BookFormat = "epub" | "pdf" | "txt";
@@ -75,12 +93,6 @@ export interface SearchPage {
   nextCursor: string | null;
 }
 
-/** Search inside one book. TODO(T19): join `Backend` when the search screen exists. */
-export interface BookSearch {
-  /** Refused with `search_query_empty`, `search_query_too_long`, `invalid_cursor` or `not_found`. */
-  searchBook(bookId: string, query: string, cursor: string | null): Promise<SearchPage>;
-}
-
 export type ImportStatus = "queued" | "reading" | "imported" | "already_there" | "restored" | "failed";
 
 /** One step of one file being imported. */
@@ -105,11 +117,18 @@ export interface CommandError {
   details?: unknown;
 }
 
+/** Search inside one book. TODO(T19): join `Backend` when the search screen exists. */
+export interface BookSearch {
+  /** Refused with `search_query_empty`, `search_query_too_long`, `invalid_cursor` or `not_found`. */
+  searchBook(bookId: string, query: string, cursor: string | null): Promise<SearchPage>;
+}
+
 /** Everything the interface can ask of the app. Tests inject a fake one. */
 export interface Backend {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
+  setReadingSettings(settings: ReadingSettings): Promise<AppSnapshot>;
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */
   openBook(bookId: string): Promise<BookSummary>;

@@ -1,6 +1,6 @@
 // Development only: main.tsx loads this file behind `import.meta.env.DEV`, so no
 // production build has it. Open http://127.0.0.1:1420/?books=1000 in a browser.
-import type { AppSnapshot, Backend, BookFormat, BookStatus, BookSummary, ReadingPosition } from "../contracts";
+import type { AppSnapshot, Backend, BookFormat, BookStatus, BookSummary, ReadingPosition, ReadingSettings } from "../contracts";
 import { sampleImports } from "./sampleImports";
 
 const THINGS = [
@@ -41,9 +41,19 @@ function sampleBook(index: number): BookSummary {
   };
 }
 
+/** The same as Rust's. */
+export const DEFAULT_READING_SETTINGS: ReadingSettings = {
+  font: "serif",
+  fontSize: 18,
+  lineSpacing: 160,
+  columnWidth: 680,
+  pageTheme: "light",
+  pdfZoom: 100,
+};
+
 /** Everything in memory, so it works in a plain browser, without Rust. */
 export function sampleBackend(count: number): Backend {
-  let state: AppSnapshot = { revision: 0, uiLanguage: "pt-BR", uiTheme: "dark" };
+  let state: AppSnapshot = { revision: 0, uiLanguage: "pt-BR", uiTheme: "dark", readingSettings: DEFAULT_READING_SETTINGS };
   const change = (next: Partial<AppSnapshot>) => {
     state = { ...state, ...next, revision: state.revision + 1 };
     return state;
@@ -60,6 +70,7 @@ export function sampleBackend(count: number): Backend {
     getState: async () => state,
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
     setUiTheme: async (uiTheme) => change({ uiTheme }),
+    setReadingSettings: async (readingSettings) => change({ readingSettings }),
     listBooks: async () => books,
     openBook: async (id) => {
       const book = books.find((candidate) => candidate.id === id);

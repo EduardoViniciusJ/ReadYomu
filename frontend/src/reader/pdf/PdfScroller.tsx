@@ -24,6 +24,9 @@ export interface PdfScrollerProps {
   onPosition(position: PdfPosition, pageCount: number): void;
   onReady(navigation: PdfNavigation): void;
   onError(reason: unknown): void;
+  /** Percent. */
+  zoom: number;
+  onZoom(percent: number): void;
   t: Messages;
   /** Tests inject a fake PDF library. */
   loadEngine?: () => Promise<OpenPdf>;
@@ -32,9 +35,10 @@ export interface PdfScrollerProps {
 const loadPdfjs = () => import("./pdfjs").then((module) => module.openPdf);
 
 /** A PDF in one scrolling column; only the pages near the screen exist. */
-export function PdfScroller({ read, initialPosition, onPosition, onReady, onError, t, loadEngine = loadPdfjs }: PdfScrollerProps) {
+export function PdfScroller(props: PdfScrollerProps) {
+  const { read, initialPosition, onPosition, onReady, onError, zoom: percent, onZoom, t, loadEngine = loadPdfjs } = props;
   const { doc, sizes, setSize } = useDocument(read, loadEngine, onError);
-  const [scale, setScale] = useState(1);
+  const scale = percent / 100;
   const layout = useMemo(() => buildLayout(sizes, scale), [sizes, scale]);
   const scroller = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 0 });
@@ -80,7 +84,7 @@ export function PdfScroller({ read, initialPosition, onPosition, onReady, onErro
     report.later(anchor.current);
   };
 
-  const zoom = (direction: 1 | -1 | 0) => setScale((current) => (direction === 0 ? 1 : nextZoom(current, direction)));
+  const zoom = (direction: 1 | -1 | 0) => onZoom(direction === 0 ? 100 : Math.round(nextZoom(scale, direction) * 100));
   const onKeyDown = (event: KeyboardEvent) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     const direction = { "+": 1, "=": 1, "-": -1, "0": 0 }[event.key] as 1 | -1 | 0 | undefined;

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, BookSummary, ReadingPosition } from "../contracts";
-import { sampleBackend } from "../dev/sampleBackend";
+import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
 import { messages } from "../i18n";
 import type { OpenPdf } from "./pdf/engine";
 import { PdfView } from "./PdfView";
@@ -42,7 +42,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function show(backend: Backend) {
-  const props = { onReady: vi.fn(), onLocation: vi.fn(), onError: vi.fn() };
+  const props = { settings: DEFAULT_READING_SETTINGS, onSettings: vi.fn(), onReady: vi.fn(), onLocation: vi.fn(), onError: vi.fn() };
   render(<PdfView backend={backend} book={book} t={t} {...props} />);
   return props;
 }

@@ -5,7 +5,7 @@ import { type PdfNavigation, PdfScroller } from "./pdf/PdfScroller";
 import type { BookViewProps } from "./types";
 
 /** The PDF inside the reader frame: reads the file in pieces and keeps the position (page + offset, T08). */
-export function PdfView({ backend, book, t, onReady, onLocation, onError }: BookViewProps) {
+export function PdfView({ backend, book, t, settings, onSettings, onReady, onLocation, onError }: BookViewProps) {
   const read = useCallback((begin: number, end: number) => backend.readBookRange(book.id, begin, end), [backend, book.id]);
   const start = useStartPosition(backend, book.id);
 
@@ -34,7 +34,18 @@ export function PdfView({ backend, book, t, onReady, onLocation, onError }: Book
   const failed = useCallback((reason: unknown) => onError(openErrorKey(reason)), [onError]);
 
   if (start === undefined) return null;
-  return <PdfScroller read={read} initialPosition={start} onPosition={moved} onReady={ready} onError={failed} t={t} />;
+  return (
+    <PdfScroller
+      read={read}
+      initialPosition={start}
+      onPosition={moved}
+      onReady={ready}
+      onError={failed}
+      zoom={settings.pdfZoom}
+      onZoom={(pdfZoom) => onSettings({ ...settings, pdfZoom })}
+      t={t}
+    />
+  );
 }
 
 /** `undefined` while loading; `null` for a book never opened (or a saved position from another format). */

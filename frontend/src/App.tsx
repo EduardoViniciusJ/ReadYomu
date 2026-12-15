@@ -25,7 +25,17 @@ export function App({ backend, startBook }: AppProps) {
   useDocumentAppearance(language, snapshot?.uiTheme ?? (error ? "dark" : undefined));
 
   if (!snapshot) return error && <StartError text={t[error]} />;
-  if (reading) return <Reader backend={backend} book={reading} language={language} t={t} onClose={() => setReading(null)} />;
+  if (reading)
+    return (
+      <Reader
+        backend={backend}
+        book={reading}
+        language={language}
+        t={t}
+        settings={snapshot.readingSettings}
+        onClose={() => setReading(null)}
+      />
+    );
 
   const settings = (
     <div className="flex flex-col gap-2 text-sm">

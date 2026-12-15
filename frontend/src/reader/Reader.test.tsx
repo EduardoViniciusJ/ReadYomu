@@ -1,7 +1,8 @@
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BookSummary, UiLanguage } from "../contracts";
-import { sampleBackend } from "../dev/sampleBackend";
+import type { Backend, BookSummary, UiLanguage } from "../contracts";
+import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
 import { type MessageKey, messages } from "../i18n";
 import { Reader } from "./Reader";
 import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
@@ -41,17 +42,30 @@ function fakeView() {
   return {
     View,
     controls,
+    settings: () => view().settings,
     ready: (items = toc) => act(() => view().onReady(items, controls)),
     move: (location: BookLocation) => act(() => view().onLocation(location)),
     fail: (key: MessageKey) => act(() => view().onError(key)),
   };
 }
 
-function show(language: UiLanguage = "pt-BR") {
+function show(language: UiLanguage = "pt-BR", backend: Backend = sampleBackend(0), shown: BookSummary = book) {
   const fake = fakeView();
   const onClose = vi.fn();
   const views = { epub: fake.View, txt: fake.View, pdf: fake.View };
-  render(<Reader backend={sampleBackend(0)} book={book} language={language} t={messages(language)} onClose={onClose} views={views} />);
+  render(
+    <StrictMode>
+      <Reader
+        backend={backend}
+        book={shown}
+        language={language}
+        t={messages(language)}
+        settings={DEFAULT_READING_SETTINGS}
+        onClose={onClose}
+        views={views}
+      />
+    </StrictMode>,
+  );
   return { ...fake, onClose };
 }
 
@@ -117,7 +131,7 @@ describe("Reader", () => {
 
   it("has the tools of the bar in place, disabled until they exist", () => {
     show();
-    for (const name of ["Buscar no livro", "Ajustes de leitura", "Par de idiomas", "Marcador", "Canvas", "Tela cheia"]) {
+    for (const name of ["Buscar no livro", "Par de idiomas", "Marcador", "Canvas", "Tela cheia"]) {
       expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
     }
   });
@@ -144,5 +158,58 @@ describe("Reader", () => {
     await fail("errorBookNotOpened");
     expect(screen.getByRole("alert").textContent).toBe("Não foi possível abrir este livro.");
     expect(screen.queryByText("Abrindo o livro…")).toBeNull();
+  });
+});
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+
+describe("reading settings", () => {
+  it("changes the page at once and saves every change", async () => {
+    const backend = sampleBackend(0);
+    const save = vi.spyOn(backend, "setReadingSettings");
+    const { settings } = show("pt-BR", backend);
+    fireEvent.click(button("Ajustes de leitura"));
+    fireEvent.click(button("Aumentar: Tamanho"));
+    fireEvent.click(button("Aumentar: Tamanho"));
+    fireEvent.click(screen.getByRole("radio", { name: "Sépia" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Sem serifa" }));
+    const expected = { ...DEFAULT_READING_SETTINGS, fontSize: 20, pageTheme: "sepia", font: "sans" };
+    expect(settings()).toEqual(expected);
+    await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith(expected));
+    expect(save).toHaveBeenCalledTimes(4);
+  });
+
+  it("stops at the limits", () => {
+    show();
+    fireEvent.click(button("Ajustes de leitura"));
+    for (let press = 0; press < 10; press++) fireEvent.click(button("Diminuir: Largura"));
+    expect(screen.getByRole("group", { name: "Largura" }).textContent).toContain("480 px");
+    expect(button("Diminuir: Largura").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("only offers the zoom for a PDF", () => {
+    const { settings } = show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
+    fireEvent.click(button("Ajustes de leitura"));
+    expect(screen.queryByRole("radio")).toBeNull();
+    fireEvent.click(button("Aumentar: Zoom"));
+    expect(settings().pdfZoom).toBe(110);
+  });
+
+  it("says when a change was not saved", async () => {
+    const backend = { ...sampleBackend(0), setReadingSettings: () => Promise.reject({ code: "preferences_not_saved" }) };
+    show("pt-BR", backend);
+    fireEvent.click(button("Ajustes de leitura"));
+    fireEvent.click(button("Aumentar: Tamanho"));
+    expect((await screen.findByRole("alert")).textContent).toContain("não foi possível salvá-la");
+  });
+
+  it("closes when the click lands in the book, and injects no <style>", () => {
+    const styles = document.querySelectorAll("style").length;
+    show();
+    fireEvent.click(button("Ajustes de leitura"));
+    expect(screen.getByRole("dialog", { name: "Ajustes de leitura" })).toBeTruthy();
+    expect(document.querySelectorAll("style").length).toBe(styles);
+    fireEvent.blur(window);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
