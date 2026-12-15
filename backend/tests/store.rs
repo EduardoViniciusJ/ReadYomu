@@ -136,7 +136,7 @@ fn version_1(dir: &Path) {
     .unwrap();
 }
 
-/// Every row of the version 1 tables, as text.
+/// Every row of the version 1 tables, as text, without the columns added later.
 fn version_1_rows(path: &Path) -> Vec<String> {
     let conn = Connection::open(path).unwrap();
     let mut rows = Vec::new();
@@ -148,11 +148,13 @@ fn version_1_rows(path: &Path) -> Vec<String> {
         "collection_books",
     ] {
         let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
-        let columns = statement.column_count();
+        let names = statement.column_names().into_iter().enumerate();
+        let first = names.filter(|(_, name)| *name != "counted_progress");
+        let columns: Vec<_> = first.map(|(i, _)| i).collect();
         let mut found = statement.query([]).unwrap();
         while let Some(row) = found.next().unwrap() {
             let value = |i| row.get::<_, rusqlite::types::Value>(i).unwrap();
-            let values: Vec<_> = (0..columns).map(value).collect();
+            let values: Vec<_> = columns.iter().map(|i| value(*i)).collect();
             rows.push(format!("{table} {values:?}"));
         }
     }

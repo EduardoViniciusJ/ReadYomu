@@ -38,6 +38,9 @@
     "allow-create-note",
     "allow-edit-note",
     "allow-delete-note",
+    "allow-record-reading",
+    "allow-get-reading-stats",
+    "allow-set-daily-goal",
     "dialog:allow-open"
   ]
 }

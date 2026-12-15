@@ -50,6 +50,8 @@ pub struct AppSnapshot {
     pub ui_language: UiLanguage,
     pub ui_theme: UiTheme,
     pub reading_settings: ReadingSettings,
+    /// Minutes of reading a day; `None` is off.
+    pub daily_goal_minutes: Option<u16>,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -59,6 +61,7 @@ pub struct AppState {
     ui_language: UiLanguage,
     ui_theme: UiTheme,
     reading_settings: ReadingSettings,
+    daily_goal_minutes: Option<u16>,
 }
 
 impl AppState {
@@ -69,12 +72,19 @@ impl AppState {
             ui_language,
             ui_theme,
             reading_settings: ReadingSettings::default(),
+            daily_goal_minutes: None,
         }
     }
 
     /// The same state with the saved reading settings.
     pub fn with_reading_settings(mut self, settings: ReadingSettings) -> Self {
         self.reading_settings = settings;
+        self
+    }
+
+    /// The same state with the saved daily goal.
+    pub fn with_daily_goal(mut self, minutes: Option<u16>) -> Self {
+        self.daily_goal_minutes = minutes;
         self
     }
 
@@ -88,6 +98,7 @@ impl AppState {
             ui_language: self.ui_language,
             ui_theme: self.ui_theme,
             reading_settings: self.reading_settings,
+            daily_goal_minutes: self.daily_goal_minutes,
         }
     }
 
@@ -112,6 +123,10 @@ impl AppState {
             self.advance()?;
             self.reading_settings = settings;
         }
+        Ok(())
+    }
+
+    pub fn set_daily_goal(&mut self, _minutes: Option<u16>) -> Result<(), DomainError> {
         Ok(())
     }
 
@@ -182,10 +197,24 @@ mod tests {
 
     #[test]
     fn restored_preferences_start_at_revision_zero() {
-        let snapshot = AppState::new(UiLanguage::En, UiTheme::Light).snapshot();
+        let snapshot = AppState::new(UiLanguage::En, UiTheme::Light)
+            .with_daily_goal(Some(20))
+            .snapshot();
         assert_eq!(snapshot.revision, 0);
         assert_eq!(snapshot.ui_language, UiLanguage::En);
         assert_eq!(snapshot.ui_theme, UiTheme::Light);
+        assert_eq!(snapshot.daily_goal_minutes, Some(20));
+    }
+
+    #[test]
+    fn only_a_new_goal_bumps_the_revision() {
+        let mut state = AppState::default();
+        assert_eq!(state.snapshot().daily_goal_minutes, None, "off by default");
+        for goal in [Some(15), Some(15), None, None] {
+            state.set_daily_goal(goal).unwrap();
+            assert_eq!(state.snapshot().daily_goal_minutes, goal);
+        }
+        assert_eq!(state.revision(), 2);
     }
 
     fn larger_text() -> ReadingSettings {
@@ -253,6 +282,7 @@ mod tests {
                 "revision": 0,
                 "uiLanguage": "pt-BR",
                 "uiTheme": "dark",
+                "dailyGoalMinutes": null,
                 "readingSettings": {
                     "font": "serif",
                     "fontSize": 18,

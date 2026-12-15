@@ -75,6 +75,7 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
         "revision": revision,
         "uiLanguage": language,
         "uiTheme": theme,
+        "dailyGoalMinutes": null,
         "readingSettings": {
             "font": "serif",
             "fontSize": 18,
