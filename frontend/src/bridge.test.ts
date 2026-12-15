@@ -117,7 +117,8 @@ describe("bridge", () => {
     expect(command).toHaveBeenLastCalledWith("read_book_file", { bookId: "b1", path: "OEBPS/one.xhtml" });
     await bridge.getReadingPosition("b1");
     expect(command).toHaveBeenLastCalledWith("get_reading_position", { bookId: "b1" });
-    const position = { cfi: "", progress: 0.5, segment: 3, offset: 10 };
+    const visibleEnd = { segment: 3, offset: 900 };
+    const position = { cfi: "", progress: 0.5, segment: 3, offset: 10, visibleEnd, arrivedBy: "reading" } as const;
     await bridge.saveReadingPosition("b1", position);
     expect(command).toHaveBeenLastCalledWith("save_reading_position", { bookId: "b1", position });
   });

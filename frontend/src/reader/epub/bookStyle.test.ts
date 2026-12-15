@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PageTheme } from "../../contracts";
 import { DEFAULT_READING_SETTINGS } from "../../dev/sampleBackend";
 import { bookStyle, PAGE_COLORS } from "./bookStyle";
+import { epubPlaces } from "./places";
 
 describe("bookStyle", () => {
   it("applies the chosen text settings", () => {
@@ -21,6 +22,23 @@ describe("bookStyle", () => {
       expect(contrast(background, text)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(background, link)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("epubPlaces", () => {
+  it("counts the spine entries foliate leaves out, as Rust does", () => {
+    const items = new Set(["a", "c"]);
+    const resources = {
+      items,
+      spine: [{ idref: "a" }, { idref: "missing" }, { idref: null }, { idref: "c" }],
+      getItemByID(id: string) {
+        return this.items.has(id) ? {} : undefined;
+      },
+    };
+    const places = epubPlaces(resources);
+    expect(places.locate({ index: 1, offset: 7 })).toEqual({ segment: 2, offset: 7 });
+    expect(places.find({ segment: 2, offset: 7 })).toEqual({ index: 1, offset: 7 });
+    expect(places.find({ segment: 1, offset: 7 })).toEqual({ index: 0, offset: 0 });
   });
 });
 

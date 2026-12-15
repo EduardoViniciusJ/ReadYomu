@@ -88,8 +88,8 @@ export function sampleBackend(count: number): Backend {
     readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
     readBookRange: () => Promise.reject({ code: "reader_unavailable" }),
     getReadingPosition: async (bookId) => positions.get(bookId) ?? null,
-    saveReadingPosition: async (bookId, position) => {
-      positions.set(bookId, position);
+    saveReadingPosition: async (bookId, { cfi, progress, segment, offset }) => {
+      positions.set(bookId, { cfi, progress, segment, offset });
     },
     subscribe: async () => () => {},
   };

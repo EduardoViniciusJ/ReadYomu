@@ -39,7 +39,7 @@ interface Page {
 /** Opens the fixture as the reader does and returns every page and file it turned into a `blob:`. */
 async function cleanedBook(): Promise<{ pages: Page[]; everything: string[] }> {
   blobs.clear();
-  const book = (await openEpub(backend, "hostile", new BlobUrls())) as unknown as {
+  const book = (await openEpub(backend, "hostile", new BlobUrls())).book as unknown as {
     sections: { id: string; load(): Promise<string> }[];
   };
   const pages: Page[] = [];

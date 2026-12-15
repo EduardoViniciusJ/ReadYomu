@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Backend, BookSummary, ReadingPosition } from "../contracts";
+import type { Backend, BookSummary, ReadingStep } from "../contracts";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
 import { messages } from "../i18n";
 import type { OpenPdf } from "./pdf/engine";
@@ -50,13 +50,28 @@ function show(backend: Backend) {
 describe("PdfView", () => {
   it("opens at the saved page and saves where the reader is", async () => {
     const backend = sampleBackend(0);
-    await backend.saveReadingPosition(book.id, { cfi: "", progress: 0.5, segment: 2, offset: 0 });
+    await backend.saveReadingPosition(book.id, {
+      cfi: "",
+      progress: 0.5,
+      segment: 2,
+      offset: 0,
+      visibleEnd: { segment: 2, offset: 700 },
+      arrivedBy: "reading",
+    });
     const save = vi.spyOn(backend, "saveReadingPosition");
     const { onReady, onLocation } = show(backend);
     expect(await screen.findByLabelText(t.goToPage)).toHaveProperty("value", "3");
     await waitFor(() => expect(onReady).toHaveBeenCalledWith([], expect.any(Object)));
     expect(onLocation).toHaveBeenCalledWith({ progress: 0.5, chapter: null, tocHref: null });
-    expect(save).toHaveBeenCalledWith(book.id, { cfi: "", progress: 0.5, segment: 2, offset: 0 } satisfies ReadingPosition);
+    // 600 px of screen: the gap above the page and 588 of its 800 px.
+    expect(save).toHaveBeenCalledWith(book.id, {
+      cfi: "",
+      progress: 0.5,
+      segment: 2,
+      offset: 0,
+      visibleEnd: { segment: 2, offset: 735 },
+      arrivedBy: "reading",
+    } satisfies ReadingStep);
   });
 
   it("turns the page with the frame's arrows", async () => {

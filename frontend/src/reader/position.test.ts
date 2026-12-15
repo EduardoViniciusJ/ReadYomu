@@ -1,10 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ArrivedBy, ReadingStep } from "../contracts";
 import { inOrder, positionSaver } from "./position";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-const at = (progress: number) => ({ cfi: `epubcfi(/6/${progress})`, progress });
+const at = (progress: number, arrivedBy: ArrivedBy = "reading"): ReadingStep => ({
+  cfi: `epubcfi(/6/${progress})`,
+  progress,
+  segment: 0,
+  offset: progress,
+  visibleEnd: { segment: 0, offset: progress },
+  arrivedBy,
+});
 
 describe("positionSaver", () => {
   it("saves only the last position after a quiet moment", () => {
@@ -33,6 +41,15 @@ describe("positionSaver", () => {
     const saver = positionSaver(() => Promise.reject(new Error("disk")), 10);
     saver.push(at(4));
     expect(() => saver.flush()).not.toThrow();
+  });
+
+  it("never mixes reading and a jump in one save", () => {
+    const saved: ReadingStep[] = [];
+    const saver = positionSaver(async (step) => void saved.push(step), 1000);
+    for (const step of [at(1), at(2), at(9, "jump")]) saver.push(step);
+    expect(saved).toEqual([at(2)]);
+    saver.flush();
+    return vi.waitFor(() => expect(saved).toEqual([at(2), at(9, "jump")]));
   });
 });
 

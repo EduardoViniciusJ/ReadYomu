@@ -2,6 +2,7 @@ import type { Backend, BookSummary } from "../../contracts";
 import { EPUB } from "../../vendor/foliate-js/epub.js";
 import type { FoliateBook } from "../../vendor/foliate-js/view.js";
 import { cleanCss, cleanMarkup } from "./clean";
+import { epubPlaces, type Places, textPlaces } from "./places";
 import { decodeText, paragraphsOf, sectionHtml, sectionsOf } from "./text";
 
 /** About one chapter of text per section of a TXT. */
@@ -24,8 +25,14 @@ export class BlobUrls {
   }
 }
 
+/** A book ready for foliate, and how its sections relate to the text Rust has. */
+export interface OpenBook {
+  book: FoliateBook;
+  places: Places;
+}
+
 /** An EPUB read file by file from the backend; the book never sees a path on disk. */
-export async function openEpub(backend: Backend, bookId: string, urls: BlobUrls): Promise<FoliateBook> {
+export async function openEpub(backend: Backend, bookId: string, urls: BlobUrls): Promise<OpenBook> {
   const files = await backend.listBookFiles(bookId);
   const sizes = new Map(files.map((file) => [file.path, file.size]));
   const read = (path: string) => (sizes.has(path) ? backend.readBookFile(bookId, path) : null);
@@ -42,7 +49,7 @@ export async function openEpub(backend: Backend, bookId: string, urls: BlobUrls)
   });
   await book.init();
   if (book.transformTarget) cleanContent(book.transformTarget, urls);
-  return book;
+  return { book, places: epubPlaces(book.resources) };
 }
 
 /** Book scripts are never loaded, and every page and style sheet is cleaned before it becomes a `blob:`. */
@@ -66,11 +73,12 @@ async function asText(data: unknown): Promise<string> {
 }
 
 /** A TXT as a book foliate can show: sections of escaped paragraphs, no table of contents. */
-export async function openText(backend: Backend, book: BookSummary, urls: BlobUrls): Promise<FoliateBook> {
+export async function openText(backend: Backend, book: BookSummary, urls: BlobUrls): Promise<OpenBook> {
   const text = decodeText(await backend.readBookFile(book.id, ""));
-  const pages = sectionsOf(paragraphsOf(text), TEXT_SECTION_CHARS).map((paragraphs) => sectionHtml(paragraphs, book.title, book.language));
+  const sections = sectionsOf(paragraphsOf(text), TEXT_SECTION_CHARS);
+  const pages = sections.map((paragraphs) => sectionHtml(paragraphs, book.title, book.language));
   const loaded = new Map<number, string>();
-  return {
+  const shown = {
     sections: pages.map((html, index) => ({
       id: `part-${index}`,
       linear: "yes",
@@ -90,4 +98,5 @@ export async function openText(backend: Backend, book: BookSummary, urls: BlobUr
     getTOCFragment: (doc: Document, id: string) => doc.getElementById(id),
     isExternal: () => false,
   } as FoliateBook;
+  return { book: shown, places: textPlaces(sections) };
 }

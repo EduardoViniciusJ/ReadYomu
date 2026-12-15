@@ -1,4 +1,5 @@
 // Where each page of the PDF sits in the scrolling column. Pure, so it is easy to test.
+import type { ArrivedBy } from "../../contracts";
 
 /** Page size in CSS pixels at zoom 1. */
 export interface PageSize {
@@ -13,6 +14,13 @@ export interface PageSize {
 export interface PdfPosition {
   page: number;
   offset: number;
+}
+
+/** What is on screen, and whether the user scrolled there or asked to go there. */
+export interface PdfStep {
+  start: PdfPosition;
+  end: PdfPosition;
+  arrivedBy: ArrivedBy;
 }
 
 export interface PdfLayout {

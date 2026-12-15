@@ -55,16 +55,31 @@ export interface BookFile {
   size: number;
 }
 
+/**
+ * A point in a book (T08). `segment` is the EPUB chapter, the PDF page (from 0) or 0
+ * in a TXT; `offset` is a UTF-16 unit of the text Rust extracted or, in a PDF, how
+ * far down the page, from 0 to 1000 (always 0 in a search result).
+ */
+export interface BookLocator {
+  segment: number;
+  offset: number;
+}
+
 /** Where the reader stopped. */
-export interface ReadingPosition {
+export interface ReadingPosition extends BookLocator {
   /** EPUB CFI; for a TXT, the CFI of the book the reader builds from it. Empty for a PDF. */
   cfi: string;
   /** From 0 to 1. */
   progress: number;
-  /** PDF only, for now (T08): the page, counted from 0. */
-  segment?: number;
-  /** PDF only, for now (T08): how far down the page, from 0 to 1000. */
-  offset?: number;
+}
+
+/** `jump`: table of contents, search, "go to" or a link. `reading`: anything else. */
+export type ArrivedBy = "reading" | "jump";
+
+/** What is on screen now. From it, Rust decides how far the user has read (no spoilers). */
+export interface ReadingStep extends ReadingPosition {
+  visibleEnd: BookLocator;
+  arrivedBy: ArrivedBy;
 }
 
 /** Part of a book file, read in pieces so a large PDF does not load whole. */
@@ -73,12 +88,6 @@ export interface ByteRange {
   size: number;
   /** Bytes from `begin` up to `end`, fewer at the end of the file. */
   bytes: Uint8Array;
-}
-
-/** A point in a book (T08): an EPUB chapter or a PDF page, then a UTF-16 unit of its text (EPUB, TXT) or 0, the top of the page (PDF). */
-export interface BookLocator {
-  segment: number;
-  offset: number;
 }
 
 /** One place where the query was found. The snippet is plain text: the screen marks `match`. */
@@ -147,7 +156,7 @@ export interface Backend {
   /** Bytes `[begin, end)` of a single-file book (the PDF view reads this way). */
   readBookRange(bookId: string, begin: number, end: number): Promise<ByteRange>;
   getReadingPosition(bookId: string): Promise<ReadingPosition | null>;
-  saveReadingPosition(bookId: string, position: ReadingPosition): Promise<void>;
+  saveReadingPosition(bookId: string, position: ReadingStep): Promise<void>;
   /** Calls `listener` on every state change; resolves to the unsubscribe function. */
   subscribe(listener: (snapshot: AppSnapshot) => void): Promise<() => void>;
 }

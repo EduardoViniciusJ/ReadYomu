@@ -73,6 +73,8 @@ const pagesWithText = () =>
 const top = (position: PdfPosition, scale = 1, count = 1000) =>
   scrollTopFor(buildLayout(Array.from({ length: count }, () => SIZE), scale), position);
 
+const at = (start: PdfPosition, arrivedBy = "reading") => expect.objectContaining({ start, arrivedBy });
+
 function scrollTo(scroller: HTMLElement, position: PdfPosition) {
   scroller.scrollTop = top(position);
   fireEvent.scroll(scroller);
@@ -150,7 +152,7 @@ describe("PdfScroller", () => {
 
   it("reports the position on opening, after the scrolling settles, and on closing", async () => {
     const { scroller, onPosition, unmount } = await show({ initialPosition: { page: 7, offset: 0 } });
-    await waitFor(() => expect(onPosition).toHaveBeenCalledWith({ page: 7, offset: 0 }, 1000));
+    await waitFor(() => expect(onPosition).toHaveBeenCalledWith(at({ page: 7, offset: 0 }), 1000));
     onPosition.mockClear();
     vi.useFakeTimers();
     act(() => scrollTo(scroller, { page: 20, offset: 0 }));
@@ -158,10 +160,28 @@ describe("PdfScroller", () => {
     act(() => vi.advanceTimersByTime(POSITION_DELAY - 1));
     expect(onPosition).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
-    expect(onPosition).toHaveBeenCalledExactlyOnceWith({ page: 21, offset: 250 }, 1000);
+    expect(onPosition).toHaveBeenCalledExactlyOnceWith(at({ page: 21, offset: 250 }), 1000);
     act(() => scrollTo(scroller, { page: 30, offset: 0 }));
     unmount();
-    expect(onPosition).toHaveBeenLastCalledWith({ page: 30, offset: 0 }, 1000);
+    expect(onPosition).toHaveBeenLastCalledWith(at({ page: 30, offset: 0 }), 1000);
+  });
+
+  it("tells a jump from reading, and how far the screen goes", async () => {
+    const { scroller, onPosition, navigation } = await show();
+    vi.useFakeTimers();
+    onPosition.mockClear();
+    act(() => navigation().step(1));
+    fireEvent.scroll(scroller);
+    act(() => navigation().goTo(40));
+    fireEvent.scroll(scroller);
+    // 600 px from the gap above the page: 588 of its 800.
+    const screen = (page: number, arrivedBy: string) => ({ start: { page, offset: 0 }, end: { page, offset: 735 }, arrivedBy });
+    expect(onPosition.mock.calls).toEqual([[screen(1, "reading"), 1000]]);
+    act(() => vi.advanceTimersByTime(POSITION_DELAY));
+    expect(onPosition).toHaveBeenLastCalledWith(screen(40, "jump"), 1000);
+    act(() => scrollTo(scroller, { page: 41, offset: 0 }));
+    act(() => vi.advanceTimersByTime(POSITION_DELAY));
+    expect(onPosition).toHaveBeenLastCalledWith(screen(41, "reading"), 1000);
   });
 
   it("closes the document when it leaves", async () => {

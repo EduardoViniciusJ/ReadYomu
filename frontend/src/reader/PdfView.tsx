@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { BookLocator, ReadingStep } from "../contracts";
 import { openErrorKey } from "../errors";
-import type { PdfPosition } from "./pdf/layout";
+import type { PdfPosition, PdfStep } from "./pdf/layout";
 import { type PdfNavigation, PdfScroller } from "./pdf/PdfScroller";
+import { inOrder } from "./position";
 import type { BookViewProps } from "./types";
 
 /** The PDF inside the reader frame: reads the file in pieces and keeps the position (page + offset, T08). */
@@ -20,15 +22,16 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
     [onReady],
   );
 
+  const save = useMemo(() => inOrder((step: ReadingStep) => backend.saveReadingPosition(book.id, step)), [backend, book.id]);
   const moved = useCallback(
-    (position: PdfPosition, pageCount: number) => {
-      const progress = pageCount ? Math.min((position.page + position.offset / 1000) / pageCount, 1) : 0;
+    ({ start, end, arrivedBy }: PdfStep, pageCount: number) => {
+      const progress = pageCount ? Math.min((start.page + start.offset / 1000) / pageCount, 1) : 0;
       onLocation({ progress, chapter: null, tocHref: null });
-      backend
-        .saveReadingPosition(book.id, { cfi: "", progress, segment: position.page, offset: position.offset })
-        .catch(() => onError("errorPositionNotSaved"));
+      save({ cfi: "", progress, ...locatorOf(start), visibleEnd: locatorOf(end), arrivedBy }).catch(() =>
+        onError("errorPositionNotSaved"),
+      );
     },
-    [backend, book.id, onLocation, onError],
+    [save, onLocation, onError],
   );
 
   const failed = useCallback((reason: unknown) => onError(openErrorKey(reason)), [onError]);
@@ -48,7 +51,9 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
   );
 }
 
-/** `undefined` while loading; `null` for a book never opened (or a saved position from another format). */
+const locatorOf = ({ page, offset }: PdfPosition): BookLocator => ({ segment: page, offset });
+
+/** `undefined` while loading; `null` for a book never opened. */
 function useStartPosition(backend: BookViewProps["backend"], bookId: string) {
   const [start, setStart] = useState<PdfPosition | null | undefined>(undefined);
   useEffect(() => {
@@ -56,7 +61,7 @@ function useStartPosition(backend: BookViewProps["backend"], bookId: string) {
     backend.getReadingPosition(bookId).then(
       (saved) => {
         if (gone) return;
-        setStart(saved?.segment === undefined ? null : { page: saved.segment, offset: saved.offset ?? 0 });
+        setStart(saved && { page: saved.segment, offset: saved.offset });
       },
       () => !gone && setStart(null),
     );
