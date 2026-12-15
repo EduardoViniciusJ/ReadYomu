@@ -130,25 +130,114 @@ pub enum NoteAnchor {
     Pdf { page: u32, y: f64 },
 }
 
-// The rules come in the next commit; the tests describe them.
 impl HighlightAnchor {
-    pub fn check(&self, _: BookFormat, _: Location, _: Option<u32>) -> Result<(), DomainError> {
-        Ok(())
+    /// Whether it fits a book of this format and agrees with the location.
+    pub fn check(
+        &self,
+        format: BookFormat,
+        at: Location,
+        page_count: Option<u32>,
+    ) -> Result<(), DomainError> {
+        check_location(format, at)?;
+        let fits = match (format, self) {
+            (BookFormat::Epub, Self::Epub { cfi }) => is_cfi(cfi),
+            (BookFormat::Txt, Self::Txt { cfi, start, end }) => is_cfi(cfi) && start < end,
+            (BookFormat::Pdf, Self::Pdf { parts }) => parts_fit(parts, at, page_count),
+            _ => false,
+        };
+        fits.then_some(()).ok_or(DomainError::InvalidAnchor)
     }
 }
 
 impl NoteAnchor {
-    pub fn check(&self, _: BookFormat, _: Location, _: Option<u32>) -> Result<(), DomainError> {
+    /// Whether it fits a book of this format and agrees with the location.
+    pub fn check(
+        &self,
+        format: BookFormat,
+        at: Location,
+        page_count: Option<u32>,
+    ) -> Result<(), DomainError> {
+        check_location(format, at)?;
+        let fits = match (format, self) {
+            (BookFormat::Epub | BookFormat::Txt, Self::Text { cfi }) => is_cfi(cfi),
+            (BookFormat::Pdf, Self::Pdf { page, y }) => {
+                *page == at.segment && page_exists(*page, page_count) && is_fraction(*y)
+            }
+            _ => false,
+        };
+        fits.then_some(()).ok_or(DomainError::InvalidAnchor)
+    }
+}
+
+/// A highlight has some visible text, and only a little context around it.
+pub fn check_quote(quote: &str, prefix: &str, suffix: &str) -> Result<(), DomainError> {
+    let fits = !is_blank(quote)
+        && units(quote) <= MAX_QUOTE_UNITS
+        && units(prefix) <= MAX_CONTEXT_UNITS
+        && units(suffix) <= MAX_CONTEXT_UNITS;
+    fits.then_some(()).ok_or(DomainError::InvalidQuote)
+}
+
+/// A note with only spaces counts as empty.
+pub fn check_note(text: &str) -> Result<(), DomainError> {
+    if is_blank(text) {
+        Err(DomainError::EmptyNote)
+    } else if units(text) > MAX_NOTE_UNITS {
+        Err(DomainError::NoteTooLong)
+    } else {
         Ok(())
     }
 }
 
-pub fn check_quote(_: &str, _: &str, _: &str) -> Result<(), DomainError> {
-    Ok(())
+fn is_blank(text: &str) -> bool {
+    text.trim().is_empty()
 }
 
-pub fn check_note(_: &str) -> Result<(), DomainError> {
-    Ok(())
+fn units(text: &str) -> usize {
+    text.encode_utf16().count()
+}
+
+fn check_location(format: BookFormat, at: Location) -> Result<(), DomainError> {
+    let fits = match format {
+        BookFormat::Epub => true,
+        BookFormat::Txt => at.segment == 0,
+        BookFormat::Pdf => at.offset <= MAX_PDF_OFFSET,
+    };
+    fits.then_some(()).ok_or(DomainError::InvalidLocation)
+}
+
+fn is_cfi(text: &str) -> bool {
+    text.len() <= MAX_CFI_LEN && text.starts_with("epubcfi(") && text.ends_with(')')
+}
+
+fn parts_fit(parts: &[PagePart], at: Location, page_count: Option<u32>) -> bool {
+    parts.len() <= MAX_PARTS
+        && parts.first().is_some_and(|part| part.page == at.segment)
+        && parts.is_sorted_by(|a, b| a.page < b.page)
+        && parts.iter().all(|part| part_fits(part, page_count))
+}
+
+fn part_fits(part: &PagePart, page_count: Option<u32>) -> bool {
+    page_exists(part.page, page_count)
+        && part.start < part.end
+        && (1..=MAX_RECTS_PER_PART).contains(&part.rects.len())
+        && part.rects.iter().all(rect_fits)
+}
+
+fn page_exists(page: u32, page_count: Option<u32>) -> bool {
+    page < page_count.unwrap_or(MAX_PAGES)
+}
+
+fn rect_fits(rect: &Rect) -> bool {
+    rect.w > 0.0
+        && rect.h > 0.0
+        && [rect.x, rect.y, rect.x + rect.w, rect.y + rect.h]
+            .into_iter()
+            .all(is_fraction)
+}
+
+fn is_fraction(value: f64) -> bool {
+    (-ROUNDING..=1.0 + ROUNDING).contains(&value)
 }
 
 #[cfg(test)]

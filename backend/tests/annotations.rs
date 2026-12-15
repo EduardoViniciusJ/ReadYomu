@@ -229,7 +229,7 @@ fn each_format_keeps_its_anchor() {
         let book = setup.add(format, format.tag());
         let mut place = place(segment, 900, "trecho");
         place["anchor"] = anchor.clone();
-        setup.highlight(&book, place).expect(format.tag());
+        setup.highlight(&book, place).unwrap();
         let listed = setup.list("list_highlights", &book);
         assert_eq!(listed[0]["anchor"], anchor);
     }

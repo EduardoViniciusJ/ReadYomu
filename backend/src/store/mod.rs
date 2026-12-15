@@ -6,7 +6,9 @@ mod books;
 mod collections;
 mod content;
 mod error;
+mod highlights;
 pub mod migrations;
+mod notes;
 mod positions;
 
 use std::{
@@ -16,17 +18,23 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Error as SqlError, Row, types::Type};
+use serde::{Serialize, de::DeserializeOwned};
 
 pub use bookmarks::{Bookmark, NewBookmark};
 pub use books::{Added, Annotations, Book, NewBook};
 pub use collections::Collection;
 pub use content::{Content, Segment, TocEntry};
 pub use error::StoreError;
+pub use highlights::{Highlight, Passage};
+pub use notes::{Note, NotePoint};
 pub use positions::{Position, SavedPosition};
 
 /// Every version of `readyomu.db`, in order. Only add to the end.
-const LIBRARY_MIGRATIONS: &[&str] = &[include_str!("library_v1.sql")];
+const LIBRARY_MIGRATIONS: &[&str] = &[
+    include_str!("library_v1.sql"),
+    include_str!("library_v2.sql"),
+];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
 /// so use them only outside the window thread.
@@ -77,7 +85,7 @@ impl Store {
     }
 }
 
-/// `readyomu.db`: books, positions, bookmarks and collections.
+/// `readyomu.db`: books, positions, bookmarks, collections, highlights and notes.
 #[derive(Debug)]
 pub struct Library(Mutex<Connection>);
 
@@ -115,4 +123,23 @@ fn found(rows: usize) -> Result<(), StoreError> {
         return Err(StoreError::NotFound);
     }
     Ok(())
+}
+
+/// Reads a column whose text must be one of the known tags.
+fn read_tag<T>(row: &Row, column: &str, parse: fn(&str) -> Option<T>) -> Result<T, SqlError> {
+    let text: String = row.get(column)?;
+    let index = row.as_ref().column_index(column)?;
+    parse(&text).ok_or_else(|| SqlError::InvalidColumnType(index, column.into(), Type::Text))
+}
+
+/// Reads a column that holds JSON written by `to_json`.
+fn read_json<T: DeserializeOwned>(row: &Row, column: &str) -> Result<T, SqlError> {
+    let text: String = row.get(column)?;
+    let index = row.as_ref().column_index(column)?;
+    serde_json::from_str(&text)
+        .map_err(|error| SqlError::FromSqlConversionFailure(index, Type::Text, error.into()))
+}
+
+fn to_json<T: Serialize>(value: &T) -> Result<String, StoreError> {
+    serde_json::to_string(value).map_err(|_| StoreError::InvalidValue)
 }

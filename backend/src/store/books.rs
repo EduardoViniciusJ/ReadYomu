@@ -1,10 +1,9 @@
 use readyomu_domain::{BookFormat, BookStatus, sort_key};
 use rusqlite::{
     Error as SqlError, OptionalExtension, Row, Transaction, TransactionBehavior, params,
-    types::Type,
 };
 
-use super::{Library, StoreError, found, now};
+use super::{Library, StoreError, found, now, read_tag};
 
 const SELECT: &str = "SELECT books.*, coalesce(positions.progress, 0.0) AS progress
     FROM books LEFT JOIN positions ON positions.book_id = books.id";
@@ -54,7 +53,8 @@ pub enum Added {
     Restored(String),
 }
 
-/// What to do with position, bookmarks and collections of a removed book.
+/// What to do with the position, bookmarks, collections, highlights and notes of a
+/// removed book.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Annotations {
     Keep,
@@ -170,24 +170,17 @@ fn read(row: &Row) -> Result<Book, SqlError> {
     Ok(Book {
         id: row.get("id")?,
         file_hash: row.get("file_hash")?,
-        format: tag(row, "format", BookFormat::from_tag)?,
+        format: read_tag(row, "format", BookFormat::from_tag)?,
         title: row.get("title")?,
         author: row.get("author")?,
         language: row.get("language")?,
         page_count: row.get("page_count")?,
         has_cover: row.get("has_cover")?,
         needs_ocr: row.get("needs_ocr")?,
-        status: tag(row, "status", BookStatus::from_tag)?,
+        status: read_tag(row, "status", BookStatus::from_tag)?,
         progress: row.get("progress")?,
         last_opened_at: row.get("last_opened_at")?,
         removed: row.get::<_, Option<i64>>("removed_at")?.is_some(),
         created_at: row.get("created_at")?,
     })
-}
-
-/// Reads a column whose text must be one of the known tags.
-fn tag<T>(row: &Row, column: &str, parse: fn(&str) -> Option<T>) -> Result<T, SqlError> {
-    let text: String = row.get(column)?;
-    let index = row.as_ref().column_index(column)?;
-    parse(&text).ok_or_else(|| SqlError::InvalidColumnType(index, column.into(), Type::Text))
 }
