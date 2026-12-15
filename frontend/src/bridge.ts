@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { AppSnapshot, Backend } from "./contracts";
+import type { AppSnapshot, Backend, BookSearch } from "./contracts";
 
 /** The only place that talks to Rust. */
-export const bridge: Backend = {
+export const bridge: Backend & BookSearch = {
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
@@ -16,6 +16,7 @@ export const bridge: Backend = {
   // TODO(T15): a Rust command that reads a byte range of the book file and checks
   // begin/end against the file size. Until then, only the sample PDF (development) opens.
   readBookRange: () => Promise.reject({ code: "reader_unavailable" }),
+  searchBook: (bookId, query, cursor) => invoke("search_book", { bookId, query, cursor }),
   getReadingPosition: async () => null,
   saveReadingPosition: async () => {},
   subscribe: (listener) =>

@@ -39,6 +39,13 @@ describe("bridge", () => {
     expect(command).not.toHaveBeenCalled();
   });
 
+  it("searches a book page by page", async () => {
+    const page = { hits: [], nextCursor: null };
+    command.mockReturnValueOnce(page);
+    expect(await bridge.searchBook("b1", "coração", "3.10")).toEqual(page);
+    expect(command).toHaveBeenCalledWith("search_book", { bookId: "b1", query: "coração", cursor: "3.10" });
+  });
+
   it("delivers state events until it unsubscribes", async () => {
     const listener = vi.fn();
     const next = { revision: 1, uiLanguage: "en", uiTheme: "dark" };

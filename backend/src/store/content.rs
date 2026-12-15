@@ -94,6 +94,31 @@ impl Content {
         Ok(segments.collect::<Result<_, _>>()?)
     }
 
+    /// Reads the text from segment `from` on, in order, until `visit` returns
+    /// `false`. Only one segment is in memory at a time. `NotFound` if the book
+    /// has no text.
+    pub fn scan(
+        &self,
+        book_id: &str,
+        from: u32,
+        mut visit: impl FnMut(u32, &str) -> bool,
+    ) -> Result<(), StoreError> {
+        let conn = self.conn();
+        let sql = "SELECT 1 FROM book_content WHERE book_id = ?1";
+        conn.query_row(sql, [book_id], |_| Ok(()))?;
+        let sql = "SELECT segment, text FROM book_segments
+                   WHERE book_id = ?1 AND segment >= ?2 ORDER BY segment";
+        let mut statement = conn.prepare(sql)?;
+        let mut rows = statement.query(params![book_id, from])?;
+        while let Some(row) = rows.next()? {
+            let text = row.get_ref(1)?.as_str().map_err(rusqlite::Error::from)?;
+            if !visit(row.get(0)?, text) {
+                break;
+            }
+        }
+        Ok(())
+    }
+
     pub fn toc(&self, book_id: &str) -> Result<Vec<TocEntry>, StoreError> {
         let conn = self.conn();
         let sql = "SELECT * FROM book_toc WHERE book_id = ?1 ORDER BY ord";

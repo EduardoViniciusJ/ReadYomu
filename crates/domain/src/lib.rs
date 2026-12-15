@@ -3,6 +3,7 @@
 mod book;
 mod error;
 mod format;
+mod search;
 mod state;
 
 pub use book::{BookFormat, BookStatus, Location, sort_key};
@@ -10,6 +11,10 @@ pub use error::DomainError;
 pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
     pick_reader,
+};
+pub use search::{
+    BookSearch, MAX_QUERY_CHARS, PAGE_SIZE, SearchCursor, SearchHit, SearchPage, SearchQuery,
+    Snippet,
 };
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
 

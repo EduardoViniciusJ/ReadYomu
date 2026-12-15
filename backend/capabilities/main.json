@@ -10,6 +10,7 @@
     "allow-get-state",
     "allow-set-ui-language",
     "allow-set-ui-theme",
-    "allow-import-files"
+    "allow-import-files",
+    "allow-search-book"
   ]
 }
