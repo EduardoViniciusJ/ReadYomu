@@ -15,6 +15,9 @@ pub const CHARS_PER_PAGE: f64 = 1_500.0;
 pub const MIN_PACE_SECONDS: u64 = 10 * 60;
 
 const MAX_GOAL_MINUTES: i64 = 24 * 60;
+const DAY_MS: i64 = 24 * 60 * 60 * 1_000;
+/// The offsets in use in the world, from UTC-12 to UTC+14.
+const OFFSETS: std::ops::RangeInclusive<i64> = -12 * 60..=14 * 60;
 
 /// Minutes to add to UTC to get the local time: -180 in Brasília, 540 in Tokyo.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,12 +25,20 @@ pub struct UtcOffset(i64);
 
 impl UtcOffset {
     pub fn from_minutes(minutes: i64) -> Result<Self, DomainError> {
-        Ok(Self(minutes))
+        if OFFSETS.contains(&minutes) {
+            Ok(Self(minutes))
+        } else {
+            Err(DomainError::InvalidValue)
+        }
     }
 
     /// The local day of a moment in UTC milliseconds, counted from 1970-01-01.
     pub fn day(self, utc_ms: i64) -> i64 {
-        utc_ms
+        self.local(utc_ms).div_euclid(DAY_MS)
+    }
+
+    fn local(self, utc_ms: i64) -> i64 {
+        utc_ms.saturating_add(self.0 * 60_000)
     }
 }
 
@@ -40,13 +51,23 @@ pub struct DaySeconds {
 
 /// How much of one send counts.
 pub fn counted_seconds(seconds: i64) -> Result<u32, DomainError> {
-    Ok(seconds as u32)
+    match u32::try_from(seconds.min(MAX_SECONDS_PER_SEND.into())) {
+        Ok(seconds) if seconds > 0 => Ok(seconds),
+        _ => Err(DomainError::InvalidValue),
+    }
 }
 
 /// Puts `seconds` of reading that end at `end_ms` in their local days.
 pub fn split_by_day(end_ms: i64, seconds: u32, offset: UtcOffset) -> Vec<DaySeconds> {
-    let day = offset.day(end_ms);
-    vec![DaySeconds { day, seconds }]
+    let today = offset.day(end_ms);
+    let since_midnight = offset.local(end_ms).rem_euclid(DAY_MS) / 1_000;
+    let in_today = seconds.min(since_midnight as u32);
+    let parts = [(today - 1, seconds - in_today), (today, in_today)];
+    parts
+        .into_iter()
+        .filter(|(_, seconds)| *seconds > 0)
+        .map(|(day, seconds)| DaySeconds { day, seconds })
+        .collect()
 }
 
 /// Days in a row with reading.
@@ -59,31 +80,60 @@ pub struct Streaks {
 
 /// `days` has the total of each day, in order. Days after `today` (the clock was
 /// wrong, or the user flew west) do not count.
-pub fn streaks(_days: impl IntoIterator<Item = (i64, u64)>, _today: i64) -> Streaks {
-    Streaks::default()
+pub fn streaks(days: impl IntoIterator<Item = (i64, u64)>, today: i64) -> Streaks {
+    let mut longest = 0;
+    let mut run = 0;
+    let mut last = None;
+    for (day, seconds) in days {
+        if day > today || seconds < MIN_DAY_SECONDS {
+            continue;
+        }
+        run = if last == Some(day - 1) { run + 1 } else { 1 };
+        longest = longest.max(run);
+        last = Some(day);
+    }
+    let alive = last.is_some_and(|day| day >= today - 1);
+    Streaks {
+        current: if alive { run } else { 0 },
+        longest,
+    }
 }
 
 /// Pages of a book: its own (PDF) or its text in standard pages.
-pub fn book_pages(_page_count: Option<u32>, _chars: u64) -> f64 {
-    0.0
+pub fn book_pages(page_count: Option<u32>, chars: u64) -> f64 {
+    let pages = page_count.map_or(chars as f64 / CHARS_PER_PAGE, f64::from);
+    pages.max(1.0)
 }
 
 /// The part of the book read since the last send, from 0 to 1. `before` is `None`
 /// on the first send, which only marks where the reading starts.
-pub fn advance(_before: Option<f64>, _now: f64, _pages: f64) -> f64 {
-    0.0
+pub fn advance(before: Option<f64>, now: f64, pages: f64) -> f64 {
+    // Progress is a fraction, so a move of exactly the limit may come out a hair above.
+    const ROUNDING: f64 = 1e-6;
+    let moved = before.map_or(0.0, |before| now - before);
+    if moved > 0.0 && moved * pages <= MAX_PAGES_PER_SEND + ROUNDING {
+        moved
+    } else {
+        0.0
+    }
 }
 
 /// Time to finish the book at the user's pace in it: `seconds` took the user
 /// through `advance` of it. `None` while there is too little to tell.
-pub fn seconds_left(_progress: f64, _seconds: u64, _advance: f64) -> Option<u64> {
-    None
+pub fn seconds_left(progress: f64, seconds: u64, advance: f64) -> Option<u64> {
+    if seconds < MIN_PACE_SECONDS || advance <= 0.0 || progress >= 1.0 {
+        return None;
+    }
+    Some(((1.0 - progress) * seconds as f64 / advance).round() as u64)
 }
 
 /// Minutes a day; `None` turns the goal off.
 pub fn daily_goal(minutes: Option<i64>) -> Result<Option<u16>, DomainError> {
-    let _ = MAX_GOAL_MINUTES;
-    Ok(minutes.map(|minutes| minutes as u16))
+    let checked = |minutes| match u16::try_from(minutes) {
+        Ok(valid) if (1..=MAX_GOAL_MINUTES).contains(&minutes) => Ok(valid),
+        _ => Err(DomainError::InvalidDailyGoal),
+    };
+    minutes.map(checked).transpose()
 }
 
 #[cfg(test)]
