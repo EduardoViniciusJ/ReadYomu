@@ -24,6 +24,9 @@ sha2 = { version = "=0.11.3", default-features = false }
 tauri-plugin-dialog = "=2.9.0"
 # Opening the app again focuses the window that is already open.
 tauri-plugin-single-instance = "=2.5.5"
+# Opens a web link of a book in the system browser (links.rs). With this feature,
+# Windows takes the address in one system call, without a shell in between.
+open = { version = "=5.4.5", features = ["shellexecute-on-windows"] }
 uuid = { version = "1", default-features = false, features = ["std", "v7"] }
 
 [dev-dependencies]

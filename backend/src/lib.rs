@@ -2,9 +2,11 @@
 
 mod annotations;
 mod book_files;
+mod bookmarks;
 pub mod import;
 mod ipc;
 mod library;
+mod links;
 mod preferences;
 mod search;
 pub mod store;
@@ -31,6 +33,11 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         ipc::read_book_range,
         ipc::get_reading_position,
         ipc::save_reading_position,
+        ipc::mark_read_until_here,
+        ipc::list_bookmarks,
+        ipc::add_bookmark,
+        ipc::delete_bookmark,
+        ipc::open_external_link,
         ipc::annotations::list_highlights,
         ipc::annotations::create_highlight,
         ipc::annotations::set_highlight_color,

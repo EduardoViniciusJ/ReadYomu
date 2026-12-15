@@ -5,8 +5,10 @@ pub mod annotations;
 use std::sync::{Mutex, MutexGuard};
 
 use crate::book_files::{self, BookFile};
+use crate::bookmarks::{self, BookmarkInput, BookmarkSummary};
 use crate::import::{self, Importer, library_dir};
 use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
+use crate::links;
 use crate::preferences::{Preferences, PreferencesFile};
 use crate::search;
 use crate::store::{Database, Store};
@@ -320,6 +322,64 @@ pub fn save_reading_position<R: Runtime>(
         &book_id,
         position,
     )?)
+}
+
+/// The user says everything up to the saved position was read.
+#[tauri::command(async)]
+pub fn mark_read_until_here<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    Ok(library::mark_read_until_here(store(&database)?, &book_id)?)
+}
+
+/// The bookmarks of a book, in reading order.
+#[tauri::command(async)]
+pub fn list_bookmarks<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+) -> Result<Vec<BookmarkSummary>, CommandError> {
+    authorize(window.label())?;
+    Ok(bookmarks::list(store(&database)?, &book_id)?)
+}
+
+#[tauri::command(async)]
+pub fn add_bookmark<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+    bookmark: BookmarkInput,
+) -> Result<BookmarkSummary, CommandError> {
+    authorize(window.label())?;
+    Ok(bookmarks::add(store(&database)?, &book_id, &bookmark)?)
+}
+
+#[tauri::command(async)]
+pub fn delete_bookmark<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+    bookmark_id: String,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    Ok(bookmarks::delete(
+        store(&database)?,
+        &book_id,
+        &bookmark_id,
+    )?)
+}
+
+/// Opens a web link in the system browser. The window asks the user before.
+#[tauri::command(async)]
+pub fn open_external_link<R: Runtime>(
+    window: WebviewWindow<R>,
+    url: String,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    Ok(links::open(&url)?)
 }
 
 #[cfg(test)]

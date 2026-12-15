@@ -14,7 +14,7 @@ type Result<T> = std::result::Result<T, &'static str>;
 /// A UUID with hyphens.
 const BOOK_ID_LEN: usize = 36;
 /// Real ones have less than a hundred characters.
-const MAX_CFI_LEN: usize = 4_096;
+pub const MAX_CFI_LEN: usize = 4_096;
 /// The end of a PDF page (see `Location`).
 const MAX_PDF_OFFSET: u32 = 1_000;
 
@@ -156,6 +156,12 @@ pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<()> {
     saved.map_err(code)
 }
 
+/// The user says everything up to the saved position was read.
+pub fn mark_read_until_here(store: &Store, id: &str) -> Result<()> {
+    find(store, id)?;
+    store.library.mark_read_until_here(id).map_err(code)
+}
+
 /// `None` if a value is out of its limits. The store checks the progress.
 fn checked(step: ReadingStep, format: BookFormat) -> Option<(Position, Visible)> {
     let start = location(&step.start, format)?;
@@ -177,7 +183,8 @@ fn checked(step: ReadingStep, format: BookFormat) -> Option<(Position, Visible)>
     Some((position, now))
 }
 
-fn location(input: &LocationInput, format: BookFormat) -> Option<Location> {
+/// `None` if it is not a place of a book of this format.
+pub fn location(input: &LocationInput, format: BookFormat) -> Option<Location> {
     let location = Location {
         segment: u32::try_from(input.segment).ok()?,
         offset: u32::try_from(input.offset).ok()?,
