@@ -127,6 +127,13 @@ impl Content {
         Ok(entries.collect::<Result<_, _>>()?)
     }
 
+    /// Characters of the whole book.
+    pub fn chars(&self, book_id: &str) -> Result<u64, StoreError> {
+        let sql = "SELECT coalesce(SUM(length(text)), 0) FROM book_segments WHERE book_id = ?1";
+        let chars: i64 = self.conn().query_row(sql, [book_id], |row| row.get(0))?;
+        Ok(chars.unsigned_abs())
+    }
+
     /// Deleting a book without text changes nothing.
     pub fn delete(&self, book_id: &str) -> Result<(), StoreError> {
         delete(&self.conn(), book_id)

@@ -13,6 +13,7 @@ use crate::preferences::{Preferences, PreferencesFile};
 use crate::reading::{self, ReadingStats};
 use crate::search;
 use crate::store::{Database, Store, now};
+use readyomu_domain::stats::daily_goal;
 use readyomu_domain::{
     AppSnapshot, AppState, DomainError, ReadingSettingsInput, SearchPage, UiLanguage, UiTheme,
 };
@@ -60,11 +61,13 @@ pub struct Controller {
 
 impl Controller {
     pub fn new(saved: &Preferences, preferences: PreferencesFile) -> Self {
+        // A file edited by hand may hold anything; out of the limits means off.
+        let goal = daily_goal(saved.daily_goal_minutes.map(i64::from)).unwrap_or(None);
         Self {
             state: Mutex::new(
                 AppState::new(saved.ui_language, saved.ui_theme)
                     .with_reading_settings(saved.reading_settings)
-                    .with_daily_goal(saved.daily_goal_minutes),
+                    .with_daily_goal(goal),
             ),
             preferences,
         }
@@ -424,8 +427,11 @@ pub fn set_daily_goal<R: Runtime>(
     minutes: Option<i64>,
 ) -> Result<AppSnapshot, CommandError> {
     authorize(window.label())?;
-    let _ = minutes;
-    controller.snapshot()
+    let goal = daily_goal(minutes)?;
+    controller.update(
+        |state| state.set_daily_goal(goal),
+        |snapshot| emit_state(&window, snapshot),
+    )
 }
 
 #[cfg(test)]

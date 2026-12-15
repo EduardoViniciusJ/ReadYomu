@@ -126,7 +126,11 @@ impl AppState {
         Ok(())
     }
 
-    pub fn set_daily_goal(&mut self, _minutes: Option<u16>) -> Result<(), DomainError> {
+    pub fn set_daily_goal(&mut self, minutes: Option<u16>) -> Result<(), DomainError> {
+        if minutes != self.daily_goal_minutes {
+            self.advance()?;
+            self.daily_goal_minutes = minutes;
+        }
         Ok(())
     }
 
