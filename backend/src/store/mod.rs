@@ -10,6 +10,7 @@ mod highlights;
 pub mod migrations;
 mod notes;
 mod positions;
+mod reading;
 
 use std::{
     fs,
@@ -29,11 +30,13 @@ pub use error::StoreError;
 pub use highlights::{Highlight, Passage};
 pub use notes::{Note, NotePoint};
 pub use positions::{Position, SavedPosition};
+pub use reading::{BookPace, DayTotal};
 
 /// Every version of `readyomu.db`, in order. Only add to the end.
 const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v1.sql"),
     include_str!("library_v2.sql"),
+    include_str!("library_v3.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
@@ -85,7 +88,8 @@ impl Store {
     }
 }
 
-/// `readyomu.db`: books, positions, bookmarks, collections, highlights and notes.
+/// `readyomu.db`: books, positions, bookmarks, collections, highlights, notes
+/// and reading time.
 #[derive(Debug)]
 pub struct Library(Mutex<Connection>);
 
@@ -112,7 +116,7 @@ pub fn new_id() -> String {
 }
 
 /// UTC milliseconds.
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     let elapsed = SystemTime::now().duration_since(UNIX_EPOCH);
     elapsed.map_or(0, |time| time.as_millis() as i64)
 }

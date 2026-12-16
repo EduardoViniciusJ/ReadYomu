@@ -9,6 +9,7 @@ const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: U
   uiLanguage,
   uiTheme,
   readingSettings: DEFAULT_READING_SETTINGS,
+  dailyGoalMinutes: null,
 });
 
 function fakeBackend(overrides: Partial<Backend> = {}) {
@@ -33,6 +34,9 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
     readBookRange: vi.fn(async () => ({ size: 0, bytes: new Uint8Array() })),
     getReadingPosition: vi.fn(async () => null),
     saveReadingPosition: vi.fn(async () => {}),
+    recordReading: vi.fn(async () => {}),
+    getReadingStats: vi.fn(() => Promise.reject({ code: "database_error" })),
+    setDailyGoal: vi.fn(async () => snapshot(4)),
     subscribe: vi.fn(async (next: (value: AppSnapshot) => void) => {
       listener = next;
       return unsubscribe;

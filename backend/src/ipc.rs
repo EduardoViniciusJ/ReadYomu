@@ -10,8 +10,10 @@ use crate::import::{self, Importer, library_dir};
 use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
 use crate::links;
 use crate::preferences::{Preferences, PreferencesFile};
+use crate::reading::{self, ReadingStats};
 use crate::search;
-use crate::store::{Database, Store};
+use crate::store::{Database, Store, now};
+use readyomu_domain::stats::daily_goal;
 use readyomu_domain::{
     AppSnapshot, AppState, DomainError, ReadingSettingsInput, SearchPage, UiLanguage, UiTheme,
 };
@@ -59,10 +61,13 @@ pub struct Controller {
 
 impl Controller {
     pub fn new(saved: &Preferences, preferences: PreferencesFile) -> Self {
+        // A file edited by hand may hold anything; out of the limits means off.
+        let goal = daily_goal(saved.daily_goal_minutes.map(i64::from)).unwrap_or(None);
         Self {
             state: Mutex::new(
                 AppState::new(saved.ui_language, saved.ui_theme)
-                    .with_reading_settings(saved.reading_settings),
+                    .with_reading_settings(saved.reading_settings)
+                    .with_daily_goal(goal),
             ),
             preferences,
         }
@@ -380,6 +385,53 @@ pub fn open_external_link<R: Runtime>(
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
     Ok(links::open(&url)?)
+}
+
+/// Counts reading time that ends now. The clock is the one of Rust; only the time
+/// zone comes from the interface.
+#[tauri::command(async)]
+pub fn record_reading<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+    seconds: i64,
+    utc_offset_minutes: i64,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    let store = store(&database)?;
+    Ok(reading::record(
+        store,
+        &book_id,
+        seconds,
+        utc_offset_minutes,
+        now(),
+    )?)
+}
+
+#[tauri::command(async)]
+pub fn get_reading_stats<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    utc_offset_minutes: i64,
+) -> Result<ReadingStats, CommandError> {
+    authorize(window.label())?;
+    let store = store(&database)?;
+    Ok(reading::stats(store, utc_offset_minutes, now())?)
+}
+
+/// Minutes of reading a day; `None` turns the goal off.
+#[tauri::command(async)]
+pub fn set_daily_goal<R: Runtime>(
+    window: WebviewWindow<R>,
+    controller: State<'_, Controller>,
+    minutes: Option<i64>,
+) -> Result<AppSnapshot, CommandError> {
+    authorize(window.label())?;
+    let goal = daily_goal(minutes)?;
+    controller.update(
+        |state| state.set_daily_goal(goal),
+        |snapshot| emit_state(&window, snapshot),
+    )
 }
 
 #[cfg(test)]

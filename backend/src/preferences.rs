@@ -18,6 +18,8 @@ pub struct Preferences {
     pub ui_language: UiLanguage,
     pub ui_theme: UiTheme,
     pub reading_settings: ReadingSettings,
+    /// Minutes of reading a day; `None` is off.
+    pub daily_goal_minutes: Option<u16>,
 }
 
 impl From<&AppSnapshot> for Preferences {
@@ -26,6 +28,7 @@ impl From<&AppSnapshot> for Preferences {
             ui_language: snapshot.ui_language,
             ui_theme: snapshot.ui_theme,
             reading_settings: snapshot.reading_settings,
+            daily_goal_minutes: snapshot.daily_goal_minutes,
         }
     }
 }
@@ -95,6 +98,7 @@ mod tests {
             ui_language: UiLanguage::En,
             ui_theme: UiTheme::Light,
             reading_settings: ReadingSettings::default(),
+            daily_goal_minutes: Some(20),
         }
     }
 
@@ -126,6 +130,7 @@ mod tests {
             serde_json::json!({
                 "ui_language": "en",
                 "ui_theme": "light",
+                "daily_goal_minutes": 20,
                 "reading_settings": {
                     "font": "serif",
                     "fontSize": 18,
@@ -173,7 +178,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light" }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20 }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(

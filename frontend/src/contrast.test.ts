@@ -43,6 +43,15 @@ describe.each(["readyomu-dark", "readyomu-light"])("%s contrast (WCAG AA)", (the
   });
 });
 
+it.each(["readyomu-dark", "readyomu-light"])("%s: the weakest mark of the reading board stands out at 3:1", (theme) => {
+  const strength = Number(/data-level="1"\][^}]*--strength: (\d+)%/.exec(css)?.[1]) / 100;
+  const colors = tokens(theme);
+  const part = (name: string, start: number) => Number.parseInt((colors.get(name) ?? "").slice(start, start + 2), 16);
+  const mixed = [1, 3, 5].map((start) => Math.round(part("color-info", start) * strength + part("color-base-100", start) * (1 - strength)));
+  const mark = `#${mixed.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
+  expect(contrast(mark, colors.get("color-base-100") ?? "")).toBeGreaterThanOrEqual(3);
+});
+
 it("measures the WCAG reference values", () => {
   expect(contrast("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
   expect(contrast("#777777", "#FFFFFF")).toBeCloseTo(4.48, 2);

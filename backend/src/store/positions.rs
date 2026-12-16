@@ -1,4 +1,4 @@
-use readyomu_domain::Location;
+use readyomu_domain::{Arrival, Location};
 use rusqlite::{OptionalExtension, Row, params};
 
 use super::{Library, StoreError, found, now};
@@ -20,12 +20,14 @@ pub struct SavedPosition {
     pub reached: Location,
 }
 
-// SQLite evaluates every SET with the old values, so the pair moves together.
+// SQLite evaluates every SET with the old values, so the pair moves together. A jump
+// carries the start of the page count with it: the pages it skips were not read.
 const SAVE: &str = "INSERT INTO positions (book_id, segment, offset, cfi, progress,
         max_segment, max_offset, created_at, updated_at)
     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
     ON CONFLICT (book_id) DO UPDATE SET
         segment = excluded.segment, offset = excluded.offset, cfi = excluded.cfi,
+        counted_progress = counted_progress + iif(?9, excluded.progress - progress, 0),
         progress = excluded.progress, updated_at = excluded.updated_at,
         max_segment = CASE
             WHEN (excluded.max_segment, excluded.max_offset) > (max_segment, max_offset)
@@ -49,6 +51,7 @@ impl Library {
         book_id: &str,
         position: &Position,
         reached: Option<Location>,
+        arrival: Arrival,
     ) -> Result<(), StoreError> {
         if !(0.0..=1.0).contains(&position.progress) {
             return Err(StoreError::InvalidValue);
@@ -65,6 +68,7 @@ impl Library {
                 reached.segment,
                 reached.offset,
                 now(),
+                arrival == Arrival::Jump,
             ],
         )?;
         Ok(())

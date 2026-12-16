@@ -5,6 +5,7 @@ import { DEFAULT_LANGUAGE, LANGUAGE_NAMES, messages } from "./i18n";
 import { Library } from "./library/Library";
 import { useImports } from "./library/useImports";
 import { Reader } from "./reader/Reader";
+import { useReadingTime } from "./stats/useReadingTime";
 import { useAppState } from "./useAppState";
 import { useDocumentAppearance } from "./useDocumentAppearance";
 
@@ -19,6 +20,7 @@ export function App({ backend, startBook }: AppProps) {
   const [reading, setReading] = useState<BookSummary | null>(startBook ?? null);
   // Here, not in the library, so the progress goes on while a book is open.
   const imports = useImports(backend);
+  useReadingTime(backend, reading?.id ?? null);
   const language = snapshot?.uiLanguage ?? DEFAULT_LANGUAGE;
   const t = messages(language);
   // If the state never arrives, the error still needs colors to be readable.
@@ -60,6 +62,8 @@ export function App({ backend, startBook }: AppProps) {
       language={language}
       t={t}
       error={error}
+      goal={snapshot.dailyGoalMinutes}
+      onGoal={(minutes) => void run(() => backend.setDailyGoal(minutes))}
       settings={settings}
       onRead={setReading}
     />

@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use readyomu_domain::{BookFormat, BookStatus, Location};
+use readyomu_domain::{Arrival, BookFormat, BookStatus, Location};
 use readyomu_lib::store::{
     Added, Annotations, NewBook, NewBookmark, Position, Segment, Store, StoreError, TocEntry,
     migrations, new_id,
@@ -136,7 +136,7 @@ fn version_1(dir: &Path) {
     .unwrap();
 }
 
-/// Every row of the version 1 tables, as text.
+/// Every row of the version 1 tables, as text, without the columns added later.
 fn version_1_rows(path: &Path) -> Vec<String> {
     let conn = Connection::open(path).unwrap();
     let mut rows = Vec::new();
@@ -148,11 +148,13 @@ fn version_1_rows(path: &Path) -> Vec<String> {
         "collection_books",
     ] {
         let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
-        let columns = statement.column_count();
+        let names = statement.column_names().enumerate();
+        let first = names.filter(|(_, name)| *name != "counted_progress");
+        let columns: Vec<_> = first.map(|(i, _)| i).collect();
         let mut found = statement.query([]).unwrap();
         while let Some(row) = found.next().unwrap() {
             let value = |i| row.get::<_, rusqlite::types::Value>(i).unwrap();
-            let values: Vec<_> = (0..columns).map(value).collect();
+            let values: Vec<_> = columns.iter().map(|i| value(*i)).collect();
             rows.push(format!("{table} {values:?}"));
         }
     }
@@ -257,7 +259,7 @@ fn unknown_book_is_not_found() {
         "not_found"
     );
     assert_eq!(
-        code(library.save_position("x", &position(at(0, 0)), None)),
+        code(library.save_position("x", &position(at(0, 0)), None, Arrival::Reading)),
         "not_found"
     );
     assert_eq!(
@@ -271,7 +273,7 @@ fn annotated(store: &Store) -> (String, String) {
     let id = add(store, "h1", "Dom Casmurro");
     let library = &store.library;
     library
-        .save_position(&id, &position(at(3, 10)), Some(at(3, 10)))
+        .save_position(&id, &position(at(3, 10)), Some(at(3, 10)), Arrival::Reading)
         .unwrap();
     library.add_bookmark(&bookmark(&id, at(1, 5))).unwrap();
     let collection = library.create_collection("Classics").unwrap();
@@ -360,7 +362,7 @@ fn position_is_saved_and_read_back() {
     };
     store
         .library
-        .save_position(&id, &saved, Some(at(4, 200)))
+        .save_position(&id, &saved, Some(at(4, 200)), Arrival::Reading)
         .unwrap();
     let read = store.library.position(&id).unwrap().unwrap();
     assert_eq!(read.position, saved);
@@ -375,7 +377,7 @@ fn how_far_the_user_read_never_goes_back() {
     let save = |location, reached| {
         store
             .library
-            .save_position(&id, &position(location), reached)
+            .save_position(&id, &position(location), reached, Arrival::Reading)
             .unwrap();
         store.library.position(&id).unwrap().unwrap()
     };
@@ -401,7 +403,9 @@ fn progress_out_of_range_is_refused() {
             progress,
             ..position(at(0, 0))
         };
-        let result = store.library.save_position(&id, &invalid, None);
+        let result = store
+            .library
+            .save_position(&id, &invalid, None, Arrival::Reading);
         assert_eq!(code(result), "invalid_value", "{progress}");
     }
     assert_eq!(store.library.position(&id).unwrap(), None);

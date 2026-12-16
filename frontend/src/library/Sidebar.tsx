@@ -12,6 +12,9 @@ interface SidebarProps {
   books: BookSummary[];
   query: Query;
   onQuery: (change: Partial<Query>) => void;
+  /** The statistics are on the screen, not a shelf. */
+  inStatistics: boolean;
+  onStatistics: () => void;
   /** Only matters in a narrow window; a wide one always shows the sidebar. */
   open: boolean;
   onOpen: (book: BookSummary) => void;
@@ -21,7 +24,7 @@ interface SidebarProps {
   children: ReactNode;
 }
 
-export function Sidebar({ books, query, onQuery, open, onOpen, language, t, children }: SidebarProps) {
+export function Sidebar({ books, query, onQuery, inStatistics, onStatistics, open, onOpen, language, t, children }: SidebarProps) {
   return (
     <aside
       id="sidebar"
@@ -48,15 +51,18 @@ export function Sidebar({ books, query, onQuery, open, onOpen, language, t, chil
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-4 pt-1" aria-label={t.library}>
-        <Shelves books={books} query={query} onQuery={onQuery} language={language} t={t} />
+        <Shelves books={books} shown={inStatistics ? null : query.status} onQuery={onQuery} language={language} t={t} />
         <Section title={t.study}>
-          {[t.vocabulary, t.statistics].map((name) => (
-            <li key={name}>
-              <button type="button" disabled title={t.comingSoon} className="min-h-9 w-full px-3 text-left text-sm opacity-40">
-                {name}
-              </button>
-            </li>
-          ))}
+          <li>
+            <button type="button" disabled title={t.comingSoon} className="min-h-9 w-full px-3 text-left text-sm opacity-40">
+              {t.vocabulary}
+            </button>
+          </li>
+          <li>
+            <NavButton current={inStatistics} onClick={onStatistics}>
+              {t.statistics}
+            </NavButton>
+          </li>
         </Section>
         <Section title={t.collections}>
           <li className="px-3 text-sm text-muted">{t.noCollections}</li>
@@ -80,24 +86,37 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Shelves({ books, query, onQuery, language, t }: Omit<SidebarProps, "open" | "onOpen" | "children">) {
+function NavButton({ current, onClick, children }: { current: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-current={current ? "true" : undefined}
+      onClick={onClick}
+      className={`flex min-h-9 w-full cursor-pointer items-center justify-between rounded-field px-3 text-sm ${
+        current ? "bg-primary text-primary-content" : "hover:bg-base-content/10"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+interface ShelvesProps extends Pick<SidebarProps, "books" | "onQuery" | "language" | "t"> {
+  /** `null` when no shelf is on the screen. */
+  shown: Query["status"] | null;
+}
+
+function Shelves({ books, shown, onQuery, language, t }: ShelvesProps) {
   const counts = countByStatus(books);
   const shelves = Object.entries(SHELVES) as [Query["status"], keyof Messages][];
   return (
     <Section title={t.library}>
       {shelves.map(([shelf, name]) => (
         <li key={shelf}>
-          <button
-            type="button"
-            aria-current={query.status === shelf ? "true" : undefined}
-            onClick={() => onQuery({ status: shelf })}
-            className={`flex min-h-9 w-full cursor-pointer items-center justify-between rounded-field px-3 text-sm ${
-              query.status === shelf ? "bg-primary text-primary-content" : "hover:bg-base-content/10"
-            }`}
-          >
+          <NavButton current={shown === shelf} onClick={() => onQuery({ status: shelf })}>
             {t[name]}{" "}
             <span className="text-xs">{counts[shelf].toLocaleString(language)}</span>
-          </button>
+          </NavButton>
         </li>
       ))}
     </Section>
