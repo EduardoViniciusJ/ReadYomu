@@ -150,3 +150,17 @@ it("counts only while a book is open", async () => {
   await act(() => vi.advanceTimersByTimeAsync(120_000));
   expect(recordReading).toHaveBeenCalledOnce();
 });
+
+it("keeps counting in focus mode and in full screen", async () => {
+  vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  vi.useFakeTimers();
+  const setFullScreen = vi.fn(async () => {});
+  const { recordReading } = await show({ setFullScreen }, farol);
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  await click(screen.getByRole("button", { name: "Modo foco" }));
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  await click(screen.getByRole("button", { name: "Tela cheia" }));
+  expect(setFullScreen).toHaveBeenCalledExactlyOnceWith(true);
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(recordReading).toHaveBeenCalledExactlyOnceWith("b1", 30);
+});

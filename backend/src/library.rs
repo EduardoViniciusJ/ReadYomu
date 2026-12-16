@@ -152,7 +152,9 @@ pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<()> {
         reached: saved.reached,
     });
     let reached = readyomu_domain::reached(before, now, book.format);
-    let saved = store.library.save_position(id, &position, reached);
+    let saved = store
+        .library
+        .save_position(id, &position, reached, now.arrival);
     saved.map_err(code)
 }
 

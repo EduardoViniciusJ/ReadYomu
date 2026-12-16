@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use readyomu_domain::{BookFormat, BookStatus, Location};
+use readyomu_domain::{Arrival, BookFormat, BookStatus, Location};
 use readyomu_lib::store::{
     Added, Annotations, NewBook, NewBookmark, Position, Segment, Store, StoreError, TocEntry,
     migrations, new_id,
@@ -259,7 +259,7 @@ fn unknown_book_is_not_found() {
         "not_found"
     );
     assert_eq!(
-        code(library.save_position("x", &position(at(0, 0)), None)),
+        code(library.save_position("x", &position(at(0, 0)), None, Arrival::Reading)),
         "not_found"
     );
     assert_eq!(
@@ -273,7 +273,7 @@ fn annotated(store: &Store) -> (String, String) {
     let id = add(store, "h1", "Dom Casmurro");
     let library = &store.library;
     library
-        .save_position(&id, &position(at(3, 10)), Some(at(3, 10)))
+        .save_position(&id, &position(at(3, 10)), Some(at(3, 10)), Arrival::Reading)
         .unwrap();
     library.add_bookmark(&bookmark(&id, at(1, 5))).unwrap();
     let collection = library.create_collection("Classics").unwrap();
@@ -362,7 +362,7 @@ fn position_is_saved_and_read_back() {
     };
     store
         .library
-        .save_position(&id, &saved, Some(at(4, 200)))
+        .save_position(&id, &saved, Some(at(4, 200)), Arrival::Reading)
         .unwrap();
     let read = store.library.position(&id).unwrap().unwrap();
     assert_eq!(read.position, saved);
@@ -377,7 +377,7 @@ fn how_far_the_user_read_never_goes_back() {
     let save = |location, reached| {
         store
             .library
-            .save_position(&id, &position(location), reached)
+            .save_position(&id, &position(location), reached, Arrival::Reading)
             .unwrap();
         store.library.position(&id).unwrap().unwrap()
     };
@@ -403,7 +403,9 @@ fn progress_out_of_range_is_refused() {
             progress,
             ..position(at(0, 0))
         };
-        let result = store.library.save_position(&id, &invalid, None);
+        let result = store
+            .library
+            .save_position(&id, &invalid, None, Arrival::Reading);
         assert_eq!(code(result), "invalid_value", "{progress}");
     }
     assert_eq!(store.library.position(&id).unwrap(), None);
