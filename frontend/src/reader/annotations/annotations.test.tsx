@@ -208,6 +208,19 @@ describe("menu of a highlight", () => {
     expect(controls.focus).not.toHaveBeenCalled();
   });
 
+  it("closes when the book scrolls under it, but not over a note half written", async () => {
+    const { show } = await open({ highlights: [saved] });
+    const scroll = () => act(async () => void fireEvent.scroll(document.body));
+    await show("highlight", "h1");
+    await scroll();
+    expect(menu()).toBeNull();
+    await show("highlight", "h1");
+    await press("Escrever nota");
+    write("pela metade");
+    await scroll();
+    expect(screen.getByRole("textbox", { name: "Nota" })).toHaveProperty("value", "pela metade");
+  });
+
   it("opens with Ctrl+H, without the mouse", async () => {
     const { controls } = await open({ highlights: [saved] });
     await key("h", document.body, { ctrlKey: true });

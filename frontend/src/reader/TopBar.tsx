@@ -26,8 +26,7 @@ interface TopBarProps {
   onSettings: (next: ReadingSettings) => void;
   bookmarked: boolean;
   onToggleBookmark: () => void;
-  /** Null when a book of this format cannot have notes yet. */
-  onAddNote: (() => void) | null;
+  onAddNote: () => void;
   focusMode: boolean;
   onToggleFocusMode: () => void;
   fullScreen: boolean;
@@ -69,18 +68,16 @@ export function TopBar(props: TopBarProps) {
       <Toggle name={t.bookmark} keys="Ctrl+D" pressed={bookmarked} onClick={onToggleBookmark}>
         <BookmarkIcon />
       </Toggle>
-      {onAddNote && (
-        <button
-          type="button"
-          className="btn btn-square btn-ghost btn-sm"
-          aria-label={t.noteHere}
-          title={`${t.noteHere} (Ctrl+M)`}
-          aria-keyshortcuts="Control+M"
-          onClick={onAddNote}
-        >
-          <NoteIcon />
-        </button>
-      )}
+      <button
+        type="button"
+        className="btn btn-square btn-ghost btn-sm"
+        aria-label={t.noteHere}
+        title={`${t.noteHere} (Ctrl+M)`}
+        aria-keyshortcuts="Control+M"
+        onClick={onAddNote}
+      >
+        <NoteIcon />
+      </button>
       <span aria-hidden="true" className="mx-1 h-6 border-l border-base-300" />
       <Soon name={t.canvas} t={t}>
         <CanvasIcon />
