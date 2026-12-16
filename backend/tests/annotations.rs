@@ -515,3 +515,31 @@ fn removing_a_book_with_its_annotations_leaves_nothing() {
         assert_eq!(rows, 0, "{table}");
     }
 }
+
+/// Saved from the reader itself in Edge: these CFIs are foliate's, not written by hand.
+#[test]
+fn places_made_by_the_reader_are_accepted_and_come_back_the_same() {
+    let setup = setup("reader-places");
+    let cases: Vec<Value> =
+        serde_json::from_str(include_str!("fixtures/reader-places.json")).unwrap();
+    let epub = setup.add(BookFormat::Epub, "EPUB");
+    let txt = setup.add(BookFormat::Txt, "TXT");
+    for case in &cases {
+        let book = match case["format"].as_str().unwrap() {
+            "epub" => &epub,
+            "txt" => &txt,
+            other => panic!("unknown format {other}"),
+        };
+        let (place, saved) = match case.get("place") {
+            Some(place) => (place, setup.highlight(book, place.clone())),
+            None => (
+                &case["note"],
+                setup.note(book, case["note"].clone(), "nota"),
+            ),
+        };
+        let saved = saved.unwrap_or_else(|error| panic!("{place}: {error}"));
+        for (field, value) in place.as_object().unwrap() {
+            assert_eq!(&saved[field], value, "{place}");
+        }
+    }
+}

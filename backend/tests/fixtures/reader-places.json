@@ -1,0 +1,106 @@
+[
+  {
+    "format": "epub",
+    "place": {
+      "segment": 0,
+      "offset": 131,
+      "anchor": {
+        "cfi": "epubcfi(/6/2!/4/8,/1:14,/1:45)"
+      },
+      "quote": "Coração 👩‍👩‍👧 não se explica",
+      "prefix": "conta funcionava.\nA avó disse: “",
+      "suffix": "”, e ninguém na ilha discordou d"
+    }
+  },
+  {
+    "format": "epub",
+    "place": {
+      "segment": 0,
+      "offset": 62,
+      "anchor": {
+        "cfi": "epubcfi(/6/2!/4,/6/1:57,/10/2/1:4)"
+      },
+      "quote": "carneiros, e na maioria das noites a conta funcionava.\nA avó disse: “Coração 👩‍👩‍👧 não se explica”, e ninguém na ilha discordou dela naquele inverno.\nNo inverno a ilha",
+      "prefix": "vios do jeito que outros contam ",
+      "suffix": " encolhia. A balsa vinha duas ve"
+    }
+  },
+  {
+    "format": "epub",
+    "place": {
+      "segment": 0,
+      "offset": 377,
+      "anchor": {
+        "cfi": "epubcfi(/6/2!/4/12,/1:16,/1:35)"
+      },
+      "quote": "caderno de palavras",
+      "prefix": "u a ler a água.\nEla guardava um ",
+      "suffix": " que não conhecia. Algumas vinha"
+    }
+  },
+  {
+    "format": "epub",
+    "note": {
+      "segment": 0,
+      "offset": 1,
+      "anchor": {
+        "cfi": "epubcfi(/6/2!/4,/2,/36/1:78)"
+      }
+    }
+  },
+  {
+    "format": "txt",
+    "place": {
+      "segment": 0,
+      "offset": 130,
+      "anchor": {
+        "cfi": "epubcfi(/6/2!/4/4,/1:14,/1:45)",
+        "start": 130,
+        "end": 161
+      },
+      "quote": "Coração 👩‍👩‍👧 não se explica",
+      "prefix": "conta funcionava.\nA avó disse: “",
+      "suffix": "”, e ninguém na ilha discordou d"
+    }
+  },
+  {
+    "format": "txt",
+    "place": {
+      "segment": 0,
+      "offset": 58,
+      "anchor": {
+        "cfi": "epubcfi(/6/2!/4,/2/1:57,/6/1:17)",
+        "start": 58,
+        "end": 235
+      },
+      "quote": "carneiros, e na maioria das noites a conta funcionava.\nA avó disse: “Coração 👩‍👩‍👧 não se explica”, e ninguém na ilha discordou dela naquele inverno.\nNo inverno a ilha",
+      "prefix": "vios do jeito que outros contam ",
+      "suffix": " encolhia. A balsa vinha duas ve"
+    }
+  },
+  {
+    "format": "txt",
+    "place": {
+      "segment": 0,
+      "offset": 385,
+      "anchor": {
+        "cfi": "epubcfi(/6/2!/4/8,/1:16,/1:35)",
+        "start": 385,
+        "end": 404
+      },
+      "quote": "caderno de palavras",
+      "prefix": "u a ler a água.\nEla guardava um ",
+      "suffix": " que não conhecia. Algumas vinha"
+    }
+  },
+  {
+    "format": "txt",
+    "note": {
+      "segment": 0,
+      "offset": 0,
+      "anchor": {
+        "cfi": "epubcfi(/6/2!/4,/2,/36/1:78)"
+      }
+    }
+  }
+]
