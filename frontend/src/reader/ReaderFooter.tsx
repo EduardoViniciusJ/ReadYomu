@@ -1,58 +1,72 @@
 import * as Popover from "@radix-ui/react-popover";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
+import type { BookLocation, BookPage } from "./types";
 import { useCloseOnBlur } from "./useCloseOnBlur";
 
 interface ReaderFooterProps {
-  /** From 0 to 1; null while the book opens. */
-  progress: number | null;
+  /** Null while the book opens. */
+  location: BookLocation | null;
+  focusMode: boolean;
   language: UiLanguage;
   goToOpen: boolean;
   onGoToOpen: (open: boolean) => void;
-  onGoTo: (progress: number) => void;
+  /** Whether the book has the page typed. */
+  onGoToPage: (typed: string) => boolean;
+  /** Null when the book only goes to pages. */
+  onGoToProgress: ((progress: number) => void) | null;
   /** Resolves to whether it was saved. */
   onReadUntilHere: () => Promise<boolean>;
   t: Messages;
 }
 
-/** The progress, which also goes to a percentage, and "I have read up to here". */
-export function ReaderFooter({ progress, language, goToOpen, onGoToOpen, onGoTo, onReadUntilHere, t }: ReaderFooterProps) {
+/** The page and the progress, which also go to another place, and "I have read up to here". */
+export function ReaderFooter(props: ReaderFooterProps) {
+  const { location, focusMode, language, goToOpen, onGoToOpen, onGoToPage, onGoToProgress, onReadUntilHere, t } = props;
   // Where the mark was made: moving on offers it again.
   const [markedAt, setMarkedAt] = useState<number | null>(null);
   useCloseOnBlur(goToOpen, onGoToOpen);
-  if (progress === null) return <footer className="h-8 shrink-0" />;
+  if (!location) return <footer className="h-8 shrink-0" />;
+  const { progress, page } = location;
   const marked = markedAt === progress;
   const mark = async () => {
     if (await onReadUntilHere()) setMarkedAt(progress);
   };
-  const goTo = (percent: number) => {
-    onGoToOpen(false);
-    onGoTo(percent / 100);
-  };
+  const percent = new Intl.NumberFormat(language, { style: "percent" }).format(progress);
+  const pageName = page?.approximate ? t.approximatePage : t.page;
+  // In focus mode it covers the book for a moment: taking its space would lay the page out again.
+  const place = focusMode ? "absolute inset-x-0 bottom-0 z-10 bg-base-100" : "shrink-0";
   return (
-    <footer className="grid h-8 shrink-0 grid-cols-[1fr_auto_1fr] items-center px-2 text-xs text-muted">
+    <footer className={`grid h-8 grid-cols-[1fr_auto_1fr] items-center px-2 text-xs text-muted ${place}`}>
       <Popover.Root open={goToOpen} onOpenChange={onGoToOpen} modal={false}>
         <Popover.Trigger asChild>
           <button
             type="button"
-            className="btn btn-ghost btn-xs col-start-2 font-normal"
-            title={`${t.goToPercent} (Ctrl+G)`}
+            className="btn btn-ghost btn-xs col-start-2 font-normal tabular-nums"
+            title={`${t.goTo} (Ctrl+G)`}
             aria-keyshortcuts="Control+G"
           >
             <span role="status" aria-label={t.progress}>
-              {new Intl.NumberFormat(language, { style: "percent" }).format(progress)}
+              {page?.current ? `${pageName} ${page.current} ${t.pageOf} ${page.last} · ${percent}` : percent}
             </span>
           </button>
         </Popover.Trigger>
         <Popover.Portal>
           <Popover.Content
-            aria-label={t.goToPercent}
+            aria-label={t.goTo}
             side="top"
             sideOffset={4}
             className="z-10 rounded-box border border-base-300 bg-base-200 p-3 text-sm text-base-content shadow-lg"
           >
-            <GoToForm start={Math.round(progress * 100)} onGoTo={goTo} t={t} />
+            <GoToForm
+              page={page}
+              progress={progress}
+              onGoToPage={onGoToPage}
+              onGoToProgress={onGoToProgress}
+              onDone={() => onGoToOpen(false)}
+              t={t}
+            />
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
@@ -69,28 +83,101 @@ export function ReaderFooter({ progress, language, goToOpen, onGoToOpen, onGoTo,
   );
 }
 
-function GoToForm({ start, onGoTo, t }: { start: number; onGoTo: (percent: number) => void; t: Messages }) {
-  const [draft, setDraft] = useState(String(start));
+type Unit = "page" | "percentage";
+/** The last one the user chose, while the app is open. */
+let chosen: Unit = "page";
+
+interface GoToFormProps extends Pick<ReaderFooterProps, "onGoToPage" | "onGoToProgress" | "t"> {
+  page: BookPage | null;
+  progress: number;
+  onDone: () => void;
+}
+
+function GoToForm({ page, progress, onGoToPage, onGoToProgress, onDone, t }: GoToFormProps) {
+  const start = (unit: Unit) => (unit === "page" ? (page?.current ?? "") : String(Math.round(progress * 100)));
+  const [unit, setUnit] = useState<Unit>(() => (!onGoToProgress ? "page" : page ? chosen : "percentage"));
+  const [draft, setDraft] = useState(() => start(unit));
+  const [wrong, setWrong] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const clicked = useRef(false);
+  // Ready to type after choosing with the mouse; the arrow keys stay in the choice.
+  useEffect(() => {
+    if (clicked.current) field.current?.focus();
+    field.current?.select();
+    clicked.current = false;
+  }, [unit]);
+  const errorId = useId();
+
+  const choose = (next: Unit) => {
+    chosen = next;
+    setUnit(next);
+    setDraft(start(next));
+    setWrong(false);
+  };
+  const go = () => {
+    if (unit === "page") return onGoToPage(draft);
+    const percent = draft.trim() === "" ? Number.NaN : Number(draft.replace(",", "."));
+    if (!(percent >= 0 && percent <= 100)) return false;
+    onGoToProgress?.(percent / 100);
+    return true;
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const percent = Number.parseFloat(draft);
-    if (Number.isFinite(percent)) onGoTo(Math.min(Math.max(percent, 0), 100));
+    if (go()) return onDone();
+    setWrong(true);
+    field.current?.select();
   };
+
+  const names: Record<Unit, string> = { page: t.page, percentage: t.percentage };
   return (
-    <form noValidate onSubmit={submit}>
-      <label className="flex items-center gap-2">
-        {t.goToPercent}
+    <form noValidate onSubmit={submit} className="flex flex-col gap-2">
+      {page && onGoToProgress && (
+        <div role="radiogroup" aria-label={t.goTo} className="join" onPointerDown={() => (clicked.current = true)}>
+          {(["page", "percentage"] as const).map((value) => (
+            <input
+              key={value}
+              type="radio"
+              name="go-to"
+              className="btn join-item btn-sm flex-1"
+              aria-label={names[value]}
+              checked={value === unit}
+              onChange={() => choose(value)}
+            />
+          ))}
+        </div>
+      )}
+      <div className="flex items-center gap-2">
         <input
-          type="number"
-          min={0}
-          max={100}
+          ref={field}
+          autoFocus
+          type="text"
+          autoComplete="off"
+          aria-label={names[unit]}
+          aria-invalid={wrong}
+          aria-describedby={wrong ? errorId : undefined}
           className="input input-sm w-20 tabular-nums"
           value={draft}
           onFocus={(event) => event.target.select()}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setWrong(false);
+          }}
         />
-        %
-      </label>
+        <span className="text-muted tabular-nums">{unit === "page" ? `${t.pageOf} ${page?.last ?? ""}` : "%"}</span>
+        <button type="submit" className="btn btn-primary btn-sm">
+          {t.go}
+        </button>
+      </div>
+      {unit === "page" && page?.approximate && (
+        <p className="text-xs text-muted">
+          {t.approximatePage}. {t.approximatePageHint}.
+        </p>
+      )}
+      {wrong && (
+        <p id={errorId} role="alert" className="text-xs text-error">
+          {unit === "page" ? t.noSuchPage : t.noSuchPercentage}
+        </p>
+      )}
     </form>
   );
 }

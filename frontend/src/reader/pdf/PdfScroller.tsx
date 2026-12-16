@@ -14,7 +14,6 @@ export const POSITION_DELAY = 400;
 
 export interface PdfNavigation {
   goTo(position: PdfPosition): void;
-  goToProgress(progress: number): void;
   position(): PdfPosition;
   /** Reports a position still waiting for the scrolling to settle. */
   flush(): void;
@@ -30,6 +29,8 @@ export interface PdfScrollerProps {
   initialPosition: PdfPosition | null;
   /** On opening and then after each scroll settles. */
   onPosition(step: PdfStep, pageCount: number): void;
+  /** The page at the top of the screen, counted from 0, while the user scrolls. */
+  onPage(page: number, pageCount: number): void;
   onReady(navigation: PdfNavigation): void;
   onError(reason: unknown): void;
   onExternalLink(href: string): void;
@@ -45,22 +46,24 @@ const loadPdfjs = () => import("./pdfjs").then((module) => module.openPdf);
 
 /** A PDF in one scrolling column; only the pages near the screen exist. */
 export function PdfScroller(props: PdfScrollerProps) {
-  const { read, initialPosition, onPosition, onReady, onError, onExternalLink, zoom: percent, onZoom, t, loadEngine = loadPdfjs } = props;
+  const { read, initialPosition, onPosition, onPage, onReady, onError, onExternalLink, zoom: percent, onZoom, t, loadEngine = loadPdfjs } = props;
   const { doc, sizes, setSize } = useDocument(read, loadEngine, onError);
   const scale = percent / 100;
   const layout = useMemo(() => buildLayout(sizes, scale), [sizes, scale]);
   const scroller = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ top: 0, height: 0 });
+  const [view, setView] = useState({ top: 0, height: 0, page: 0 });
   // The place to keep while the layout changes (opening, zoom, a page of another size).
   const anchor = useRef<PdfPosition>(initialPosition ?? { page: 0, offset: 0 });
   const report = useDebouncedPosition(onPosition, sizes.length);
   // Where a jump left the scroll. While it stays there, the user has not scrolled.
   const jumpedTo = useRef<number | null>(null);
+  // The place asked for, until the user scrolls: the last pages may not reach the top of the screen.
+  const asked = useRef<PdfPosition | null>(null);
   const [wanted, setWanted] = useState<{ page: number; mark: PdfMark } | null>(null);
 
   const measure = useCallback(() => {
     const element = scroller.current;
-    if (element) setView({ top: element.scrollTop, height: element.clientHeight });
+    if (element) setView({ top: element.scrollTop, height: element.clientHeight, page: anchor.current.page });
   }, []);
 
   const scrollTo = useCallback(
@@ -93,21 +96,23 @@ export function PdfScroller(props: PdfScrollerProps) {
   };
   const navigation = useRef<PdfNavigation | null>(null);
   navigation.current = {
-    goTo: ({ page, offset }) => jumpTo({ page: withinBook(page), offset }),
-    goToProgress: (progress) => {
-      const pages = progress * sizes.length;
-      const page = withinBook(Math.floor(pages));
-      jumpTo({ page, offset: Math.round((pages - page) * 1000) });
+    goTo: ({ page, offset }) => {
+      asked.current = { page: withinBook(page), offset };
+      jumpTo(asked.current);
+      // Already at the end, the scroll does not move and tells nothing.
+      report.later(onScreenNow.current("jump"));
     },
     position: () => anchor.current,
     flush: () => void report.flush(),
     show: (page, mark) => {
+      asked.current = null;
       setWanted({ page, mark });
       jumpTo({ page: withinBook(page), offset: 0 });
     },
     clearMark: () => setWanted(null),
     step: (direction) => {
       jumpedTo.current = null;
+      asked.current = null;
       scrollTo({ page: withinBook(anchor.current.page + direction), offset: 0 });
     },
   };
@@ -115,7 +120,6 @@ export function PdfScroller(props: PdfScrollerProps) {
     if (!doc) return;
     onReady({
       goTo: (position) => navigation.current?.goTo(position),
-      goToProgress: (progress) => navigation.current?.goToProgress(progress),
       position: () => anchor.current,
       flush: () => void report.flush(),
       show: (page, mark) => navigation.current?.show(page, mark),
@@ -128,9 +132,12 @@ export function PdfScroller(props: PdfScrollerProps) {
   const onScroll = () => {
     const element = scroller.current;
     if (!element) return;
-    anchor.current = positionAt(layout, element.scrollTop);
+    if (element.scrollTop !== jumpedTo.current) {
+      jumpedTo.current = null;
+      asked.current = null;
+    }
+    anchor.current = asked.current ?? positionAt(layout, element.scrollTop);
     measure();
-    if (element.scrollTop !== jumpedTo.current) jumpedTo.current = null;
     report.later(onScreenNow.current(jumpedTo.current === null ? "reading" : "jump"));
   };
 
@@ -141,6 +148,7 @@ export function PdfScroller(props: PdfScrollerProps) {
     if (!element || range.getBoundingClientRect === undefined) return;
     const below = range.getBoundingClientRect().top - element.getBoundingClientRect().top;
     if (below >= 0 && below < (element.clientHeight * 2) / 3) return;
+    asked.current = null;
     element.scrollTop += below - element.clientHeight / 3;
     jumpedTo.current = element.scrollTop;
   }, []);
@@ -159,6 +167,10 @@ export function PdfScroller(props: PdfScrollerProps) {
     const place = await target();
     if (place) navigation.current?.goTo(place);
   };
+
+  useEffect(() => {
+    if (sizes.length > 0) onPage(view.page, sizes.length);
+  }, [view.page, sizes.length, onPage]);
 
   const near = visiblePages(layout, view.top, view.height, OVERSCAN);
   const onScreen = visiblePages(layout, view.top, view.height, 0);
@@ -188,14 +200,7 @@ export function PdfScroller(props: PdfScrollerProps) {
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       {doc && (
         <div className="flex shrink-0 justify-center border-b border-base-300 px-2 py-1 in-data-focus-mode:hidden">
-          <PdfControls
-            page={positionAt(layout, view.top).page}
-            pageCount={sizes.length}
-            scale={scale}
-            onZoom={zoom}
-            onGoTo={(page) => navigation.current?.goTo({ page, offset: 0 })}
-            t={t}
-          />
+          <PdfControls scale={scale} onZoom={zoom} t={t} />
         </div>
       )}
       <div

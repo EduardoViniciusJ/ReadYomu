@@ -16,8 +16,19 @@ export interface BookLocation {
   chapter: string | null;
   /** `href` of the current TOC entry, to highlight it. */
   tocHref: string | null;
+  /** Null while the app does not know the pages, or when the book has none. */
+  page: BookPage | null;
   /** First and last point on screen. */
   visible: { start: BookLocator; end: BookLocator };
+}
+
+/** Pages are text: a publisher may number them in roman. */
+export interface BookPage {
+  /** Null before the first page the publisher marked. */
+  current: string | null;
+  last: string;
+  /** Estimated from the size of the text. */
+  approximate: boolean;
 }
 
 /** A place to mark and to go back to. */
@@ -33,7 +44,10 @@ export interface BookViewControls {
   goLeft(): void;
   goRight(): void;
   goTo(href: string): void;
-  goToProgress(progress: number): void;
+  /** Goes to the page typed; false if the book does not have it. */
+  goToPage(typed: string): boolean;
+  /** A PDF only goes to pages. */
+  goToProgress?(progress: number): void;
   goToPlace(place: Omit<BookPlace, "quote">): void;
   /** Where the reader is; null before the first page. */
   place(): BookPlace | null;

@@ -8,8 +8,11 @@ export interface FoliateTocItem {
 
 /** What `<foliate-view>` opens: an EPUB from epub.js, or a book the app builds. */
 export interface FoliateBook {
-  sections: unknown[];
+  sections: { createDocument(): Document | Promise<Document> }[];
   toc?: FoliateTocItem[];
+  /** The printed pages the publisher marked. */
+  pageList?: FoliateTocItem[] | null;
+  rendition?: { layout?: string };
   dir?: string;
   metadata?: { title?: string; language?: string };
   transformTarget?: EventTarget;
@@ -20,6 +23,8 @@ export interface FoliateRelocate {
   fraction: number;
   cfi: string;
   tocItem?: { label?: string; href?: string } | null;
+  /** The last mark of `pageList` up to here. */
+  pageItem?: FoliateTocItem | null;
   /** What is on screen. */
   range?: Range | null;
 }

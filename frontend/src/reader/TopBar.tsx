@@ -58,7 +58,8 @@ export function TopBar(props: TopBarProps) {
       <Toggle name={t.searchBook} keys="Ctrl+F" panel pressed={searchOpen} onClick={onToggleSearch}>
         <SearchIcon />
       </Toggle>
-      <SettingsPopover format={format} settings={settings} onSettings={onSettings} t={t} />
+      {/* The zoom of a PDF is in its own bar. */}
+      {format !== "pdf" && <SettingsPopover settings={settings} onSettings={onSettings} t={t} />}
       <Soon name={t.languagePair} t={t}>
         <LanguagesIcon />
       </Soon>

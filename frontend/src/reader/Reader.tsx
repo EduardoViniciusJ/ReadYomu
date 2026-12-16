@@ -151,11 +151,13 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
           />
           {(!focusMode || goToOpen) && (
             <ReaderFooter
-              progress={location?.progress ?? null}
+              location={location}
+              focusMode={focusMode}
               language={language}
               goToOpen={goToOpen}
               onGoToOpen={setGoToOpen}
-              onGoTo={(progress) => controls.current?.goToProgress(progress)}
+              onGoToPage={(typed) => controls.current?.goToPage(typed) ?? false}
+              onGoToProgress={book.format === "pdf" ? null : (progress) => controls.current?.goToProgress?.(progress)}
               onReadUntilHere={markReadUntilHere}
               t={t}
             />
