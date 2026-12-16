@@ -1,7 +1,7 @@
 use readyomu_domain::Location;
 use rusqlite::{OptionalExtension, Row, params};
 
-use super::{Library, StoreError, now};
+use super::{Library, StoreError, found, now};
 
 /// Where the reading stopped.
 #[derive(Debug, Clone, PartialEq)]
@@ -34,6 +34,13 @@ const SAVE: &str = "INSERT INTO positions (book_id, segment, offset, cfi, progre
             WHEN (excluded.max_segment, excluded.max_offset) > (max_segment, max_offset)
             THEN excluded.max_offset ELSE max_offset END";
 
+const MARK_READ: &str = "UPDATE positions SET updated_at = ?2,
+        max_segment = CASE WHEN (segment, offset) > (max_segment, max_offset)
+            THEN segment ELSE max_segment END,
+        max_offset = CASE WHEN (segment, offset) > (max_segment, max_offset)
+            THEN offset ELSE max_offset END
+    WHERE book_id = ?1";
+
 impl Library {
     /// `reached` is how far the user got by reading in sequence; pass `None` after
     /// a jump. What was already reached never goes back.
@@ -61,6 +68,12 @@ impl Library {
             ],
         )?;
         Ok(())
+    }
+
+    /// Everything up to where the reading stopped counts as read. Not found if
+    /// the book was never opened.
+    pub fn mark_read_until_here(&self, book_id: &str) -> Result<(), StoreError> {
+        found(self.conn().execute(MARK_READ, params![book_id, now()])?)
     }
 
     /// `None` if the book was never opened.

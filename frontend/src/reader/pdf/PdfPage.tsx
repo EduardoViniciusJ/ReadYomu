@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { DrawTask, PdfDocument, PdfPageHandle } from "./engine";
+import type { DrawTask, PdfDocument, PdfLink, PdfPageHandle } from "./engine";
 import { clearMark, markRange, rangeOfOccurrence } from "../textMatch";
 import type { PageSize } from "./layout";
 
@@ -22,12 +22,16 @@ interface PdfPageProps {
   mark: PdfMark | null;
   /** The mark is on screen for the first time. */
   onMarked: (range: Range) => void;
+  onLink: (target: PdfLink["target"]) => void;
+  linkLabel: string;
   onSize: (index: number, size: PageSize) => void;
 }
 
 /** One page on screen. Leaving the screen unmounts it, which frees its canvas. */
-export function PdfPage({ doc, index, top, width, height, scale, withText, label, mark, onMarked, onSize }: PdfPageProps) {
+export function PdfPage(props: PdfPageProps) {
+  const { doc, index, top, width, height, scale, withText, label, mark, onMarked, onLink, linkLabel, onSize } = props;
   const handle = usePageHandle(doc, index, onSize);
+  const links = useLinks(handle, withText);
   const canvas = useRef<HTMLCanvasElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const [textReady, setTextReady] = useState(false);
@@ -89,8 +93,39 @@ export function PdfPage({ doc, index, top, width, height, scale, withText, label
     >
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
       <div ref={text} className="pdf-text-layer" data-text-layer={withText || undefined} />
+      {links.map(({ area, target }, at) => (
+        <button
+          key={at}
+          type="button"
+          aria-label={typeof target === "string" ? target : linkLabel}
+          title={typeof target === "string" ? target : undefined}
+          className="absolute cursor-pointer hover:bg-info/15"
+          style={{ left: percent(area.left), top: percent(area.top), width: percent(area.width), height: percent(area.height) }}
+          onClick={() => onLink(target)}
+        />
+      ))}
     </div>
   );
+}
+
+const percent = (fraction: number) => `${fraction * 100}%`;
+
+/** The links of a page on screen. */
+function useLinks(handle: PdfPageHandle | null, wanted: boolean): PdfLink[] {
+  const [links, setLinks] = useState<PdfLink[]>([]);
+  useEffect(() => {
+    if (!handle || !wanted) return;
+    let gone = false;
+    handle.links().then(
+      (found) => !gone && setLinks(found),
+      () => {},
+    );
+    return () => {
+      gone = true;
+      setLinks([]);
+    };
+  }, [handle, wanted]);
+  return links;
 }
 
 function usePageHandle(doc: PdfDocument, index: number, onSize: PdfPageProps["onSize"]) {

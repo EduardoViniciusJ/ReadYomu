@@ -5,7 +5,7 @@ import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/
 import { openErrorKey } from "../../errors";
 import { positionSaver } from "../position";
 import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
-import type { BookViewControls, BookViewProps, TocItem } from "../types";
+import type { BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
 import { bookStyle, PAGE_COLORS } from "./bookStyle";
 import { BlobUrls, openEpub, openText } from "./books";
 import type { Places } from "./places";
@@ -29,11 +29,17 @@ export function EpubView(props: BookViewProps) {
     const urls = new BlobUrls();
     const view = document.createElement("foliate-view") as FoliateView;
     const saver = positionSaver(
-      (position) => backend.saveReadingPosition(book.id, position).catch(() => latest.current.onError("errorPositionNotSaved")),
+      (position) =>
+        backend.saveReadingPosition(book.id, position).catch((reason: unknown) => {
+          latest.current.onError("errorPositionNotSaved");
+          // Whoever waits for the save ("read up to here") must know it failed.
+          throw reason;
+        }),
       SAVE_DELAY_MS,
     );
     let closed = false;
     let places: Places | null = null;
+    let here: BookPlace | null = null;
     let arrivedBy: ArrivedBy = "reading";
     const fail = () => {
       if (!closed) latest.current.onError("errorBookNotOpened");
@@ -50,6 +56,10 @@ export function EpubView(props: BookViewProps) {
       goLeft: () => guard(view.goLeft()),
       goRight: () => guard(view.goRight()),
       goTo: (href) => jump(() => view.goTo(href)),
+      goToProgress: (progress) => jump(() => view.goToFraction(progress)),
+      goToPlace: ({ cfi }) => jump(() => view.goTo(cfi)),
+      place: () => here,
+      savePosition: () => saver.flush(),
       show: ({ locator, snippet }) => {
         const place = places?.find(locator);
         if (!place) return;
@@ -65,18 +75,28 @@ export function EpubView(props: BookViewProps) {
       },
     };
 
-    view.addEventListener("load", (event) => protectPage((event as CustomEvent<{ doc: Document }>).detail.doc, controls));
+    view.addEventListener("load", (event) => protectPage((event as CustomEvent<{ doc: Document }>).detail.doc));
     // A link inside the book: the same jump as the table of contents.
     view.addEventListener("link", (event) => {
       event.preventDefault();
       controls.goTo((event as CustomEvent<{ href: string }>).detail.href);
     });
-    // TODO(T19, next PR): ask before opening a web link in the system browser; for now nothing opens.
-    view.addEventListener("external-link", (event) => event.preventDefault());
+    view.addEventListener("external-link", (event) => {
+      event.preventDefault();
+      latest.current.onExternalLink((event as CustomEvent<{ href_: string }>).detail.href_);
+    });
     view.addEventListener("relocate", (event) => {
       const { fraction, cfi, tocItem, range } = (event as CustomEvent<FoliateRelocate>).detail;
-      latest.current.onLocation({ progress: fraction, chapter: tocItem?.label?.trim() || null, tocHref: tocItem?.href ?? null });
-      if (places) saver.push({ cfi, progress: fraction, arrivedBy, ...onScreen(view, places, range ?? null) });
+      if (!places) return;
+      const { visibleEnd, ...start } = onScreen(view, places, range ?? null);
+      here = { cfi, ...start, quote: range?.toString() ?? "" };
+      latest.current.onLocation({
+        progress: fraction,
+        chapter: tocItem?.label?.trim() || null,
+        tocHref: tocItem?.href ?? null,
+        visible: { start, end: visibleEnd },
+      });
+      saver.push({ cfi, progress: fraction, arrivedBy, ...start, visibleEnd });
     });
     element.append(view);
 

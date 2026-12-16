@@ -1,6 +1,6 @@
 // Development only: main.tsx loads this file behind `import.meta.env.DEV`, so no
 // production build has it. Open http://127.0.0.1:1420/?books=1000 in a browser.
-import type { AppSnapshot, Backend, BookFormat, BookStatus, BookSummary, ReadingPosition, ReadingSettings } from "../contracts";
+import type { AppSnapshot, Backend, BookFormat, BookStatus, BookSummary, Bookmark, ReadingPosition, ReadingSettings } from "../contracts";
 import { sampleImports } from "./sampleImports";
 
 const THINGS = [
@@ -66,6 +66,7 @@ export function sampleBackend(count: number): Backend {
     return id;
   };
   const positions = new Map<string, ReadingPosition>();
+  const bookmarks = new Map<string, Bookmark[]>();
   return {
     getState: async () => state,
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
@@ -91,6 +92,18 @@ export function sampleBackend(count: number): Backend {
     saveReadingPosition: async (bookId, { cfi, progress, segment, offset }) => {
       positions.set(bookId, { cfi, progress, segment, offset });
     },
+    markReadUntilHere: async () => {},
+    listBookmarks: async (bookId) => bookmarks.get(bookId) ?? [],
+    addBookmark: async (bookId, bookmark) => {
+      const added = { ...bookmark, id: crypto.randomUUID(), createdAt: Date.now() };
+      bookmarks.set(bookId, [...(bookmarks.get(bookId) ?? []), added]);
+      return added;
+    },
+    deleteBookmark: async (bookId, bookmarkId) => {
+      bookmarks.set(bookId, (bookmarks.get(bookId) ?? []).filter(({ id }) => id !== bookmarkId));
+    },
+    openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
+    setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),
     searchBook: async () => ({ hits: [], nextCursor: null }),
     subscribe: async () => () => {},
   };

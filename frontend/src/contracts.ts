@@ -82,6 +82,21 @@ export interface ReadingStep extends ReadingPosition {
   arrivedBy: ArrivedBy;
 }
 
+/** A place to mark. */
+export interface NewBookmark extends BookLocator {
+  /** Empty for a PDF. */
+  cfi: string;
+  /** Start of the text on screen, up to 200 characters. Empty for a PDF. */
+  quote: string;
+  /** The chapter, up to 200 characters. */
+  label: string | null;
+}
+
+export interface Bookmark extends NewBookmark {
+  id: string;
+  createdAt: number;
+}
+
 /** Part of a book file, read in pieces so a large PDF does not load whole. */
 export interface ByteRange {
   /** Size of the whole file, in bytes. */
@@ -151,6 +166,15 @@ export interface Backend {
   readBookRange(bookId: string, begin: number, end: number): Promise<ByteRange>;
   getReadingPosition(bookId: string): Promise<ReadingPosition | null>;
   saveReadingPosition(bookId: string, position: ReadingStep): Promise<void>;
+  /** The user says everything up to the saved position was read (no spoilers). */
+  markReadUntilHere(bookId: string): Promise<void>;
+  /** In reading order. */
+  listBookmarks(bookId: string): Promise<Bookmark[]>;
+  addBookmark(bookId: string, bookmark: NewBookmark): Promise<Bookmark>;
+  deleteBookmark(bookId: string, bookmarkId: string): Promise<void>;
+  /** Opens http(s) in the system browser; ask the user before. Refused with `invalid_link` or `link_not_opened`. */
+  openExternalLink(url: string): Promise<void>;
+  setFullScreen(on: boolean): Promise<void>;
   /** Refused with `search_query_empty`, `search_query_too_long`, `invalid_cursor` or `not_found`. */
   searchBook(bookId: string, query: string, cursor: string | null): Promise<SearchPage>;
   /** Calls `listener` on every state change; resolves to the unsubscribe function. */

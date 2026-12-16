@@ -53,6 +53,23 @@ describe("positionSaver", () => {
   });
 });
 
+describe("positionSaver, flush", () => {
+  it("resolves when the position is on disk and fails when it is not", async () => {
+    let fail = false;
+    const save = vi.fn(async () => {
+      if (fail) throw new Error("disk");
+    });
+    const saver = positionSaver(save, 1000);
+    await saver.flush();
+    saver.push(at(1));
+    await saver.flush();
+    expect(save).toHaveBeenCalledOnce();
+    fail = true;
+    saver.push(at(2));
+    await expect(saver.flush()).rejects.toThrow("disk");
+  });
+});
+
 describe("inOrder", () => {
   it("waits for the save before, even a failed one", async () => {
     const started: number[] = [];

@@ -414,8 +414,8 @@ fn bookmarks_are_listed_in_reading_order_edited_and_deleted() {
     let store = open("bookmarks");
     let id = add(&store, "h1", "Dom Casmurro");
     let library = &store.library;
-    let late = library.add_bookmark(&bookmark(&id, at(10, 0))).unwrap();
-    let early = library.add_bookmark(&bookmark(&id, at(2, 50))).unwrap();
+    let late = library.add_bookmark(&bookmark(&id, at(10, 0))).unwrap().id;
+    let early = library.add_bookmark(&bookmark(&id, at(2, 50))).unwrap().id;
 
     let listed = library.bookmarks(&id).unwrap();
     assert_eq!([&listed[0].id, &listed[1].id], [&early, &late]);
@@ -426,12 +426,12 @@ fn bookmarks_are_listed_in_reading_order_edited_and_deleted() {
     library
         .set_bookmark_label(&early, Some("Favorite"))
         .unwrap();
-    library.delete_bookmark(&late).unwrap();
+    library.delete_bookmark(&id, &late).unwrap();
     let listed = library.bookmarks(&id).unwrap();
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0].label.as_deref(), Some("Favorite"));
 
-    assert_eq!(code(library.delete_bookmark(&late)), "not_found");
+    assert_eq!(code(library.delete_bookmark(&id, &late)), "not_found");
     assert_eq!(code(library.set_bookmark_label(&late, None)), "not_found");
 }
 

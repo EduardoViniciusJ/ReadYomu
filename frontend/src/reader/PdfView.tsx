@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BookLocator, ReadingStep } from "../contracts";
 import { openErrorKey } from "../errors";
 import type { PdfPosition, PdfStep } from "./pdf/layout";
@@ -7,9 +7,11 @@ import { inOrder } from "./position";
 import type { BookViewProps } from "./types";
 
 /** The PDF inside the reader frame: reads the file in pieces and keeps the position (page + offset, T08). */
-export function PdfView({ backend, book, t, settings, onSettings, onReady, onLocation, onError }: BookViewProps) {
+export function PdfView({ backend, book, t, settings, onSettings, onReady, onLocation, onError, onExternalLink }: BookViewProps) {
   const read = useCallback((begin: number, end: number) => backend.readBookRange(book.id, begin, end), [backend, book.id]);
   const start = useStartPosition(backend, book.id);
+
+  const lastSave = useRef<Promise<unknown>>(Promise.resolve());
 
   const ready = useCallback(
     (navigation: PdfNavigation) =>
@@ -17,7 +19,14 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
       onReady([], {
         goLeft: () => navigation.step(-1),
         goRight: () => navigation.step(1),
-        goTo: (href) => navigation.goTo(Number.parseInt(href, 10) || 0),
+        goTo: (href) => navigation.goTo({ page: Number.parseInt(href, 10) || 0, offset: 0 }),
+        goToProgress: (progress) => navigation.goToProgress(progress),
+        goToPlace: ({ segment, offset }) => navigation.goTo({ page: segment, offset }),
+        place: () => ({ cfi: "", ...locatorOf(navigation.position()), quote: "" }),
+        savePosition: () => {
+          navigation.flush();
+          return lastSave.current;
+        },
         show: ({ locator, snippet }, occurrence) => navigation.show(locator.segment, { match: snippet.match, occurrence }),
         clearMark: () => navigation.clearMark(),
       }),
@@ -28,10 +37,9 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
   const moved = useCallback(
     ({ start, end, arrivedBy }: PdfStep, pageCount: number) => {
       const progress = pageCount ? Math.min((start.page + start.offset / 1000) / pageCount, 1) : 0;
-      onLocation({ progress, chapter: null, tocHref: null });
-      save({ cfi: "", progress, ...locatorOf(start), visibleEnd: locatorOf(end), arrivedBy }).catch(() =>
-        onError("errorPositionNotSaved"),
-      );
+      onLocation({ progress, chapter: null, tocHref: null, visible: { start: locatorOf(start), end: locatorOf(end) } });
+      lastSave.current = save({ cfi: "", progress, ...locatorOf(start), visibleEnd: locatorOf(end), arrivedBy });
+      lastSave.current.catch(() => onError("errorPositionNotSaved"));
     },
     [save, onLocation, onError],
   );
@@ -46,6 +54,7 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
       onPosition={moved}
       onReady={ready}
       onError={failed}
+      onExternalLink={onExternalLink}
       zoom={settings.pdfZoom}
       onZoom={(pdfZoom) => onSettings({ ...settings, pdfZoom })}
       t={t}

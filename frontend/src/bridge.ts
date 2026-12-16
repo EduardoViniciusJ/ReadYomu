@@ -56,6 +56,12 @@ export const bridge: Backend = {
   searchBook: (bookId, query, cursor) => invoke("search_book", { bookId, query, cursor }),
   getReadingPosition: (bookId) => invoke("get_reading_position", { bookId }),
   saveReadingPosition: (bookId, position) => invoke("save_reading_position", { bookId, position }),
+  markReadUntilHere: (bookId) => invoke("mark_read_until_here", { bookId }),
+  listBookmarks: (bookId) => invoke("list_bookmarks", { bookId }),
+  addBookmark: (bookId, bookmark) => invoke("add_bookmark", { bookId, bookmark }),
+  deleteBookmark: (bookId, bookmarkId) => invoke("delete_bookmark", { bookId, bookmarkId }),
+  openExternalLink: (url) => invoke("open_external_link", { url }),
+  setFullScreen: (on) => getCurrentWindow().setFullscreen(on),
   subscribe: (listener) =>
     getCurrentWindow().listen<AppSnapshot>("app-state-changed", (event) => listener(event.payload)),
 };

@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, BookSummary, SearchHit, SearchPage, UiLanguage } from "../contracts";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
 import { type MessageKey, messages } from "../i18n";
@@ -29,7 +29,14 @@ const toc: TocItem[] = [
 
 /** A view the test drives by hand. */
 function fakeView() {
-  const controls: BookViewControls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn(), show: vi.fn(), clearMark: vi.fn() };
+  const controls: BookViewControls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn(),
+    goToProgress: vi.fn(),
+    goToPlace: vi.fn(),
+    place: vi.fn(() => ({ cfi: "epubcfi(/6/4)", segment: 1, offset: 40, quote: "Era  uma\nvez" })),
+    savePosition: vi.fn(async () => {}),
+    show: vi.fn(),
+    clearMark: vi.fn(),
+  };
   let props: BookViewProps | null = null;
   function View(next: BookViewProps) {
     props = next;
@@ -44,7 +51,9 @@ function fakeView() {
     controls,
     settings: () => view().settings,
     ready: (items = toc) => act(() => view().onReady(items, controls)),
-    move: (location: BookLocation) => act(() => view().onLocation(location)),
+    move: (location: Omit<BookLocation, "visible">, start = 40, end = 90) =>
+      act(() => view().onLocation({ ...location, visible: { start: { segment: 1, offset: start }, end: { segment: 1, offset: end } } })),
+    link: (href: string) => act(() => view().onExternalLink(href)),
     fail: (key: MessageKey) => act(() => view().onError(key)),
   };
 }
@@ -131,7 +140,7 @@ describe("Reader", () => {
 
   it("has the tools of the bar in place, disabled until they exist", () => {
     show();
-    for (const name of ["Par de idiomas", "Marcador", "Canvas", "Tela cheia"]) {
+    for (const name of ["Par de idiomas", "Canvas"]) {
       expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
     }
   });
@@ -211,6 +220,179 @@ describe("reading settings", () => {
     expect(document.querySelectorAll("style").length).toBe(styles);
     fireEvent.blur(window);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+const key = (name: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(document.body, { key: name, ...init });
+const here = { progress: 0.42, chapter: "Two", tocHref: "two.xhtml" };
+
+describe("bookmarks", () => {
+  it("marks the place on screen, lists it, goes back to it and unmarks it", async () => {
+    const backend = sampleBackend(0);
+    const add = vi.spyOn(backend, "addBookmark");
+    const { ready, move, controls } = show("pt-BR", backend);
+    ready();
+    move(here);
+    expect(screen.getByText("Nenhum marcador ainda.")).toBeTruthy();
+    const toggle = button("Marcador");
+    await act(async () => fireEvent.click(toggle));
+    const place = { cfi: "epubcfi(/6/4)", segment: 1, offset: 40, quote: "Era uma vez", label: "Two" };
+    expect(add).toHaveBeenCalledExactlyOnceWith("b1", place);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+
+    move(here, 90, 140);
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(button(/^Two ?Era uma vez$/));
+    expect(controls.goToPlace).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(place));
+
+    move(here, 30, 80);
+    await act(async () => void key("d", { ctrlKey: true }));
+    expect(screen.getByText("Nenhum marcador ainda.")).toBeTruthy();
+    expect(await backend.listBookmarks("b1")).toEqual([]);
+  });
+
+  it("adds one bookmark, however fast the clicks are", async () => {
+    const backend = sampleBackend(0);
+    const { ready, move } = show("pt-BR", backend);
+    ready();
+    move(here);
+    await act(async () => {
+      fireEvent.click(button("Marcador"));
+      fireEvent.click(button("Marcador"));
+      key("d", { ctrlKey: true, repeat: true });
+    });
+    expect(await backend.listBookmarks("b1")).toHaveLength(1);
+  });
+
+  it("names a PDF bookmark by its page and says when it failed", async () => {
+    const backend = sampleBackend(0);
+    await backend.addBookmark("b1", { cfi: "", segment: 6, offset: 0, quote: "", label: null });
+    vi.spyOn(backend, "deleteBookmark").mockRejectedValue({ code: "storage_unavailable" });
+    show("pt-BR", backend, { ...book, format: "pdf" });
+    expect(await screen.findByRole("button", { name: "Página 7" })).toBeTruthy();
+    await act(async () => fireEvent.click(button("Remover marcador")));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(button("Página 7")).toBeTruthy();
+  });
+});
+
+describe("going around", () => {
+  it("goes to a percentage with Ctrl+G", () => {
+    const { ready, move, controls } = show();
+    ready();
+    move(here);
+    key("g", { ctrlKey: true });
+    const field = screen.getByRole("spinbutton");
+    expect(field).toHaveProperty("value", "42");
+    fireEvent.change(field, { target: { value: "150" } });
+    fireEvent.submit(field);
+    expect(controls.goToProgress).toHaveBeenCalledExactlyOnceWith(1);
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+  });
+
+  it("saves the position before telling that everything until here was read", async () => {
+    const backend = sampleBackend(0);
+    const order: string[] = [];
+    vi.spyOn(backend, "markReadUntilHere").mockImplementation(async (id) => void order.push(`mark ${id}`));
+    const { ready, move, controls } = show("pt-BR", backend);
+    vi.mocked(controls.savePosition).mockImplementation(async () => void order.push("save"));
+    ready();
+    move(here);
+    await act(async () => fireEvent.click(button("Já li até aqui")));
+    expect(order).toEqual(["save", "mark b1"]);
+    expect(button("Marcado como lido até aqui")).toHaveProperty("disabled", true);
+    move({ ...here, progress: 0.5 });
+    expect(button("Já li até aqui")).toHaveProperty("disabled", false);
+  });
+
+  it("does not mark as read when the position was not saved", async () => {
+    const backend = sampleBackend(0);
+    const mark = vi.spyOn(backend, "markReadUntilHere");
+    const { ready, move, controls } = show("pt-BR", backend);
+    vi.mocked(controls.savePosition).mockRejectedValue({ code: "storage_unavailable" });
+    ready();
+    move(here);
+    await act(async () => fireEvent.click(button("Já li até aqui")));
+    expect(mark).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toBeTruthy();
+  });
+});
+
+describe("focus mode and full screen", () => {
+  it("hides the panel and the footer, and Escape closes one thing at a time", async () => {
+    const backend = sampleBackend(0);
+    const full = vi.spyOn(backend, "setFullScreen").mockResolvedValue();
+    const { ready, move } = show("pt-BR", backend);
+    ready();
+    move(here);
+    await act(async () => void key("F11"));
+    expect(full).toHaveBeenLastCalledWith(true);
+    fireEvent.click(button("Modo foco"));
+    expect(panel()).toBeNull();
+    expect(screen.queryByRole("status", { name: "Progresso" })).toBeNull();
+    key("f", { ctrlKey: true });
+    expect(screen.getByRole("searchbox")).toBeTruthy();
+
+    key("Escape");
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(button("Modo foco").getAttribute("aria-pressed")).toBe("true");
+    key("Escape");
+    expect(button("Modo foco").getAttribute("aria-pressed")).toBe("false");
+    expect(full).toHaveBeenCalledTimes(1);
+    await act(async () => void key("Escape"));
+    expect(full).toHaveBeenLastCalledWith(false);
+  });
+
+  it("leaves the full screen when the reader closes", async () => {
+    const backend = sampleBackend(0);
+    const full = vi.spyOn(backend, "setFullScreen").mockResolvedValue();
+    show("pt-BR", backend);
+    await act(async () => fireEvent.click(button("Tela cheia")));
+    cleanup();
+    expect(full.mock.calls).toEqual([[true], [false]]);
+  });
+});
+
+describe("web links", () => {
+  // jsdom has <dialog>, but not showModal().
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.open = true;
+    };
+  });
+
+  it("asks, showing the whole address, and only then opens", async () => {
+    const backend = sampleBackend(0);
+    const open = vi.spyOn(backend, "openExternalLink").mockResolvedValue();
+    const { link } = show("pt-BR", backend);
+    link("https://Example.com/a b");
+    const dialog = screen.getByRole("dialog", { name: "Abrir este link no navegador?" });
+    expect(within(dialog).getByText("https://example.com/a%20b")).toBeTruthy();
+    fireEvent.click(button("Cancelar"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+
+    link("https://example.com/");
+    await act(async () => fireEvent.click(button("Abrir")));
+    expect(open).toHaveBeenCalledExactlyOnceWith("https://example.com/");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("ignores any other kind of link", () => {
+    const { link } = show();
+    for (const href of ["mailto:a@example.com", "file:///c:/x.exe", "javascript:alert(1)", "two.xhtml"]) {
+      link(href);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    }
+  });
+
+  it("says when the browser did not open", async () => {
+    const backend = sampleBackend(0);
+    vi.spyOn(backend, "openExternalLink").mockRejectedValue({ code: "link_not_opened" });
+    const { link } = show("pt-BR", backend);
+    link("https://example.com/");
+    await act(async () => fireEvent.click(button("Abrir")));
+    expect(screen.getByRole("alert").textContent).toBe("Não foi possível abrir o navegador.");
   });
 });
 

@@ -58,7 +58,7 @@ export const SAMPLE_EPUB: Record<string, string> = {
     "2. The notebook",
     "c2",
     `<p id="lamp" style="text-align: center"><img src="lamp.svg" alt="The lamp" style="width: 6em"/></p>
-<p>See <a href="three.xhtml">the next chapter</a> or <a href="https://example.org/">a web page</a>, which opens nothing yet.</p>`,
+<p>See <a href="three.xhtml">the next chapter</a> or <a href="https://example.org/">a web page</a>, which asks before it opens.</p>`,
   ),
   "OEBPS/three.xhtml": chapter("3. The ferry", "c3"),
   "OEBPS/style.css": `body { font-family: Georgia, serif; line-height: 1.6 } h1 { color: #1845F5 } p.first::first-letter { font-size: 2.4em; float: left; line-height: 1 }`,

@@ -25,9 +25,9 @@ pub struct Bookmark {
 }
 
 impl Library {
-    /// Returns the id of the new bookmark.
-    pub fn add_bookmark(&self, bookmark: &NewBookmark) -> Result<String, StoreError> {
+    pub fn add_bookmark(&self, bookmark: &NewBookmark) -> Result<Bookmark, StoreError> {
         let id = new_id();
+        let created_at = now();
         self.conn().execute(
             "INSERT INTO bookmarks (id, book_id, segment, offset, cfi, quote, label,
                 created_at, updated_at)
@@ -40,10 +40,17 @@ impl Library {
                 bookmark.cfi,
                 bookmark.quote,
                 bookmark.label,
-                now(),
+                created_at,
             ],
         )?;
-        Ok(id)
+        Ok(Bookmark {
+            id,
+            location: bookmark.location,
+            cfi: bookmark.cfi.map(Into::into),
+            quote: bookmark.quote.into(),
+            label: bookmark.label.map(Into::into),
+            created_at,
+        })
     }
 
     /// The bookmarks of a book, in reading order.
@@ -62,9 +69,10 @@ impl Library {
         )?)
     }
 
-    pub fn delete_bookmark(&self, id: &str) -> Result<(), StoreError> {
-        let sql = "DELETE FROM bookmarks WHERE id = ?1";
-        found(self.conn().execute(sql, [id])?)
+    /// Not found if the bookmark is of another book.
+    pub fn delete_bookmark(&self, book_id: &str, id: &str) -> Result<(), StoreError> {
+        let sql = "DELETE FROM bookmarks WHERE book_id = ?1 AND id = ?2";
+        found(self.conn().execute(sql, [book_id, id])?)
     }
 }
 
