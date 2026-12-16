@@ -57,6 +57,8 @@ const shownBooks = () => {
 const openMenu = (name: string) => act(async () => void fireEvent.keyDown(button(name), { key: "Enter" }));
 const choose = (role: string, name: string) => click(screen.getByRole(role, { name }));
 const dialog = () => within(screen.getByRole("dialog"));
+/** A dialog opens only once the menu closed and gave the focus back, a moment later. */
+const dialogAfterMenu = () => screen.findByRole("dialog");
 const type = (value: string) => fireEvent.change(dialog().getByRole("textbox"), { target: { value } });
 
 describe("sidebar", () => {
@@ -150,6 +152,7 @@ describe("creating, renaming and deleting", () => {
     await click(inSidebar("Estudo 1"));
     await openMenu("Ações da coleção Estudo");
     await choose("menuitem", "Renomear…");
+    await dialogAfterMenu();
     expect(dialog().getByRole<HTMLInputElement>("textbox").value).toBe("Estudo");
     type("Filosofia");
     await click(dialog().getByRole("button", { name: "Salvar" }));
@@ -198,6 +201,7 @@ describe("the menu of a book", () => {
     const { backend, second } = await show();
     await openCollections(second.title);
     await choose("menuitem", "Nova coleção…");
+    await dialogAfterMenu();
     type("Contos");
     await click(dialog().getByRole("button", { name: "Criar" }));
     expect(inSidebar("Contos 1")).toBeTruthy();
