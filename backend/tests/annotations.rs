@@ -516,7 +516,8 @@ fn removing_a_book_with_its_annotations_leaves_nothing() {
     }
 }
 
-/// Saved from the reader itself in Edge: these CFIs are foliate's, not written by hand.
+/// Saved from the reader itself in Edge: these CFIs are foliate's and these rectangles
+/// come from pdf.js, not written by hand.
 #[test]
 fn places_made_by_the_reader_are_accepted_and_come_back_the_same() {
     let setup = setup("reader-places");
@@ -524,10 +525,12 @@ fn places_made_by_the_reader_are_accepted_and_come_back_the_same() {
         serde_json::from_str(include_str!("fixtures/reader-places.json")).unwrap();
     let epub = setup.add(BookFormat::Epub, "EPUB");
     let txt = setup.add(BookFormat::Txt, "TXT");
+    let pdf = setup.add(BookFormat::Pdf, "PDF");
     for case in &cases {
         let book = match case["format"].as_str().unwrap() {
             "epub" => &epub,
             "txt" => &txt,
+            "pdf" => &pdf,
             other => panic!("unknown format {other}"),
         };
         let (place, saved) = match case.get("place") {
