@@ -7,6 +7,13 @@ pub enum DomainError {
     EmptyQuery,
     QueryTooLong,
     InvalidCursor,
+    /// A place outside what the book's format allows.
+    InvalidLocation,
+    InvalidAnchor,
+    InvalidQuote,
+    InvalidColor,
+    EmptyNote,
+    NoteTooLong,
 }
 
 impl DomainError {
@@ -19,6 +26,12 @@ impl DomainError {
             Self::EmptyQuery => "search_query_empty",
             Self::QueryTooLong => "search_query_too_long",
             Self::InvalidCursor => "invalid_cursor",
+            Self::InvalidLocation => "invalid_value",
+            Self::InvalidAnchor => "invalid_anchor",
+            Self::InvalidQuote => "invalid_quote",
+            Self::InvalidColor => "invalid_color",
+            Self::EmptyNote => "note_empty",
+            Self::NoteTooLong => "note_too_long",
         }
     }
 }

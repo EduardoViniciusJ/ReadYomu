@@ -69,6 +69,17 @@ fn main_capability_is_local_and_minimal() {
         "allow-read-book-range",
         "allow-get-reading-position",
         "allow-save-reading-position",
+        "allow-list-highlights",
+        "allow-create-highlight",
+        "allow-set-highlight-color",
+        "allow-set-highlight-note",
+        "allow-move-highlight",
+        "allow-mark-highlight-orphan",
+        "allow-delete-highlight",
+        "allow-list-notes",
+        "allow-create-note",
+        "allow-edit-note",
+        "allow-delete-note",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);

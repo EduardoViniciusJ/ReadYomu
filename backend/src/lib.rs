@@ -1,5 +1,6 @@
 //! ReadYomu desktop app (Tauri). Commands, storage and engines live here.
 
+mod annotations;
 mod book_files;
 pub mod import;
 mod ipc;
@@ -28,7 +29,18 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         ipc::read_book_file,
         ipc::read_book_range,
         ipc::get_reading_position,
-        ipc::save_reading_position
+        ipc::save_reading_position,
+        ipc::annotations::list_highlights,
+        ipc::annotations::create_highlight,
+        ipc::annotations::set_highlight_color,
+        ipc::annotations::set_highlight_note,
+        ipc::annotations::move_highlight,
+        ipc::annotations::mark_highlight_orphan,
+        ipc::annotations::delete_highlight,
+        ipc::annotations::list_notes,
+        ipc::annotations::create_note,
+        ipc::annotations::edit_note,
+        ipc::annotations::delete_note
     ])
 }
 

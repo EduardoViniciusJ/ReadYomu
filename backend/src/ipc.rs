@@ -1,5 +1,7 @@
 //! The only door between the interface and the app state.
 
+pub mod annotations;
+
 use std::sync::{Mutex, MutexGuard};
 
 use crate::book_files::{self, BookFile};
