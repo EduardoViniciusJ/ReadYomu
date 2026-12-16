@@ -14,8 +14,12 @@
     "tauri": "node scripts/tauri.mjs"
   },
   "dependencies": {
+    "@radix-ui/react-alert-dialog": "1.2.4",
+    "@radix-ui/react-context-menu": "2.4.4",
+    "@radix-ui/react-dropdown-menu": "2.2.4",
     "@tanstack/react-virtual": "3.14.34",
     "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"

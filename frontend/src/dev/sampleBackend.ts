@@ -1,6 +1,7 @@
 // Development only: main.tsx loads this file behind `import.meta.env.DEV`, so no
 // production build has it. Open http://127.0.0.1:1420/?books=1000 in a browser.
 import type { AppSnapshot, Backend, BookFormat, BookStatus, BookSummary, ReadingPosition } from "../contracts";
+import { sampleImports } from "./sampleImports";
 
 const THINGS = [
   "O Farol", "A Última Chuva", "Cartas", "O Relógio", "The Glass Orchard", "A Quiet Engine", "O Jardim", "Notes",
@@ -25,16 +26,18 @@ const at = <T>(list: T[], index: number): T => list[index % list.length] as T;
 function sampleBook(index: number): BookSummary {
   const status = at(STATUSES, index + Math.floor(index / 5));
   const volume = Math.floor(index / (THINGS.length * PLACES.length));
+  const format = at(FORMATS, index + Math.floor(index / 4));
   return {
     id: `sample-${index}`,
     title: `${at(THINGS, index)} ${at(PLACES, index * 3 + 1)}${volume ? ` ${volume + 1}` : ""}`,
     author: at(AUTHORS, index * 5 + Math.floor(index / 8)),
     language: at(LANGUAGES, index * 3 + Math.floor(index / 5)),
-    format: at(FORMATS, index + Math.floor(index / 4)),
+    format,
     status,
     progress: status === "finished" ? 1 : status === "reading" ? (((index * 37) % 98) + 1) / 100 : 0,
     lastOpenedAt: status === "unread" ? null : TODAY - ((index * 13) % 400) * DAY,
     importedAt: TODAY - index * DAY,
+    pageCount: format === "pdf" ? 40 + ((index * 53) % 900) : null,
   };
 }
 
@@ -45,12 +48,31 @@ export function sampleBackend(count: number): Backend {
     state = { ...state, ...next, revision: state.revision + 1 };
     return state;
   };
+  let books = Array.from({ length: count }, (_, index) => sampleBook(index));
+  const add = (title: string) => {
+    const id = `imported-${title}`;
+    const unread = { status: "unread", progress: 0, lastOpenedAt: null, importedAt: Date.now() } as const;
+    books = [...books, { ...sampleBook(0), ...unread, id, title }];
+    return id;
+  };
   const positions = new Map<string, ReadingPosition>();
   return {
     getState: async () => state,
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
     setUiTheme: async (uiTheme) => change({ uiTheme }),
-    listBooks: async () => Array.from({ length: count }, (_, index) => sampleBook(index)),
+    listBooks: async () => books,
+    openBook: async (id) => {
+      const book = books.find((candidate) => candidate.id === id);
+      if (!book) throw { code: "not_found" };
+      const status = book.status === "unread" ? "reading" : book.status;
+      const opened: BookSummary = { ...book, status, lastOpenedAt: Date.now() };
+      books = books.map((candidate) => (candidate.id === id ? opened : candidate));
+      return opened;
+    },
+    removeBook: async (id) => {
+      books = books.filter((book) => book.id !== id);
+    },
+    ...sampleImports(() => books, add),
     listBookFiles: () => Promise.reject({ code: "reader_unavailable" }),
     readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
     readBookRange: () => Promise.reject({ code: "reader_unavailable" }),

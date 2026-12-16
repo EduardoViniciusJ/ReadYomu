@@ -35,6 +35,7 @@ const book = (title: string, fields: Partial<BookSummary> = {}): BookSummary => 
   progress: 0,
   lastOpenedAt: null,
   importedAt: 0,
+  pageCount: null,
   ...fields,
 });
 
@@ -44,11 +45,13 @@ const three = [
   book("Zinco", { status: "finished", progress: 1, lastOpenedAt: 1_600_000_000_000, language: null, author: null }),
 ];
 
+const noImports = { files: [], error: null, version: 0, start: () => {}, clear: () => {} };
+
 async function show(listBooks: () => Promise<BookSummary[]>, language: UiLanguage = "pt-BR") {
   const backend = { ...sampleBackend(0), listBooks };
   const t = messages(language);
   await act(async () => {
-    render(<Library backend={backend} language={language} t={t} error={null} settings={null} />);
+    render(<Library backend={backend} imports={noImports} language={language} t={t} error={null} settings={null} onRead={() => {}} />);
   });
 }
 
@@ -79,7 +82,7 @@ describe("sidebar", () => {
 
   it("keeps what does not exist yet disabled", async () => {
     await show(async () => three);
-    for (const name of ["Vocabulário", "Estatísticas", "Importar"]) {
+    for (const name of ["Vocabulário", "Estatísticas"]) {
       expect(screen.getByRole<HTMLButtonElement>("button", { name }).disabled).toBe(true);
     }
   });
@@ -131,6 +134,51 @@ describe("books", () => {
     expect(screen.getByRole("status").textContent).toBe("1,000 books");
     expect(items().length).toBeLessThan(60);
     expect(items()[0]?.getAttribute("aria-setsize")).toBe("1000");
+  });
+});
+
+describe("shelf size", () => {
+  // Wider covers are also taller. If the scroll bar takes width only when it shows,
+  // then at some heights the covers fit with it and do not fit without it: the bar
+  // comes and goes forever, and React ends up taking the whole screen down.
+  it("settles at any window height", async () => {
+    const SCROLL_BAR = 15;
+    const PADDING = 48;
+    const observers = new Set<ResizeObserverCallback>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe() {
+          observers.add(this.callback);
+        }
+        unobserve() {}
+        disconnect() {
+          observers.delete(this.callback);
+        }
+      },
+    );
+    let boxHeight = 0;
+    const hasScrollBar = (box: Element) => {
+      const list = box.querySelector<HTMLElement>("[role=list]");
+      const overflows = Number.parseFloat(list?.style.height ?? "0") + PADDING > boxHeight;
+      return box.classList.contains("overflow-y-scroll") || overflows;
+    };
+    const innerWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get");
+    innerWidth.mockImplementation(function (this: HTMLElement) {
+      return hasScrollBar(this) ? 1040 - SCROLL_BAR : 1040;
+    });
+    const layout = () => act(async () => observers.forEach((notify) => notify([], {} as ResizeObserver)));
+
+    await show(sampleBackend(4).listBooks);
+    const unsettled: number[] = [];
+    for (boxHeight = 400; boxHeight <= 500; boxHeight += 2) {
+      for (let pass = 0; pass < 4; pass++) await layout();
+      const settled = shelf().clientWidth;
+      await layout();
+      if (shelf().clientWidth !== settled) unsettled.push(boxHeight);
+    }
+    expect(unsettled).toEqual([]);
   });
 });
 

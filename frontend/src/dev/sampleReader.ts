@@ -33,6 +33,7 @@ export async function sampleReader(param: string): Promise<{ backend: Backend; s
     progress: 0,
     lastOpenedAt: null,
     importedAt: 0,
+    pageCount: null,
   };
   const backend: Backend = {
     ...sampleBackend(0),

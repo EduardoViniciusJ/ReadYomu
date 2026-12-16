@@ -17,6 +17,12 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
     setUiLanguage: vi.fn(async (language: UiLanguage) => snapshot(4, language)),
     setUiTheme: vi.fn(async (theme: UiTheme) => snapshot(4, "pt-BR", theme)),
     listBooks: vi.fn(async () => []),
+    openBook: vi.fn(() => Promise.reject({ code: "not_found" })),
+    removeBook: vi.fn(async () => {}),
+    chooseFiles: vi.fn(async () => []),
+    importFiles: vi.fn(async () => []),
+    subscribeImports: vi.fn(async () => () => {}),
+    subscribeDrops: vi.fn(async () => () => {}),
     listBookFiles: vi.fn(async () => []),
     readBookFile: vi.fn(async () => new ArrayBuffer(0)),
     readBookRange: vi.fn(async () => ({ size: 0, bytes: new Uint8Array() })),
@@ -63,6 +69,7 @@ describe("App", () => {
       progress: 0,
       lastOpenedAt: null,
       importedAt: 0,
+      pageCount: null,
     };
     render(<App backend={fakeBackend().backend} startBook={book} />);
     expect(await heading("O Farol")).toBeTruthy();

@@ -1,28 +1,41 @@
 import { type ReactNode, useDeferredValue, useMemo, useState } from "react";
-import type { Backend, UiLanguage } from "../contracts";
+import type { Backend, BookSummary, UiLanguage } from "../contracts";
+import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
+import { BookDetail } from "./BookDetail";
 import { BookShelf, type View } from "./BookShelf";
+import { ImportPanel } from "./ImportPanel";
 import { DEFAULT_QUERY, languagesOf, type Query, selectBooks } from "./query";
+import { RemoveDialog } from "./RemoveDialog";
 import { Sidebar } from "./Sidebar";
 import { SHELVES } from "./shelves";
 import { Toolbar } from "./Toolbar";
 import { useBooks } from "./useBooks";
+import { useDrops } from "./useDrops";
+import type { Imports } from "./useImports";
 
 interface LibraryProps {
   backend: Backend;
+  imports: Imports;
   language: UiLanguage;
   t: Messages;
   /** Error from outside the library. */
   error: MessageKey | null;
   /** Language and theme. */
   settings: ReactNode;
+  /** The book is already marked as opened; show it in the reader. */
+  onRead: (book: BookSummary) => void;
 }
 
-export function Library({ backend, language, t, error, settings }: LibraryProps) {
-  const { books, error: booksError } = useBooks(backend);
+export function Library({ backend, imports, language, t, error, settings, onRead }: LibraryProps) {
+  const { books, error: booksError, reload } = useBooks(backend, imports.version);
   const [query, setQuery] = useState<Query>(DEFAULT_QUERY);
   const [view, setView] = useState<View>({ layout: "grid", coverSize: "medium" });
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<BookSummary | null>(null);
+  const [actionError, setActionError] = useState<MessageKey | null>(null);
+  const dropping = useDrops(backend, imports.start);
 
   // Typing stays smooth while a long list catches up.
   const shownQuery = useDeferredValue(query);
@@ -30,11 +43,25 @@ export function Library({ backend, language, t, error, settings }: LibraryProps)
   const found = useMemo(() => selectBooks(all, shownQuery, language), [all, shownQuery, language]);
   const changeQuery = (change: Partial<Query>) => setQuery((current) => ({ ...current, ...change }));
   const changeView = (change: Partial<View>) => setView((current) => ({ ...current, ...change }));
-  const problem = error ?? booksError;
+  const selected = all.find(({ id }) => id === selectedId);
+  const problem = error ?? booksError ?? imports.error ?? actionError;
+
+  /** Runs an action and shows why it failed. */
+  const attempt = async (action: () => Promise<void>) => {
+    setActionError(null);
+    try {
+      await action();
+    } catch (reason) {
+      setActionError(errorKey(reason));
+    }
+  };
+  const open = (book: BookSummary) => void attempt(async () => onRead(await backend.openBook(book.id)));
+  const choose = () => void attempt(async () => imports.start(await backend.chooseFiles(t.bookFiles)));
+  const actions = { onOpen: open, onRemove: setRemoving, onSelect: ({ id }: BookSummary) => setSelectedId(id) };
 
   return (
     <div className="flex h-screen flex-col bg-base-100 text-base-content md:flex-row">
-      <Sidebar books={all} query={query} onQuery={changeQuery} open={menuOpen} language={language} t={t}>
+      <Sidebar books={all} query={query} onQuery={changeQuery} open={menuOpen} onOpen={open} language={language} t={t}>
         {settings}
       </Sidebar>
       <main className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -54,7 +81,7 @@ export function Library({ backend, language, t, error, settings }: LibraryProps)
               {books && bookCount(found.length, language, t)}
             </p>
             <div className="ml-auto">
-              <ImportButton t={t} />
+              <ImportButton onClick={choose} t={t} />
             </div>
           </div>
           {all.length > 0 && (
@@ -74,12 +101,14 @@ export function Library({ backend, language, t, error, settings }: LibraryProps)
             {t[problem]}
           </p>
         )}
+        <ImportPanel imports={imports} language={language} t={t} />
         {!books && !booksError && <p className="p-6 text-muted">{t.loadingBooks}</p>}
         {books?.length === 0 && (
           <Message title={t.emptyTitle} text={t.emptyText}>
             <div aria-hidden="true" className="empty-shelf" />
-            <div className="order-last">
-              <ImportButton t={t} />
+            <div className="order-last flex flex-col items-center gap-3">
+              <ImportButton onClick={choose} t={t} />
+              <p className="text-sm text-muted">{t.dropHint}</p>
             </div>
           </Message>
         )}
@@ -90,8 +119,41 @@ export function Library({ backend, language, t, error, settings }: LibraryProps)
             </button>
           </Message>
         )}
-        {found.length > 0 && <BookShelf books={found} query={shownQuery} view={view} language={language} t={t} />}
+        {found.length > 0 && (
+          <BookShelf
+            books={found}
+            query={shownQuery}
+            view={view}
+            selectedId={selectedId}
+            actions={actions}
+            language={language}
+            t={t}
+          />
+        )}
       </main>
+      {selected && (
+        <BookDetail
+          book={selected}
+          language={language}
+          t={t}
+          onOpen={open}
+          onRemove={setRemoving}
+          onClose={() => setSelectedId(null)}
+        />
+      )}
+      {removing && (
+        <RemoveDialog
+          book={removing}
+          t={t}
+          remove={backend.removeBook}
+          onRemoved={() => {
+            setRemoving(null);
+            reload();
+          }}
+          onClose={() => setRemoving(null)}
+        />
+      )}
+      {dropping && <DropOverlay t={t} />}
     </div>
   );
 }
@@ -100,12 +162,21 @@ function bookCount(count: number, language: UiLanguage, t: Messages): string {
   return `${count.toLocaleString(language)} ${count === 1 ? t.bookOne : t.bookMany}`;
 }
 
-/** Disabled until T15. */
-function ImportButton({ t }: { t: Messages }) {
+function ImportButton({ onClick, t }: { onClick: () => void; t: Messages }) {
   return (
-    <button type="button" disabled title={t.comingSoon} className="btn btn-primary btn-sm">
+    <button type="button" className="btn btn-primary btn-sm" onClick={onClick}>
       {t.importBooks}
     </button>
+  );
+}
+
+/** Covers the window while files are over it. The drop itself comes from the system, with the paths. */
+function DropOverlay({ t }: { t: Messages }) {
+  return (
+    <div className="pointer-events-none fixed inset-0 z-50 grid place-content-center border-4 border-dashed border-accent bg-base-100/90 text-center">
+      <p className="text-2xl font-semibold">{t.dropTitle}</p>
+      <p className="mt-2 text-muted">{t.dropText}</p>
+    </div>
   );
 }
 

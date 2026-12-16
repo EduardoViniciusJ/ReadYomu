@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import "../../vendor/foliate-js/view.js";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
+import { openErrorKey } from "../../errors";
 import { positionSaver } from "../position";
 import type { BookViewControls, BookViewProps, TocItem } from "../types";
 import { BlobUrls, openEpub, openText } from "./books";
@@ -22,7 +23,10 @@ export function EpubView(props: BookViewProps) {
     if (!element) return;
     const urls = new BlobUrls();
     const view = document.createElement("foliate-view") as FoliateView;
-    const saver = positionSaver((position) => backend.saveReadingPosition(book.id, position), SAVE_DELAY_MS);
+    const saver = positionSaver(
+      (position) => backend.saveReadingPosition(book.id, position).catch(() => latest.current.onError("errorPositionNotSaved")),
+      SAVE_DELAY_MS,
+    );
     let closed = false;
     const fail = () => {
       if (!closed) latest.current.onError("errorBookNotOpened");
@@ -53,7 +57,7 @@ export function EpubView(props: BookViewProps) {
       if (!closed) latest.current.onReady(tocOf(content.toc ?? []), controls);
     };
     open().catch((reason: unknown) => {
-      if (!closed) latest.current.onError(isUnavailable(reason) ? "errorReaderUnavailable" : "errorBookNotOpened");
+      if (!closed) latest.current.onError(openErrorKey(reason));
     });
 
     return () => {
@@ -70,10 +74,6 @@ export function EpubView(props: BookViewProps) {
 
 function tocOf(items: FoliateTocItem[]): TocItem[] {
   return items.map(({ label, href, subitems }) => ({ label, href, subitems: subitems ? tocOf(subitems) : undefined }));
-}
-
-function isUnavailable(reason: unknown): boolean {
-  return typeof reason === "object" && reason !== null && (reason as { code?: unknown }).code === "reader_unavailable";
 }
 
 function withTimeout<T>(step: Promise<T>): Promise<T> {

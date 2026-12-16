@@ -1,24 +1,60 @@
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { AppSnapshot, Backend, BookSearch } from "./contracts";
+import { open } from "@tauri-apps/plugin-dialog";
+import type { AppSnapshot, Backend, BookSearch, ByteRange, ImportProgress } from "./contracts";
+import { BOOK_EXTENSIONS } from "./library/files";
+
+/** Rust refuses more than this at once. */
+const MAX_PIECE = 4 * 1024 * 1024;
+/** Rust sends the size of the file before the bytes. */
+const SIZE_BYTES = 8;
+
+async function readPiece(bookId: string, begin: number, end: number): Promise<ByteRange> {
+  const answer = await invoke<ArrayBuffer>("read_book_range", { bookId, begin, end });
+  const size = Number(new DataView(answer).getBigUint64(0, true));
+  return { size, bytes: new Uint8Array(answer.slice(SIZE_BYTES)) };
+}
+
+/** pdf.js joins neighboring ranges, so one request may need several pieces. */
+async function readRange(bookId: string, begin: number, end: number): Promise<ByteRange> {
+  const first = await readPiece(bookId, begin, Math.min(end, begin + MAX_PIECE));
+  const last = Math.min(end, first.size);
+  if (begin + first.bytes.length >= last) return first;
+  const bytes = new Uint8Array(last - begin);
+  bytes.set(first.bytes);
+  for (let at = begin + MAX_PIECE; at < last; at += MAX_PIECE) {
+    const piece = await readPiece(bookId, at, Math.min(last, at + MAX_PIECE));
+    bytes.set(piece.bytes, at - begin);
+  }
+  return { size: first.size, bytes };
+}
 
 /** The only place that talks to Rust. */
 export const bridge: Backend & BookSearch = {
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
-  // TODO(T15): invoke the Rust command. Until it exists, the library is empty.
-  listBooks: async () => [],
-  // TODO(T15): the reader asks Rust for the book's files and position. Until the
-  // commands exist, only the sample books (development) open.
-  listBookFiles: () => Promise.reject({ code: "reader_unavailable" }),
-  readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
-  // TODO(T15): a Rust command that reads a byte range of the book file and checks
-  // begin/end against the file size. Until then, only the sample PDF (development) opens.
-  readBookRange: () => Promise.reject({ code: "reader_unavailable" }),
+  listBooks: () => invoke("list_books"),
+  openBook: (bookId) => invoke("open_book", { bookId }),
+  removeBook: (bookId, keepNotes) => invoke("remove_book", { bookId, keepNotes }),
+  chooseFiles: async (name) => (await open({ multiple: true, filters: [{ name, extensions: BOOK_EXTENSIONS }] })) ?? [],
+  importFiles: (paths) => invoke("import_files", { paths }),
+  subscribeImports: (listener) =>
+    getCurrentWindow().listen<ImportProgress>("import-progress", (event) => listener(event.payload)),
+  subscribeDrops: (listener) =>
+    getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (payload.type === "drop") listener({ type: "drop", paths: payload.paths });
+      else if (payload.type === "leave") listener({ type: "leave" });
+      // Without paths, it is something of the page being dragged, not files.
+      else if (payload.type === "enter" && payload.paths.length > 0) listener({ type: "over" });
+    }),
+  listBookFiles: (bookId) => invoke("list_book_files", { bookId }),
+  readBookFile: (bookId, path) => invoke("read_book_file", { bookId, path }),
+  readBookRange: readRange,
   searchBook: (bookId, query, cursor) => invoke("search_book", { bookId, query, cursor }),
-  getReadingPosition: async () => null,
-  saveReadingPosition: async () => {},
+  getReadingPosition: (bookId) => invoke("get_reading_position", { bookId }),
+  saveReadingPosition: (bookId, position) => invoke("save_reading_position", { bookId, position }),
   subscribe: (listener) =>
     getCurrentWindow().listen<AppSnapshot>("app-state-changed", (event) => listener(event.payload)),
 };

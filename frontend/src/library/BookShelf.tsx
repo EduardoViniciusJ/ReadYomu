@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef } from "react";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import { BookCover } from "./BookCover";
-import { type BookProps, BookProgress, BookTags } from "./BookMeta";
+import { type BookActions, BookContextMenu, BookMenuButton } from "./BookMenu";
+import { type BookProps, BookProgress, BookTags, lastRead } from "./BookMeta";
 import type { Query } from "./query";
 import { useWidth } from "./useWidth";
 import { VirtualRows } from "./VirtualRows";
@@ -20,16 +21,26 @@ const GAP = 24;
 const LIST_ROW_HEIGHT = 88;
 const PADDING = 24;
 
+const SELECTED = "outline-2 outline-offset-4 outline-accent";
+
 interface BookShelfProps {
   books: BookSummary[];
   query: Query;
   view: View;
+  /** The book whose details are open. */
+  selectedId: string | null;
+  actions: BookActions;
   language: UiLanguage;
   t: Messages;
 }
 
+interface ItemProps extends BookProps {
+  selected: boolean;
+  actions: BookActions;
+}
+
 /** The books, as a grid of covers or as a list. */
-export function BookShelf({ books, query, view, language, t }: BookShelfProps) {
+export function BookShelf({ books, query, view, selectedId, actions, language, t }: BookShelfProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const width = useWidth(scroller) - 2 * PADDING;
   const grid = view.layout === "grid";
@@ -43,21 +54,28 @@ export function BookShelf({ books, query, view, language, t }: BookShelfProps) {
   const item = (index: number) => {
     const book = books[index];
     if (!book) return null;
+    const props = { book, selected: book.id === selectedId, actions, language, t };
     return (
       <div key={book.id} role="listitem" aria-setsize={books.length} aria-posinset={index + 1} className="min-w-0">
-        {grid ? <Card book={book} language={language} t={t} /> : <Line book={book} language={language} t={t} />}
+        <BookContextMenu book={book} actions={actions} t={t}>
+          <div onDoubleClick={() => actions.onOpen(book)} className={`@container relative rounded-box ${props.selected ? SELECTED : ""}`}>
+            {grid ? <Card {...props} /> : <Line {...props} />}
+          </div>
+        </BookContextMenu>
       </div>
     );
   };
 
-  // Focusable, so the arrow and page keys scroll it.
+  // Focusable, so the arrow and page keys scroll it. The scroll bar always takes its
+  // place: if it came and went, the covers would change size with it, and that could
+  // bring it back, in an endless loop.
   return (
     <div
       ref={scroller}
       tabIndex={0}
       role="region"
       aria-label={t.books}
-      className="min-h-0 flex-1 overflow-y-auto p-6 -outline-offset-2"
+      className="min-h-0 flex-1 overflow-y-scroll p-6 -outline-offset-2"
     >
       <VirtualRows
         scroller={scroller}
@@ -86,13 +104,28 @@ function gridOf(width: number, minCover: number) {
   return { columns, cover: Math.max(minCover, Math.min(fill, minCover * 1.4)) };
 }
 
-function Card({ book, language, t }: BookProps) {
+/** The title is the button, and its area covers the whole book. A double click opens it. */
+function Title({ book, selected, actions, className }: ItemProps & { className: string }) {
+  return (
+    <button
+      type="button"
+      title={book.title}
+      aria-pressed={selected}
+      onClick={() => actions.onSelect(book)}
+      className={`cursor-pointer text-left text-sm font-medium after:absolute after:inset-0 ${className}`}
+    >
+      {book.title}
+    </button>
+  );
+}
+
+function Card(props: ItemProps) {
+  const { book, actions, language, t } = props;
   return (
     <>
       <BookCover book={book} />
-      <p className="mt-3 mb-0.5 line-clamp-2 text-sm leading-tight font-medium" title={book.title}>
-        {book.title}
-      </p>
+      <BookMenuButton book={book} actions={actions} t={t} className="absolute top-2 right-2 z-10" />
+      <Title {...props} className="mt-3 mb-0.5 line-clamp-2 leading-tight" />
       <p className="mb-1.5 truncate text-xs text-muted">{book.author ?? t.unknownAuthor}</p>
       <BookTags book={book} language={language} />
       <div className="mt-1.5">
@@ -102,30 +135,25 @@ function Card({ book, language, t }: BookProps) {
   );
 }
 
-function Line({ book, language, t }: BookProps) {
+function Line(props: ItemProps) {
+  const { book, actions, language, t } = props;
   return (
     <div className="flex h-20 items-center gap-4 rounded-box border border-base-300 bg-base-200 px-3">
       <div className="w-10 shrink-0">
         <BookCover book={book} blank />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium" title={book.title}>
-          {book.title}
-        </p>
+        <Title {...props} className="block w-full truncate" />
         <p className="truncate text-xs text-muted">{book.author ?? t.unknownAuthor}</p>
         <p className="truncate text-xs text-muted">{lastRead(book, language, t)}</p>
       </div>
-      <div className="hidden w-44 shrink-0 sm:block">
+      <div className="hidden w-44 shrink-0 @2xl:block">
         <BookTags book={book} language={language} />
       </div>
-      <div className="w-36 shrink-0 lg:w-48">
+      <div className="hidden w-36 shrink-0 @md:block @3xl:w-48">
         <BookProgress book={book} language={language} t={t} />
       </div>
+      <BookMenuButton book={book} actions={actions} t={t} className="btn-ghost relative z-10" />
     </div>
   );
-}
-
-function lastRead({ lastOpenedAt }: BookSummary, language: UiLanguage, t: Messages): string {
-  if (lastOpenedAt === null) return t.neverOpened;
-  return `${t.lastRead} ${new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(lastOpenedAt)}`;
 }

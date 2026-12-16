@@ -1,21 +1,24 @@
-import { Choice } from "./Choice";
 import { useState } from "react";
+import { Choice } from "./Choice";
 import type { Backend, BookSummary } from "./contracts";
 import { DEFAULT_LANGUAGE, LANGUAGE_NAMES, messages } from "./i18n";
 import { Library } from "./library/Library";
+import { useImports } from "./library/useImports";
 import { Reader } from "./reader/Reader";
 import { useAppState } from "./useAppState";
 import { useDocumentAppearance } from "./useDocumentAppearance";
 
 interface AppProps {
   backend: Backend;
-  /** Opens straight in the reader. TODO(T15): the library opens books once import exists. */
+  /** Opens straight in the reader (development). */
   startBook?: BookSummary;
 }
 
 export function App({ backend, startBook }: AppProps) {
   const { snapshot, error, run } = useAppState(backend);
   const [reading, setReading] = useState<BookSummary | null>(startBook ?? null);
+  // Here, not in the library, so the progress goes on while a book is open.
+  const imports = useImports(backend);
   const language = snapshot?.uiLanguage ?? DEFAULT_LANGUAGE;
   const t = messages(language);
   // If the state never arrives, the error still needs colors to be readable.
@@ -40,7 +43,17 @@ export function App({ backend, startBook }: AppProps) {
       />
     </div>
   );
-  return <Library backend={backend} language={language} t={t} error={error} settings={settings} />;
+  return (
+    <Library
+      backend={backend}
+      imports={imports}
+      language={language}
+      t={t}
+      error={error}
+      settings={settings}
+      onRead={setReading}
+    />
+  );
 }
 
 function StartError({ text }: { text: string }) {

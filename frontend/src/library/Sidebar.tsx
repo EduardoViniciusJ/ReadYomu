@@ -14,13 +14,14 @@ interface SidebarProps {
   onQuery: (change: Partial<Query>) => void;
   /** Only matters in a narrow window; a wide one always shows the sidebar. */
   open: boolean;
+  onOpen: (book: BookSummary) => void;
   language: UiLanguage;
   t: Messages;
   /** Language and theme. */
   children: ReactNode;
 }
 
-export function Sidebar({ books, query, onQuery, open, language, t, children }: SidebarProps) {
+export function Sidebar({ books, query, onQuery, open, onOpen, language, t, children }: SidebarProps) {
   return (
     <aside
       id="sidebar"
@@ -63,7 +64,7 @@ export function Sidebar({ books, query, onQuery, open, language, t, children }: 
       </nav>
 
       <div className="flex flex-col gap-3 border-t border-base-300 p-4">
-        <ContinueReading book={bookToContinue(books)} language={language} t={t} />
+        <ContinueReading book={bookToContinue(books)} onOpen={onOpen} language={language} t={t} />
         {children}
       </div>
     </aside>
@@ -79,7 +80,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function Shelves({ books, query, onQuery, language, t }: Omit<SidebarProps, "open" | "children">) {
+function Shelves({ books, query, onQuery, language, t }: Omit<SidebarProps, "open" | "onOpen" | "children">) {
   const counts = countByStatus(books);
   const shelves = Object.entries(SHELVES) as [Query["status"], keyof Messages][];
   return (
@@ -103,19 +104,31 @@ function Shelves({ books, query, onQuery, language, t }: Omit<SidebarProps, "ope
   );
 }
 
-function ContinueReading({ book, language, t }: { book: BookSummary | undefined; language: UiLanguage; t: Messages }) {
+interface ContinueReadingProps {
+  book: BookSummary | undefined;
+  onOpen: (book: BookSummary) => void;
+  language: UiLanguage;
+  t: Messages;
+}
+
+function ContinueReading({ book, onOpen, language, t }: ContinueReadingProps) {
   return (
     <section aria-label={t.continueReading}>
       <h2 className="mb-2 text-sm font-medium">{t.continueReading}</h2>
       {book ? (
-        <div className="flex items-center gap-3">
+        <div className="relative flex items-center gap-3">
           <div className="w-10 shrink-0">
             <BookCover book={book} blank />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="mb-1 line-clamp-2 text-sm leading-tight" title={book.title}>
+            <button
+              type="button"
+              title={book.title}
+              onClick={() => onOpen(book)}
+              className="mb-1 line-clamp-2 cursor-pointer text-left text-sm leading-tight after:absolute after:inset-0"
+            >
               {book.title}
-            </p>
+            </button>
             <BookProgress book={book} language={language} t={t} />
           </div>
         </div>

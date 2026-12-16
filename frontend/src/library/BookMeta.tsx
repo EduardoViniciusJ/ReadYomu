@@ -38,6 +38,14 @@ export function BookProgress({ book, language, t }: BookProps) {
   );
 }
 
+export function lastRead({ lastOpenedAt }: BookSummary, language: UiLanguage, t: Messages): string {
+  return lastOpenedAt === null ? t.neverOpened : `${t.lastRead} ${dateOf(lastOpenedAt, language)}`;
+}
+
+export function dateOf(time: number, language: UiLanguage): string {
+  return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(time);
+}
+
 export function BookTags({ book, language }: Omit<BookProps, "t">) {
   return (
     <div className="flex min-w-0 gap-1">
