@@ -37,6 +37,9 @@ function fakeView() {
     savePosition: vi.fn(async () => {}),
     show: vi.fn(),
     clearMark: vi.fn(),
+    clearSelection: vi.fn(),
+    focus: vi.fn(),
+    nextHighlight: vi.fn(() => null),
   };
   let props: BookViewProps | null = null;
   function View(next: BookViewProps) {

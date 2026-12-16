@@ -10,4 +10,5 @@ export const FullScreenIcon = icon(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6 6 18" />);
 export const PreviousIcon = icon(<path d="m6 15 6-6 6 6" />);
 export const NextIcon = icon(<path d="m6 9 6 6 6-6" />);
+export const NoteIcon = icon(<path d="M5 4h14v11l-5 5H5ZM19 15h-5v5M8 9h8M8 13h4" />);
 export const FocusIcon = icon(<path d="M4 6h16M7 12h10M4 18h16" />);

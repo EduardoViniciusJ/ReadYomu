@@ -24,6 +24,15 @@ const book: BookSummary = {
   pageCount: null,
 };
 
+const NO_ANNOTATIONS = {
+  highlights: [],
+  notes: [],
+  onSelection: vi.fn(),
+  onAnnotation: vi.fn(),
+  onHighlightMoved: vi.fn(),
+  onHighlightLost: vi.fn(),
+};
+
 beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
   openPdf.current = () => ({
@@ -43,7 +52,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function show(backend: Backend) {
-  const props = { settings: DEFAULT_READING_SETTINGS, onSettings: vi.fn(), onReady: vi.fn(), onLocation: vi.fn(), onError: vi.fn(), onExternalLink: vi.fn() };
+  const props = { settings: DEFAULT_READING_SETTINGS, onSettings: vi.fn(), onReady: vi.fn(), onLocation: vi.fn(), onError: vi.fn(), onExternalLink: vi.fn(), ...NO_ANNOTATIONS };
   render(<PdfView backend={backend} book={book} t={t} {...props} />);
   return props;
 }

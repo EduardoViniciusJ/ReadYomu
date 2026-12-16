@@ -6,6 +6,8 @@ export interface Shortcuts {
   search(): void;
   goTo(): void;
   bookmark(): void;
+  note(): void;
+  nextHighlight(): void;
   fullScreen(): void;
   /** Closes one thing; false when there is nothing to close. */
   escape(): boolean;
@@ -42,6 +44,10 @@ function withCtrl(key: string, shortcuts: Shortcuts): Action {
       return shortcuts.goTo;
     case "d":
       return shortcuts.bookmark;
+    case "m":
+      return shortcuts.note;
+    case "h":
+      return shortcuts.nextHighlight;
     default:
       return null;
   }
