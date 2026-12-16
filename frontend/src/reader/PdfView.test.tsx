@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, BookSummary, ReadingStep } from "../contracts";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
@@ -48,6 +48,8 @@ function show(backend: Backend) {
   return props;
 }
 
+const on = (current: string) => expect.objectContaining({ page: { current, last: "4", approximate: false } });
+
 describe("PdfView", () => {
   it("opens at the saved page and saves where the reader is", async () => {
     const backend = sampleBackend(0);
@@ -61,7 +63,6 @@ describe("PdfView", () => {
     });
     const save = vi.spyOn(backend, "saveReadingPosition");
     const { onReady, onLocation } = show(backend);
-    expect(await screen.findByLabelText(t.goToPage)).toHaveProperty("value", "3");
     await waitFor(() => expect(onReady).toHaveBeenCalledWith([], expect.any(Object)));
     expect(onLocation).toHaveBeenCalledWith(expect.objectContaining({ progress: 0.5, chapter: null, tocHref: null }));
     // 600 px of screen: the gap above the page and 588 of its 800 px.
@@ -76,13 +77,23 @@ describe("PdfView", () => {
   });
 
   it("turns the page with the frame's arrows", async () => {
-    const { onReady } = show(sampleBackend(0));
+    const { onReady, onLocation } = show(sampleBackend(0));
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     const controls = onReady.mock.calls[0]?.[1];
     controls.goRight();
-    await waitFor(() => expect(screen.getByLabelText(t.goToPage)).toHaveProperty("value", "2"));
+    await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(on("2")));
     controls.goLeft();
-    await waitFor(() => expect(screen.getByLabelText(t.goToPage)).toHaveProperty("value", "1"));
+    await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(on("1")));
+  });
+
+  it("goes to a page from 1 to the last, and refuses any other", async () => {
+    const { onReady, onLocation } = show(sampleBackend(0));
+    await waitFor(() => expect(onReady).toHaveBeenCalled());
+    const controls = onReady.mock.calls[0]?.[1];
+    expect(controls.goToPage("4")).toBe(true);
+    await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(on("4")));
+    for (const typed of ["0", "5", "x", ""]) expect(controls.goToPage(typed)).toBe(false);
+    expect(onLocation).toHaveBeenLastCalledWith(on("4"));
   });
 
   it("reads the book through the backend, in pieces", async () => {

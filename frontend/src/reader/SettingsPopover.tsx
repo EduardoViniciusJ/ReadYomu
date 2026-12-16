@@ -1,19 +1,18 @@
 import * as Popover from "@radix-ui/react-popover";
-import { type ReactNode, useEffect, useState } from "react";
-import type { BookFormat, PageTheme, ReadingFont, ReadingSettings } from "../contracts";
+import { type ReactNode, useState } from "react";
+import type { PageTheme, ReadingFont, ReadingSettings } from "../contracts";
 import type { Messages } from "../i18n";
 import { SettingsIcon } from "./icons";
-import { MAX_ZOOM, MIN_ZOOM, nextZoom } from "./pdf/layout";
+import { useCloseOnBlur } from "./useCloseOnBlur";
 
 interface SettingsPopoverProps {
-  format: BookFormat;
   settings: ReadingSettings;
   onSettings: (next: ReadingSettings) => void;
   t: Messages;
 }
 
-/** The "Aa" button. The text settings are for EPUB and TXT; a PDF only has the zoom (PRD F3). */
-export function SettingsPopover({ format, settings, onSettings, t }: SettingsPopoverProps) {
+/** The "Aa" button, for EPUB and TXT. */
+export function SettingsPopover({ settings, onSettings, t }: SettingsPopoverProps) {
   const [open, setOpen] = useState(false);
   useCloseOnBlur(open, setOpen);
   return (
@@ -32,33 +31,11 @@ export function SettingsPopover({ format, settings, onSettings, t }: SettingsPop
           collisionPadding={8}
           className="z-10 flex w-80 flex-col gap-4 rounded-box border border-base-300 bg-base-200 p-4 text-sm text-base-content shadow-lg"
         >
-          {format === "pdf" ? (
-            <ZoomSetting settings={settings} onSettings={onSettings} t={t} />
-          ) : (
-            <TextSettings settings={settings} onSettings={onSettings} t={t} />
-          )}
+          <TextSettings settings={settings} onSettings={onSettings} t={t} />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
-}
-
-/** A click on the book lands in its iframe, where Radix cannot see it; the window loses the focus. */
-function useCloseOnBlur(open: boolean, setOpen: (open: boolean) => void) {
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
-    window.addEventListener("blur", close);
-    return () => window.removeEventListener("blur", close);
-  }, [open, setOpen]);
-}
-
-type SettingsProps = Omit<SettingsPopoverProps, "format">;
-
-function ZoomSetting({ settings, onSettings, t }: SettingsProps) {
-  const scale = settings.pdfZoom / 100;
-  const step = (direction: 1 | -1) => onSettings({ ...settings, pdfZoom: Math.round(nextZoom(scale, direction) * 100) });
-  return <Stepper label={t.zoom} value={`${settings.pdfZoom}%`} atLeast={scale <= MIN_ZOOM} atMost={scale >= MAX_ZOOM} onStep={step} t={t} />;
 }
 
 /** The limits are Rust's (crates/domain/src/reading.rs). */
@@ -68,7 +45,7 @@ const RANGES = {
   columnWidth: { least: 480, most: 960, step: 40 },
 } as const;
 
-function TextSettings({ settings, onSettings, t }: SettingsProps) {
+function TextSettings({ settings, onSettings, t }: SettingsPopoverProps) {
   const fonts: Record<ReadingFont, string> = { serif: t.fontSerif, sans: t.fontSans };
   const themes: Record<PageTheme, string> = { light: t.themeLight, sepia: t.pageSepia, dark: t.themeDark };
   const stepper = (field: keyof typeof RANGES, label: string, value: string) => {

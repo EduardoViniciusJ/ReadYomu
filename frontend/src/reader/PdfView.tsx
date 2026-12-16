@@ -3,14 +3,17 @@ import type { BookLocator, ReadingStep } from "../contracts";
 import { openErrorKey } from "../errors";
 import type { PdfPosition, PdfStep } from "./pdf/layout";
 import { type PdfNavigation, PdfScroller } from "./pdf/PdfScroller";
+import { pageNumber } from "./pages";
 import { inOrder } from "./position";
-import type { BookViewProps } from "./types";
+import type { BookLocation, BookPage, BookViewProps } from "./types";
 
 /** The PDF inside the reader frame: reads the file in pieces and keeps the position (page + offset, T08). */
 export function PdfView({ backend, book, t, settings, onSettings, onReady, onLocation, onError, onExternalLink }: BookViewProps) {
   const read = useCallback((begin: number, end: number) => backend.readBookRange(book.id, begin, end), [backend, book.id]);
   const start = useStartPosition(backend, book.id);
 
+  const pageCount = useRef(0);
+  const shown = useRef<BookLocation | null>(null);
   const lastSave = useRef<Promise<unknown>>(Promise.resolve());
 
   const ready = useCallback(
@@ -20,7 +23,11 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
         goLeft: () => navigation.step(-1),
         goRight: () => navigation.step(1),
         goTo: (href) => navigation.goTo({ page: Number.parseInt(href, 10) || 0, offset: 0 }),
-        goToProgress: (progress) => navigation.goToProgress(progress),
+        goToPage: (typed) => {
+          const page = pageNumber(typed, pageCount.current);
+          if (page !== null) navigation.goTo({ page: page - 1, offset: 0 });
+          return page !== null;
+        },
         goToPlace: ({ segment, offset }) => navigation.goTo({ page: segment, offset }),
         place: () => ({ cfi: "", ...locatorOf(navigation.position()), quote: "" }),
         savePosition: () => {
@@ -37,11 +44,24 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
   const moved = useCallback(
     ({ start, end, arrivedBy }: PdfStep, pageCount: number) => {
       const progress = pageCount ? Math.min((start.page + start.offset / 1000) / pageCount, 1) : 0;
-      onLocation({ progress, chapter: null, tocHref: null, visible: { start: locatorOf(start), end: locatorOf(end) } });
+      const visible = { start: locatorOf(start), end: locatorOf(end) };
+      shown.current = { progress, chapter: null, tocHref: null, page: pageOf(start.page, pageCount), visible };
+      onLocation(shown.current);
       lastSave.current = save({ cfi: "", progress, ...locatorOf(start), visibleEnd: locatorOf(end), arrivedBy });
       lastSave.current.catch(() => onError("errorPositionNotSaved"));
     },
     [save, onLocation, onError],
+  );
+
+  // The position waits for the scrolling to stop; the number of the page does not.
+  const turned = useCallback(
+    (page: number, count: number) => {
+      pageCount.current = count;
+      if (!shown.current) return;
+      shown.current = { ...shown.current, progress: page / count, page: pageOf(page, count) };
+      onLocation(shown.current);
+    },
+    [onLocation],
   );
 
   const failed = useCallback((reason: unknown) => onError(openErrorKey(reason)), [onError]);
@@ -52,6 +72,7 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
       read={read}
       initialPosition={start}
       onPosition={moved}
+      onPage={turned}
       onReady={ready}
       onError={failed}
       onExternalLink={onExternalLink}
@@ -62,6 +83,7 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
   );
 }
 
+const pageOf = (page: number, count: number): BookPage => ({ current: String(page + 1), last: String(count), approximate: false });
 const locatorOf = ({ page, offset }: PdfPosition): BookLocator => ({ segment: page, offset });
 
 /** `undefined` while loading; `null` for a book never opened. */

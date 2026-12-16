@@ -30,6 +30,7 @@ const toc: TocItem[] = [
 /** A view the test drives by hand. */
 function fakeView() {
   const controls: BookViewControls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn(),
+    goToPage: vi.fn(() => true),
     goToProgress: vi.fn(),
     goToPlace: vi.fn(),
     place: vi.fn(() => ({ cfi: "epubcfi(/6/4)", segment: 1, offset: 40, quote: "Era  uma\nvez" })),
@@ -51,8 +52,8 @@ function fakeView() {
     controls,
     settings: () => view().settings,
     ready: (items = toc) => act(() => view().onReady(items, controls)),
-    move: (location: Omit<BookLocation, "visible">, start = 40, end = 90) =>
-      act(() => view().onLocation({ ...location, visible: { start: { segment: 1, offset: start }, end: { segment: 1, offset: end } } })),
+    move: (location: Omit<BookLocation, "visible" | "page"> & Partial<BookLocation>, start = 40, end = 90) =>
+      act(() => view().onLocation({ page: null, ...location, visible: { start: { segment: 1, offset: start }, end: { segment: 1, offset: end } } })),
     link: (href: string) => act(() => view().onExternalLink(href)),
     fail: (key: MessageKey) => act(() => view().onError(key)),
   };
@@ -196,12 +197,9 @@ describe("reading settings", () => {
     expect(button("Diminuir: Largura").hasAttribute("disabled")).toBe(true);
   });
 
-  it("only offers the zoom for a PDF", () => {
-    const { settings } = show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
-    fireEvent.click(button("Ajustes de leitura"));
-    expect(screen.queryByRole("radio")).toBeNull();
-    fireEvent.click(button("Aumentar: Zoom"));
-    expect(settings().pdfZoom).toBe(110);
+  it("has no button for a PDF, whose zoom is in its own bar", () => {
+    show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
+    expect(screen.queryByRole("button", { name: "Ajustes de leitura" })).toBeNull();
   });
 
   it("says when a change was not saved", async () => {
@@ -277,17 +275,137 @@ describe("bookmarks", () => {
 });
 
 describe("going around", () => {
-  it("goes to a percentage with Ctrl+G", () => {
+  const field = (name: "Página" | "Porcentagem") => screen.getByRole<HTMLInputElement>("textbox", { name });
+  const type = (name: "Página" | "Porcentagem", value: string) => fireEvent.change(field(name), { target: { value } });
+  const goToField = () => screen.queryByRole("dialog", { name: "Ir para" });
+  const estimated = { current: "12", last: "40", approximate: true };
+
+  it("goes to a page of a PDF, with the button or with Enter", () => {
+    const { ready, move, controls } = show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
+    ready([]);
+    move({ progress: 0.2, chapter: null, tocHref: null, page: { current: "7", last: "30", approximate: false } });
+    expect(screen.getByRole("status", { name: "Progresso" }).textContent).toBe("Página 7 de 30 · 20%");
+    key("g", { ctrlKey: true });
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(field("Página").value).toBe("7");
+    expect(document.activeElement).toBe(field("Página"));
+    type("Página", "12");
+    fireEvent.click(button("Ir"));
+    expect(controls.goToPage).toHaveBeenLastCalledWith("12");
+    expect(goToField()).toBeNull();
+
+    key("g", { ctrlKey: true });
+    type("Página", "13");
+    fireEvent.submit(field("Página"));
+    expect(controls.goToPage).toHaveBeenLastCalledWith("13");
+    expect(controls.goToProgress).not.toHaveBeenCalled();
+  });
+
+  it("says when the book does not have the page, and stays open", () => {
     const { ready, move, controls } = show();
+    vi.mocked(controls.goToPage).mockReturnValue(false);
+    ready();
+    move({ ...here, page: estimated });
+    key("g", { ctrlKey: true });
+    fireEvent.click(screen.getByRole("radio", { name: "Página" }));
+    type("Página", "41");
+    fireEvent.click(button("Ir"));
+    expect(screen.getByRole("alert").textContent).toBe("Este livro não tem essa página.");
+    expect(goToField()).toBeTruthy();
+    type("Página", "40");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("lets an EPUB go by page or by percentage, and remembers which", () => {
+    const { ready, move, controls } = show();
+    ready();
+    move({ ...here, page: estimated });
+    expect(screen.getByRole("status", { name: "Progresso" }).textContent).toBe("Página aproximada 12 de 40 · 42%");
+    key("g", { ctrlKey: true });
+    fireEvent.click(screen.getByRole("radio", { name: "Porcentagem" }));
+    expect(screen.queryByText(/aproximada\./)).toBeNull();
+    expect(field("Porcentagem").value).toBe("42");
+    for (const wrong of ["150", "-1", "x", ""]) {
+      type("Porcentagem", wrong);
+      fireEvent.submit(field("Porcentagem"));
+      expect(screen.getByRole("alert").textContent).toBe("Use um número de 0 a 100.");
+    }
+    expect(controls.goToProgress).not.toHaveBeenCalled();
+    type("Porcentagem", "12,5");
+    fireEvent.submit(field("Porcentagem"));
+    expect(controls.goToProgress).toHaveBeenCalledExactlyOnceWith(0.125);
+    expect(goToField()).toBeNull();
+
+    // Another book, later: still the percentage.
+    cleanup();
+    const other = show("pt-BR", sampleBackend(0), { ...book, format: "txt" });
+    other.ready([]);
+    other.move({ ...here, page: estimated });
+    key("g", { ctrlKey: true });
+    expect(field("Porcentagem").value).toBe("42");
+    fireEvent.click(screen.getByRole("radio", { name: "Página" }));
+    expect(screen.getByText("Página aproximada. Calculada pelo tamanho do texto.")).toBeTruthy();
+  });
+
+  it("shows the publisher's pages as they are", () => {
+    const { ready, move, controls } = show();
+    ready();
+    move({ ...here, page: { current: "xii", last: "320", approximate: false } });
+    expect(screen.getByRole("status", { name: "Progresso" }).textContent).toBe("Página xii de 320 · 42%");
+    key("g", { ctrlKey: true });
+    expect(field("Página").value).toBe("xii");
+    expect(screen.queryByText(/aproximada/)).toBeNull();
+    type("Página", "xiv");
+    fireEvent.submit(field("Página"));
+    expect(controls.goToPage).toHaveBeenCalledExactlyOnceWith("xiv");
+  });
+
+  it("goes by percentage while the pages are not known", () => {
+    const { ready, move } = show();
     ready();
     move(here);
     key("g", { ctrlKey: true });
-    const field = screen.getByRole("spinbutton");
-    expect(field).toHaveProperty("value", "42");
-    fireEvent.change(field, { target: { value: "150" } });
-    fireEvent.submit(field);
-    expect(controls.goToProgress).toHaveBeenCalledExactlyOnceWith(1);
-    expect(screen.queryByRole("spinbutton")).toBeNull();
+    expect(field("Porcentagem").value).toBe("42");
+    expect(screen.queryByRole("radio")).toBeNull();
+    // They arrive while the user types.
+    type("Porcentagem", "5");
+    move({ ...here, page: estimated });
+    expect(field("Porcentagem").value).toBe("5");
+    expect(screen.getByRole("radio", { name: "Página" })).toBeTruthy();
+  });
+
+  it("works in focus mode without taking space from the book", () => {
+    const { ready, move, controls } = show();
+    ready();
+    move({ ...here, page: estimated });
+    fireEvent.click(button("Modo foco"));
+    key("g", { ctrlKey: true });
+    expect(document.querySelector("footer")?.className).toContain("absolute");
+    type("Página", "3");
+    fireEvent.submit(field("Página"));
+    expect(controls.goToPage).toHaveBeenCalledExactlyOnceWith("3");
+    expect(document.querySelector("footer")).toBeNull();
+  });
+
+  it("closes the field when the click lands in the book, so Ctrl+G works again", () => {
+    const { ready, move } = show();
+    ready();
+    move(here);
+    key("g", { ctrlKey: true });
+    expect(screen.getByRole("dialog", { name: "Ir para" })).toBeTruthy();
+    // The click goes to the book's frame: all the app hears is the window losing the focus.
+    fireEvent.blur(window);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    key("g", { ctrlKey: true });
+    expect(document.activeElement).toBe(field("Porcentagem"));
+  });
+
+  it("does not open the field before the book is on screen", () => {
+    const { ready, move } = show();
+    key("g", { ctrlKey: true });
+    ready();
+    move(here);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("saves the position before telling that everything until here was read", async () => {

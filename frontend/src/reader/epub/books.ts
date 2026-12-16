@@ -1,6 +1,7 @@
 import type { Backend, BookSummary } from "../../contracts";
 import { EPUB } from "../../vendor/foliate-js/epub.js";
 import type { FoliateBook } from "../../vendor/foliate-js/view.js";
+import { type BookPages, estimatedPages, publisherPages } from "../pages";
 import { cleanCss, cleanMarkup } from "./clean";
 import { epubPlaces, type Places, textPlaces } from "./places";
 import { decodeText, paragraphsOf, sectionHtml, sectionsOf } from "./text";
@@ -29,6 +30,8 @@ export class BlobUrls {
 export interface OpenBook {
   book: FoliateBook;
   places: Places;
+  /** Null when the book has none. Reads the whole book if the publisher marked none; `stop` gives up. */
+  pages(stop: () => boolean): Promise<BookPages | null>;
 }
 
 /** An EPUB read file by file from the backend; the book never sees a path on disk. */
@@ -49,7 +52,21 @@ export async function openEpub(backend: Backend, bookId: string, urls: BlobUrls)
   });
   await book.init();
   if (book.transformTarget) cleanContent(book.transformTarget, urls);
-  return { book, places: epubPlaces(book.resources) };
+  const places = epubPlaces(book.resources);
+  return { book, places, pages: async (stop) => publisherPages(book.pageList) ?? (await countPages(book, places, stop)) };
+}
+
+/** Each page of a fixed layout is a picture, so its text says nothing about pages. */
+async function countPages({ sections, rendition }: FoliateBook, places: Places, stop: () => boolean): Promise<BookPages | null> {
+  if (rendition?.layout === "pre-paginated") return null;
+  const lengths: number[] = [];
+  for (const [index, section] of sections.entries()) {
+    const { body } = await section.createDocument();
+    if (stop()) return null;
+    for (const script of body?.querySelectorAll("script") ?? []) script.remove();
+    lengths[places.locate({ index, offset: 0 }).segment] = body?.textContent?.length ?? 0;
+  }
+  return estimatedPages(Array.from(lengths, (length) => length ?? 0));
 }
 
 /** Book scripts are never loaded, and every page and style sheet is cleaned before it becomes a `blob:`. */
@@ -98,5 +115,5 @@ export async function openText(backend: Backend, book: BookSummary, urls: BlobUr
     getTOCFragment: (doc: Document, id: string) => doc.getElementById(id),
     isExternal: () => false,
   } as FoliateBook;
-  return { book: shown, places: textPlaces(sections) };
+  return { book: shown, places: textPlaces(sections), pages: async () => estimatedPages([text.length]) };
 }

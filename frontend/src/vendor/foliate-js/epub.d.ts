@@ -9,7 +9,9 @@ export interface EpubLoader {
 
 export class EPUB implements FoliateBook {
   constructor(loader: EpubLoader);
-  sections: unknown[];
+  sections: FoliateBook["sections"];
+  pageList?: FoliateBook["pageList"];
+  rendition?: FoliateBook["rendition"];
   /** Exists after `init()`. */
   resources: { spine: { idref?: string | null }[]; getItemByID(id: string): unknown };
   /** Exists after `init()`: events to change each file before it becomes a `blob:`. */

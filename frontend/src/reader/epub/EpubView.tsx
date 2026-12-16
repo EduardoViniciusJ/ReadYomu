@@ -4,8 +4,9 @@ import type { ArrivedBy, ReadingSettings } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
 import { openErrorKey } from "../../errors";
 import { positionSaver } from "../position";
+import type { BookPages } from "../pages";
 import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
-import type { BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
+import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
 import { bookStyle, PAGE_COLORS } from "./bookStyle";
 import { BlobUrls, openEpub, openText } from "./books";
 import type { Places } from "./places";
@@ -41,12 +42,29 @@ export function EpubView(props: BookViewProps) {
     let places: Places | null = null;
     let here: BookPlace | null = null;
     let arrivedBy: ArrivedBy = "reading";
+    let pages: BookPages | null = null;
+    let shown: (Omit<BookLocation, "page"> & { marker: FoliateTocItem | null }) | null = null;
+    // What the user asked for with "Go to". The screen rarely starts right there, so the
+    // numbers would be off by one: they stay as asked while the book stays in that place.
+    let asked: Asked | null = null;
+    const report = () => {
+      if (closed || !shown) return;
+      const { marker, ...location } = shown;
+      const atEnd = pages?.approximate && location.progress > 0.9999;
+      const current = asked?.page ?? (atEnd ? pages?.last : pages?.at(location.visible.start, marker)) ?? null;
+      latest.current.onLocation({
+        ...location,
+        progress: asked?.progress ?? location.progress,
+        page: pages && { current, last: pages.last, approximate: pages.approximate },
+      });
+    };
     const fail = () => {
       if (!closed) latest.current.onError("errorBookNotOpened");
     };
     const guard = (step: Promise<unknown>) => void withTimeout(step).catch(fail);
-    const jump = (go: () => Promise<unknown> | undefined) => {
+    const jump = (go: () => Promise<unknown> | undefined, wanted: Asked | null = null) => {
       arrivedBy = "jump";
+      asked = wanted;
       const arrived = () => {
         arrivedBy = "reading";
       };
@@ -56,7 +74,20 @@ export function EpubView(props: BookViewProps) {
       goLeft: () => guard(view.goLeft()),
       goRight: () => guard(view.goRight()),
       goTo: (href) => jump(() => view.goTo(href)),
-      goToProgress: (progress) => jump(() => view.goToFraction(progress)),
+      goToProgress: (progress) => jump(() => view.goToFraction(progress), { progress }),
+      goToPage: (typed) => {
+        const found = pages?.find(typed);
+        if (!found) return false;
+        const { page, target } = found;
+        if (typeof target === "string") jump(() => view.goTo(target), { page });
+        else {
+          const place = places?.find(target);
+          if (!place) return false;
+          const anchor = (doc: Document) => rangeAt(doc.body, place.offset, place.offset + 1);
+          jump(() => view.renderer?.goTo({ index: place.index, anchor }), { page });
+        }
+        return true;
+      },
       goToPlace: ({ cfi }) => jump(() => view.goTo(cfi)),
       place: () => here,
       savePosition: () => saver.flush(),
@@ -86,16 +117,21 @@ export function EpubView(props: BookViewProps) {
       latest.current.onExternalLink((event as CustomEvent<{ href_: string }>).detail.href_);
     });
     view.addEventListener("relocate", (event) => {
-      const { fraction, cfi, tocItem, range } = (event as CustomEvent<FoliateRelocate>).detail;
+      const { fraction, cfi, tocItem, pageItem, range } = (event as CustomEvent<FoliateRelocate>).detail;
       if (!places) return;
       const { visibleEnd, ...start } = onScreen(view, places, range ?? null);
       here = { cfi, ...start, quote: range?.toString() ?? "" };
-      latest.current.onLocation({
+      const spot = `${start.segment}:${start.offset}`;
+      if (asked && arrivedBy === "jump") asked.spot = spot;
+      else if (asked?.spot !== spot) asked = null;
+      shown = {
         progress: fraction,
         chapter: tocItem?.label?.trim() || null,
         tocHref: tocItem?.href ?? null,
         visible: { start, end: visibleEnd },
-      });
+        marker: pageItem ?? null,
+      };
+      report();
       saver.push({ cfi, progress: fraction, arrivedBy, ...start, visibleEnd });
     });
     element.append(view);
@@ -110,7 +146,11 @@ export function EpubView(props: BookViewProps) {
       opened.current = view;
       applySettings(view, latest.current.settings);
       await withTimeout(view.init({ lastLocation: saved?.cfi || null, showTextStart: true }));
-      if (!closed) latest.current.onReady(tocOf(content.book.toc ?? []), controls);
+      if (closed) return;
+      latest.current.onReady(tocOf(content.book.toc ?? []), controls);
+      // After the book is on screen: without pages, there is still the percentage.
+      pages = await content.pages(() => closed).catch(() => null);
+      report();
     };
     open().catch((reason: unknown) => {
       if (!closed) latest.current.onError(openErrorKey(reason));
@@ -133,6 +173,13 @@ export function EpubView(props: BookViewProps) {
   // React sets the color through the CSSOM, which the CSP (no inline style) allows.
   const { background } = PAGE_COLORS[settings.pageTheme];
   return <div ref={host} className="reader-view min-h-0 flex-1 px-12" style={{ background }} />;
+}
+
+interface Asked {
+  page?: string;
+  progress?: number;
+  /** Where the book stopped. */
+  spot?: string;
 }
 
 /** One column, as wide as chosen. foliate takes both as attributes and applies them through the CSSOM. */

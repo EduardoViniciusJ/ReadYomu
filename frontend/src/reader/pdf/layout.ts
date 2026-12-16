@@ -80,7 +80,8 @@ export function visiblePages(layout: PdfLayout, scrollTop: number, viewport: num
 
 export function positionAt(layout: PdfLayout, scrollTop: number): PdfPosition {
   if (layout.tops.length === 0) return { page: 0, offset: 0 };
-  const page = pageAt(layout, scrollTop);
+  // The browser rounds the scroll, so the top of a page may be a fraction of a pixel away.
+  const page = pageAt(layout, scrollTop + 1);
   const top = layout.tops[page] ?? 0;
   const height = layout.heights[page] || 1;
   return { page, offset: Math.round(clamp((scrollTop - top) / height, 0, 1) * 1000) };

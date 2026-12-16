@@ -87,12 +87,12 @@ async function openFromLibrary() {
   const shelf = await screen.findByRole("region", { name: "Livros" });
   const card = await within(shelf).findByRole("button", { name: "Atlas" });
   await act(async () => void fireEvent.doubleClick(card));
-  return screen.findByLabelText<HTMLInputElement>("Ir para a página");
+  return screen.findByRole("status", { name: "Progresso" });
 }
 
 it("opens a book of the library, saves the whole step and comes back to the same page", async () => {
   render(<App backend={bridge} />);
-  expect((await openFromLibrary()).value).toBe("1");
+  expect((await openFromLibrary()).textContent).toContain("Página 1 de 4");
   expect(rust).toHaveBeenCalledWith("open_book", { bookId: "b1" });
   expect(rust).toHaveBeenCalledWith("read_book_range", { bookId: "b1", begin: 0, end: FILE.length });
 
@@ -111,7 +111,7 @@ it("opens a book of the library, saves the whole step and comes back to the same
   await waitFor(() => expect(saved).toEqual(step));
 
   fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
-  expect((await openFromLibrary()).value).toBe("2");
+  expect((await openFromLibrary()).textContent).toContain("Página 2 de 4");
 });
 
 it("tells when Rust could not save the position", async () => {

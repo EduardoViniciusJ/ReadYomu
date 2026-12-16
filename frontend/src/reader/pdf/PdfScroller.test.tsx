@@ -20,13 +20,13 @@ afterEach(() => {
 });
 
 /** A PDF of `pageCount` pages of 600 x 800 that records what the view asks of it. */
-function fakePdf(pageCount = 1000, links: Record<number, PdfLink[]> = {}) {
+function fakePdf(pageCount = 1000, links: Record<number, PdfLink[]> = {}, size = SIZE) {
   const drawn: { index: number; canvas: boolean; text: boolean }[] = [];
   const released: number[] = [];
   const doc: PdfDocument = {
     pageCount,
     page: async (index) => ({
-      size: SIZE,
+      size,
       draw: (_scale, canvas, text) => {
         drawn.push({ index, canvas: canvas !== null, text: text !== null });
         return { done: Promise.resolve(), cancel: () => {} };
@@ -56,6 +56,7 @@ async function show(props: Partial<PdfScrollerProps> = {}, pdf = fakePdf()) {
       read={async () => ({ size: 0, bytes: new Uint8Array() })}
       initialPosition={null}
       onPosition={onPosition}
+      onPage={() => {}}
       onReady={(next) => (navigation = next)}
       onError={onError}
       onExternalLink={onExternalLink}
@@ -106,7 +107,6 @@ describe("PdfScroller", () => {
   it("opens at the saved position", async () => {
     const { scroller } = await show({ initialPosition: { page: 250, offset: 500 } });
     expect(scroller.scrollTop).toBe(top({ page: 250, offset: 500 }));
-    expect(screen.getByLabelText(t.goToPage)).toHaveProperty("value", "251");
   });
 
   it("zooms with the buttons and keeps the place", async () => {
@@ -133,16 +133,46 @@ describe("PdfScroller", () => {
     expect(screen.getByRole("button", { name: `${t.zoomReset} (100%)` })).toBeTruthy();
   });
 
-  it("goes to the page typed, within the book", async () => {
-    const { scroller } = await show();
-    const field = screen.getByLabelText(t.goToPage);
-    fireEvent.change(field, { target: { value: "42" } });
-    fireEvent.submit(field);
-    expect(scroller.scrollTop).toBe(top({ page: 41, offset: 0 }));
-    fireEvent.change(field, { target: { value: "5000" } });
-    fireEvent.submit(field);
-    expect(scroller.scrollTop).toBe(top({ page: 999, offset: 0 }));
-    expect(field).toHaveProperty("value", "1000");
+  it("tells the page on screen while the user scrolls", async () => {
+    const onPage = vi.fn();
+    const { scroller } = await show({ onPage });
+    expect(onPage).toHaveBeenLastCalledWith(0, 1000);
+    act(() => scrollTo(scroller, { page: 41, offset: 300 }));
+    expect(onPage).toHaveBeenLastCalledWith(41, 1000);
+  });
+
+  it("is on the page asked, though the browser rounds the scroll", async () => {
+    // A page of 800 points is 1066.67 pixels tall.
+    const pdf = fakePdf(30, {}, { width: 800, height: 3200 / 3 });
+    const { scroller, navigation } = await show({}, pdf);
+    let rounded = 0;
+    Object.defineProperty(scroller, "scrollTop", { get: () => rounded, set: (value: number) => (rounded = Math.floor(value)) });
+    for (let page = 0; page < 30; page++) {
+      act(() => navigation().goTo({ page, offset: 0 }));
+      fireEvent.scroll(scroller);
+      expect(navigation().position()).toEqual({ page, offset: 0 });
+    }
+    act(() => navigation().step(-1));
+    fireEvent.scroll(scroller);
+    expect(navigation().position().page).toBe(28);
+  });
+
+  it("is on the page asked, though the last ones cannot reach the top of the screen", async () => {
+    const onPage = vi.fn();
+    const { scroller, navigation, onPosition } = await show({ onPage }, fakePdf(5, {}, { width: 100, height: 200 }));
+    const bottom = 12 + 5 * 212 - 600;
+    let scrolled = 0;
+    Object.defineProperty(scroller, "scrollTop", { get: () => scrolled, set: (value: number) => (scrolled = Math.min(value, bottom)) });
+    act(() => navigation().goTo({ page: 3, offset: 0 }));
+    fireEvent.scroll(scroller);
+    expect(onPage).toHaveBeenLastCalledWith(3, 5);
+    // The scroll does not move now, so there is no event.
+    act(() => navigation().goTo({ page: 4, offset: 0 }));
+    expect(onPage).toHaveBeenLastCalledWith(4, 5);
+    await waitFor(() => expect(onPosition).toHaveBeenLastCalledWith(expect.objectContaining({ start: { page: 4, offset: 0 }, arrivedBy: "jump" }), 5));
+    scroller.scrollTop = 212;
+    fireEvent.scroll(scroller);
+    expect(onPage).toHaveBeenLastCalledWith(1, 5);
   });
 
   it("turns the page for the reader frame", async () => {
@@ -185,14 +215,6 @@ describe("PdfScroller", () => {
     act(() => scrollTo(scroller, { page: 41, offset: 0 }));
     act(() => vi.advanceTimersByTime(POSITION_DELAY));
     expect(onPosition).toHaveBeenLastCalledWith(screen(41, "reading"), 1000);
-  });
-
-  it("goes to a percentage, never past the end", async () => {
-    const { scroller, navigation } = await show();
-    act(() => navigation().goToProgress(0.5005));
-    expect(scroller.scrollTop).toBe(top({ page: 500, offset: 500 }));
-    act(() => navigation().goToProgress(1));
-    expect(navigation().position().page).toBe(999);
   });
 
   it("follows links inside the PDF and hands the web ones over", async () => {
@@ -262,6 +284,7 @@ describe("PdfScroller", () => {
         read={async () => ({ size: 0, bytes: new Uint8Array() })}
         initialPosition={null}
         onPosition={() => {}}
+        onPage={() => {}}
         onReady={() => {}}
         onExternalLink={() => {}}
         onError={onError}
