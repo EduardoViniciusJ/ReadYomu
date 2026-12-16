@@ -148,7 +148,7 @@ fn version_1_rows(path: &Path) -> Vec<String> {
         "collection_books",
     ] {
         let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
-        let names = statement.column_names().into_iter().enumerate();
+        let names = statement.column_names().enumerate();
         let first = names.filter(|(_, name)| *name != "counted_progress");
         let columns: Vec<_> = first.map(|(i, _)| i).collect();
         let mut found = statement.query([]).unwrap();
