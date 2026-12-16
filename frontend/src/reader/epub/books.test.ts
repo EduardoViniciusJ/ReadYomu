@@ -41,7 +41,7 @@ describe("openText", () => {
       },
     } as unknown as Backend;
     const urls = new BlobUrls();
-    const text = (await openText(backend, book, urls)) as unknown as {
+    const text = (await openText(backend, book, urls)).book as unknown as {
       sections: { load(): string; unload(): void }[];
       toc: unknown[];
     };

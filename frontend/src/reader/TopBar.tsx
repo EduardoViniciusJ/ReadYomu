@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { BookFormat, ReadingSettings } from "../contracts";
 import type { Messages } from "../i18n";
 import { SearchIcon } from "../library/icons";
 import {
@@ -8,20 +9,26 @@ import {
   FullScreenIcon,
   LanguagesIcon,
   PanelIcon,
-  SettingsIcon,
 } from "./icons";
+import { SettingsPopover } from "./SettingsPopover";
 
 interface TopBarProps {
   title: string;
   chapter: string | null;
   panelOpen: boolean;
   onTogglePanel: () => void;
+  searchOpen: boolean;
+  onToggleSearch: () => void;
+  format: BookFormat;
+  settings: ReadingSettings;
+  onSettings: (next: ReadingSettings) => void;
   onClose: () => void;
   t: Messages;
 }
 
 /** UI-SPEC order: back, title · chapter, reading tools, then canvas, panel and full screen. */
-export function TopBar({ title, chapter, panelOpen, onTogglePanel, onClose, t }: TopBarProps) {
+export function TopBar(props: TopBarProps) {
+  const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, format, settings, onSettings, onClose, t } = props;
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-base-300 px-2">
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
@@ -39,13 +46,11 @@ export function TopBar({ title, chapter, panelOpen, onTogglePanel, onClose, t }:
           </p>
         )}
       </div>
-      {/* TODO(T19): search, reading settings and bookmarks; TODO(T22): language pair. */}
-      <Soon name={t.searchBook} t={t}>
+      {/* TODO(T19, next PR): bookmarks and full screen; TODO(T22): language pair. */}
+      <Toggle name={t.searchBook} pressed={searchOpen} onClick={onToggleSearch}>
         <SearchIcon />
-      </Soon>
-      <Soon name={t.readingSettings} t={t}>
-        <SettingsIcon />
-      </Soon>
+      </Toggle>
+      <SettingsPopover format={format} settings={settings} onSettings={onSettings} t={t} />
       <Soon name={t.languagePair} t={t}>
         <LanguagesIcon />
       </Soon>
@@ -56,21 +61,30 @@ export function TopBar({ title, chapter, panelOpen, onTogglePanel, onClose, t }:
       <Soon name={t.canvas} t={t}>
         <CanvasIcon />
       </Soon>
-      <button
-        type="button"
-        className={`btn btn-square btn-sm ${panelOpen ? "btn-primary" : "btn-ghost"}`}
-        aria-label={t.sidePanel}
-        title={t.sidePanel}
-        aria-pressed={panelOpen}
-        aria-controls="reader-panel"
-        onClick={onTogglePanel}
-      >
+      <Toggle name={t.sidePanel} pressed={panelOpen} onClick={onTogglePanel}>
         <PanelIcon />
-      </button>
+      </Toggle>
       <Soon name={t.fullScreen} t={t}>
         <FullScreenIcon />
       </Soon>
     </header>
+  );
+}
+
+/** Opens and closes something in the place of the side panel. */
+function Toggle({ name, pressed, onClick, children }: { name: string; pressed: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={`btn btn-square btn-sm ${pressed ? "btn-primary" : "btn-ghost"}`}
+      aria-label={name}
+      title={name}
+      aria-pressed={pressed}
+      aria-controls="reader-panel"
+      onClick={onClick}
+    >
+      {children}
+    </button>
   );
 }
 

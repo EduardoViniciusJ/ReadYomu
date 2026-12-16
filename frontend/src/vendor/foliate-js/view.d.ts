@@ -20,11 +20,21 @@ export interface FoliateRelocate {
   fraction: number;
   cfi: string;
   tocItem?: { label?: string; href?: string } | null;
+  /** What is on screen. */
+  range?: Range | null;
+}
+
+/** The part that lays the pages out. A fixed-layout book has no `setStyles`. */
+export interface FoliateRenderer extends HTMLElement {
+  getContents(): { index: number; doc: Document }[];
+  goTo(target: { index: number; anchor?: (doc: Document) => Range | number }): Promise<void>;
+  setStyles?(css: string): void;
 }
 
 export interface FoliateView extends HTMLElement {
   book: FoliateBook;
-  renderer: HTMLElement;
+  /** Exists after `open()`. */
+  renderer?: FoliateRenderer;
   open(book: FoliateBook): Promise<void>;
   init(options: { lastLocation?: string | null; showTextStart?: boolean }): Promise<void>;
   close(): void;

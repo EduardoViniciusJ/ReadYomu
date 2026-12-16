@@ -1,10 +1,14 @@
 import { useEffect, useRef } from "react";
 import "../../vendor/foliate-js/view.js";
+import type { ArrivedBy, ReadingSettings } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
 import { openErrorKey } from "../../errors";
 import { positionSaver } from "../position";
+import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
 import type { BookViewControls, BookViewProps, TocItem } from "../types";
+import { bookStyle, PAGE_COLORS } from "./bookStyle";
 import { BlobUrls, openEpub, openText } from "./books";
+import type { Places } from "./places";
 import { protectPage } from "./protect";
 
 const SAVE_DELAY_MS = 1000;
@@ -14,9 +18,10 @@ const TIMEOUT_MS = 20_000;
 /** EPUB and TXT through foliate-js, in a sandboxed iframe without scripts. */
 export function EpubView(props: BookViewProps) {
   const host = useRef<HTMLDivElement>(null);
+  const opened = useRef<FoliateView | null>(null);
   const latest = useRef(props);
   latest.current = props;
-  const { backend, book } = props;
+  const { backend, book, settings } = props;
 
   useEffect(() => {
     const element = host.current;
@@ -28,33 +33,64 @@ export function EpubView(props: BookViewProps) {
       SAVE_DELAY_MS,
     );
     let closed = false;
+    let places: Places | null = null;
+    let arrivedBy: ArrivedBy = "reading";
     const fail = () => {
       if (!closed) latest.current.onError("errorBookNotOpened");
     };
     const guard = (step: Promise<unknown>) => void withTimeout(step).catch(fail);
+    const jump = (go: () => Promise<unknown> | undefined) => {
+      arrivedBy = "jump";
+      const arrived = () => {
+        arrivedBy = "reading";
+      };
+      guard(Promise.resolve(go()).finally(arrived));
+    };
     const controls: BookViewControls = {
       goLeft: () => guard(view.goLeft()),
       goRight: () => guard(view.goRight()),
-      goTo: (href) => guard(view.goTo(href)),
+      goTo: (href) => jump(() => view.goTo(href)),
+      show: ({ locator, snippet }) => {
+        const place = places?.find(locator);
+        if (!place) return;
+        const anchor = (doc: Document) => {
+          const found = rangeNear(doc.body, snippet.match, place.offset);
+          if (found) markRange(found);
+          return found ?? rangeAt(doc.body, place.offset, place.offset);
+        };
+        jump(() => view.renderer?.goTo({ index: place.index, anchor }));
+      },
+      clearMark: () => {
+        for (const { doc } of view.renderer?.getContents() ?? []) clearMark(doc);
+      },
     };
 
     view.addEventListener("load", (event) => protectPage((event as CustomEvent<{ doc: Document }>).detail.doc, controls));
-    // TODO(T19/T29): ask before opening a web link in the system browser; for now nothing opens.
+    // A link inside the book: the same jump as the table of contents.
+    view.addEventListener("link", (event) => {
+      event.preventDefault();
+      controls.goTo((event as CustomEvent<{ href: string }>).detail.href);
+    });
+    // TODO(T19, next PR): ask before opening a web link in the system browser; for now nothing opens.
     view.addEventListener("external-link", (event) => event.preventDefault());
     view.addEventListener("relocate", (event) => {
-      const { fraction, cfi, tocItem } = (event as CustomEvent<FoliateRelocate>).detail;
+      const { fraction, cfi, tocItem, range } = (event as CustomEvent<FoliateRelocate>).detail;
       latest.current.onLocation({ progress: fraction, chapter: tocItem?.label?.trim() || null, tocHref: tocItem?.href ?? null });
-      saver.push({ cfi, progress: fraction });
+      if (places) saver.push({ cfi, progress: fraction, arrivedBy, ...onScreen(view, places, range ?? null) });
     });
     element.append(view);
 
     const open = async () => {
-      const opened = book.format === "txt" ? openText(backend, book, urls) : openEpub(backend, book.id, urls);
-      const [content, saved] = await Promise.all([opened, backend.getReadingPosition(book.id)]);
+      const opening = book.format === "txt" ? openText(backend, book, urls) : openEpub(backend, book.id, urls);
+      const [content, saved] = await Promise.all([opening, backend.getReadingPosition(book.id)]);
       if (closed) return;
-      await withTimeout(view.open(content));
-      await withTimeout(view.init({ lastLocation: saved?.cfi ?? null, showTextStart: true }));
-      if (!closed) latest.current.onReady(tocOf(content.toc ?? []), controls);
+      places = content.places;
+      await withTimeout(view.open(content.book));
+      if (closed) return;
+      opened.current = view;
+      applySettings(view, latest.current.settings);
+      await withTimeout(view.init({ lastLocation: saved?.cfi || null, showTextStart: true }));
+      if (!closed) latest.current.onReady(tocOf(content.book.toc ?? []), controls);
     };
     open().catch((reason: unknown) => {
       if (!closed) latest.current.onError(openErrorKey(reason));
@@ -62,6 +98,7 @@ export function EpubView(props: BookViewProps) {
 
     return () => {
       closed = true;
+      opened.current = null;
       saver.flush();
       view.close();
       view.remove();
@@ -69,7 +106,30 @@ export function EpubView(props: BookViewProps) {
     };
   }, [backend, book]);
 
-  return <div ref={host} className="reader-view min-h-0 flex-1" />;
+  useEffect(() => {
+    if (opened.current) applySettings(opened.current, settings);
+  }, [settings]);
+
+  // React sets the color through the CSSOM, which the CSP (no inline style) allows.
+  const { background } = PAGE_COLORS[settings.pageTheme];
+  return <div ref={host} className="reader-view min-h-0 flex-1 px-12" style={{ background }} />;
+}
+
+/** One column, as wide as chosen. foliate takes both as attributes and applies them through the CSSOM. */
+function applySettings({ renderer }: FoliateView, settings: ReadingSettings) {
+  renderer?.setAttribute("max-column-count", "1");
+  renderer?.setAttribute("gap", "0%");
+  renderer?.setAttribute("max-inline-size", `${settings.columnWidth}px`);
+  renderer?.setStyles?.(bookStyle(settings));
+}
+
+/** First and last point of the page on screen, as Rust counts them. */
+function onScreen(view: FoliateView, places: Places, range: Range | null) {
+  const { index = 0, doc } = view.renderer?.getContents()[0] ?? {};
+  const body = doc?.body;
+  const start = body && range ? offsetOf(body, range.startContainer, range.startOffset) : 0;
+  const end = body && range ? offsetOf(body, range.endContainer, range.endOffset) : start;
+  return { ...places.locate({ index, offset: start }), visibleEnd: places.locate({ index, offset: end }) };
 }
 
 function tocOf(items: FoliateTocItem[]): TocItem[] {

@@ -144,9 +144,21 @@ fn code<T>(code: &str) -> Result<T, Value> {
     Err(json!({ "code": code }))
 }
 
+/// What the reader sends when it moves.
+fn step(cfi: &str, progress: f64, start: (i64, i64), end: (i64, i64), by: &str) -> Value {
+    json!({
+        "cfi": cfi,
+        "progress": progress,
+        "segment": start.0,
+        "offset": start.1,
+        "visibleEnd": { "segment": end.0, "offset": end.1 },
+        "arrivedBy": by
+    })
+}
+
 /// Each new command with valid arguments for the book `id`.
 fn commands(id: &str) -> Vec<(&'static str, Value)> {
-    let position = json!({ "cfi": "", "progress": 0.5 });
+    let position = step("", 0.5, (0, 0), (0, 5), "reading");
     vec![
         ("list_books", json!({})),
         ("open_book", json!({ "bookId": id })),
@@ -245,7 +257,7 @@ fn open_book_marks_it_as_being_read() {
 fn remove_book_keeps_the_notes_when_asked() {
     let setup = setup("remove-keep");
     let id = setup.add(BookFormat::Txt, "Livro", b"texto");
-    let position = json!({ "cfi": "epubcfi(/6/4)", "progress": 0.5 });
+    let position = step("epubcfi(/6/4)", 0.5, (0, 10), (0, 20), "reading");
     setup.save_position(&id, position).unwrap();
 
     let body = json!({ "bookId": id, "keepNotes": true });
@@ -271,7 +283,7 @@ fn remove_book_deletes_everything_when_asked() {
     let setup = setup("remove-delete");
     let id = setup.add(BookFormat::Txt, "Livro", b"texto");
     let other = setup.add(BookFormat::Txt, "Outro", b"outro");
-    let position = json!({ "cfi": "", "progress": 0.5 });
+    let position = step("", 0.5, (0, 10), (0, 20), "reading");
     setup.save_position(&id, position).unwrap();
 
     let body = json!({ "bookId": id, "keepNotes": false });
@@ -409,13 +421,19 @@ fn the_reading_position_is_saved_and_restored() {
     let read = |id: &str| setup.json("get_reading_position", json!({ "bookId": id }));
     assert_eq!(read(&epub), Ok(Value::Null));
 
-    let in_epub = json!({ "cfi": "epubcfi(/6/4)", "progress": 0.25 });
-    assert_eq!(setup.save_position(&epub, in_epub.clone()), Ok(Value::Null));
-    assert_eq!(read(&epub), Ok(in_epub));
+    let in_epub = step("epubcfi(/6/4)", 0.25, (2, 40), (2, 900), "reading");
+    assert_eq!(setup.save_position(&epub, in_epub), Ok(Value::Null));
+    assert_eq!(
+        read(&epub),
+        Ok(json!({ "cfi": "epubcfi(/6/4)", "progress": 0.25, "segment": 2, "offset": 40 }))
+    );
 
-    let in_pdf = json!({ "cfi": "", "progress": 0.5, "segment": 3, "offset": 1000 });
-    assert_eq!(setup.save_position(&pdf, in_pdf.clone()), Ok(Value::Null));
-    assert_eq!(read(&pdf), Ok(in_pdf));
+    let in_pdf = step("", 0.5, (3, 1000), (4, 800), "reading");
+    assert_eq!(setup.save_position(&pdf, in_pdf), Ok(Value::Null));
+    assert_eq!(
+        read(&pdf),
+        Ok(json!({ "cfi": "", "progress": 0.5, "segment": 3, "offset": 1000 }))
+    );
 
     let books = setup.json("list_books", json!({})).unwrap();
     assert_eq!(books[0]["progress"], 0.25);
@@ -425,13 +443,17 @@ fn the_reading_position_is_saved_and_restored() {
 fn bad_positions_are_refused() {
     let setup = setup("bad-position");
     let id = setup.add(BookFormat::Pdf, "PDF", b"%PDF");
+    let long = "x".repeat(4097);
     for position in [
-        json!({ "cfi": "", "progress": 1.5 }),
-        json!({ "cfi": "", "progress": -0.1 }),
-        json!({ "cfi": "x".repeat(4097), "progress": 0.5 }),
-        json!({ "cfi": "", "progress": 0.5, "segment": -1 }),
-        json!({ "cfi": "", "progress": 0.5, "segment": 5_000_000_000_i64 }),
-        json!({ "cfi": "", "progress": 0.5, "segment": 1, "offset": 1001 }),
+        step("", 1.5, (0, 0), (0, 0), "reading"),
+        step("", -0.1, (0, 0), (0, 0), "reading"),
+        step(&long, 0.5, (0, 0), (0, 0), "reading"),
+        step("", 0.5, (-1, 0), (0, 0), "reading"),
+        step("", 0.5, (5_000_000_000, 0), (5_000_000_000, 0), "reading"),
+        step("", 0.5, (1, 1001), (2, 0), "reading"),
+        step("", 0.5, (1, 0), (1, 1001), "reading"),
+        step("", 0.5, (1, 500), (1, 499), "reading"),
+        step("", 0.5, (1, 0), (1, 500), "teleport"),
     ] {
         assert_eq!(setup.save_position(&id, position), code("invalid_value"));
     }
@@ -439,10 +461,28 @@ fn bad_positions_are_refused() {
 }
 
 #[test]
+fn only_reading_in_sequence_moves_the_spoiler_limit() {
+    let setup = setup("reached");
+    let id = setup.add(BookFormat::Txt, "Livro", b"texto");
+    let reached = |start, end, by| {
+        let moved = step("", 0.5, start, end, by);
+        setup.save_position(&id, moved).unwrap();
+        let saved = setup.store().library.position(&id).unwrap().unwrap();
+        (saved.reached.segment, saved.reached.offset)
+    };
+    assert_eq!(reached((0, 0), (0, 100), "reading"), (0, 100));
+    assert_eq!(reached((0, 100), (0, 200), "reading"), (0, 200));
+    assert_eq!(reached((0, 9000), (0, 9100), "jump"), (0, 200));
+    assert_eq!(reached((0, 9100), (0, 9200), "reading"), (0, 200));
+    assert_eq!(reached((0, 100), (0, 200), "jump"), (0, 200));
+    assert_eq!(reached((0, 200), (0, 300), "reading"), (0, 300));
+}
+
+#[test]
 fn a_removed_book_comes_back_with_its_notes() {
     let setup = setup("restore");
     let id = setup.add(BookFormat::Txt, "Livro", b"texto");
-    let position = json!({ "cfi": "", "progress": 0.5 });
+    let position = step("", 0.5, (0, 10), (0, 20), "reading");
     setup.save_position(&id, position).unwrap();
     let body = json!({ "bookId": id, "keepNotes": true });
     setup.json("remove_book", body).unwrap();

@@ -44,6 +44,22 @@ pub fn body_text(xhtml: &str) -> String {
 mod tests {
     use super::*;
 
+    /// The same cases run in the interface (`bodyText.test.ts`): positions and
+    /// search results are offsets in this text, so both sides must agree on it.
+    #[test]
+    fn text_is_the_one_the_page_shows() {
+        let cases = include_str!("../../tests/body_text.json");
+        let cases: Vec<serde_json::Value> = serde_json::from_str(cases).unwrap();
+        for case in cases {
+            let body = case["body"].as_str().unwrap();
+            let xhtml = format!(
+                "<?xml version=\"1.0\"?><html xmlns=\"http://www.w3.org/1999/xhtml\">\
+                 <head><title>T</title></head><body>{body}</body></html>"
+            );
+            assert_eq!(body_text(&xhtml), case["text"], "{}", case["name"]);
+        }
+    }
+
     #[test]
     fn whitespace_between_tags_is_kept_like_in_the_page() {
         let xhtml = "<html><body>\n<p>a</p>\r\n<p>b</p></body></html>";

@@ -4,6 +4,8 @@ import type { MessageKey } from "./i18n";
 const KEYS = new Map<string, MessageKey>([
   ["unsupported_language", "errorUnsupportedLanguage"],
   ["unsupported_theme", "errorUnsupportedTheme"],
+  ["invalid_reading_settings", "errorReadingSettings"],
+  ["search_query_too_long", "errorQueryTooLong"],
   ["preferences_not_saved", "errorPreferencesNotSaved"],
   ["reader_unavailable", "errorReaderUnavailable"],
   ["unsupported_format", "errorUnsupportedFormat"],

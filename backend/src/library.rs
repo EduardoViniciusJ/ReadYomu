@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use readyomu_domain::{BookFormat, BookStatus, Location};
+use readyomu_domain::{Arrival, BookFormat, BookStatus, Location, Progress, Visible};
 use serde::{Deserialize, Serialize};
 
 use crate::import;
@@ -50,18 +50,33 @@ impl From<Book> for BookSummary {
     }
 }
 
-/// Where the reader stopped. `segment` and `offset` are signed so that a negative
-/// number gets a stable code too.
-#[derive(Debug, Serialize, Deserialize)]
+/// Where the reader stopped.
+#[derive(Debug, Serialize)]
 pub struct ReadingPosition {
     /// Empty for a PDF.
     cfi: String,
     progress: f64,
-    /// Only a PDF uses these two, for now.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    segment: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    offset: Option<i64>,
+    #[serde(flatten)]
+    location: Location,
+}
+
+/// A `Location` not checked: signed, so that a negative number gets a stable code.
+#[derive(Debug, Deserialize)]
+pub struct LocationInput {
+    segment: i64,
+    offset: i64,
+}
+
+/// What the reader shows now and how it got there.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadingStep {
+    cfi: String,
+    progress: f64,
+    #[serde(flatten)]
+    start: LocationInput,
+    visible_end: LocationInput,
+    arrived_by: String,
 }
 
 fn code(error: StoreError) -> &'static str {
@@ -119,44 +134,54 @@ pub fn remove(store: &Store, library: &Path, id: &str, keep_notes: bool) -> Resu
 }
 
 pub fn position(store: &Store, id: &str) -> Result<Option<ReadingPosition>> {
-    let book = find(store, id)?;
+    find(store, id)?;
     let saved = store.library.position(id).map_err(code)?;
-    let is_pdf = book.format == BookFormat::Pdf;
-    Ok(saved.map(|saved| {
-        let Position {
-            location,
-            cfi,
-            progress,
-        } = saved.position;
-        ReadingPosition {
-            cfi: cfi.unwrap_or_default(),
-            progress,
-            segment: is_pdf.then_some(location.segment.into()),
-            offset: is_pdf.then_some(location.offset.into()),
-        }
+    Ok(saved.map(|saved| ReadingPosition {
+        cfi: saved.position.cfi.unwrap_or_default(),
+        progress: saved.position.progress,
+        location: saved.position.location,
     }))
 }
 
-pub fn save_position(store: &Store, id: &str, position: ReadingPosition) -> Result<()> {
+pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<()> {
     let book = find(store, id)?;
-    let position = checked(position, book.format).ok_or(StoreError::InvalidValue.code())?;
-    let saved = store.library.save_position(id, &position, None);
+    let (position, now) = checked(step, book.format).ok_or(StoreError::InvalidValue.code())?;
+    let before = store.library.position(id).map_err(code)?;
+    let before = before.map(|saved| Progress {
+        position: saved.position.location,
+        reached: saved.reached,
+    });
+    let reached = readyomu_domain::reached(before, now, book.format);
+    let saved = store.library.save_position(id, &position, reached);
     saved.map_err(code)
 }
 
 /// `None` if a value is out of its limits. The store checks the progress.
-fn checked(position: ReadingPosition, format: BookFormat) -> Option<Position> {
-    let location = Location {
-        segment: u32::try_from(position.segment.unwrap_or(0)).ok()?,
-        offset: u32::try_from(position.offset.unwrap_or(0)).ok()?,
-    };
-    let past_page = format == BookFormat::Pdf && location.offset > MAX_PDF_OFFSET;
-    if past_page || position.cfi.len() > MAX_CFI_LEN {
+fn checked(step: ReadingStep, format: BookFormat) -> Option<(Position, Visible)> {
+    let start = location(&step.start, format)?;
+    let end = location(&step.visible_end, format)?;
+    let arrival = Arrival::from_tag(&step.arrived_by)?;
+    if end < start || step.cfi.len() > MAX_CFI_LEN {
         return None;
     }
-    Some(Position {
-        location,
-        cfi: Some(position.cfi).filter(|cfi| !cfi.is_empty()),
-        progress: position.progress,
-    })
+    let position = Position {
+        location: start,
+        cfi: Some(step.cfi).filter(|cfi| !cfi.is_empty()),
+        progress: step.progress,
+    };
+    let now = Visible {
+        start,
+        end,
+        arrival,
+    };
+    Some((position, now))
+}
+
+fn location(input: &LocationInput, format: BookFormat) -> Option<Location> {
+    let location = Location {
+        segment: u32::try_from(input.segment).ok()?,
+        offset: u32::try_from(input.offset).ok()?,
+    };
+    let past_page = format == BookFormat::Pdf && location.offset > MAX_PDF_OFFSET;
+    (!past_page).then_some(location)
 }

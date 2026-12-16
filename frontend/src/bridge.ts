@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { AppSnapshot, Backend, BookSearch, ByteRange, ImportProgress } from "./contracts";
+import type { AppSnapshot, Backend, ByteRange, ImportProgress } from "./contracts";
 import { BOOK_EXTENSIONS } from "./library/files";
 
 /** Rust refuses more than this at once. */
@@ -31,10 +31,11 @@ async function readRange(bookId: string, begin: number, end: number): Promise<By
 }
 
 /** The only place that talks to Rust. */
-export const bridge: Backend & BookSearch = {
+export const bridge: Backend = {
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
+  setReadingSettings: (settings) => invoke("set_reading_settings", { settings }),
   listBooks: () => invoke("list_books"),
   openBook: (bookId) => invoke("open_book", { bookId }),
   removeBook: (bookId, keepNotes) => invoke("remove_book", { bookId, keepNotes }),

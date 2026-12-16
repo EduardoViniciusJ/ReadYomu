@@ -116,6 +116,11 @@
   height: 100%;
 }
 
+/* The search result marked in the text layer of a PDF; an EPUB has its own (bookStyle.ts). */
+::highlight(search) {
+  background-color: rgb(245 217 10 / 0.5);
+}
+
 /* Drawn book covers: cloth, a darker spine and a title set like a paperback. */
 @layer components {
   .cover {

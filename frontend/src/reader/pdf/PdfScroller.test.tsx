@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../i18n";
@@ -38,12 +39,18 @@ function fakePdf(pageCount = 1000) {
   return { open, destroy, drawn, released, loadEngine: async () => open };
 }
 
+/** Keeps the zoom, as the reader frame does. */
+function Zoomable(props: Omit<PdfScrollerProps, "zoom" | "onZoom">) {
+  const [zoom, setZoom] = useState(100);
+  return <PdfScroller {...props} zoom={zoom} onZoom={setZoom} />;
+}
+
 async function show(props: Partial<PdfScrollerProps> = {}, pdf = fakePdf()) {
   const onPosition = vi.fn();
   const onError = vi.fn();
   let navigation: PdfNavigation | null = null;
   const view = render(
-    <PdfScroller
+    <Zoomable
       read={async () => ({ size: 0, bytes: new Uint8Array() })}
       initialPosition={null}
       onPosition={onPosition}
@@ -65,6 +72,8 @@ const pagesWithText = () =>
   [...document.querySelectorAll("[data-text-layer]")].map((layer) => Number(layer.parentElement?.getAttribute("data-page")));
 const top = (position: PdfPosition, scale = 1, count = 1000) =>
   scrollTopFor(buildLayout(Array.from({ length: count }, () => SIZE), scale), position);
+
+const at = (start: PdfPosition, arrivedBy = "reading") => expect.objectContaining({ start, arrivedBy });
 
 function scrollTo(scroller: HTMLElement, position: PdfPosition) {
   scroller.scrollTop = top(position);
@@ -143,7 +152,7 @@ describe("PdfScroller", () => {
 
   it("reports the position on opening, after the scrolling settles, and on closing", async () => {
     const { scroller, onPosition, unmount } = await show({ initialPosition: { page: 7, offset: 0 } });
-    await waitFor(() => expect(onPosition).toHaveBeenCalledWith({ page: 7, offset: 0 }, 1000));
+    await waitFor(() => expect(onPosition).toHaveBeenCalledWith(at({ page: 7, offset: 0 }), 1000));
     onPosition.mockClear();
     vi.useFakeTimers();
     act(() => scrollTo(scroller, { page: 20, offset: 0 }));
@@ -151,10 +160,62 @@ describe("PdfScroller", () => {
     act(() => vi.advanceTimersByTime(POSITION_DELAY - 1));
     expect(onPosition).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
-    expect(onPosition).toHaveBeenCalledExactlyOnceWith({ page: 21, offset: 250 }, 1000);
+    expect(onPosition).toHaveBeenCalledExactlyOnceWith(at({ page: 21, offset: 250 }), 1000);
     act(() => scrollTo(scroller, { page: 30, offset: 0 }));
     unmount();
-    expect(onPosition).toHaveBeenLastCalledWith({ page: 30, offset: 0 }, 1000);
+    expect(onPosition).toHaveBeenLastCalledWith(at({ page: 30, offset: 0 }), 1000);
+  });
+
+  it("tells a jump from reading, and how far the screen goes", async () => {
+    const { scroller, onPosition, navigation } = await show();
+    vi.useFakeTimers();
+    onPosition.mockClear();
+    act(() => navigation().step(1));
+    fireEvent.scroll(scroller);
+    act(() => navigation().goTo(40));
+    fireEvent.scroll(scroller);
+    // 600 px from the gap above the page: 588 of its 800.
+    const screen = (page: number, arrivedBy: string) => ({ start: { page, offset: 0 }, end: { page, offset: 735 }, arrivedBy });
+    expect(onPosition.mock.calls).toEqual([[screen(1, "reading"), 1000]]);
+    act(() => vi.advanceTimersByTime(POSITION_DELAY));
+    expect(onPosition).toHaveBeenLastCalledWith(screen(40, "jump"), 1000);
+    act(() => scrollTo(scroller, { page: 41, offset: 0 }));
+    act(() => vi.advanceTimersByTime(POSITION_DELAY));
+    expect(onPosition).toHaveBeenLastCalledWith(screen(41, "reading"), 1000);
+  });
+
+  it("marks a search result once the text of its page is there", async () => {
+    const set = vi.fn();
+    const remove = vi.fn();
+    vi.stubGlobal("CSS", { highlights: { set, delete: remove } });
+    vi.stubGlobal("Highlight", class { constructor(readonly range: Range) {} });
+    const pdf = fakePdf();
+    const open = vi.fn<OpenPdf>((...args) => {
+      const task = pdf.open(...args);
+      const withText = async () => {
+        const doc = await task.promise;
+        const page: PdfDocument["page"] = async (index) => {
+          const handle = await doc.page(index);
+          const draw: typeof handle.draw = (scale, canvas, text) => {
+            if (text) text.innerHTML = "<span>um coração</span><span>partido e um coração</span><span>partido</span>";
+            return handle.draw(scale, canvas, text);
+          };
+          return { ...handle, draw };
+        };
+        return { ...doc, page };
+      };
+      return { ...task, promise: withText() };
+    });
+    const { navigation } = await show({ loadEngine: async () => open });
+    act(() => navigation().show(30, { match: "coração partido", occurrence: 1 }));
+    await waitFor(() => expect(set).toHaveBeenCalled());
+    const { range } = set.mock.calls[0]?.[1] as { range: Range };
+    expect(range.toString()).toBe("coraçãopartido");
+    expect(range.startContainer.textContent).toBe("partido e um coração");
+    expect(range.startContainer.parentElement?.closest("[data-page]")?.getAttribute("data-page")).toBe("30");
+    act(() => navigation().clearMark());
+    expect(remove).toHaveBeenCalledWith("search");
+    vi.unstubAllGlobals();
   });
 
   it("closes the document when it leaves", async () => {
@@ -167,7 +228,7 @@ describe("PdfScroller", () => {
     const onError = vi.fn();
     const failing = vi.fn<OpenPdf>(() => ({ promise: Promise.reject({ code: "reader_unavailable" }), destroy: async () => {} }));
     render(
-      <PdfScroller
+      <Zoomable
         read={async () => ({ size: 0, bytes: new Uint8Array() })}
         initialPosition={null}
         onPosition={() => {}}

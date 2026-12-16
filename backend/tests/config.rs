@@ -59,6 +59,7 @@ fn main_capability_is_local_and_minimal() {
         "allow-get-state",
         "allow-set-ui-language",
         "allow-set-ui-theme",
+        "allow-set-reading-settings",
         "allow-import-files",
         "allow-search-book",
         "allow-list-books",

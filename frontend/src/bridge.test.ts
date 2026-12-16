@@ -28,6 +28,12 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("set_ui_theme", { theme: "light" });
   });
 
+  it("sends every reading setting", async () => {
+    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", pdfZoom: 150 } as const;
+    await bridge.setReadingSettings(settings);
+    expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
+  });
+
   it("lists, opens and removes books", async () => {
     await bridge.listBooks();
     expect(command).toHaveBeenLastCalledWith("list_books", {});
@@ -111,7 +117,8 @@ describe("bridge", () => {
     expect(command).toHaveBeenLastCalledWith("read_book_file", { bookId: "b1", path: "OEBPS/one.xhtml" });
     await bridge.getReadingPosition("b1");
     expect(command).toHaveBeenLastCalledWith("get_reading_position", { bookId: "b1" });
-    const position = { cfi: "", progress: 0.5, segment: 3, offset: 10 };
+    const visibleEnd = { segment: 3, offset: 900 };
+    const position = { cfi: "", progress: 0.5, segment: 3, offset: 10, visibleEnd, arrivedBy: "reading" } as const;
     await bridge.saveReadingPosition("b1", position);
     expect(command).toHaveBeenLastCalledWith("save_reading_position", { bookId: "b1", position });
   });
