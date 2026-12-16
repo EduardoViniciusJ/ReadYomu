@@ -7,6 +7,7 @@ import { buildLayout, type PdfPosition, scrollTopFor } from "./layout";
 import { type PdfNavigation, PdfScroller, type PdfScrollerProps, POSITION_DELAY } from "./PdfScroller";
 
 const t = messages("en");
+const NO_ANNOTATIONS = { highlights: [], notes: [], onSelection: () => {}, onAnnotation: () => {}, onHighlightMoved: () => {} };
 const SIZE = { width: 600, height: 800 };
 
 // jsdom has no layout: the scroller is a 600 px tall box.
@@ -62,6 +63,7 @@ async function show(props: Partial<PdfScrollerProps> = {}, pdf = fakePdf()) {
       onExternalLink={onExternalLink}
       t={t}
       loadEngine={pdf.loadEngine}
+      {...NO_ANNOTATIONS}
       {...props}
     />,
   );
@@ -288,6 +290,7 @@ describe("PdfScroller", () => {
         onReady={() => {}}
         onExternalLink={() => {}}
         onError={onError}
+        {...NO_ANNOTATIONS}
         t={t}
         loadEngine={async () => failing}
       />,

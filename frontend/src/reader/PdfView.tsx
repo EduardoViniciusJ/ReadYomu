@@ -8,7 +8,8 @@ import { inOrder } from "./position";
 import type { BookLocation, BookPage, BookViewProps } from "./types";
 
 /** The PDF inside the reader frame: reads the file in pieces and keeps the position (page + offset, T08). */
-export function PdfView({ backend, book, t, settings, onSettings, onReady, onLocation, onError, onExternalLink }: BookViewProps) {
+export function PdfView(props: BookViewProps) {
+  const { backend, book, t, settings, onSettings, onReady, onLocation, onError, onExternalLink } = props;
   const read = useCallback((begin: number, end: number) => backend.readBookRange(book.id, begin, end), [backend, book.id]);
   const start = useStartPosition(backend, book.id);
 
@@ -36,10 +37,9 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
         },
         show: ({ locator, snippet }, occurrence) => navigation.show(locator.segment, { match: snippet.match, occurrence }),
         clearMark: () => navigation.clearMark(),
-        // TODO: highlights and notes, in the next step of T28.
-        clearSelection: () => {},
-        focus: () => {},
-        nextHighlight: () => null,
+        clearSelection: navigation.clearSelection,
+        focus: navigation.focus,
+        nextHighlight: navigation.nextHighlight,
       }),
     [onReady],
   );
@@ -82,6 +82,11 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
       onExternalLink={onExternalLink}
       zoom={settings.pdfZoom}
       onZoom={(pdfZoom) => onSettings({ ...settings, pdfZoom })}
+      highlights={props.highlights}
+      notes={props.notes}
+      onSelection={props.onSelection}
+      onAnnotation={props.onAnnotation}
+      onHighlightMoved={props.onHighlightMoved}
       t={t}
     />
   );

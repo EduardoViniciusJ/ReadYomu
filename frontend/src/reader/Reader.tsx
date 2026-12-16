@@ -58,11 +58,9 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     },
     [loseHighlight],
   );
-  // TODO: PDF, in the next step of T28.
-  const hasNotes = book.format !== "pdf";
   const addNote = () => {
     setActionError(null);
-    if (hasNotes) annotationMenu.writeHere(page.current);
+    annotationMenu.writeHere(page.current);
   };
 
   const onReady = useCallback((items: TocItem[], next: BookViewControls) => {
@@ -147,7 +145,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
           onSettings={changeSettings}
           bookmarked={marked.length > 0}
           onToggleBookmark={toggleBookmark}
-          onAddNote={hasNotes ? addNote : null}
+          onAddNote={addNote}
           focusMode={focusMode}
           onToggleFocusMode={toggleFocusMode}
           fullScreen={fullScreen}

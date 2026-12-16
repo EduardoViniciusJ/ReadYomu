@@ -73,8 +73,16 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: A
     // A selection has its own end, and the focus may be in the book already.
     if (target.kind === "selection" && !writing) return;
     const left = () => latestLeave.current();
+    // The book moves away under the menu.
+    const scrolled = (event: Event) => {
+      if (!content.current?.contains(event.target as Node)) left();
+    };
     window.addEventListener("blur", left);
-    return () => window.removeEventListener("blur", left);
+    window.addEventListener("scroll", scrolled, true);
+    return () => {
+      window.removeEventListener("blur", left);
+      window.removeEventListener("scroll", scrolled, true);
+    };
   }, [target.kind, writing]);
 
   // Deleted, or not listed yet.

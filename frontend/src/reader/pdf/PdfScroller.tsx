@@ -1,10 +1,12 @@
 import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ArrivedBy } from "../../contracts";
 import type { Messages } from "../../i18n";
+import type { BookViewControls, BookViewProps } from "../types";
 import type { OpenPdf, PdfDocument, PdfLink, ReadBytes } from "./engine";
 import { buildLayout, nextZoom, type PageSize, type PdfPosition, type PdfStep, positionAt, scrollTopFor, visiblePages } from "./layout";
 import { PdfControls } from "./PdfControls";
 import { PdfPage, type PdfMark } from "./PdfPage";
+import { usePdfAnnotations } from "./usePdfAnnotations";
 import "./pdf.css";
 
 /** Pages kept drawn above and below the screen, so scrolling does not show blanks. */
@@ -12,7 +14,11 @@ const OVERSCAN = 2;
 /** The position is reported this long after the scrolling stops. */
 export const POSITION_DELAY = 400;
 
-export interface PdfNavigation {
+type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved">;
+
+export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight"> {}
+
+interface PdfMoves {
   goTo(position: PdfPosition): void;
   position(): PdfPosition;
   /** Reports a position still waiting for the scrolling to settle. */
@@ -24,7 +30,7 @@ export interface PdfNavigation {
   step(direction: 1 | -1): void;
 }
 
-export interface PdfScrollerProps {
+export interface PdfScrollerProps extends Annotating {
   read: ReadBytes;
   initialPosition: PdfPosition | null;
   /** On opening and then after each scroll settles. */
@@ -46,11 +52,13 @@ const loadPdfjs = () => import("./pdfjs").then((module) => module.openPdf);
 
 /** A PDF in one scrolling column; only the pages near the screen exist. */
 export function PdfScroller(props: PdfScrollerProps) {
-  const { read, initialPosition, onPosition, onPage, onReady, onError, onExternalLink, zoom: percent, onZoom, t, loadEngine = loadPdfjs } = props;
+  const { read, initialPosition, onPosition, onPage, onReady, onError, onExternalLink, zoom: percent, onZoom, notes, onAnnotation, t, loadEngine = loadPdfjs } = props;
   const { doc, sizes, setSize } = useDocument(read, loadEngine, onError);
   const scale = percent / 100;
   const layout = useMemo(() => buildLayout(sizes, scale), [sizes, scale]);
   const scroller = useRef<HTMLDivElement>(null);
+  const annotations = usePdfAnnotations(scroller, props);
+  const { clearSelection, nextHighlight } = annotations;
   const [view, setView] = useState({ top: 0, height: 0, page: 0 });
   // The place to keep while the layout changes (opening, zoom, a page of another size).
   const anchor = useRef<PdfPosition>(initialPosition ?? { page: 0, offset: 0 });
@@ -94,7 +102,7 @@ export function PdfScroller(props: PdfScrollerProps) {
     const bottom = positionAt(layout, scrollTop + clientHeight);
     return { start: anchor.current, end: isBefore(bottom, anchor.current) ? anchor.current : bottom, arrivedBy };
   };
-  const navigation = useRef<PdfNavigation | null>(null);
+  const navigation = useRef<PdfMoves | null>(null);
   navigation.current = {
     goTo: ({ page, offset }) => {
       asked.current = { page: withinBook(page), offset };
@@ -125,9 +133,12 @@ export function PdfScroller(props: PdfScrollerProps) {
       show: (page, mark) => navigation.current?.show(page, mark),
       clearMark: () => navigation.current?.clearMark(),
       step: (direction) => navigation.current?.step(direction),
+      clearSelection,
+      focus: () => scroller.current?.focus({ preventScroll: true }),
+      nextHighlight,
     });
     report.now(onScreenNow.current("reading"));
-  }, [doc, onReady, report]);
+  }, [doc, onReady, report, clearSelection, nextHighlight]);
 
   const onScroll = () => {
     const element = scroller.current;
@@ -138,6 +149,7 @@ export function PdfScroller(props: PdfScrollerProps) {
     }
     anchor.current = asked.current ?? positionAt(layout, element.scrollTop);
     measure();
+    annotations.onScrolled();
     report.later(onScreenNow.current(jumpedTo.current === null ? "reading" : "jump"));
   };
 
@@ -174,8 +186,12 @@ export function PdfScroller(props: PdfScrollerProps) {
 
   const near = visiblePages(layout, view.top, view.height, OVERSCAN);
   const onScreen = visiblePages(layout, view.top, view.height, 0);
+  const isVisible = (index: number) => index >= onScreen.first && index <= onScreen.last;
+  const drawn = new Set(annotations.held);
+  for (let index = near.first; index <= near.last; index++) drawn.add(index);
   const pages = [];
-  for (let index = near.first; doc && index <= near.last; index++) {
+  for (const index of Array.from(drawn).sort((a, b) => a - b)) {
+    if (!doc) break;
     pages.push(
       <PdfPage
         key={index}
@@ -185,12 +201,16 @@ export function PdfScroller(props: PdfScrollerProps) {
         width={(sizes[index]?.width ?? 0) * scale}
         height={layout.heights[index] ?? 0}
         scale={scale}
-        withText={index >= onScreen.first && index <= onScreen.last}
+        withText={isVisible(index) || annotations.held.includes(index)}
         label={`${t.page} ${index + 1}`}
         mark={wanted?.page === index ? wanted.mark : null}
         onMarked={onMarked}
+        onTextReady={annotations.onTextReady}
+        highlights={props.highlights}
+        notes={notes}
+        onAnnotation={onAnnotation}
         onLink={(target) => void follow(target)}
-        linkLabel={t.link}
+        t={t}
         onSize={setSize}
       />,
     );
@@ -209,6 +229,7 @@ export function PdfScroller(props: PdfScrollerProps) {
         aria-label={t.pdfPages}
         className="min-h-0 flex-1 overflow-auto bg-base-200"
         onScroll={onScroll}
+        onClick={annotations.onClick}
       >
         {/* React sets these sizes through the CSSOM, which the CSP (no inline style) allows. */}
         <div className="relative mx-auto" style={{ height: layout.total, width: layout.width }}>

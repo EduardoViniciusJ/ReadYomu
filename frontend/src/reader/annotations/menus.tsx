@@ -28,11 +28,13 @@ export function SelectionMenu({ selection, onPaint, onWrite, onDone, t }: Select
             </Action>
           </>
         )}
-        <Action onClick={() => void copy()} title={`${t.copy} (Ctrl+C)`}>
-          {t.copy}
-        </Action>
+        {selection.text && (
+          <Action onClick={() => void copy()} title={`${t.copy} (Ctrl+C)`}>
+            {t.copy}
+          </Action>
+        )}
       </div>
-      {!selection.place && <p className="px-2 pb-1 text-xs text-muted">{t.fixedLayoutNoHighlight}</p>}
+      {!selection.place && <p className="px-2 pb-1 text-xs text-muted">{t[selection.whyNot ?? "fixedLayoutNoHighlight"]}</p>}
       {copyFailed && (
         <p role="alert" className="px-2 pb-1 text-xs text-error">
           {t.copyFailed}
