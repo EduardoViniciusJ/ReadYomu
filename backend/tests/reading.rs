@@ -250,6 +250,44 @@ fn pages_come_from_reading_forward() {
 }
 
 #[test]
+fn a_short_jump_is_not_reading() {
+    let setup = start(&data_dir("short_jump"));
+    let pdf = setup.add(BookFormat::Pdf, "Texto");
+    let pages = || setup.stats()["days"][0]["pages"].clone();
+    setup.read_to(&pdf, 0.40, 30);
+    setup.move_to(&pdf, 0.43, "jump");
+    setup.record(&pdf, 30).unwrap();
+    assert!(close(&pages(), 0.0), "{}", pages());
+
+    // One page before the jump and two after it, all in the same send.
+    setup.move_to(&pdf, 0.44, "reading");
+    setup.move_to(&pdf, 0.90, "jump");
+    setup.read_to(&pdf, 0.92, 30);
+    assert!(close(&pages(), 3.0), "{}", pages());
+
+    setup.move_to(&pdf, 0.10, "jump");
+    setup.read_to(&pdf, 0.11, 30);
+    assert!(close(&pages(), 4.0), "a jump back: {}", pages());
+}
+
+#[test]
+fn counting_pages_leaves_the_reading_limit_alone() {
+    let setup = start(&data_dir("reading_limit"));
+    let pdf = setup.add(BookFormat::Pdf, "Texto");
+    let reached = || {
+        let saved = setup.store().library.position(&pdf).unwrap();
+        saved.unwrap().reached
+    };
+    setup.read_to(&pdf, 0.01, 30);
+    setup.read_to(&pdf, 0.02, 30);
+    let limit = reached();
+    assert_eq!((limit.segment, limit.offset), (2, 500));
+    setup.move_to(&pdf, 0.60, "jump");
+    setup.record(&pdf, 30).unwrap();
+    assert_eq!(reached(), limit);
+}
+
+#[test]
 fn a_book_without_pages_uses_its_text() {
     let setup = start(&data_dir("standard_page"));
     // 20 pages of 1,500 characters; accents count as one.
