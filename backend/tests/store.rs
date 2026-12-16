@@ -42,6 +42,13 @@ fn add(store: &Store, hash: &str, title: &str) -> String {
     book.id
 }
 
+/// Ids of the books of a collection.
+fn books_in(store: &Store, id: &str) -> Vec<String> {
+    let collections = store.library.collections().unwrap();
+    let found = collections.into_iter().find(|found| found.id == id);
+    found.expect("collection exists").book_ids
+}
+
 fn at(segment: u32, offset: u32) -> Location {
     Location { segment, offset }
 }
@@ -172,7 +179,7 @@ fn version_1_library_gets_highlights_and_notes_without_losing_anything() {
     let store = Store::open(&dir).unwrap();
     let saved = store.library.position("book").unwrap().unwrap();
     assert_eq!(saved.reached, at(4, 20));
-    assert_eq!(store.library.books_in("shelf").unwrap(), ["book"]);
+    assert_eq!(books_in(&store, "shelf"), ["book"]);
     drop(store);
     assert_eq!(version_1_rows(&path), before);
 
@@ -294,7 +301,7 @@ fn removed_book_leaves_the_library_and_comes_back_with_its_annotations() {
     store.remove_book(&id, Annotations::Keep).unwrap();
 
     assert!(library.books().unwrap().is_empty());
-    assert!(library.books_in(&collection).unwrap().is_empty());
+    assert!(books_in(&store, &collection).is_empty());
     assert!(library.book(&id).unwrap().removed);
     assert_eq!(store.content.extractor_version(&id).unwrap(), None);
     assert_eq!(
@@ -317,7 +324,7 @@ fn removed_book_leaves_the_library_and_comes_back_with_its_annotations() {
     assert!(book.needs_ocr && !book.has_cover, "what the new import saw");
     assert_eq!(library.position(&id).unwrap().unwrap().reached, at(3, 10));
     assert_eq!(library.bookmarks(&id).unwrap().len(), 1);
-    assert_eq!(library.books_in(&collection).unwrap(), [id]);
+    assert_eq!(books_in(&store, &collection), [id]);
 }
 
 #[test]
@@ -335,7 +342,7 @@ fn removing_with_the_annotations_deletes_everything() {
     );
     assert!(library.position(&id).unwrap().is_none());
     assert!(library.bookmarks(&id).unwrap().is_empty());
-    assert!(library.books_in(&collection).unwrap().is_empty());
+    assert!(books_in(&store, &collection).is_empty());
 }
 
 #[test]
@@ -451,7 +458,7 @@ fn collections_are_created_renamed_and_deleted_without_deleting_books() {
     library.add_to_collection(&id, &book).unwrap();
     library.add_to_collection(&id, &book).unwrap();
     assert_eq!(
-        library.books_in(&id).unwrap().as_slice(),
+        books_in(&store, &id).as_slice(),
         std::slice::from_ref(&book)
     );
 
@@ -464,7 +471,7 @@ fn collections_are_created_renamed_and_deleted_without_deleting_books() {
     assert_eq!(names(), ["Água", "Classics"]);
 
     library.remove_from_collection(&id, &book).unwrap();
-    assert!(library.books_in(&id).unwrap().is_empty());
+    assert!(books_in(&store, &id).is_empty());
     library.add_to_collection(&id, &book).unwrap();
     library.delete_collection(&id).unwrap();
     assert_eq!(names(), ["Água"]);
