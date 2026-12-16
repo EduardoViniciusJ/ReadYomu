@@ -1,11 +1,33 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookSummary, ReadingStats, UiLanguage } from "../contracts";
 import { messages } from "../i18n";
 import { firstDay } from "./board";
 import { Statistics } from "./Statistics";
 
-afterEach(cleanup);
+/** jsdom has no layout: the tests say when a size changed. */
+const observers = new Set<() => void>();
+
+beforeEach(() => {
+  observers.clear();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(private readonly notify: () => void) {}
+      observe() {
+        observers.add(this.notify);
+      }
+      disconnect() {
+        observers.delete(this.notify);
+      }
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 /** 2026-12-15, a Tuesday. */
 const TODAY = Date.UTC(2026, 11, 15) / 86_400_000;
@@ -119,6 +141,52 @@ describe("reading board", () => {
   it("explains the levels in minutes", async () => {
     await show();
     expect(screen.getByText("Minutos por dia:").parentElement?.textContent).toBe("Minutos por dia:01–1415–2930–5960+");
+  });
+});
+
+describe("reading board in a narrow window", () => {
+  const BOARD = 848;
+  let width = 0;
+  let left = 0;
+
+  const open = async (from: number) => {
+    width = from;
+    left = 0;
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => Math.max(BOARD, width));
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => width);
+    vi.spyOn(Element.prototype, "scrollLeft", "get").mockImplementation(() => left);
+    // As in a browser, it stops at the end.
+    vi.spyOn(Element.prototype, "scrollLeft", "set").mockImplementation((to) => {
+      left = Math.min(to, Math.max(BOARD - width, 0));
+    });
+    await show();
+    return board().parentElement!;
+  };
+  const resize = (to: number) => {
+    width = to;
+    act(() => observers.forEach((notify) => notify()));
+  };
+  const showsToday = (scroller: HTMLElement) => scroller.scrollLeft + width >= BOARD;
+
+  it("opens at today without taking the focus", async () => {
+    const scroller = await open(500);
+    expect(showsToday(scroller)).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps today in view when the window gets narrow", async () => {
+    const scroller = await open(1_100);
+    resize(500);
+    expect(showsToday(scroller)).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("stays where the user scrolled to", async () => {
+    const scroller = await open(500);
+    scroller.scrollLeft = 50;
+    fireEvent.scroll(scroller);
+    resize(450);
+    expect(scroller.scrollLeft).toBe(50);
   });
 });
 

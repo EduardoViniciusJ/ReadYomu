@@ -1,8 +1,9 @@
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import type { ReadingDay, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import { firstDay, LEVELS, levelOf, nextDay, WEEKS } from "./board";
 import { dateOfDay, duration, formatDay } from "./days";
+import { useStayAtEnd } from "./useStayAtEnd";
 
 interface HabitBoardProps {
   days: ReadingDay[];
@@ -23,13 +24,11 @@ export function HabitBoard({ days, today, language, t }: HabitBoardProps) {
   const [active, setActive] = useState(today);
   const [hovered, setHovered] = useState<number | null>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const first = firstDay(today);
 
   // In a narrow window, the recent weeks matter more.
-  useEffect(() => {
-    const scroller = grid.current?.parentElement;
-    if (scroller) scroller.scrollLeft = scroller.scrollWidth;
-  }, []);
+  useStayAtEnd(scroller);
 
   const textOf = (day: number) => describeDay(read.get(day) ?? { day, seconds: 0, pages: 0 }, language, t);
 
@@ -44,7 +43,7 @@ export function HabitBoard({ days, today, language, t }: HabitBoardProps) {
 
   return (
     <div>
-      <div className="overflow-x-auto p-1">
+      <div ref={scroller} className="overflow-x-auto p-1">
         <Months first={first} today={today} language={language} />
         <div
           ref={grid}
