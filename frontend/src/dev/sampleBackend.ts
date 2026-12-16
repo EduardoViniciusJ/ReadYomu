@@ -13,6 +13,7 @@ import type {
   ReadingStats,
 } from "../contracts";
 import { sampleAnnotations } from "./sampleAnnotations";
+import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
 
 const THINGS = [
@@ -120,6 +121,7 @@ export function sampleBackend(count: number): Backend {
     removeBook: async (id) => {
       books = books.filter((book) => book.id !== id);
     },
+    ...sampleCollections(() => books),
     ...sampleImports(() => books, add),
     listBookFiles: () => Promise.reject({ code: "reader_unavailable" }),
     readBookFile: () => Promise.reject({ code: "reader_unavailable" }),

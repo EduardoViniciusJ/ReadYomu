@@ -43,6 +43,19 @@ describe("bridge", () => {
     expect(command).toHaveBeenLastCalledWith("remove_book", { bookId: "b1", keepNotes: true });
   });
 
+  it("manages collections", async () => {
+    await bridge.listCollections();
+    expect(command).toHaveBeenLastCalledWith("list_collections", {});
+    await bridge.createCollection("Provas");
+    expect(command).toHaveBeenLastCalledWith("create_collection", { name: "Provas" });
+    await bridge.renameCollection("c1", "Estudo");
+    expect(command).toHaveBeenLastCalledWith("rename_collection", { id: "c1", name: "Estudo" });
+    await bridge.deleteCollection("c1");
+    expect(command).toHaveBeenLastCalledWith("delete_collection", { id: "c1" });
+    await bridge.setBookInCollection("c1", "b1", true);
+    expect(command).toHaveBeenLastCalledWith("set_book_in_collection", { id: "c1", bookId: "b1", included: true });
+  });
+
   it("chooses book files in the system dialog", async () => {
     command.mockReturnValueOnce(["C:\\a.epub"]);
     expect(await bridge.chooseFiles("Livros")).toEqual(["C:\\a.epub"]);

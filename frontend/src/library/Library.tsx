@@ -1,19 +1,23 @@
 import { type ReactNode, useCallback, useDeferredValue, useMemo, useState } from "react";
-import type { Backend, BookSummary, UiLanguage } from "../contracts";
+import type { Backend, BookSummary, Collection, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { Statistics } from "../stats/Statistics";
 import { BookDetail } from "./BookDetail";
+import type { BookActions } from "./BookMenu";
 import { BookShelf, type View } from "./BookShelf";
+import { CollectionDialog } from "./CollectionDialog";
+import { CollectionList } from "./CollectionList";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { ImportPanel } from "./ImportPanel";
 import { DEFAULT_QUERY, languagesOf, type Query, selectBooks } from "./query";
 import { RemoveDialog } from "./RemoveDialog";
 import { Sidebar } from "./Sidebar";
 import { SHELVES } from "./shelves";
 import { Toolbar } from "./Toolbar";
-import { useBooks } from "./useBooks";
 import { useDrops } from "./useDrops";
 import type { Imports } from "./useImports";
+import { useList } from "./useList";
 
 interface LibraryProps {
   backend: Backend;
@@ -31,14 +35,21 @@ interface LibraryProps {
   onRead: (book: BookSummary) => void;
 }
 
+/** What the dialog that asks a name is for. A new collection may start with a book. */
+type Naming = { type: "new"; book: BookSummary | null } | { type: "rename"; collection: Collection };
+
 export function Library({ backend, imports, language, t, error, goal, onGoal, settings, onRead }: LibraryProps) {
-  const { books, error: booksError, reload } = useBooks(backend, imports.version);
+  const { items: books, error: booksError, reload: reloadBooks } = useList(backend.listBooks, imports.version);
+  const collectionList = useList(backend.listCollections, imports.version);
   const [query, setQuery] = useState<Query>(DEFAULT_QUERY);
   const [view, setView] = useState<View>({ layout: "grid", coverSize: "medium" });
   const [inStatistics, setInStatistics] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<BookSummary | null>(null);
+  const [collectionId, setCollectionId] = useState<string | null>(null);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const [deleting, setDeleting] = useState<Collection | null>(null);
   const [actionError, setActionError] = useState<MessageKey | null>(null);
   const { start } = imports;
   const importDropped = useCallback(
@@ -54,16 +65,23 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   // Typing stays smooth while a long list catches up.
   const shownQuery = useDeferredValue(query);
   const all = useMemo(() => books ?? [], [books]);
-  const found = useMemo(() => selectBooks(all, shownQuery, language), [all, shownQuery, language]);
+  const collections = collectionList.items ?? [];
+  const collection = collections.find(({ id }) => id === collectionId);
+  const onShelf = useMemo(() => {
+    const ids = collection && new Set(collection.bookIds);
+    return ids ? all.filter(({ id }) => ids.has(id)) : all;
+  }, [all, collection]);
+  const found = useMemo(() => selectBooks(onShelf, shownQuery, language), [onShelf, shownQuery, language]);
   const changeQuery = (change: Partial<Query>) => setQuery((current) => ({ ...current, ...change }));
-  /** The sidebar chooses a shelf or searches: both show the books. */
+  /** The sidebar chooses a shelf or searches: both show the books. A shelf leaves the collection. */
   const showBooks = (change: Partial<Query>) => {
     setInStatistics(false);
+    if (change.status) setCollectionId(null);
     changeQuery(change);
   };
   const changeView = (change: Partial<View>) => setView((current) => ({ ...current, ...change }));
   const selected = all.find(({ id }) => id === selectedId);
-  const problem = error ?? booksError ?? imports.error ?? actionError;
+  const problem = error ?? booksError ?? collectionList.error ?? imports.error ?? actionError;
 
   /** Runs an action and shows why it failed. */
   const attempt = async (action: () => Promise<void>) => {
@@ -76,7 +94,28 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   };
   const open = (book: BookSummary) => void attempt(async () => onRead(await backend.openBook(book.id)));
   const choose = () => void attempt(async () => imports.start(await backend.chooseFiles(t.bookFiles)));
-  const actions = { onOpen: open, onRemove: setRemoving, onSelect: ({ id }: BookSummary) => setSelectedId(id) };
+  const collect = (book: BookSummary, { id }: Collection, included: boolean) =>
+    void attempt(async () => {
+      await backend.setBookInCollection(id, book.id, included);
+      collectionList.reload();
+    });
+  const saveName = async (name: string) => {
+    if (naming?.type === "rename") {
+      await backend.renameCollection(naming.collection.id, name);
+    } else {
+      const created = await backend.createCollection(name);
+      if (naming?.book) collect(naming.book, created, true);
+    }
+    collectionList.reload();
+  };
+  const actions: BookActions = {
+    onOpen: open,
+    onRemove: setRemoving,
+    onSelect: ({ id }) => setSelectedId(id),
+    collections,
+    onCollect: collect,
+    onNewCollection: (book) => setNaming({ type: "new", book }),
+  };
 
   const menu = (
     <button
@@ -96,6 +135,24 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         books={all}
         query={query}
         onQuery={showBooks}
+        inCollection={collection !== undefined}
+        collections={
+          <CollectionList
+            collections={collections}
+            shownId={inStatistics ? null : collectionId}
+            actions={{
+              onShow: ({ id }) => {
+                showBooks({ status: "all" });
+                setCollectionId(id);
+              },
+              onCreate: () => setNaming({ type: "new", book: null }),
+              onRename: (chosen) => setNaming({ type: "rename", collection: chosen }),
+              onDelete: setDeleting,
+            }}
+            language={language}
+            t={t}
+          />
+        }
         inStatistics={inStatistics}
         onStatistics={() => setInStatistics(true)}
         open={menuOpen}
@@ -112,8 +169,10 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           <header className="flex flex-col gap-4 border-b border-base-300 px-6 py-4">
             <div className="flex items-center gap-3">
               {menu}
-              <h1 className="text-2xl font-semibold tracking-tight">{t[SHELVES[query.status]]}</h1>
-              <p role="status" className="text-sm text-muted">
+              <h1 className="line-clamp-2 min-w-0 text-2xl font-semibold tracking-tight break-words">
+                {collection?.name ?? t[SHELVES[query.status]]}
+              </h1>
+              <p role="status" className="shrink-0 text-sm text-muted">
                 {books && bookCount(found.length, language, t)}
               </p>
               <div className="ml-auto">
@@ -148,7 +207,8 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
               </div>
             </Message>
           )}
-          {all.length > 0 && found.length === 0 && (
+          {all.length > 0 && onShelf.length === 0 && <Message title={t.emptyCollectionTitle} text={t.emptyCollectionText} />}
+          {onShelf.length > 0 && found.length === 0 && (
             <Message title={t.notFoundTitle} text={t.notFoundText}>
               <button type="button" className="btn btn-primary order-last" onClick={() => setQuery({ ...DEFAULT_QUERY, sort: query.sort })}>
                 {t.clearFilters}
@@ -186,9 +246,35 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           remove={backend.removeBook}
           onRemoved={() => {
             setRemoving(null);
-            reload();
+            reloadBooks();
+            collectionList.reload();
           }}
           onClose={() => setRemoving(null)}
+        />
+      )}
+      {naming && (
+        <CollectionDialog
+          title={naming.type === "new" ? t.newCollection : t.renameCollection}
+          action={naming.type === "new" ? t.create : t.save}
+          name={naming.type === "new" ? "" : naming.collection.name}
+          t={t}
+          save={saveName}
+          onClose={() => setNaming(null)}
+        />
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title={t.deleteCollectionTitle}
+          name={deleting.name}
+          text={t.deleteCollectionText}
+          action={t.deleteCollection}
+          t={t}
+          onConfirm={async () => {
+            await backend.deleteCollection(deleting.id);
+            setDeleting(null);
+            collectionList.reload();
+          }}
+          onClose={() => setDeleting(null)}
         />
       )}
       {dropping && <DropOverlay t={t} />}
@@ -218,7 +304,7 @@ function DropOverlay({ t }: { t: Messages }) {
   );
 }
 
-function Message({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+function Message({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       {children}

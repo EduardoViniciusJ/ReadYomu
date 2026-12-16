@@ -5,6 +5,7 @@ import type { Messages } from "../i18n";
 import { BookCover } from "./BookCover";
 import { BookProgress } from "./BookMeta";
 import { SearchIcon } from "./icons";
+import { NavButton, Section } from "./Nav";
 import { bookToContinue, countByStatus, type Query } from "./query";
 import { SHELVES } from "./shelves";
 
@@ -12,6 +13,10 @@ interface SidebarProps {
   books: BookSummary[];
   query: Query;
   onQuery: (change: Partial<Query>) => void;
+  /** The books on the screen are from a collection, not a shelf. */
+  inCollection: boolean;
+  /** The list of collections. */
+  collections: ReactNode;
   /** The statistics are on the screen, not a shelf. */
   inStatistics: boolean;
   onStatistics: () => void;
@@ -24,7 +29,20 @@ interface SidebarProps {
   children: ReactNode;
 }
 
-export function Sidebar({ books, query, onQuery, inStatistics, onStatistics, open, onOpen, language, t, children }: SidebarProps) {
+export function Sidebar({
+  books,
+  query,
+  onQuery,
+  inCollection,
+  collections,
+  inStatistics,
+  onStatistics,
+  open,
+  onOpen,
+  language,
+  t,
+  children,
+}: SidebarProps) {
   return (
     <aside
       id="sidebar"
@@ -51,7 +69,13 @@ export function Sidebar({ books, query, onQuery, inStatistics, onStatistics, ope
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-4 pt-1" aria-label={t.library}>
-        <Shelves books={books} shown={inStatistics ? null : query.status} onQuery={onQuery} language={language} t={t} />
+        <Shelves
+          books={books}
+          shown={inStatistics || inCollection ? null : query.status}
+          onQuery={onQuery}
+          language={language}
+          t={t}
+        />
         <Section title={t.study}>
           <li>
             <button type="button" disabled title={t.comingSoon} className="min-h-9 w-full px-3 text-left text-sm opacity-40">
@@ -64,9 +88,7 @@ export function Sidebar({ books, query, onQuery, inStatistics, onStatistics, ope
             </NavButton>
           </li>
         </Section>
-        <Section title={t.collections}>
-          <li className="px-3 text-sm text-muted">{t.noCollections}</li>
-        </Section>
+        {collections}
       </nav>
 
       <div className="flex flex-col gap-3 border-t border-base-300 p-4">
@@ -74,30 +96,6 @@ export function Sidebar({ books, query, onQuery, inStatistics, onStatistics, ope
         {children}
       </div>
     </aside>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mb-4">
-      <h2 className="mb-1 px-3 text-[0.6875rem] font-medium tracking-widest text-muted uppercase">{title}</h2>
-      <ul>{children}</ul>
-    </section>
-  );
-}
-
-function NavButton({ current, onClick, children }: { current: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-current={current ? "true" : undefined}
-      onClick={onClick}
-      className={`flex min-h-9 w-full cursor-pointer items-center justify-between rounded-field px-3 text-sm ${
-        current ? "bg-primary text-primary-content" : "hover:bg-base-content/10"
-      }`}
-    >
-      {children}
-    </button>
   );
 }
 

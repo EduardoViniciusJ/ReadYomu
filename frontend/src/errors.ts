@@ -30,6 +30,8 @@ const KEYS = new Map<string, MessageKey>([
   ["password_protected", "errorPasswordProtected"],
   ["pdf_engine_missing", "errorPdfEngineMissing"],
   ["not_found", "errorBookNotFound"],
+  ["collection_name_taken", "errorCollectionNameTaken"],
+  ["collection_not_found", "errorCollectionNotFound"],
   ["book_file_missing", "errorBookFileMissing"],
   ["database_error", "errorDatabase"],
   ["database_migration_failed", "errorDatabase"],
