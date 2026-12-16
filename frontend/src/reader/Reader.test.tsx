@@ -290,6 +290,27 @@ describe("going around", () => {
     expect(screen.queryByRole("spinbutton")).toBeNull();
   });
 
+  it("closes the field when the click lands in the book, so Ctrl+G works again", () => {
+    const { ready, move } = show();
+    ready();
+    move(here);
+    key("g", { ctrlKey: true });
+    expect(screen.getByRole("dialog", { name: "Ir para" })).toBeTruthy();
+    // The click goes to the book's frame: all the app hears is the window losing the focus.
+    fireEvent.blur(window);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    key("g", { ctrlKey: true });
+    expect(document.activeElement).toBe(within(screen.getByRole("dialog", { name: "Ir para" })).getByRole("spinbutton"));
+  });
+
+  it("does not open the field before the book is on screen", () => {
+    const { ready, move } = show();
+    key("g", { ctrlKey: true });
+    ready();
+    move(here);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("saves the position before telling that everything until here was read", async () => {
     const backend = sampleBackend(0);
     const order: string[] = [];

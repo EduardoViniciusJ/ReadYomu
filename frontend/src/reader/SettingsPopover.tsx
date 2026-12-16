@@ -1,9 +1,10 @@
 import * as Popover from "@radix-ui/react-popover";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { BookFormat, PageTheme, ReadingFont, ReadingSettings } from "../contracts";
 import type { Messages } from "../i18n";
 import { SettingsIcon } from "./icons";
 import { MAX_ZOOM, MIN_ZOOM, nextZoom } from "./pdf/layout";
+import { useCloseOnBlur } from "./useCloseOnBlur";
 
 interface SettingsPopoverProps {
   format: BookFormat;
@@ -41,16 +42,6 @@ export function SettingsPopover({ format, settings, onSettings, t }: SettingsPop
       </Popover.Portal>
     </Popover.Root>
   );
-}
-
-/** A click on the book lands in its iframe, where Radix cannot see it; the window loses the focus. */
-function useCloseOnBlur(open: boolean, setOpen: (open: boolean) => void) {
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
-    window.addEventListener("blur", close);
-    return () => window.removeEventListener("blur", close);
-  }, [open, setOpen]);
 }
 
 type SettingsProps = Omit<SettingsPopoverProps, "format">;

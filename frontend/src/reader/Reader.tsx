@@ -89,7 +89,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     left: () => controls.current?.goLeft(),
     right: () => controls.current?.goRight(),
     search: () => showPanel("search"),
-    goTo: () => setGoToOpen(true),
+    goTo: () => setGoToOpen(location !== null && !link),
     bookmark: toggleBookmark,
     fullScreen: () => setFullScreen(!fullScreen),
     escape: () => {

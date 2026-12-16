@@ -2,6 +2,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { type FormEvent, useState } from "react";
 import type { UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
+import { useCloseOnBlur } from "./useCloseOnBlur";
 
 interface ReaderFooterProps {
   /** From 0 to 1; null while the book opens. */
@@ -19,6 +20,7 @@ interface ReaderFooterProps {
 export function ReaderFooter({ progress, language, goToOpen, onGoToOpen, onGoTo, onReadUntilHere, t }: ReaderFooterProps) {
   // Where the mark was made: moving on offers it again.
   const [markedAt, setMarkedAt] = useState<number | null>(null);
+  useCloseOnBlur(goToOpen, onGoToOpen);
   if (progress === null) return <footer className="h-8 shrink-0" />;
   const marked = markedAt === progress;
   const mark = async () => {
