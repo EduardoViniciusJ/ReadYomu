@@ -173,7 +173,7 @@ export interface CommandError {
 }
 
 /** Everything the interface can ask of the app. Tests inject a fake one. */
-export interface Backend {
+export interface Backend extends ReadingTime {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

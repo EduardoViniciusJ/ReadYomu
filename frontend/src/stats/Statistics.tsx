@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import type { Backend, BookSummary, ReadingStats, ReadingTime, UiLanguage } from "../contracts";
+import type { Backend, BookSummary, ReadingStats, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { BookProgress } from "../library/BookMeta";
@@ -7,11 +7,12 @@ import { DailyBars } from "./DailyBars";
 import { DailyGoal } from "./DailyGoal";
 import { duration } from "./days";
 import { HabitBoard } from "./HabitBoard";
+import { TimeLeft } from "./TimeLeft";
 
 const MAX_BOOKS = 5;
 
 interface StatisticsProps {
-  backend: Pick<Backend, "listBooks"> & Pick<ReadingTime, "getReadingStats">;
+  backend: Pick<Backend, "listBooks" | "getReadingStats">;
   /** Minutes a day; `null` is off. */
   goal: number | null;
   onGoal: (minutes: number | null) => void;
@@ -19,15 +20,20 @@ interface StatisticsProps {
   error: MessageKey | null;
   language: UiLanguage;
   t: Messages;
+  /** Opens the sidebar in a narrow window. */
+  menu?: ReactNode;
 }
 
 /** The habit: the days with reading, the streak and the time per day. */
-export function Statistics({ backend, goal, onGoal, error, language, t }: StatisticsProps) {
+export function Statistics({ backend, goal, onGoal, error, language, t, menu }: StatisticsProps) {
   const { loaded, error: loadError } = useStatistics(backend);
   const problem = error ?? loadError;
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-8 overflow-y-auto p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t.statistics}</h1>
+      <div className="flex items-center gap-3">
+        {menu}
+        <h1 className="text-2xl font-semibold tracking-tight">{t.statistics}</h1>
+      </div>
       {problem && (
         <p role="alert" className="text-error">
           {t[problem]}
@@ -129,14 +135,5 @@ function ReadingNow({ stats, books, language, t }: Omit<LoadedProps, "goal" | "o
         ))}
       </ul>
     </Section>
-  );
-}
-
-/** `undefined` while there is too little reading to tell. */
-export function TimeLeft({ seconds, t }: { seconds: number | undefined; t: Messages }) {
-  return (
-    <p className="text-xs text-muted">
-      {seconds === undefined ? t.noEstimate : `${t.timeLeft} ${duration(Math.max(seconds, 60))}`}
-    </p>
   );
 }

@@ -11,7 +11,6 @@ import type {
   ReadingPosition,
   ReadingSettings,
   ReadingStats,
-  ReadingTime,
 } from "../contracts";
 import { sampleImports } from "./sampleImports";
 
@@ -82,7 +81,7 @@ function sampleStats(): ReadingStats {
 }
 
 /** Everything in memory, so it works in a plain browser, without Rust. */
-export function sampleBackend(count: number): Backend & ReadingTime {
+export function sampleBackend(count: number): Backend {
   let state: AppSnapshot = {
     revision: 0,
     uiLanguage: "pt-BR",

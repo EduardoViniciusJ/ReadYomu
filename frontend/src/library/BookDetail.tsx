@@ -1,10 +1,12 @@
-import type { BookSummary, UiLanguage } from "../contracts";
+import type { Backend, BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
+import { BookTimeLeft } from "../stats/TimeLeft";
 import { BookCover } from "./BookCover";
 import { BookProgress, BookTags, dateOf, lastRead } from "./BookMeta";
 import { CloseIcon } from "./icons";
 
 interface BookDetailProps {
+  backend: Pick<Backend, "getReadingStats">;
   book: BookSummary;
   language: UiLanguage;
   t: Messages;
@@ -13,8 +15,8 @@ interface BookDetailProps {
   onClose: () => void;
 }
 
-/** The chosen book, at the right of the shelf. Notes and the time left come with their own tasks. */
-export function BookDetail({ book, language, t, onOpen, onRemove, onClose }: BookDetailProps) {
+/** The chosen book, at the right of the shelf. Notes come with their own task. */
+export function BookDetail({ backend, book, language, t, onOpen, onRemove, onClose }: BookDetailProps) {
   return (
     <aside
       aria-label={t.details}
@@ -37,7 +39,10 @@ export function BookDetail({ book, language, t, onOpen, onRemove, onClose }: Boo
         <p className="mt-1 text-sm text-muted wrap-anywhere">{book.author ?? t.unknownAuthor}</p>
       </div>
       <BookTags book={book} language={language} />
-      <BookProgress book={book} language={language} t={t} />
+      <div className="flex flex-col gap-2">
+        <BookProgress book={book} language={language} t={t} />
+        {book.status === "reading" && <BookTimeLeft backend={backend} bookId={book.id} t={t} />}
+      </div>
       <div className="text-xs text-muted">
         {book.pageCount !== null && (
           <p>

@@ -69,7 +69,7 @@ describe("figures", () => {
   it("shows why the statistics did not load", async () => {
     const backend = { getReadingStats: () => Promise.reject({ code: "database_error" }), listBooks: async () => [] };
     render(<Statistics backend={backend} goal={null} onGoal={vi.fn()} error={null} language="pt-BR" t={messages("pt-BR")} />);
-    expect((await screen.findByRole("alert")).textContent).toBe("Algo deu errado. Tente de novo.");
+    expect((await screen.findByRole("alert")).textContent).toBe("Não foi possível acessar a sua biblioteca.");
   });
 });
 

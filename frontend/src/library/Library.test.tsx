@@ -51,7 +51,7 @@ async function show(listBooks: () => Promise<BookSummary[]>, language: UiLanguag
   const backend = { ...sampleBackend(0), listBooks };
   const t = messages(language);
   await act(async () => {
-    render(<Library backend={backend} imports={noImports} language={language} t={t} error={null} settings={null} onRead={() => {}} />);
+    render(<Library backend={backend} imports={noImports} language={language} t={t} error={null} goal={null} onGoal={() => {}} settings={null} onRead={() => {}} />);
   });
 }
 
@@ -82,9 +82,7 @@ describe("sidebar", () => {
 
   it("keeps what does not exist yet disabled", async () => {
     await show(async () => three);
-    for (const name of ["Vocabulário", "Estatísticas"]) {
-      expect(screen.getByRole<HTMLButtonElement>("button", { name }).disabled).toBe(true);
-    }
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Vocabulário" }).disabled).toBe(true);
   });
 });
 
