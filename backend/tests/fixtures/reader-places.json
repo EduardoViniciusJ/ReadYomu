@@ -102,5 +102,182 @@
         "cfi": "epubcfi(/6/2!/4,/2,/36/1:78)"
       }
     }
+  },
+  {
+    "format": "pdf",
+    "place": {
+      "segment": 0,
+      "offset": 170,
+      "anchor": {
+        "parts": [
+          {
+            "page": 0,
+            "start": 124,
+            "end": 141,
+            "rects": [
+              {
+                "x": 0.16166,
+                "y": 0.16981,
+                "w": 0.18492,
+                "h": 0.01871
+              }
+            ]
+          }
+        ]
+      },
+      "quote": "coração 😀 aberto",
+      "prefix": "neiros, e a conta funcionava.Um ",
+      "suffix": " no texto.Coluna esquerda, linha"
+    }
+  },
+  {
+    "format": "pdf",
+    "place": {
+      "segment": 0,
+      "offset": 127,
+      "anchor": {
+        "parts": [
+          {
+            "page": 0,
+            "start": 56,
+            "end": 98,
+            "rects": [
+              {
+                "x": 0.35753,
+                "y": 0.12704,
+                "w": 0.26805,
+                "h": 0.01871
+              },
+              {
+                "x": 0.12093,
+                "y": 0.14842,
+                "w": 0.1804,
+                "h": 0.01871
+              }
+            ]
+          }
+        ]
+      },
+      "quote": "navios do jeito que outros contam carneiros",
+      "prefix": "centuaçãoO faroleiro contava os ",
+      "suffix": ", e a conta funcionava.Um coraçã"
+    }
+  },
+  {
+    "format": "pdf",
+    "place": {
+      "segment": 0,
+      "offset": 293,
+      "anchor": {
+        "parts": [
+          {
+            "page": 0,
+            "start": 180,
+            "end": 262,
+            "rects": [
+              {
+                "x": 0.12093,
+                "y": 0.29253,
+                "w": 0.26907,
+                "h": 0.01514
+              },
+              {
+                "x": 0.12093,
+                "y": 0.31033,
+                "w": 0.26907,
+                "h": 0.01514
+              },
+              {
+                "x": 0.12093,
+                "y": 0.32811,
+                "w": 0.22422,
+                "h": 0.01515
+              }
+            ]
+          }
+        ]
+      },
+      "quote": "Coluna esquerda, linha 2 da 1 Coluna esquerda, linha 3 da 1 Coluna esquerda, linha 4",
+      "prefix": "to.Coluna esquerda, linha 1 da 1",
+      "suffix": " da 1Coluna esquerda, linha 5 da"
+    }
+  },
+  {
+    "format": "pdf",
+    "place": {
+      "segment": 0,
+      "offset": 170,
+      "anchor": {
+        "parts": [
+          {
+            "page": 0,
+            "start": 121,
+            "end": 151,
+            "rects": [
+              {
+                "x": 0.12093,
+                "y": 0.16981,
+                "w": 0.31706,
+                "h": 0.01871
+              }
+            ]
+          }
+        ]
+      },
+      "quote": "Um coração 😀 aberto no texto.",
+      "prefix": "carneiros, e a conta funcionava.",
+      "suffix": "Coluna esquerda, linha 1 da 1Col"
+    }
+  },
+  {
+    "format": "pdf",
+    "place": {
+      "segment": 0,
+      "offset": 889,
+      "anchor": {
+        "parts": [
+          {
+            "page": 0,
+            "start": 607,
+            "end": 631,
+            "rects": [
+              {
+                "x": 0.12093,
+                "y": 0.88909,
+                "w": 0.27194,
+                "h": 0.0187
+              }
+            ]
+          },
+          {
+            "page": 1,
+            "start": 0,
+            "end": 17,
+            "rects": [
+              {
+                "x": 0.12093,
+                "y": 0.10565,
+                "w": 0.18177,
+                "h": 0.01871
+              }
+            ]
+          }
+        ]
+      },
+      "quote": "Fim da página 1 bem aqui Página 2 do atlas",
+      "prefix": "da 1Coluna direita, linha 8 da 1",
+      "suffix": ", com acentuaçãoO faroleiro cont"
+    }
+  },
+  {
+    "format": "pdf",
+    "note": {
+      "segment": 0,
+      "offset": 0,
+      "anchor": {
+        "page": 0,
+        "y": 0.0
+      }
+    }
   }
 ]

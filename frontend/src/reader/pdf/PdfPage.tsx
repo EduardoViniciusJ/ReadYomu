@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import type { BookNote, Highlight } from "../../contracts";
+import type { Messages } from "../../i18n";
+import type { ShownAnnotation } from "../types";
 import type { DrawTask, PdfDocument, PdfLink, PdfPageHandle } from "./engine";
 import { clearMark, markRange, rangeOfOccurrence } from "../textMatch";
 import type { PageSize } from "./layout";
+import { PageHighlights, PageNotes } from "./PageAnnotations";
 
 /** A text to mark in a page: its `occurrence`-th place, from 0. */
 export interface PdfMark {
@@ -16,20 +20,25 @@ interface PdfPageProps {
   width: number;
   height: number;
   scale: number;
-  /** Only the pages on screen get a text layer. */
+  /** Only the pages on screen, or with selected text, get a text layer. */
   withText: boolean;
   label: string;
   mark: PdfMark | null;
   /** The mark is on screen for the first time. */
   onMarked: (range: Range) => void;
+  /** Its text can be selected and measured. */
+  onTextReady: () => void;
+  highlights: Highlight[];
+  notes: BookNote[];
+  onAnnotation: (annotation: ShownAnnotation) => void;
   onLink: (target: PdfLink["target"]) => void;
-  linkLabel: string;
+  t: Messages;
   onSize: (index: number, size: PageSize) => void;
 }
 
 /** One page on screen. Leaving the screen unmounts it, which frees its canvas. */
 export function PdfPage(props: PdfPageProps) {
-  const { doc, index, top, width, height, scale, withText, label, mark, onMarked, onLink, linkLabel, onSize } = props;
+  const { doc, index, top, width, height, scale, withText, label, mark, onMarked, onTextReady, highlights, notes, onAnnotation, onLink, t, onSize } = props;
   const handle = usePageHandle(doc, index, onSize);
   const links = useLinks(handle, withText);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -69,6 +78,18 @@ export function PdfPage(props: PdfPageProps) {
 
   useEffect(() => {
     const element = text.current;
+    if (!element || !textReady) return;
+    // While the user selects, it covers the blanks of the page: without it, the
+    // selection would jump to the end there (as in pdf.js' own viewer).
+    const end = document.createElement("div");
+    end.className = "endOfContent";
+    element.append(end);
+    onTextReady();
+    return () => end.remove();
+  }, [textReady, onTextReady]);
+
+  useEffect(() => {
+    const element = text.current;
     if (!element || !mark || !textReady) return;
     const range = rangeOfOccurrence(element, mark.match, mark.occurrence);
     if (!range) return;
@@ -92,18 +113,20 @@ export function PdfPage(props: PdfPageProps) {
       style={{ top, width, height }}
     >
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
-      <div ref={text} className="pdf-text-layer" data-text-layer={withText || undefined} />
+      <PageHighlights page={index} highlights={highlights} />
+      <div ref={text} className="pdf-text-layer" data-text-layer={withText || undefined} data-text-ready={textReady || undefined} />
       {links.map(({ area, target }, at) => (
         <button
           key={at}
           type="button"
-          aria-label={typeof target === "string" ? target : linkLabel}
+          aria-label={typeof target === "string" ? target : t.link}
           title={typeof target === "string" ? target : undefined}
           className="absolute cursor-pointer hover:bg-info/15"
           style={{ left: percent(area.left), top: percent(area.top), width: percent(area.width), height: percent(area.height) }}
           onClick={() => onLink(target)}
         />
       ))}
+      <PageNotes page={index} height={height} notes={notes} onOpen={onAnnotation} t={t} />
     </div>
   );
 }

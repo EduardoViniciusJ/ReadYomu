@@ -65,7 +65,7 @@ describe("menu of a selection", () => {
     await select();
     expect(menu()?.getAttribute("aria-label")).toBe("Ações do trecho selecionado");
     expect(within(menu() as HTMLElement).queryByText(/Traduzir/)).toBeNull();
-    await press("Rosa");
+    await press("Rosa (4)");
     expect(view().highlights).toEqual([expect.objectContaining({ ...place, color: "pink", note: null })]);
     expect(menu()).toBeNull();
     expect(controls.clearSelection).toHaveBeenCalled();
@@ -86,7 +86,8 @@ describe("menu of a selection", () => {
     await select();
     expect(menu()?.contains(document.activeElement)).toBe(false);
     await key("Tab");
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Amarelo");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe(null);
+    expect(document.activeElement?.textContent).toBe("Destaque");
     await key("Escape", document.activeElement as Element);
     expect(menu()).toBeNull();
     expect(controls.focus).toHaveBeenCalled();
@@ -95,7 +96,7 @@ describe("menu of a selection", () => {
   it("writes a note with the last color used", async () => {
     const { select, unselect, view } = await open();
     await select();
-    await press("Azul");
+    await press("Azul (3)");
     await select({ ...place, offset: 90 });
     await key("n");
     // The text field takes the focus, and the book its selection away.
@@ -103,6 +104,17 @@ describe("menu of a selection", () => {
     write("uma nota 👩‍👧");
     await key("Enter", screen.getByRole("textbox", { name: "Nota" }), { ctrlKey: true });
     expect(view().highlights[1]).toMatchObject({ offset: 90, color: "blue", note: "uma nota 👩‍👧" });
+  });
+
+  it("highlights with the last color used, from a bar with no numbers", async () => {
+    const { select, view } = await open();
+    await select();
+    expect(menu()?.textContent).not.toMatch(/[1-5]/);
+    await press("Laranja (5)");
+    await select({ ...place, offset: 90 });
+    expect(within(menu() as HTMLElement).getByRole("button", { name: "Destaque" }).title).toBe("Destaque: Laranja");
+    await press("Destaque");
+    expect(view().highlights[1]).toMatchObject({ offset: 90, color: "orange" });
   });
 
   it("closes when the selection ends", async () => {
@@ -129,7 +141,7 @@ describe("menu of a selection", () => {
   it("only copies where there cannot be a highlight, and says why", async () => {
     const { select, view } = await open();
     await select(null);
-    expect(screen.queryByRole("button", { name: "Amarelo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Amarelo (1)" })).toBeNull();
     expect(menu()?.textContent).toContain("páginas fixas");
     await key("1");
     expect(view().highlights).toEqual([]);
@@ -153,8 +165,8 @@ describe("menu of a highlight", () => {
   it("shows the color and changes it", async () => {
     const { show, view } = await open({ highlights: [saved] });
     await show("highlight", "h1");
-    expect(screen.getByRole("button", { name: "Verde" }).getAttribute("aria-pressed")).toBe("true");
-    await press("Amarelo");
+    expect(screen.getByRole("button", { name: "Verde (2)" }).getAttribute("aria-pressed")).toBe("true");
+    await press("Amarelo (1)");
     expect(view().highlights[0]?.color).toBe("yellow");
     expect(menu()).toBeTruthy();
   });
@@ -206,6 +218,19 @@ describe("menu of a highlight", () => {
     await act(async () => void fireEvent(window, new Event("blur")));
     expect(menu()).toBeNull();
     expect(controls.focus).not.toHaveBeenCalled();
+  });
+
+  it("closes when the book scrolls under it, but not over a note half written", async () => {
+    const { show } = await open({ highlights: [saved] });
+    const scroll = () => act(async () => void fireEvent.scroll(document.body));
+    await show("highlight", "h1");
+    await scroll();
+    expect(menu()).toBeNull();
+    await show("highlight", "h1");
+    await press("Escrever nota");
+    write("pela metade");
+    await scroll();
+    expect(screen.getByRole("textbox", { name: "Nota" })).toHaveProperty("value", "pela metade");
   });
 
   it("opens with Ctrl+H, without the mouse", async () => {

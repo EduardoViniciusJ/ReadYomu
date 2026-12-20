@@ -67,7 +67,7 @@
     user-select: none;
   }
 
-  &.selecting .endOfContent {
+  [data-selecting] & .endOfContent {
     top: 0;
   }
 }

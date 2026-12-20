@@ -73,8 +73,16 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: A
     // A selection has its own end, and the focus may be in the book already.
     if (target.kind === "selection" && !writing) return;
     const left = () => latestLeave.current();
+    // The book moves away under the menu.
+    const scrolled = (event: Event) => {
+      if (!content.current?.contains(event.target as Node)) left();
+    };
     window.addEventListener("blur", left);
-    return () => window.removeEventListener("blur", left);
+    window.addEventListener("scroll", scrolled, true);
+    return () => {
+      window.removeEventListener("blur", left);
+      window.removeEventListener("scroll", scrolled, true);
+    };
   }, [target.kind, writing]);
 
   // Deleted, or not listed yet.
@@ -90,7 +98,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: A
           side="bottom"
           sideOffset={8}
           collisionPadding={8}
-          className="z-20 max-w-96 rounded-box border border-base-300 bg-base-200 p-2 text-sm text-base-content shadow-lg"
+          className="z-20 max-w-[28rem] rounded-2xl border border-base-300 bg-base-200 p-1.5 text-sm text-base-content shadow-lg"
           // The selection stays in the book, ready for Ctrl+C or to be extended.
           onOpenAutoFocus={(event) => target.kind === "selection" && event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
