@@ -138,6 +138,7 @@ mod tests {
                     "columnWidth": 680,
                     "pageTheme": "light",
                     "customColor": "#dbe7f0",
+                    "columns": "one",
                     "pdfZoom": 100
                 }
             })
@@ -170,6 +171,8 @@ mod tests {
         let settings = serde_json::to_value(loaded.reading_settings).unwrap();
         assert_eq!(settings["fontSize"], 24);
         assert_eq!(settings["pageTheme"], "dark");
+        assert_eq!(settings["customColor"], "#dbe7f0");
+        assert_eq!(settings["columns"], "one");
     }
 
     #[test]
@@ -183,6 +186,7 @@ mod tests {
             r#"{ "ui_language": "en", "ui_theme": 1 }"#,
             r#"{ "ui_language": "en", "reading_settings": { "fontSize": 900 } }"#,
             r##"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "custom", "customColor": "#zzzzzz", "pdfZoom": 100 } }"##,
+            r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "columns": "three", "pdfZoom": 100 } }"#,
             r#"{ "ui_language": "en", "ui_theme": "light", "extra": true }"#,
         ];
         for text in invalid {
