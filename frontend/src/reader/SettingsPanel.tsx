@@ -1,8 +1,8 @@
 import { type ReactNode, useId } from "react";
 import type { PageTheme, ReadingFont, ReadingSettings } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
-import { pageColors, PRESET_COLORS } from "./epub/pageColors";
-import { CloseIcon, LinesIcon, SpacingIcon } from "./icons";
+import { type PageColors as PageColorSet, pageColors, PRESET_COLORS } from "./epub/pageColors";
+import { CloseIcon, LinesIcon, PaletteIcon, SpacingIcon } from "./icons";
 
 interface SettingsPanelProps {
   settings: ReadingSettings;
@@ -119,11 +119,13 @@ interface PageColorsProps {
 function PageColors({ settings, onChange, t }: PageColorsProps) {
   const name = useId();
   return (
-    <fieldset className="flex flex-col gap-3 py-4">
-      <legend className="float-left mb-2 w-full font-medium">{t.pageTheme}</legend>
-      <div className="flex gap-4">
+    <section className="flex flex-col gap-3 py-4">
+      <h3 id={`${name}title`} className="font-medium">
+        {t.pageTheme}
+      </h3>
+      <div role="radiogroup" aria-labelledby={`${name}title`} className="flex gap-4">
         {THEMES.map(({ theme, name: label }) => (
-          <label key={theme} className="flex w-16 cursor-pointer flex-col items-center gap-1.5 text-xs">
+          <label key={theme} className="relative flex w-16 cursor-pointer flex-col items-center gap-1.5 text-xs">
             <input
               type="radio"
               name={name}
@@ -131,25 +133,25 @@ function PageColors({ settings, onChange, t }: PageColorsProps) {
               checked={settings.pageTheme === theme}
               onChange={() => onChange({ pageTheme: theme })}
             />
-            <Circle color={pageColors({ ...settings, pageTheme: theme }).background} custom={theme === "custom"} />
+            <Circle colors={pageColors({ ...settings, pageTheme: theme })} custom={theme === "custom"} />
             {t[label]}
           </label>
         ))}
       </div>
       {settings.pageTheme === "custom" && <ColorPicker color={settings.customColor} onColor={(customColor) => onChange({ customColor })} t={t} />}
-    </fieldset>
+    </section>
   );
 }
 
 /** The ring shows the chosen one and the keyboard focus. React sets the color through the CSSOM. */
-function Circle({ color, custom = false }: { color: string; custom?: boolean }) {
+function Circle({ colors, custom = false }: { colors: PageColorSet; custom?: boolean }) {
   return (
     <span
       aria-hidden="true"
       className="grid size-10 place-items-center rounded-full border border-base-content/30 ring-offset-2 ring-offset-base-200 peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary"
-      style={{ background: color }}
+      style={{ background: colors.background, color: colors.text }}
     >
-      {custom && <span className="size-3 rounded-full border-2 border-dashed border-current mix-blend-difference" />}
+      {custom && <PaletteIcon />}
     </span>
   );
 }
@@ -161,7 +163,7 @@ function ColorPicker({ color, onColor, t }: { color: string; onColor: (color: st
   return (
     <div role="radiogroup" aria-label={t.customColor} className="flex flex-wrap items-center gap-2 rounded-box bg-base-100 p-3">
       {PRESET_COLORS.map((preset) => (
-        <label key={preset} className="cursor-pointer" title={preset}>
+        <label key={preset} className="relative cursor-pointer" title={preset}>
           <input type="radio" name={name} className="peer sr-only" aria-label={preset} checked={preset === color} onChange={() => onColor(preset)} />
           <span
             aria-hidden="true"
@@ -196,13 +198,15 @@ function Cards({ title, cards, value, onChoose, icon: Icon, t }: CardsProps) {
   const name = useId();
   const closest = cards.reduce((best, card) => (Math.abs(card.value - value) < Math.abs(best.value - value) ? card : best));
   return (
-    <fieldset className="py-4">
-      <legend className="float-left mb-2 w-full font-medium">{title}</legend>
-      <div className="grid grid-cols-3 gap-2">
+    <section className="flex flex-col gap-3 py-4">
+      <h3 id={`${name}title`} className="font-medium">
+        {title}
+      </h3>
+      <div role="radiogroup" aria-labelledby={`${name}title`} className="grid grid-cols-3 gap-2">
         {cards.map((card) => (
           <label
             key={card.value}
-            className="flex cursor-pointer flex-col items-center gap-1.5 rounded-box border border-base-300 bg-base-100 px-2 py-3 text-xs has-checked:border-primary has-checked:bg-primary/10 has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-primary"
+            className="relative flex cursor-pointer flex-col items-center gap-1.5 rounded-box border border-base-300 bg-base-100 px-2 py-3 text-xs has-checked:border-primary has-checked:bg-primary/10 has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-primary"
           >
             <input type="radio" name={name} className="sr-only" checked={card === closest} onChange={() => onChoose(card.value)} />
             <Icon lines={card.lines} />
@@ -210,6 +214,6 @@ function Cards({ title, cards, value, onChoose, icon: Icon, t }: CardsProps) {
           </label>
         ))}
       </div>
-    </fieldset>
+    </section>
   );
 }

@@ -219,6 +219,8 @@ describe("reading settings", () => {
     expect(save).toHaveBeenCalledTimes(5);
     fireEvent.click(toggle);
     expect(settingsPanel()).toBeNull();
+    // The table of contents was open before.
+    expect(panel()).toBeTruthy();
   });
 
   it("shows the current choices, the closest card when a saved value has none of its own", () => {
@@ -249,14 +251,18 @@ describe("reading settings", () => {
     expect(settings()).toMatchObject({ pageTheme: "dark", customColor: "#aa3355" });
   });
 
-  it("closes with its button and with Escape, giving the panel back", () => {
+  it("closes with its button and with Escape, giving back the panel that was open", () => {
     show();
     fireEvent.click(button("Ajustes de leitura"));
     fireEvent.click(within(settingsPanel() as HTMLElement).getByRole("button", { name: "Fechar" }));
     expect(settingsPanel()).toBeNull();
+    expect(panel()).toBeTruthy();
+    fireEvent.click(button("Painel lateral"));
+    expect(panel()).toBeNull();
     fireEvent.click(button("Ajustes de leitura"));
     key("Escape");
     expect(settingsPanel()).toBeNull();
+    expect(panel()).toBeNull();
   });
 
   it("has no button for a PDF, whose zoom is in its own bar", () => {

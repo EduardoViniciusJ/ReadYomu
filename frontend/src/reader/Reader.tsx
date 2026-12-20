@@ -78,6 +78,14 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     if (panel === "search") controls.current?.clearMark();
     setPanel(next);
   };
+  // "Aa" covers the panel for a moment: closing it brings that one back.
+  const underSettings = useRef<Panel | null>(null);
+  const toggleSettings = () => {
+    setFocusMode(false);
+    if (panel === "settings") return showPanel(underSettings.current);
+    underSettings.current = focusMode ? null : panel;
+    showPanel("settings");
+  };
   const showHit = (hit: SearchHit, occurrence: number) => controls.current?.show(hit, occurrence);
 
   const marked = location ? bookmarksOn(bookmarks, location.visible) : [];
@@ -122,7 +130,8 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     escape: () => {
       // The browser closes the dialog itself.
       if (link) return false;
-      if (panel === "search" || panel === "settings") showPanel(null);
+      if (panel === "settings") showPanel(underSettings.current);
+      else if (panel === "search") showPanel(null);
       else if (focusMode) setFocusMode(false);
       else if (fullScreen) setFullScreen(false);
       else return false;
@@ -146,10 +155,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
           onToggleSearch={() => showPanel(panel === "search" ? null : "search")}
           format={book.format}
           settingsOpen={panel === "settings"}
-          onToggleSettings={() => {
-            setFocusMode(false);
-            showPanel(panel === "settings" ? null : "settings");
-          }}
+          onToggleSettings={toggleSettings}
           bookmarked={marked.length > 0}
           onToggleBookmark={toggleBookmark}
           onAddNote={addNote}
@@ -209,7 +215,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
             />
           )}
         </main>
-        {panel === "settings" && <SettingsPanel settings={settings} onSettings={changeSettings} onClose={() => showPanel(null)} t={t} />}
+        {panel === "settings" && <SettingsPanel settings={settings} onSettings={changeSettings} onClose={toggleSettings} t={t} />}
         {panel === "search" && <SearchPanel backend={backend} book={book} onShow={showHit} onClose={() => showPanel(null)} t={t} />}
         {panel === "toc" && !focusMode && (
           <SidePanel
