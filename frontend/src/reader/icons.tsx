@@ -12,3 +12,6 @@ export const PreviousIcon = icon(<path d="m6 15 6-6 6 6" />);
 export const NextIcon = icon(<path d="m6 9 6 6 6-6" />);
 export const NoteIcon = icon(<path d="M5 4h14v11l-5 5H5ZM19 15h-5v5M8 9h8M8 13h4" />);
 export const FocusIcon = icon(<path d="M4 6h16M7 12h10M4 18h16" />);
+export const HighlightIcon = icon(<path d="m14 5 5 5-8 8H6v-5ZM4 21h16" />);
+export const CopyIcon = icon(<path d="M9 9h11v11H9ZM5 15H4V4h11v1" />);
+export const DeleteIcon = icon(<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />);
