@@ -30,6 +30,8 @@ pub enum PageTheme {
     Light,
     Sepia,
     Dark,
+    /// The color in `custom_color`.
+    Custom,
 }
 
 impl PageTheme {
@@ -38,10 +40,42 @@ impl PageTheme {
             "light" => Ok(Self::Light),
             "sepia" => Ok(Self::Sepia),
             "dark" => Ok(Self::Dark),
+            "custom" => Ok(Self::Custom),
             _ => Err(DomainError::InvalidReadingSettings),
         }
     }
 }
+
+/// A color as `#rrggbb`, always in small letters. It ends up in a style sheet,
+/// so nothing else gets through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Color([u8; 3]);
+
+impl Color {
+    fn from_hex(text: &str) -> Result<Self, DomainError> {
+        let digits = text
+            .strip_prefix('#')
+            .filter(|digits| {
+                digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+            .ok_or(DomainError::InvalidReadingSettings)?;
+        let channel = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16);
+        match (channel(0), channel(2), channel(4)) {
+            (Ok(red), Ok(green), Ok(blue)) => Ok(Self([red, green, blue])),
+            _ => Err(DomainError::InvalidReadingSettings),
+        }
+    }
+}
+
+impl Serialize for Color {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let [red, green, blue] = self.0;
+        serializer.serialize_str(&format!("#{red:02x}{green:02x}{blue:02x}"))
+    }
+}
+
+/// A soft blue: the first custom color, before the user picks one.
+const DEFAULT_CUSTOM_COLOR: Color = Color([0xdb, 0xe7, 0xf0]);
 
 /// The settings as the interface or the preferences file gives them, not checked.
 #[derive(Debug, Clone, Deserialize)]
@@ -52,6 +86,9 @@ pub struct ReadingSettingsInput {
     pub line_spacing: i64,
     pub column_width: i64,
     pub page_theme: String,
+    /// Missing in settings saved before it existed.
+    #[serde(default)]
+    pub custom_color: Option<String>,
     pub pdf_zoom: i64,
 }
 
@@ -68,6 +105,8 @@ pub struct ReadingSettings {
     /// CSS pixels.
     column_width: u16,
     page_theme: PageTheme,
+    /// Kept while another theme is chosen.
+    custom_color: Color,
     /// Percent.
     pdf_zoom: u16,
 }
@@ -80,6 +119,7 @@ impl Default for ReadingSettings {
             line_spacing: 160,
             column_width: 680,
             page_theme: PageTheme::Light,
+            custom_color: DEFAULT_CUSTOM_COLOR,
             pdf_zoom: 100,
         }
     }
@@ -95,6 +135,10 @@ impl TryFrom<ReadingSettingsInput> for ReadingSettings {
             line_spacing: within(input.line_spacing, 120, 220)?,
             column_width: within(input.column_width, 480, 960)?,
             page_theme: PageTheme::from_tag(&input.page_theme)?,
+            custom_color: match input.custom_color {
+                Some(text) => Color::from_hex(&text)?,
+                None => DEFAULT_CUSTOM_COLOR,
+            },
             pdf_zoom: within(input.pdf_zoom, 50, 400)?,
         })
     }

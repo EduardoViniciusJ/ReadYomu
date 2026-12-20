@@ -78,7 +78,10 @@ fn unknown_fonts_and_themes_are_refused() {
 #[test]
 fn a_custom_page_color_is_kept_in_small_letters() {
     let checked = with("pageTheme", json!("custom")).unwrap();
-    assert_eq!(serde_json::to_value(checked).unwrap()["pageTheme"], "custom");
+    assert_eq!(
+        serde_json::to_value(checked).unwrap()["pageTheme"],
+        "custom"
+    );
     let checked = with("customColor", json!("#A0B1C2")).unwrap();
     assert_eq!(
         serde_json::to_value(checked).unwrap()["customColor"],
@@ -114,7 +117,8 @@ fn colors_that_are_not_hex_rrggbb_are_refused() {
 fn settings_saved_before_the_custom_color_still_open() {
     let mut saved = settings();
     saved.as_object_mut().unwrap().remove("customColor");
-    let opened = serde_json::to_value(serde_json::from_value::<ReadingSettings>(saved).unwrap()).unwrap();
+    let opened =
+        serde_json::to_value(serde_json::from_value::<ReadingSettings>(saved).unwrap()).unwrap();
     let default = serde_json::to_value(ReadingSettings::default()).unwrap();
     assert_eq!(opened["customColor"], default["customColor"]);
     assert_eq!(opened["fontSize"], 20);
