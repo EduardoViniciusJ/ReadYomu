@@ -11,7 +11,8 @@ fn settings() -> Value {
         "fontSize": 22,
         "lineSpacing": 180,
         "columnWidth": 800,
-        "pageTheme": "sepia",
+        "pageTheme": "custom",
+        "customColor": "#1e2a3b",
         "pdfZoom": 125
     })
 }
@@ -44,6 +45,8 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
         ("lineSpacing", json!(-1)),
         ("columnWidth", json!(0)),
         ("pageTheme", json!("red")),
+        ("customColor", json!("#12345")),
+        ("customColor", json!("blue")),
         ("pdfZoom", json!(401)),
     ] {
         let mut bad = settings();

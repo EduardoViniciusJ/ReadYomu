@@ -13,6 +13,8 @@ export interface FoliateBook {
   /** The printed pages the publisher marked. */
   pageList?: FoliateTocItem[] | null;
   rendition?: { layout?: string };
+  /** The section of a link and where in it; null when the book has no such file. */
+  resolveHref?(href: string): { index: number; anchor(doc: Document): Element | Range | number | null } | null;
   dir?: string;
   metadata?: { title?: string; language?: string };
   transformTarget?: EventTarget;

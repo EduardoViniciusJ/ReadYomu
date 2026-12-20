@@ -13,7 +13,7 @@ import {
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { BundledData, DECODERS_URL } from "./bundledData";
 import type { ByteRange } from "../../contracts";
-import type { DrawTask, OpenPdf, PdfDocument, PdfLink, PdfPageHandle, ReadBytes } from "./engine";
+import type { DrawTask, OpenPdf, PdfDocument, PdfLink, PdfOutlineItem, PdfPageHandle, ReadBytes } from "./engine";
 import type { PdfPosition } from "./layout";
 
 // Served by the app itself: no CSP change (worker-src falls back to script-src 'self').
@@ -22,6 +22,8 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 /** pdf.js measures in points (1/72 in); the screen, in CSS pixels (1/96 in). */
 const CSS_UNITS = 96 / 72;
 const CHUNK = 1 << 17;
+/** A table of contents is far shorter; past this, the PDF is not one to trust. */
+const MAX_OUTLINE_ITEMS = 2000;
 
 /** Asks the backend for the parts of the file pdf.js needs, one range at a time. */
 class BookRange extends PDFDataRangeTransport {
@@ -81,7 +83,26 @@ function wrapDocument(document: PDFDocumentProxy): PdfDocument {
   return {
     pageCount: document.numPages,
     page: async (index) => wrapPage(document, await document.getPage(index + 1)),
+    outline: async () => outlineOf(document, (await document.getOutline()) ?? [], { left: MAX_OUTLINE_ITEMS }),
   };
+}
+
+interface OutlineNode {
+  title: string;
+  dest: LinkAnnotation["dest"];
+  items: OutlineNode[];
+}
+
+async function outlineOf(document: PDFDocumentProxy, nodes: OutlineNode[], budget: { left: number }): Promise<PdfOutlineItem[]> {
+  const kept = nodes.slice(0, Math.max(budget.left, 0));
+  budget.left -= kept.length;
+  return Promise.all(
+    kept.map(async ({ title, dest, items }) => ({
+      label: title,
+      place: dest ? await placeOf(document, dest) : null,
+      items: await outlineOf(document, items ?? [], budget),
+    })),
+  );
 }
 
 function wrapPage(document: PDFDocumentProxy, page: PDFPageProxy): PdfPageHandle {

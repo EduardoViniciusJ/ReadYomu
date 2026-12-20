@@ -1,7 +1,10 @@
 import type { Backend, BookSummary } from "../../contracts";
 import { EPUB } from "../../vendor/foliate-js/epub.js";
 import type { FoliateBook } from "../../vendor/foliate-js/view.js";
+import type { BookLocator } from "../../contracts";
+import type { FoliateTocItem } from "../../vendor/foliate-js/view.js";
 import { type BookPages, estimatedPages, publisherPages } from "../pages";
+import { offsetOf } from "../textMatch";
 import { cleanCss, cleanMarkup } from "./clean";
 import { epubPlaces, type Places, textPlaces } from "./places";
 import { decodeText, paragraphsOf, sectionHtml, sectionsOf } from "./text";
@@ -33,6 +36,60 @@ export interface OpenBook {
   /** Null when the book has none. Reads the whole book if the publisher marked none; `stop` gives up. */
   pages(stop: () => boolean): Promise<BookPages | null>;
 }
+
+/**
+ * The page where each link of `hrefs` lands, by link. With the publisher's pages, it is the
+ * last one marked before that place; otherwise the estimated page there. Each section is read
+ * once, only if a link points into it, and let go before the next.
+ */
+export async function pagesOf(book: FoliateBook, places: Places, pages: BookPages, hrefs: string[], stop: () => boolean) {
+  const markers = pages.approximate ? [] : flatten(book.pageList ?? []);
+  const wanted = new Map<number, string[]>();
+  for (const href of [...markers.map((marker) => marker.href), ...hrefs]) {
+    const target = book.resolveHref?.(href);
+    if (!target || target.index < 0) continue;
+    const list = wanted.get(target.index) ?? [];
+    list.push(href);
+    wanted.set(target.index, list);
+  }
+  const found = new Map<string, BookLocator>();
+  for (const index of [...wanted.keys()].sort((a, b) => a - b)) {
+    const doc = await book.sections[index]?.createDocument();
+    if (stop()) return new Map<string, string>();
+    const body = doc?.body;
+    if (!doc || !body) continue;
+    const text = body.textContent ?? "";
+    for (const href of wanted.get(index) ?? []) {
+      const anchor = book.resolveHref?.(href)?.anchor(doc);
+      // A number is a page of a fixed layout: the start of the section.
+      const offset =
+        !anchor || typeof anchor === "number"
+          ? 0
+          : "startContainer" in anchor
+            ? offsetOf(body, anchor.startContainer, anchor.startOffset)
+            : offsetOf(body, anchor, 0);
+      // Where the text starts: a page marked right before a heading is the heading's page.
+      const start = offset + (text.slice(offset).length - text.slice(offset).trimStart().length);
+      found.set(href, places.locate({ index, offset: start }));
+    }
+  }
+  const before = (a: BookLocator, b: BookLocator) => a.segment < b.segment || (a.segment === b.segment && a.offset <= b.offset);
+  const placed = markers.flatMap((marker) => {
+    const at = found.get(marker.href);
+    return at ? [{ marker, at }] : [];
+  });
+  const result = new Map<string, string>();
+  for (const href of hrefs) {
+    const at = found.get(href);
+    if (!at) continue;
+    const marker = placed.filter((item) => before(item.at, at)).at(-1)?.marker ?? null;
+    const page = pages.approximate ? pages.at(at) : marker && pages.at(at, marker);
+    if (page) result.set(href, page);
+  }
+  return result;
+}
+
+const flatten = (items: FoliateTocItem[]): FoliateTocItem[] => items.flatMap((item) => [item, ...flatten(item.subitems ?? [])]);
 
 /** An EPUB read file by file from the backend; the book never sees a path on disk. */
 export async function openEpub(backend: Backend, bookId: string, urls: BlobUrls): Promise<OpenBook> {

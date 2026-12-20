@@ -61,6 +61,7 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   lineSpacing: 160,
   columnWidth: 680,
   pageTheme: "light",
+  customColor: "#dbe7f0",
   pdfZoom: 100,
 };
 

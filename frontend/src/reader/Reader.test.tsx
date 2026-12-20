@@ -58,11 +58,12 @@ function fakeView() {
     move: (location: Omit<BookLocation, "visible" | "page"> & Partial<BookLocation>, start = 40, end = 90) =>
       act(() => view().onLocation({ page: null, ...location, visible: { start: { segment: 1, offset: start }, end: { segment: 1, offset: end } } })),
     link: (href: string) => act(() => view().onExternalLink(href)),
+    view,
     fail: (key: MessageKey) => act(() => view().onError(key)),
   };
 }
 
-function show(language: UiLanguage = "pt-BR", backend: Backend = sampleBackend(0), shown: BookSummary = book) {
+function show(language: UiLanguage = "pt-BR", backend: Backend = sampleBackend(0), shown: BookSummary = book, settings = DEFAULT_READING_SETTINGS) {
   const fake = fakeView();
   const onClose = vi.fn();
   const views = { epub: fake.View, txt: fake.View, pdf: fake.View };
@@ -73,7 +74,7 @@ function show(language: UiLanguage = "pt-BR", backend: Backend = sampleBackend(0
         book={shown}
         language={language}
         t={messages(language)}
-        settings={DEFAULT_READING_SETTINGS}
+        settings={settings}
         onClose={onClose}
         views={views}
       />
@@ -116,6 +117,25 @@ describe("Reader", () => {
     expect(list.getByRole("button", { name: "One" }).getAttribute("aria-current")).toBeNull();
     fireEvent.click(list.getByRole("button", { name: "One" }));
     expect(controls.goTo).toHaveBeenCalledExactlyOnceWith("one.xhtml");
+  });
+
+  it("shows the page of each entry once the view knows them, and says when they are estimated", async () => {
+    const fake = show();
+    await fake.ready();
+    const list = within(screen.getByRole("tabpanel", { name: "Sumário" }));
+    expect(list.getByRole("button", { name: "One" })).toBeTruthy();
+    const paged: TocItem[] = [
+      { label: "One", href: "one.xhtml", page: "1" },
+      { label: "Two", href: "two.xhtml", page: "12", subitems: [{ label: "Two, part A", href: "two.xhtml#a", page: null }] },
+    ];
+    await act(() => fake.view().onToc(paged));
+    await fake.move({ progress: 0.5, chapter: "Two", tocHref: "two.xhtml", page: { current: "13", last: "40", approximate: true } });
+    const two = list.getByRole("button", { name: "Two, Página 12" });
+    expect(two.getAttribute("aria-current")).toBe("location");
+    expect(list.getByRole("button", { name: "Two, part A" })).toBeTruthy();
+    expect(screen.getByText("Páginas aproximadas, calculadas pelo tamanho do texto.")).toBeTruthy();
+    await fake.move({ progress: 0.5, chapter: "Two", tocHref: "two.xhtml", page: { current: "xii", last: "40", approximate: false } });
+    expect(screen.queryByText("Páginas aproximadas, calculadas pelo tamanho do texto.")).toBeNull();
   });
 
   it("says so when the book has no table of contents", async () => {
@@ -177,27 +197,72 @@ describe("Reader", () => {
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 describe("reading settings", () => {
-  it("changes the page at once and saves every change", async () => {
+  const settingsPanel = () => screen.queryByRole("complementary", { name: "Ajustes de leitura" });
+
+  it("opens in the place of the side panel and changes the page at once, saving every change", async () => {
     const backend = sampleBackend(0);
     const save = vi.spyOn(backend, "setReadingSettings");
     const { settings } = show("pt-BR", backend);
-    fireEvent.click(button("Ajustes de leitura"));
-    fireEvent.click(button("Aumentar: Tamanho"));
-    fireEvent.click(button("Aumentar: Tamanho"));
+    const toggle = button("Ajustes de leitura");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(settingsPanel()).toBeTruthy();
+    expect(panel()).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Fonte" }), { target: { value: "sans" } });
+    fireEvent.change(screen.getByRole("slider", { name: "Tamanho da letra" }), { target: { value: "20" } });
     fireEvent.click(screen.getByRole("radio", { name: "Sépia" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Sem serifa" }));
-    const expected = { ...DEFAULT_READING_SETTINGS, fontSize: 20, pageTheme: "sepia", font: "sans" };
+    fireEvent.click(screen.getByRole("radio", { name: "Grande" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Estreita" }));
+    const expected = { ...DEFAULT_READING_SETTINGS, font: "sans", fontSize: 20, pageTheme: "sepia", lineSpacing: 200, columnWidth: 560 };
     expect(settings()).toEqual(expected);
     await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith(expected));
-    expect(save).toHaveBeenCalledTimes(4);
+    expect(save).toHaveBeenCalledTimes(5);
+    fireEvent.click(toggle);
+    expect(settingsPanel()).toBeNull();
+    // The table of contents was open before.
+    expect(panel()).toBeTruthy();
   });
 
-  it("stops at the limits", () => {
+  it("shows the current choices, the closest card when a saved value has none of its own", () => {
+    const backend = sampleBackend(0);
+    show("pt-BR", backend, book, { ...DEFAULT_READING_SETTINGS, lineSpacing: 170, columnWidth: 960, fontSize: 24 });
+    fireEvent.click(button("Ajustes de leitura"));
+    const checked = (name: string) => (screen.getByRole("radio", { name }) as HTMLInputElement).checked;
+    expect(checked("Médio")).toBe(true);
+    expect(checked("Larga")).toBe(true);
+    expect(checked("Branco")).toBe(true);
+    const slider = screen.getByRole("slider", { name: "Tamanho da letra" });
+    expect([slider.getAttribute("min"), slider.getAttribute("max"), slider.getAttribute("aria-valuetext")]).toEqual(["14", "32", "24 px"]);
+  });
+
+  it("picks a custom page color from the ready ones or any other", () => {
+    const { settings } = show();
+    fireEvent.click(button("Ajustes de leitura"));
+    expect(screen.queryByRole("radiogroup", { name: "Cor personalizada" })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Personalizada" }));
+    expect(settings()).toMatchObject({ pageTheme: "custom", customColor: DEFAULT_READING_SETTINGS.customColor });
+    const picker = within(screen.getByRole("radiogroup", { name: "Cor personalizada" }));
+    fireEvent.click(picker.getByRole("radio", { name: "#1e2a3b" }));
+    expect(settings().customColor).toBe("#1e2a3b");
+    fireEvent.input(picker.getByLabelText("Outra cor"), { target: { value: "#aa3355" } });
+    expect(settings().customColor).toBe("#aa3355");
+    // Another theme keeps the color for later.
+    fireEvent.click(screen.getByRole("radio", { name: "Preto" }));
+    expect(settings()).toMatchObject({ pageTheme: "dark", customColor: "#aa3355" });
+  });
+
+  it("closes with its button and with Escape, giving back the panel that was open", () => {
     show();
     fireEvent.click(button("Ajustes de leitura"));
-    for (let press = 0; press < 10; press++) fireEvent.click(button("Diminuir: Largura"));
-    expect(screen.getByRole("group", { name: "Largura" }).textContent).toContain("480 px");
-    expect(button("Diminuir: Largura").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(within(settingsPanel() as HTMLElement).getByRole("button", { name: "Fechar" }));
+    expect(settingsPanel()).toBeNull();
+    expect(panel()).toBeTruthy();
+    fireEvent.click(button("Painel lateral"));
+    expect(panel()).toBeNull();
+    fireEvent.click(button("Ajustes de leitura"));
+    key("Escape");
+    expect(settingsPanel()).toBeNull();
+    expect(panel()).toBeNull();
   });
 
   it("has no button for a PDF, whose zoom is in its own bar", () => {
@@ -209,18 +274,15 @@ describe("reading settings", () => {
     const backend = { ...sampleBackend(0), setReadingSettings: () => Promise.reject({ code: "preferences_not_saved" }) };
     show("pt-BR", backend);
     fireEvent.click(button("Ajustes de leitura"));
-    fireEvent.click(button("Aumentar: Tamanho"));
+    fireEvent.click(screen.getByRole("radio", { name: "Preto" }));
     expect((await screen.findByRole("alert")).textContent).toContain("não foi possível salvá-la");
   });
 
-  it("closes when the click lands in the book, and injects no <style>", () => {
-    const styles = document.querySelectorAll("style").length;
-    show();
-    fireEvent.click(button("Ajustes de leitura"));
-    expect(screen.getByRole("dialog", { name: "Ajustes de leitura" })).toBeTruthy();
-    expect(document.querySelectorAll("style").length).toBe(styles);
-    fireEvent.blur(window);
-    expect(screen.queryByRole("dialog")).toBeNull();
+  it("speaks English too", () => {
+    show("en");
+    fireEvent.click(screen.getByRole("button", { name: "Reading settings" }));
+    for (const name of ["White", "Sepia", "Black", "Custom", "Small", "Wide"]) expect(screen.getByRole("radio", { name })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: "Text size" })).toBeTruthy();
   });
 });
 

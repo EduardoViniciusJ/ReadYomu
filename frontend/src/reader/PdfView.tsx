@@ -1,29 +1,33 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BookLocator, ReadingStep } from "../contracts";
 import { openErrorKey } from "../errors";
+import type { PdfOutlineItem } from "./pdf/engine";
 import type { PdfPosition, PdfStep } from "./pdf/layout";
 import { type PdfNavigation, PdfScroller } from "./pdf/PdfScroller";
 import { pageNumber } from "./pages";
 import { inOrder } from "./position";
-import type { BookLocation, BookPage, BookViewProps } from "./types";
+import type { BookLocation, BookPage, BookViewProps, TocItem } from "./types";
 
 /** The PDF inside the reader frame: reads the file in pieces and keeps the position (page + offset, T08). */
 export function PdfView(props: BookViewProps) {
-  const { backend, book, t, settings, onSettings, onReady, onLocation, onError, onExternalLink } = props;
+  const { backend, book, t, settings, onSettings, onReady, onToc, onLocation, onError, onExternalLink } = props;
   const read = useCallback((begin: number, end: number) => backend.readBookRange(book.id, begin, end), [backend, book.id]);
   const start = useStartPosition(backend, book.id);
 
   const pageCount = useRef(0);
   const shown = useRef<BookLocation | null>(null);
   const lastSave = useRef<Promise<unknown>>(Promise.resolve());
+  const chapters = useRef<Chapter[]>([]);
 
   const ready = useCallback(
-    (navigation: PdfNavigation) =>
-      // TODO: the PDF outline as the table of contents; `href` would be the page number.
+    (navigation: PdfNavigation) => {
       onReady([], {
         goLeft: () => navigation.step(-1),
         goRight: () => navigation.step(1),
-        goTo: (href) => navigation.goTo({ page: Number.parseInt(href, 10) || 0, offset: 0 }),
+        goTo: (href) => {
+          const place = placeOf(href);
+          if (place) navigation.goTo(place);
+        },
         goToPage: (typed) => {
           const page = pageNumber(typed, pageCount.current);
           if (page !== null) navigation.goTo({ page: page - 1, offset: 0 });
@@ -40,8 +44,15 @@ export function PdfView(props: BookViewProps) {
         clearSelection: navigation.clearSelection,
         focus: navigation.focus,
         nextHighlight: navigation.nextHighlight,
-      }),
-    [onReady],
+      });
+      void navigation.outline().then((outline) => {
+        const toc = tocOf(outline);
+        chapters.current = chaptersOf(toc);
+        onToc(toc);
+        if (shown.current) onLocation(withChapter(shown.current, chapters.current));
+      });
+    },
+    [onReady, onToc, onLocation],
   );
 
   const save = useMemo(() => inOrder((step: ReadingStep) => backend.saveReadingPosition(book.id, step)), [backend, book.id]);
@@ -49,7 +60,8 @@ export function PdfView(props: BookViewProps) {
     ({ start, end, arrivedBy }: PdfStep, pageCount: number) => {
       const progress = pageCount ? Math.min((start.page + start.offset / 1000) / pageCount, 1) : 0;
       const visible = { start: locatorOf(start), end: locatorOf(end) };
-      shown.current = { progress, chapter: null, tocHref: null, page: pageOf(start.page, pageCount), visible };
+      const located = { progress, chapter: null, tocHref: null, page: pageOf(start.page, pageCount), visible };
+      shown.current = withChapter(located, chapters.current);
       onLocation(shown.current);
       lastSave.current = save({ cfi: "", progress, ...locatorOf(start), visibleEnd: locatorOf(end), arrivedBy });
       lastSave.current.catch(() => onError("errorPositionNotSaved"));
@@ -62,7 +74,8 @@ export function PdfView(props: BookViewProps) {
     (page: number, count: number) => {
       pageCount.current = count;
       if (!shown.current) return;
-      shown.current = { ...shown.current, progress: page / count, page: pageOf(page, count) };
+      const turnedTo = { ...shown.current, progress: page / count, page: pageOf(page, count) };
+      shown.current = withChapter(turnedTo, chapters.current, { page, offset: 0 });
       onLocation(shown.current);
     },
     [onLocation],
@@ -90,6 +103,48 @@ export function PdfView(props: BookViewProps) {
       t={t}
     />
   );
+}
+
+/** An entry of the outline that points somewhere, in the order of the outline. */
+interface Chapter {
+  label: string;
+  href: string;
+  place: PdfPosition;
+}
+
+/** `href` is "page:offset"; the page is the real one. */
+function tocOf(items: PdfOutlineItem[]): TocItem[] {
+  return items.map(({ label, place, items: subitems }) => ({
+    label,
+    href: place ? `${place.page}:${place.offset}` : "",
+    page: place ? String(place.page + 1) : null,
+    subitems: subitems.length > 0 ? tocOf(subitems) : undefined,
+  }));
+}
+
+function placeOf(href: string): PdfPosition | null {
+  const [page, offset] = href.split(":").map(Number);
+  return Number.isInteger(page) && Number.isInteger(offset) ? { page: page as number, offset: offset as number } : null;
+}
+
+function chaptersOf(toc: TocItem[]): Chapter[] {
+  return toc.flatMap(({ label, href, subitems }) => {
+    const place = placeOf(href);
+    return [...(place ? [{ label: label.trim(), href, place }] : []), ...chaptersOf(subitems ?? [])];
+  });
+}
+
+/** The last entry that starts at or before the top of the screen. */
+function withChapter(location: BookLocation, chapters: Chapter[], top?: PdfPosition): BookLocation {
+  const { page: segment, offset } = top ?? { page: location.visible.start.segment, offset: location.visible.start.offset };
+  let current: Chapter | null = null;
+  for (const chapter of chapters) {
+    const { page, offset: at } = chapter.place;
+    const before = page < segment || (page === segment && at <= offset);
+    const later = !current || page > current.place.page || (page === current.place.page && at >= current.place.offset);
+    if (before && later) current = chapter;
+  }
+  return { ...location, chapter: current?.label || null, tocHref: current?.href ?? null };
 }
 
 const pageOf = (page: number, count: number): BookPage => ({ current: String(page + 1), last: String(count), approximate: false });

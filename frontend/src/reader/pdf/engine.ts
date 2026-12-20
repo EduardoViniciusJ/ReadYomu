@@ -28,9 +28,19 @@ export interface PdfPageHandle {
   release(): void;
 }
 
+/** An entry of the PDF's own table of contents. */
+export interface PdfOutlineItem {
+  label: string;
+  /** Null when the PDF points nowhere valid. */
+  place: PdfPosition | null;
+  items: PdfOutlineItem[];
+}
+
 export interface PdfDocument {
   pageCount: number;
   page(index: number): Promise<PdfPageHandle>;
+  /** Empty when the PDF has none. */
+  outline?(): Promise<PdfOutlineItem[]>;
 }
 
 export interface OpeningTask {
