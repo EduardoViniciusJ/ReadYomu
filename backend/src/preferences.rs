@@ -31,7 +31,7 @@ impl From<&AppSnapshot> for Preferences {
             ui_theme: snapshot.ui_theme,
             reading_settings: snapshot.reading_settings,
             daily_goal_minutes: snapshot.daily_goal_minutes,
-            terminal_notice_seen: false,
+            terminal_notice_seen: snapshot.terminal_notice_seen,
         }
     }
 }

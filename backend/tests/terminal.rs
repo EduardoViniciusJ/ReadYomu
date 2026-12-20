@@ -120,6 +120,20 @@ fn wait_gone(pid: u32, what: &str) {
     }
 }
 
+/// Opens a terminal and answers what a terminal answers at the start: on
+/// Windows, the console asks where the cursor is and waits for the reply,
+/// which the window gives in the app.
+fn open(terminals: &Terminals, dir: &Path, size: TerminalSize, screen: &Screen) -> u64 {
+    let id = terminals
+        .open(dir, size, screen.clone())
+        .expect("shell opens");
+    if cfg!(windows) {
+        screen.wait_text("\x1b[6n");
+        terminals.write(id, b"\x1b[1;1R").unwrap();
+    }
+    id
+}
+
 /// The line the user would type, with Enter.
 fn typed(line: &str) -> Vec<u8> {
     format!("{line}\r").into_bytes()
@@ -147,9 +161,7 @@ fn the_shell_starts_in_the_folder_and_answers_what_is_typed() {
     let dir = folder("answers");
     let terminals = Terminals::default();
     let screen = Screen::default();
-    let id = terminals
-        .open(&dir, size(200, 30), screen.clone())
-        .expect("shell opens");
+    let id = open(&terminals, &dir, size(200, 30), &screen);
     terminals.write(id, &typed(lines::MARK_AND_FOLDER)).unwrap();
     screen.wait_text("marked");
     let name = dir.file_name().unwrap().to_str().unwrap();
@@ -167,7 +179,7 @@ fn resizing_reaches_the_shell() {
     let dir = folder("resize");
     let terminals = Terminals::default();
     let screen = Screen::default();
-    let id = terminals.open(&dir, size(80, 24), screen.clone()).unwrap();
+    let id = open(&terminals, &dir, size(80, 24), &screen);
     terminals.resize(id, size(132, 40)).unwrap();
     terminals.write(id, &typed(lines::SIZE)).unwrap();
     screen.wait_text("size=40x132");
@@ -179,7 +191,7 @@ fn closing_ends_the_shell_and_the_program_inside_it() {
     let dir = folder("close");
     let terminals = Terminals::default();
     let screen = Screen::default();
-    let id = terminals.open(&dir, size(200, 30), screen.clone()).unwrap();
+    let id = open(&terminals, &dir, size(200, 30), &screen);
     let shell = terminals.shell_pid(id).expect("the shell has a process");
     terminals.write(id, &typed(lines::PROGRAM)).unwrap();
     let program = screen.wait_for("program id", |output| number_after(output, "program"));
@@ -231,7 +243,7 @@ fn a_shell_that_exits_tells_the_window() {
     let dir = folder("exit");
     let terminals = Terminals::default();
     let screen = Screen::default();
-    let id = terminals.open(&dir, size(80, 24), screen.clone()).unwrap();
+    let id = open(&terminals, &dir, size(80, 24), &screen);
     terminals.write(id, &typed("exit 3")).unwrap();
     let start = Instant::now();
     while !screen.ended() {

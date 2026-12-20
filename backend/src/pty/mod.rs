@@ -1,9 +1,19 @@
 //! The embedded terminal: the user's own shell in a pseudo terminal (ConPTY on
 //! Windows). The app only carries what the user types and what the shell prints.
 
-use std::path::Path;
+mod session;
+mod shell;
+
+use std::{
+    path::Path,
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU64, Ordering},
+    },
+};
 
 use readyomu_domain::TerminalSize;
+use session::Session;
 
 /// Why a terminal call failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,9 +41,13 @@ pub trait TerminalSink: Send + Sync + 'static {
     fn exit(&self, code: Option<u32>);
 }
 
-/// The open terminal. There is at most one: opening another closes it.
+/// The open terminal. There is at most one: opening another closes it, so a
+/// reloaded window never leaves a shell behind.
 #[derive(Default)]
-pub struct Terminals {}
+pub struct Terminals {
+    current: Mutex<Option<Session>>,
+    last_id: AtomicU64,
+}
 
 impl Terminals {
     /// Starts the user's shell in `dir` and returns the id of the terminal.
@@ -43,29 +57,71 @@ impl Terminals {
         size: TerminalSize,
         sink: impl TerminalSink,
     ) -> Result<u64, TerminalError> {
-        let _ = (dir, size, sink);
-        Err(TerminalError::Unavailable)
+        let id = self.last_id.fetch_add(1, Ordering::Relaxed) + 1;
+        let session = Session::start(id, dir, size, Arc::new(sink))?;
+        let mut current = match self.lock() {
+            Ok(current) => current,
+            Err(error) => {
+                session.close();
+                return Err(error);
+            }
+        };
+        let old = current.replace(session);
+        drop(current);
+        if let Some(old) = old {
+            old.close();
+        }
+        Ok(id)
     }
 
     pub fn write(&self, id: u64, bytes: &[u8]) -> Result<(), TerminalError> {
-        let _ = (id, bytes);
-        Err(TerminalError::Unavailable)
+        self.with(id, |session| session.write(bytes))
     }
 
     pub fn resize(&self, id: u64, size: TerminalSize) -> Result<(), TerminalError> {
-        let _ = (id, size);
-        Err(TerminalError::Unavailable)
+        self.with(id, |session| session.resize(size))
     }
 
     /// Ends the shell and every program running in it.
     pub fn close(&self, id: u64) -> Result<(), TerminalError> {
-        let _ = id;
-        Err(TerminalError::Unavailable)
+        let mut current = self.lock()?;
+        match current.take_if(|session| session.id() == id) {
+            Some(session) => {
+                drop(current);
+                session.close();
+                Ok(())
+            }
+            None => Err(TerminalError::NotFound),
+        }
     }
 
     /// Process id of the shell, for the tests.
     pub fn shell_pid(&self, id: u64) -> Option<u32> {
-        let _ = id;
-        None
+        self.with(id, |session| Ok(session.pid())).ok().flatten()
+    }
+
+    fn with<T>(
+        &self,
+        id: u64,
+        action: impl FnOnce(&mut Session) -> Result<T, TerminalError>,
+    ) -> Result<T, TerminalError> {
+        let mut current = self.lock()?;
+        match current.as_mut().filter(|session| session.id() == id) {
+            Some(session) => action(session),
+            None => Err(TerminalError::NotFound),
+        }
+    }
+
+    fn lock(&self) -> Result<MutexGuard<'_, Option<Session>>, TerminalError> {
+        self.current.lock().map_err(|_| TerminalError::Unavailable)
+    }
+}
+
+impl Drop for Terminals {
+    fn drop(&mut self) {
+        let session = self.current.get_mut().ok().and_then(Option::take);
+        if let Some(session) = session {
+            session.close();
+        }
     }
 }

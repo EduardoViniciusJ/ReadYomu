@@ -69,7 +69,8 @@ impl Controller {
             state: Mutex::new(
                 AppState::new(saved.ui_language, saved.ui_theme)
                     .with_reading_settings(saved.reading_settings)
-                    .with_daily_goal(goal),
+                    .with_daily_goal(goal)
+                    .with_terminal_notice_seen(saved.terminal_notice_seen),
             ),
             preferences,
         }
