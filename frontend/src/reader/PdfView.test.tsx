@@ -52,7 +52,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function show(backend: Backend) {
-  const props = { settings: DEFAULT_READING_SETTINGS, onSettings: vi.fn(), onReady: vi.fn(), onLocation: vi.fn(), onError: vi.fn(), onExternalLink: vi.fn(), ...NO_ANNOTATIONS };
+  const props = { settings: DEFAULT_READING_SETTINGS, onSettings: vi.fn(), onReady: vi.fn(), onToc: vi.fn(), onLocation: vi.fn(), onError: vi.fn(), onExternalLink: vi.fn(), ...NO_ANNOTATIONS };
   render(<PdfView backend={backend} book={book} t={t} {...props} />);
   return props;
 }
@@ -121,5 +121,41 @@ describe("PdfView", () => {
     openPdf.current = () => ({ promise: Promise.reject(new Error("bad xref")), destroy: async () => {} });
     const second = show(sampleBackend(0));
     await waitFor(() => expect(second.onError).toHaveBeenCalledWith("errorBookNotOpened"));
+  });
+
+  it("lists the PDF's own contents with their real pages, and marks the one on screen", async () => {
+    const outline = [
+      { label: "Cover", place: { page: 0, offset: 0 }, items: [] },
+      { label: "Maps", place: { page: 1, offset: 500 }, items: [{ label: "Rivers", place: { page: 2, offset: 0 }, items: [] }] },
+      { label: "Broken", place: null, items: [] },
+    ];
+    const opened = openPdf.current?.(async () => ({ size: 0, bytes: new Uint8Array() }), () => {});
+    const document = await opened?.promise;
+    openPdf.current = () => ({ promise: Promise.resolve({ ...document!, outline: async () => outline }), destroy: async () => {} });
+    const { onReady, onToc, onLocation } = show(sampleBackend(0));
+    await waitFor(() =>
+      expect(onToc).toHaveBeenCalledWith([
+        { label: "Cover", href: "0:0", page: "1", subitems: undefined },
+        { label: "Maps", href: "1:500", page: "2", subitems: [{ label: "Rivers", href: "2:0", page: "3", subitems: undefined }] },
+        { label: "Broken", href: "", page: null, subitems: undefined },
+      ]),
+    );
+    expect(onLocation).toHaveBeenLastCalledWith(expect.objectContaining({ chapter: "Cover", tocHref: "0:0" }));
+    const controls = onReady.mock.calls[0]?.[1];
+    controls.goTo("2:0");
+    await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(expect.objectContaining({ chapter: "Rivers", tocHref: "2:0", page: { current: "3", last: "4", approximate: false } })));
+    // Page 2 starts before "Maps", halfway down it.
+    controls.goTo("1:0");
+    await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(expect.objectContaining({ chapter: "Cover", page: { current: "2", last: "4", approximate: false } })));
+    controls.goTo("");
+    controls.goTo("x:y");
+  });
+
+  it("has an empty contents when the PDF has none or it cannot be read", async () => {
+    const opened = openPdf.current?.(async () => ({ size: 0, bytes: new Uint8Array() }), () => {});
+    const document = await opened?.promise;
+    openPdf.current = () => ({ promise: Promise.resolve({ ...document!, outline: () => Promise.reject(new Error("bad")) }), destroy: async () => {} });
+    const { onToc } = show(sampleBackend(0));
+    await waitFor(() => expect(onToc).toHaveBeenCalledWith([]));
   });
 });

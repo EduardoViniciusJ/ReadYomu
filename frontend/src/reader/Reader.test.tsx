@@ -58,6 +58,7 @@ function fakeView() {
     move: (location: Omit<BookLocation, "visible" | "page"> & Partial<BookLocation>, start = 40, end = 90) =>
       act(() => view().onLocation({ page: null, ...location, visible: { start: { segment: 1, offset: start }, end: { segment: 1, offset: end } } })),
     link: (href: string) => act(() => view().onExternalLink(href)),
+    view,
     fail: (key: MessageKey) => act(() => view().onError(key)),
   };
 }
@@ -116,6 +117,25 @@ describe("Reader", () => {
     expect(list.getByRole("button", { name: "One" }).getAttribute("aria-current")).toBeNull();
     fireEvent.click(list.getByRole("button", { name: "One" }));
     expect(controls.goTo).toHaveBeenCalledExactlyOnceWith("one.xhtml");
+  });
+
+  it("shows the page of each entry once the view knows them, and says when they are estimated", async () => {
+    const fake = show();
+    await fake.ready();
+    const list = within(screen.getByRole("tabpanel", { name: "Sumário" }));
+    expect(list.getByRole("button", { name: "One" })).toBeTruthy();
+    const paged: TocItem[] = [
+      { label: "One", href: "one.xhtml", page: "1" },
+      { label: "Two", href: "two.xhtml", page: "12", subitems: [{ label: "Two, part A", href: "two.xhtml#a", page: null }] },
+    ];
+    await act(() => fake.view().onToc(paged));
+    await fake.move({ progress: 0.5, chapter: "Two", tocHref: "two.xhtml", page: { current: "13", last: "40", approximate: true } });
+    const two = list.getByRole("button", { name: "Two, Página 12" });
+    expect(two.getAttribute("aria-current")).toBe("location");
+    expect(list.getByRole("button", { name: "Two, part A" })).toBeTruthy();
+    expect(screen.getByText("Páginas aproximadas, calculadas pelo tamanho do texto.")).toBeTruthy();
+    await fake.move({ progress: 0.5, chapter: "Two", tocHref: "two.xhtml", page: { current: "xii", last: "40", approximate: false } });
+    expect(screen.queryByText("Páginas aproximadas, calculadas pelo tamanho do texto.")).toBeNull();
   });
 
   it("says so when the book has no table of contents", async () => {

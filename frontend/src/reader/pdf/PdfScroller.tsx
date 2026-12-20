@@ -2,7 +2,7 @@ import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, u
 import type { ArrivedBy } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookViewControls, BookViewProps } from "../types";
-import type { OpenPdf, PdfDocument, PdfLink, ReadBytes } from "./engine";
+import type { OpenPdf, PdfDocument, PdfLink, PdfOutlineItem, ReadBytes } from "./engine";
 import { buildLayout, nextZoom, type PageSize, type PdfPosition, type PdfStep, positionAt, scrollTopFor, visiblePages } from "./layout";
 import { PdfControls } from "./PdfControls";
 import { PdfPage, type PdfMark } from "./PdfPage";
@@ -16,7 +16,10 @@ export const POSITION_DELAY = 400;
 
 type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved">;
 
-export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight"> {}
+export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight"> {
+  /** The PDF's own table of contents; empty when it has none or it cannot be read. */
+  outline(): Promise<PdfOutlineItem[]>;
+}
 
 interface PdfMoves {
   goTo(position: PdfPosition): void;
@@ -136,6 +139,7 @@ export function PdfScroller(props: PdfScrollerProps) {
       clearSelection,
       focus: () => scroller.current?.focus({ preventScroll: true }),
       nextHighlight,
+      outline: () => doc.outline?.().catch(() => []) ?? Promise.resolve([]),
     });
     report.now(onScreenNow.current("reading"));
   }, [doc, onReady, report, clearSelection, nextHighlight]);

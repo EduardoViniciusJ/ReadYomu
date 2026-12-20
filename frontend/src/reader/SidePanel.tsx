@@ -7,6 +7,8 @@ interface SidePanelProps {
   /** Null while the book opens. */
   toc: TocItem[] | null;
   currentHref: string | null;
+  /** The pages in the table of contents were estimated. */
+  approximatePages: boolean;
   onGoTo: (href: string) => void;
   bookmarks: Bookmark[];
   onBookmark: (bookmark: Bookmark) => void;
@@ -15,7 +17,10 @@ interface SidePanelProps {
 }
 
 /** Right panel. Only the table of contents works now; AI (T29) and notes (T27) come later. */
-export function SidePanel({ toc, currentHref, onGoTo, bookmarks, onBookmark, onRemoveBookmark, t }: SidePanelProps) {
+export function SidePanel({ toc, currentHref, approximatePages, onGoTo, bookmarks, onBookmark, onRemoveBookmark, t }: SidePanelProps) {
+  const paged = toc?.some(function hasPage(item): boolean {
+    return Boolean(item.page) || (item.subitems ?? []).some(hasPage);
+  });
   return (
     <aside id="reader-panel" aria-label={t.sidePanel} className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200">
       <div role="tablist" aria-label={t.sidePanel} className="tabs tabs-border shrink-0 px-2">
@@ -31,7 +36,12 @@ export function SidePanel({ toc, currentHref, onGoTo, bookmarks, onBookmark, onR
       </div>
       <div id="panel-toc" role="tabpanel" aria-labelledby="tab-toc" className="min-h-0 flex-1 overflow-y-auto p-2">
         {toc?.length === 0 && <p className="p-2 text-sm text-muted">{t.noToc}</p>}
-        {toc && toc.length > 0 && <TocList items={toc} currentHref={currentHref} onGoTo={onGoTo} />}
+        {toc && toc.length > 0 && (
+          <>
+            <TocList items={toc} currentHref={currentHref} onGoTo={onGoTo} t={t} />
+            {paged && approximatePages && <p className="px-2 pt-2 text-xs text-muted">{t.approximatePagesHint}</p>}
+          </>
+        )}
         <BookmarkList bookmarks={bookmarks} onBookmark={onBookmark} onRemove={onRemoveBookmark} t={t} />
       </div>
     </aside>
@@ -80,7 +90,14 @@ function BookmarkList({ bookmarks, onBookmark, onRemove, t }: BookmarkListProps)
   );
 }
 
-function TocList({ items, currentHref, onGoTo }: { items: TocItem[]; currentHref: string | null; onGoTo: (href: string) => void }) {
+interface TocListProps {
+  items: TocItem[];
+  currentHref: string | null;
+  onGoTo: (href: string) => void;
+  t: Messages;
+}
+
+function TocList({ items, currentHref, onGoTo, t }: TocListProps) {
   return (
     <ul className="flex flex-col gap-0.5">
       {items.map((item, index) => (
@@ -88,14 +105,22 @@ function TocList({ items, currentHref, onGoTo }: { items: TocItem[]; currentHref
           <button
             type="button"
             aria-current={item.href === currentHref ? "location" : undefined}
-            className="w-full rounded-field px-2 py-1.5 text-left text-sm hover:bg-base-300 aria-[current]:bg-primary aria-[current]:text-primary-content"
+            className="flex w-full items-baseline gap-3 rounded-field px-2 py-1.5 text-left text-sm hover:bg-base-300 aria-[current]:bg-primary aria-[current]:font-semibold aria-[current]:text-primary-content"
             onClick={() => onGoTo(item.href)}
           >
-            {item.label.trim() || "…"}
+            <span className="min-w-0 flex-1">{item.label.trim() || "…"}</span>
+            {item.page && (
+              <>
+                <span className="sr-only">{`, ${t.page} ${item.page}`}</span>
+                <span aria-hidden="true" className="shrink-0 tabular-nums opacity-80">
+                  {item.page}
+                </span>
+              </>
+            )}
           </button>
           {item.subitems && item.subitems.length > 0 && (
             <div className="pl-4">
-              <TocList items={item.subitems} currentHref={currentHref} onGoTo={onGoTo} />
+              <TocList items={item.subitems} currentHref={currentHref} onGoTo={onGoTo} t={t} />
             </div>
           )}
         </li>

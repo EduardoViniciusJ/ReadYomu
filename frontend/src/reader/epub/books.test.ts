@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, BookSummary } from "../../contracts";
 import { SAMPLE_EPUB } from "../../dev/sampleBooks";
-import { BlobUrls, openEpub, openText } from "./books";
+import { BlobUrls, openEpub, openText, pagesOf } from "./books";
 
 const made = new Map<string, Blob>();
 const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
@@ -108,5 +108,54 @@ describe("the pages of a book", () => {
     const pages = await (await openText(backend, book, new BlobUrls())).pages(never);
     expect(pages).toMatchObject({ approximate: true, last: "3" });
     expect(pages?.find("3")?.target).toEqual({ segment: 0, offset: 3000 });
+  });
+
+  describe("in the table of contents", () => {
+    const hrefs = ["OEBPS/one.xhtml", "OEBPS/two.xhtml", "OEBPS/two.xhtml#lamp", "OEBPS/three.xhtml"];
+    const textBefore = (name: string, id: string | null) => {
+      const page = new DOMParser().parseFromString(SAMPLE_EPUB[`OEBPS/${name}.xhtml`] ?? "", "application/xhtml+xml");
+      const range = page.createRange();
+      range.setStart(page.body, 0);
+      if (id) range.setEndBefore(page.getElementById(id) as Element);
+      else range.setEnd(page.body, 0);
+      return range.toString().length;
+    };
+
+    it("are where each entry lands, estimated", async () => {
+      const { opened, read } = epub(SAMPLE_EPUB);
+      const book = await opened;
+      const pages = (await book.pages(never)) as NonNullable<Awaited<ReturnType<typeof book.pages>>>;
+      read.mockClear();
+      const found = await pagesOf(book.book, book.places, pages, [...hrefs, "OEBPS/missing.xhtml"], never);
+      expect(Object.fromEntries(found)).toEqual({
+        "OEBPS/one.xhtml": "1",
+        "OEBPS/two.xhtml": pages.at({ segment: 1, offset: 0 }),
+        "OEBPS/two.xhtml#lamp": pages.at({ segment: 1, offset: textBefore("two", "lamp") + 1 }),
+        "OEBPS/three.xhtml": pages.at({ segment: 2, offset: 0 }),
+      });
+      expect(textBefore("two", "lamp")).toBeGreaterThan(500);
+      // Each section once.
+      expect(read.mock.calls.map(([, path]) => path).sort()).toEqual(["OEBPS/one.xhtml", "OEBPS/three.xhtml", "OEBPS/two.xhtml"]);
+    });
+
+    it("are the publisher's page marked last before each entry", async () => {
+      const nav = SAMPLE_EPUB["OEBPS/nav.xhtml"] ?? "";
+      const list = `<nav epub:type="page-list"><ol><li><a href="one.xhtml#c1">ix</a></li><li><a href="two.xhtml#lamp">3</a></li></ol></nav>`;
+      const book = await epub({ ...SAMPLE_EPUB, "OEBPS/nav.xhtml": nav.replace("</body>", `${list}</body>`) }).opened;
+      const pages = (await book.pages(never)) as NonNullable<Awaited<ReturnType<typeof book.pages>>>;
+      const found = await pagesOf(book.book, book.places, pages, hrefs, never);
+      expect(Object.fromEntries(found)).toEqual({
+        "OEBPS/one.xhtml": "ix",
+        "OEBPS/two.xhtml": "ix",
+        "OEBPS/two.xhtml#lamp": "3",
+        "OEBPS/three.xhtml": "3",
+      });
+    });
+
+    it("are given up when the book closes", async () => {
+      const book = await epub(SAMPLE_EPUB).opened;
+      const pages = (await book.pages(never)) as NonNullable<Awaited<ReturnType<typeof book.pages>>>;
+      expect((await pagesOf(book.book, book.places, pages, hrefs, () => true)).size).toBe(0);
+    });
   });
 });

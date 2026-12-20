@@ -184,6 +184,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
             settings={settings}
             onSettings={changeSettings}
             onReady={onReady}
+            onToc={setToc}
             onLocation={setLocation}
             onError={setError}
             onExternalLink={onExternalLink}
@@ -214,6 +215,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
           <SidePanel
             toc={toc}
             currentHref={location?.tocHref ?? null}
+            approximatePages={location?.page?.approximate ?? false}
             onGoTo={(href) => controls.current?.goTo(href)}
             bookmarks={bookmarks}
             onBookmark={(bookmark) => controls.current?.goToPlace(bookmark)}

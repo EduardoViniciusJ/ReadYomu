@@ -10,7 +10,7 @@ import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch
 import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
 import { EpubAnnotations, type NoteMark } from "./annotations";
 import { bookStyle } from "./bookStyle";
-import { BlobUrls, openEpub, openText } from "./books";
+import { BlobUrls, openEpub, openText, pagesOf } from "./books";
 import { pageColors } from "./pageColors";
 import type { Places } from "./places";
 import { protectPage } from "./protect";
@@ -168,10 +168,14 @@ export function EpubView(props: BookViewProps) {
       applySettings(view, latest.current.settings);
       await withTimeout(view.init({ lastLocation: saved?.cfi || null, showTextStart: true }));
       if (closed) return;
-      latest.current.onReady(tocOf(content.book.toc ?? []), controls);
+      const toc = tocOf(content.book.toc ?? []);
+      latest.current.onReady(toc, controls);
       // After the book is on screen: without pages, there is still the percentage.
       pages = await content.pages(() => closed).catch(() => null);
       report();
+      if (!pages || toc.length === 0) return;
+      const found = await pagesOf(content.book, places, pages, hrefsOf(toc), () => closed).catch(() => null);
+      if (!closed && found && found.size > 0) latest.current.onToc(withPages(toc, found));
     };
     open().catch((reason: unknown) => {
       if (!closed) latest.current.onError(openErrorKey(reason));
@@ -242,6 +246,14 @@ function onScreen(view: FoliateView, places: Places, range: Range | null) {
 
 function tocOf(items: FoliateTocItem[]): TocItem[] {
   return items.map(({ label, href, subitems }) => ({ label, href, subitems: subitems ? tocOf(subitems) : undefined }));
+}
+
+function hrefsOf(items: TocItem[]): string[] {
+  return items.flatMap(({ href, subitems }) => [href, ...hrefsOf(subitems ?? [])]);
+}
+
+function withPages(items: TocItem[], pages: Map<string, string>): TocItem[] {
+  return items.map((item) => ({ ...item, page: pages.get(item.href) ?? null, subitems: item.subitems && withPages(item.subitems, pages) }));
 }
 
 function withTimeout<T>(step: Promise<T>): Promise<T> {

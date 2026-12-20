@@ -6,6 +6,8 @@ export interface TocItem {
   label: string;
   href: string;
   subitems?: TocItem[];
+  /** Where it starts, once the view knows the pages; null when it cannot tell. */
+  page?: string | null;
 }
 
 /** Where the reader is now, as the view reports it. */
@@ -94,6 +96,8 @@ export interface BookViewProps {
   onSettings(next: ReadingSettings): void;
   /** The book is on screen. */
   onReady(toc: TocItem[], controls: BookViewControls): void;
+  /** The table of contents again, now with the page of each entry. */
+  onToc(toc: TocItem[]): void;
   onLocation(location: BookLocation): void;
   onError(key: MessageKey): void;
   /** The user clicked a link that leaves the book. */
