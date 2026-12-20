@@ -95,6 +95,11 @@ fn main_capability_is_local_and_minimal() {
         "allow-record-reading",
         "allow-get-reading-stats",
         "allow-set-daily-goal",
+        "allow-terminal-open",
+        "allow-terminal-write",
+        "allow-terminal-resize",
+        "allow-terminal-close",
+        "allow-dismiss-terminal-notice",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);

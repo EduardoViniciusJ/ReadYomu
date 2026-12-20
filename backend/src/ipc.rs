@@ -2,6 +2,7 @@
 
 pub mod annotations;
 pub mod collections;
+pub mod terminal;
 
 use std::sync::{Mutex, MutexGuard};
 

@@ -20,6 +20,8 @@ pub struct Preferences {
     pub reading_settings: ReadingSettings,
     /// Minutes of reading a day; `None` is off.
     pub daily_goal_minutes: Option<u16>,
+    /// The short notice of the terminal was read once.
+    pub terminal_notice_seen: bool,
 }
 
 impl From<&AppSnapshot> for Preferences {
@@ -29,6 +31,7 @@ impl From<&AppSnapshot> for Preferences {
             ui_theme: snapshot.ui_theme,
             reading_settings: snapshot.reading_settings,
             daily_goal_minutes: snapshot.daily_goal_minutes,
+            terminal_notice_seen: false,
         }
     }
 }
@@ -99,6 +102,7 @@ mod tests {
             ui_theme: UiTheme::Light,
             reading_settings: ReadingSettings::default(),
             daily_goal_minutes: Some(20),
+            terminal_notice_seen: true,
         }
     }
 
@@ -131,6 +135,7 @@ mod tests {
                 "ui_language": "en",
                 "ui_theme": "light",
                 "daily_goal_minutes": 20,
+                "terminal_notice_seen": true,
                 "reading_settings": {
                     "font": "serif",
                     "fontSize": 18,
@@ -193,7 +198,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20 }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(
