@@ -248,6 +248,25 @@ export interface ReadingTime {
   setDailyGoal(minutes: number | null): Promise<AppSnapshot>;
 }
 
+export interface Collection {
+  id: string;
+  name: string;
+  /** Only books in the library. */
+  bookIds: string[];
+}
+
+/** The collections of the user. An unknown one is refused with `collection_not_found`. */
+export interface Collections {
+  /** By name. */
+  listCollections(): Promise<Collection[]>;
+  /** Names go from 1 to 100 characters. Refused with `collection_name_taken` or `invalid_value`. */
+  createCollection(name: string): Promise<Collection>;
+  renameCollection(id: string, name: string): Promise<void>;
+  /** The books stay in the library. */
+  deleteCollection(id: string): Promise<void>;
+  setBookInCollection(id: string, bookId: string, included: boolean): Promise<void>;
+}
+
 /** What a rejected command carries. `code` is stable; never show it raw. */
 export interface CommandError {
   code: string;
@@ -255,7 +274,7 @@ export interface CommandError {
 }
 
 /** Everything the interface can ask of the app. Tests inject a fake one. */
-export interface Backend extends ReadingTime, AnnotationStore {
+export interface Backend extends ReadingTime, AnnotationStore, Collections {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

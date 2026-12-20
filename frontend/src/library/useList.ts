@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Backend, BookSummary } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey } from "../i18n";
 
 /** A long import finishes many files in a row: one reading of the list serves several. */
 const RELOAD_DELAY_MS = 200;
 
-/** The books of the library; `null` while they load. Reads them again when `version` changes. */
-export function useBooks(backend: Backend, version: number) {
-  const [books, setBooks] = useState<BookSummary[] | null>(null);
+/** What `load`, always the same function, brings; `null` until then. Reads it again when `version` changes. */
+export function useList<T>(load: () => Promise<T[]>, version: number) {
+  const [items, setItems] = useState<T[] | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [reloads, setReloads] = useState(0);
   const [shown, setShown] = useState(version);
@@ -21,11 +20,10 @@ export function useBooks(backend: Backend, version: number) {
 
   useEffect(() => {
     let active = true;
-    backend
-      .listBooks()
+    load()
       .then((next) => {
         if (!active) return;
-        setBooks(next);
+        setItems(next);
         setError(null);
       })
       .catch((reason: unknown) => {
@@ -34,8 +32,8 @@ export function useBooks(backend: Backend, version: number) {
     return () => {
       active = false;
     };
-  }, [backend, shown, reloads]);
+  }, [load, shown, reloads]);
 
   const reload = useCallback(() => setReloads((count) => count + 1), []);
-  return { books, error, reload };
+  return { items, error, reload };
 }

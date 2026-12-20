@@ -164,7 +164,7 @@ describe("details and menu", () => {
       ["Abrir", null],
       ["Abrir canvas", "true"],
       ["Exportar notas", "true"],
-      ["Adicionar à coleção", "true"],
+      ["Adicionar à coleção›", null],
       ["Remover…", null],
     ]);
   };
@@ -181,7 +181,7 @@ describe("details and menu", () => {
     checkMenu();
   });
 
-  // The CSP would block it. See BookMenu and RemoveDialog.
+  // The CSP would block it. See Menu and ConfirmDialog.
   it("injects no <style> with the menu or the confirmation open", async () => {
     await show();
     const styles = () => document.querySelectorAll("style").length;
