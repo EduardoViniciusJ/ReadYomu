@@ -18,15 +18,23 @@ pub struct TerminalSize {
 
 impl TerminalSize {
     pub fn new(cols: u32, rows: u32) -> Result<Self, DomainError> {
-        let _ = (cols, rows, COLUMNS, ROWS);
-        Err(DomainError::InvalidValue)
+        if !COLUMNS.contains(&cols) || !ROWS.contains(&rows) {
+            return Err(DomainError::InvalidValue);
+        }
+        // Within the limits, both fit in a u16.
+        Ok(Self {
+            cols: cols as u16,
+            rows: rows as u16,
+        })
     }
 }
 
 /// What the user typed or pasted, if it fits in one write.
 pub fn terminal_input(data: &str) -> Result<&[u8], DomainError> {
-    let _ = data;
-    Err(DomainError::InvalidValue)
+    if data.is_empty() || data.len() > MAX_TERMINAL_INPUT {
+        return Err(DomainError::InvalidValue);
+    }
+    Ok(data.as_bytes())
 }
 
 #[cfg(test)]

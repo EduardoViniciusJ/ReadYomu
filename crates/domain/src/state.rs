@@ -93,8 +93,8 @@ impl AppState {
     }
 
     /// The same state, remembering whether the terminal notice was read.
-    pub fn with_terminal_notice_seen(self, seen: bool) -> Self {
-        let _ = seen;
+    pub fn with_terminal_notice_seen(mut self, seen: bool) -> Self {
+        self.terminal_notice_seen = seen;
         self
     }
 
@@ -147,6 +147,10 @@ impl AppState {
 
     /// The user read the terminal notice: it does not show again.
     pub fn dismiss_terminal_notice(&mut self) -> Result<(), DomainError> {
+        if !self.terminal_notice_seen {
+            self.advance()?;
+            self.terminal_notice_seen = true;
+        }
         Ok(())
     }
 
