@@ -1,6 +1,7 @@
 //! The only door between the interface and the app state.
 
 pub mod annotations;
+pub mod collections;
 
 use std::sync::{Mutex, MutexGuard};
 

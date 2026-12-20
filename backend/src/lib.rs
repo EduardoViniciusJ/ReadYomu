@@ -3,6 +3,7 @@
 mod annotations;
 mod book_files;
 mod bookmarks;
+mod collections;
 pub mod import;
 mod ipc;
 mod library;
@@ -29,6 +30,11 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         ipc::list_books,
         ipc::open_book,
         ipc::remove_book,
+        ipc::collections::list_collections,
+        ipc::collections::create_collection,
+        ipc::collections::rename_collection,
+        ipc::collections::delete_collection,
+        ipc::collections::set_book_in_collection,
         ipc::list_book_files,
         ipc::read_book_file,
         ipc::read_book_range,
