@@ -134,6 +134,29 @@
   height: 100%;
 }
 
+/* Highlights, on white paper (a PDF page too). The sepia and dark pages need other
+   values to keep the text at 4.5:1 and the colors apart; contrast.test.ts measures them. */
+:root {
+  --highlight-yellow: #F5D90A;
+  --highlight-green: #4ADE80;
+  --highlight-blue: #60A5FA;
+  --highlight-pink: #F472B6;
+  --highlight-orange: #FB923C;
+  --highlight-opacity: 0.6;
+  --highlight-blend: multiply;
+}
+
+[data-page-theme="sepia"] {
+  --highlight-yellow: #F0C400;
+  --highlight-blue: #8CC0FC;
+  --highlight-opacity: 0.5;
+}
+
+[data-page-theme="dark"] {
+  --highlight-opacity: 0.35;
+  --highlight-blend: normal;
+}
+
 /* The search result marked in the text layer of a PDF; an EPUB has its own (bookStyle.ts). */
 ::highlight(search) {
   background-color: rgb(245 217 10 / 0.5);
@@ -210,6 +233,31 @@
   .board-day[data-level="2"] { --size: 70%; --strength: 80%; }
   .board-day[data-level="3"] { --size: 85%; --strength: 90%; }
   .board-day[data-level="4"] { --size: 100%; }
+
+  /* A highlight color in the menu over the book. */
+  .swatch {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 9999px;
+    background: var(--swatch);
+    color: #09090B;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .swatch:hover { filter: brightness(1.1); }
+  .swatch[aria-pressed="true"] {
+    box-shadow:
+      0 0 0 2px var(--color-base-200),
+      0 0 0 4px var(--color-base-content);
+  }
+  .swatch[data-color="yellow"] { --swatch: var(--highlight-yellow); }
+  .swatch[data-color="green"] { --swatch: var(--highlight-green); }
+  .swatch[data-color="blue"] { --swatch: var(--highlight-blue); }
+  .swatch[data-color="pink"] { --swatch: var(--highlight-pink); }
+  .swatch[data-color="orange"] { --swatch: var(--highlight-orange); }
 
   /* Three books on an empty shelf. */
   .empty-shelf {

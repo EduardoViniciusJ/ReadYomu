@@ -1,0 +1,239 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BookNote, Highlight, HighlightPlace } from "../../contracts";
+import * as CFI from "../../vendor/foliate-js/epubcfi.js";
+import type { FoliateView } from "../../vendor/foliate-js/view.js";
+import { rangeAt } from "../textMatch";
+import type { BookSelection } from "../types";
+import { EpubAnnotations } from "./annotations";
+import { type Places, textPlaces } from "./places";
+import { paragraphsOf, sectionHtml, sectionsOf } from "./text";
+
+// jsdom has no layout: every piece of text is a small box on screen.
+const original = Range.prototype.getClientRects;
+beforeEach(() => {
+  Range.prototype.getClientRects = () => [new DOMRect(100, 10, 50, 20)] as unknown as DOMRectList;
+  vi.stubGlobal(
+    "DOMRect",
+    class {
+      constructor(
+        public left = 0,
+        public top = 0,
+        public width = 0,
+        public height = 0,
+      ) {}
+      get right() {
+        return this.left + this.width;
+      }
+    },
+  );
+});
+afterEach(() => {
+  Range.prototype.getClientRects = original;
+  vi.unstubAllGlobals();
+});
+
+const epubPlaces: Places = { locate: ({ index, offset }) => ({ segment: index, offset }), find: ({ segment, offset }) => ({ index: segment, offset }) };
+
+/** foliate with its real CFIs, but without drawing the pages. */
+function open(chapters: string[], places: Places = epubPlaces, format: "epub" | "txt" = "epub") {
+  const parse = (index: number) => new DOMParser().parseFromString(chapters[index] ?? "", "text/html");
+  const overlayer = { add: vi.fn(), remove: vi.fn(), hitTest: vi.fn((): [string, unknown] | [] => []) };
+  let shown = { index: 0, doc: parse(0), overlayer };
+  const view = {
+    renderer: { getContents: () => [shown] },
+    book: { sections: chapters.map((_, index) => ({ createDocument: async () => parse(index) })) },
+    getBoundingClientRect: () => new DOMRect(0, 0, 800, 600),
+    getCFI: (index: number, range: Range) => CFI.joinIndir(CFI.fake.fromIndex(index), CFI.fromRange(range)),
+    resolveCFI: (cfi: string) => {
+      const parts = CFI.parse(cfi);
+      const index = CFI.fake.toIndex((parts.parent ?? parts).shift());
+      return { index, anchor: (doc: Document) => CFI.toRange(doc, parts) };
+    },
+  } as unknown as FoliateView;
+  const listeners = { onSelection: vi.fn(), onAnnotation: vi.fn(), onHighlightMoved: vi.fn(), onHighlightLost: vi.fn() };
+  const annotations = new EpubAnnotations(view, places, format, () => 680, () => listeners);
+  annotations.watch(shown.doc);
+  return {
+    annotations,
+    overlayer,
+    listeners,
+    doc: () => shown.doc,
+    go: (index: number) => {
+      shown = { index, doc: parse(index), overlayer };
+      annotations.watch(shown.doc);
+      annotations.moved();
+    },
+    /** Selects a text as the mouse does. */
+    select: async (text: string, through = text): Promise<BookSelection> => {
+      const { body } = shown.doc;
+      const all = body.textContent ?? "";
+      const range = rangeAt(body, all.indexOf(text), all.indexOf(through) + through.length);
+      const selection = { rangeCount: 1, isCollapsed: false, getRangeAt: () => range, removeAllRanges: () => {} };
+      vi.spyOn(shown.doc, "getSelection").mockReturnValue(selection as unknown as Selection);
+      listeners.onSelection.mockClear();
+      shown.doc.dispatchEvent(new Event("pointerup"));
+      await vi.waitFor(() => expect(listeners.onSelection).toHaveBeenCalled());
+      return listeners.onSelection.mock.calls[0]?.[0];
+    },
+    painted: () => overlayer.add.mock.calls.map(([id]) => id),
+  };
+}
+
+const saved = (place: HighlightPlace | null, more: Partial<Highlight> = {}): Highlight => ({
+  ...(place as HighlightPlace),
+  id: "h1",
+  color: "green",
+  note: null,
+  orphan: false,
+  createdAt: 0,
+  updatedAt: 0,
+  ...more,
+});
+
+const ONE = `<body><h1>Um</h1><p>A avó disse: “coração 👩‍👩‍👧 aberto”.</p><p>O mar <em>não</em> respondeu.</p></body>`;
+const TWO = `<body><h1>Dois</h1><p>Outro capítulo, com outras palavras dentro.</p></body>`;
+
+describe("EpubAnnotations", () => {
+  it("tells the place, the text and what is around a selection", async () => {
+    const { select } = open([ONE, TWO]);
+    const { place, text } = await select("coração 👩‍👩‍👧 aberto");
+    expect(text).toBe("coração 👩‍👩‍👧 aberto");
+    expect(place).toEqual({
+      segment: 0,
+      offset: 16,
+      anchor: { cfi: expect.stringMatching(/^epubcfi\(.+\)$/) },
+      quote: "coração 👩‍👩‍👧 aberto",
+      prefix: "UmA avó disse: “",
+      suffix: "”.O mar não respondeu.",
+    });
+  });
+
+  it("paints a highlight again when the book reopens, across paragraphs too", async () => {
+    const { place } = await open([ONE, TWO]).select("aberto", "O mar não");
+    expect(place?.quote).toBe("aberto”.\nO mar não");
+    const again = open([ONE, TWO]);
+    again.annotations.update([saved(place)], []);
+    expect(again.painted()).toEqual(["h1"]);
+    expect(again.listeners.onHighlightMoved).not.toHaveBeenCalled();
+  });
+
+  it("paints only the chapter on screen, and takes a deleted highlight away", async () => {
+    const book = open([ONE, TWO]);
+    const { place } = await book.select("O mar");
+    const highlights = [saved(place)];
+    book.go(1);
+    book.annotations.update(highlights, []);
+    expect(book.painted()).toEqual([]);
+    book.go(0);
+    expect(book.painted()).toEqual(["h1"]);
+    book.annotations.update([], []);
+    expect(book.overlayer.remove).toHaveBeenCalledExactlyOnceWith("h1");
+  });
+
+  it("finds the text in another place of the chapter, once", async () => {
+    const { place } = await open([ONE, TWO]).select("O mar não respondeu");
+    const changed = open([ONE.replace("<h1>", "<p>Um parágrafo novo.</p><h1>"), TWO]);
+    const highlight = saved(place);
+    changed.annotations.update([highlight], []);
+    expect(changed.painted()).toEqual(["h1"]);
+    const [id, moved] = changed.listeners.onHighlightMoved.mock.calls[0] ?? [];
+    expect(id).toBe("h1");
+    expect(moved).toMatchObject({ quote: "O mar não respondeu", offset: (place?.offset ?? 0) + "Um parágrafo novo.".length });
+    // As Rust answers, with the new place: nothing left to look for.
+    changed.annotations.update([{ ...highlight, ...moved }], []);
+    expect(changed.listeners.onHighlightMoved).toHaveBeenCalledOnce();
+    expect(changed.listeners.onHighlightLost).not.toHaveBeenCalled();
+  });
+
+  it("finds the text in a chapter nearby", async () => {
+    const { place } = await open([ONE, TWO]).select("O mar não respondeu");
+    const changed = open([TWO, TWO, ONE.replace("<h1>", "<script>var mar = 1;</script><h1>")]);
+    changed.annotations.update([saved(place)], []);
+    await vi.waitFor(() => expect(changed.listeners.onHighlightMoved).toHaveBeenCalled());
+    const [, moved] = changed.listeners.onHighlightMoved.mock.calls[0] ?? [];
+    expect(moved).toMatchObject({ segment: 2, offset: place?.offset });
+  });
+
+  it("tells, once, when the text is nowhere, and looks again for an orphan", async () => {
+    const { place } = await open([ONE, TWO]).select("O mar não respondeu");
+    const changed = open([TWO, TWO]);
+    const highlight = saved(place, { note: "guardada" });
+    changed.annotations.update([highlight], []);
+    await vi.waitFor(() => expect(changed.listeners.onHighlightLost).toHaveBeenCalledExactlyOnceWith("h1"));
+    changed.annotations.update([{ ...highlight, orphan: true }], []);
+    expect(changed.painted()).toEqual([]);
+
+    const back = open([ONE, TWO]);
+    back.annotations.update([{ ...highlight, orphan: true }], []);
+    expect(back.listeners.onHighlightMoved).toHaveBeenCalledOnce();
+  });
+
+  it("opens a highlight clicked, unless a link was", async () => {
+    const book = open([ONE, TWO]);
+    const { place } = await book.select("O mar");
+    book.annotations.update([saved(place)], []);
+    book.overlayer.hitTest.mockReturnValue(["h1", null]);
+    const { body } = book.doc();
+    body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    // Still selecting: not a click on the highlight.
+    expect(book.listeners.onAnnotation).not.toHaveBeenCalled();
+    vi.spyOn(book.doc(), "getSelection").mockReturnValue(null);
+    body.addEventListener("click", (event) => event.preventDefault(), { once: true });
+    body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(book.listeners.onAnnotation).not.toHaveBeenCalled();
+    body.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(book.listeners.onAnnotation).toHaveBeenCalledWith(expect.objectContaining({ kind: "highlight", id: "h1" }));
+  });
+
+  it("goes around the highlights on screen", async () => {
+    const book = open([ONE, TWO]);
+    const [one, two] = [await book.select("coração"), await book.select("O mar")];
+    book.annotations.update([saved(one.place), saved(two.place, { id: "h2" })], []);
+    expect(book.annotations.nextHighlight(null)?.id).toBe("h1");
+    expect(book.annotations.nextHighlight("h1")?.id).toBe("h2");
+    expect(book.annotations.nextHighlight("h2")?.id).toBe("h1");
+  });
+
+  it("marks a note in the chapter of its place, and ignores a broken place", async () => {
+    const book = open([ONE, TWO]);
+    const { place } = await book.select("O mar");
+    const note = { id: "n1", segment: 0, offset: 0, anchor: place?.anchor as { cfi: string }, body: "x", source: "user", createdAt: 0, updatedAt: 0 } satisfies BookNote;
+    book.annotations.update([], [note, { ...note, id: "n2", anchor: { cfi: "epubcfi(/6/2!/4/900/1:7)" } }, { ...note, id: "n3", segment: null, offset: null, anchor: null }]);
+    expect(book.annotations.noteMarks()).toEqual([{ id: "n1", top: 10 }]);
+    book.go(1);
+    expect(book.annotations.noteMarks()).toEqual([]);
+  });
+
+  it("tells when a selection ends", async () => {
+    const book = open([ONE, TWO]);
+    await book.select("O mar");
+    vi.spyOn(book.doc(), "getSelection").mockReturnValue({ rangeCount: 1, isCollapsed: true } as Selection);
+    book.doc().dispatchEvent(new Event("selectionchange"));
+    expect(book.listeners.onSelection).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe("EpubAnnotations in a TXT", () => {
+  const FILE = "Primeiro  parágrafo,\r\ncom coração 😀 nele.\r\n\r\nSegundo parágrafo do arquivo.\r\n\r\nTerceiro e último.";
+  const openFile = (text: string, size: number) => {
+    const sections = sectionsOf(paragraphsOf(text), size);
+    return open(sections.map((paragraphs) => sectionHtml(paragraphs, "t", null)), textPlaces(sections), "txt");
+  };
+
+  it("keeps where the text is in the file", async () => {
+    const { place } = await openFile(FILE, 1000).select("parágrafo, com coração 😀", "nele");
+    const { start, end } = place?.anchor as { start: number; end: number };
+    expect(FILE.slice(start, end)).toBe("parágrafo,\r\ncom coração 😀 nele");
+    expect(place).toMatchObject({ segment: 0, offset: start });
+  });
+
+  it("follows the text when the app splits the file in other sections", async () => {
+    const { place } = await openFile(FILE, 1000).select("Terceiro e último");
+    const split = openFile(FILE, 10);
+    split.go(2);
+    split.annotations.update([saved(place)], []);
+    expect(split.painted()).toEqual(["h1"]);
+    const [, moved] = split.listeners.onHighlightMoved.mock.calls[0] ?? [];
+    expect(moved).toMatchObject({ offset: place?.offset, anchor: { start: place?.offset } });
+  });
+});

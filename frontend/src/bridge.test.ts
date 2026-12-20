@@ -130,6 +130,28 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("search_book", { bookId: "b1", query: "coração", cursor: "3.10" });
   });
 
+  it("sends highlights and notes as Rust expects them", async () => {
+    const place = { segment: 1, offset: 4, anchor: { cfi: "epubcfi(/6/4)" }, quote: "é 👩‍👧", prefix: "", suffix: "." };
+    const point = { segment: 1, offset: 4, anchor: { cfi: "epubcfi(/6/4)" } };
+    const calls: [() => Promise<unknown>, string, object][] = [
+      [() => bridge.listHighlights("b1"), "list_highlights", { bookId: "b1" }],
+      [() => bridge.createHighlight("b1", place, "pink", null), "create_highlight", { bookId: "b1", place, color: "pink", note: null }],
+      [() => bridge.setHighlightColor("h1", "blue"), "set_highlight_color", { id: "h1", color: "blue" }],
+      [() => bridge.setHighlightNote("h1", "oi"), "set_highlight_note", { id: "h1", note: "oi" }],
+      [() => bridge.moveHighlight("h1", place), "move_highlight", { id: "h1", place }],
+      [() => bridge.markHighlightOrphan("h1"), "mark_highlight_orphan", { id: "h1" }],
+      [() => bridge.deleteHighlight("h1"), "delete_highlight", { id: "h1" }],
+      [() => bridge.listNotes("b1"), "list_notes", { bookId: "b1" }],
+      [() => bridge.createNote("b1", point, "oi"), "create_note", { bookId: "b1", place: point, body: "oi" }],
+      [() => bridge.editNote("n1", "oi"), "edit_note", { id: "n1", body: "oi" }],
+      [() => bridge.deleteNote("n1"), "delete_note", { id: "n1" }],
+    ];
+    for (const [call, name, args] of calls) {
+      await call();
+      expect(command).toHaveBeenLastCalledWith(name, args);
+    }
+  });
+
   it("sends the reading time with the time zone, as minutes to add to UTC", async () => {
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(180);
     await bridge.recordReading("b1", 30);

@@ -1,12 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "../../vendor/foliate-js/view.js";
 import type { ArrivedBy, ReadingSettings } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
 import { openErrorKey } from "../../errors";
+import { NoteMarks } from "../annotations/NoteMarks";
 import { positionSaver } from "../position";
 import type { BookPages } from "../pages";
 import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
 import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
+import { EpubAnnotations, type NoteMark } from "./annotations";
 import { bookStyle, PAGE_COLORS } from "./bookStyle";
 import { BlobUrls, openEpub, openText } from "./books";
 import type { Places } from "./places";
@@ -22,7 +24,13 @@ export function EpubView(props: BookViewProps) {
   const opened = useRef<FoliateView | null>(null);
   const latest = useRef(props);
   latest.current = props;
-  const { backend, book, settings } = props;
+  const { backend, book, settings, highlights, notes, onAnnotation, t } = props;
+  const annotations = useRef<EpubAnnotations | null>(null);
+  const [noteMarks, setNoteMarks] = useState<NoteMark[]>([]);
+  const updateMarks = useCallback(() => {
+    const top = host.current?.getBoundingClientRect().top ?? 0;
+    setNoteMarks((annotations.current?.noteMarks() ?? []).map((mark) => ({ ...mark, top: mark.top - top })));
+  }, []);
 
   useEffect(() => {
     const element = host.current;
@@ -104,9 +112,16 @@ export function EpubView(props: BookViewProps) {
       clearMark: () => {
         for (const { doc } of view.renderer?.getContents() ?? []) clearMark(doc);
       },
+      clearSelection: () => annotations.current?.clearSelection(),
+      focus: () => view.renderer?.focusView?.(),
+      nextHighlight: (id) => annotations.current?.nextHighlight(id) ?? null,
     };
 
-    view.addEventListener("load", (event) => protectPage((event as CustomEvent<{ doc: Document }>).detail.doc));
+    view.addEventListener("load", (event) => {
+      const { doc } = (event as CustomEvent<{ doc: Document }>).detail;
+      protectPage(doc);
+      annotations.current?.watch(doc);
+    });
     // A link inside the book: the same jump as the table of contents.
     view.addEventListener("link", (event) => {
       event.preventDefault();
@@ -133,6 +148,8 @@ export function EpubView(props: BookViewProps) {
       };
       report();
       saver.push({ cfi, progress: fraction, arrivedBy, ...start, visibleEnd });
+      annotations.current?.moved();
+      updateMarks();
     });
     element.append(view);
 
@@ -141,6 +158,9 @@ export function EpubView(props: BookViewProps) {
       const [content, saved] = await Promise.all([opening, backend.getReadingPosition(book.id)]);
       if (closed) return;
       places = content.places;
+      const columnWidth = () => latest.current.settings.columnWidth;
+      annotations.current = new EpubAnnotations(view, places, book.format, columnWidth, () => latest.current);
+      annotations.current.update(latest.current.highlights, latest.current.notes);
       await withTimeout(view.open(content.book));
       if (closed) return;
       opened.current = view;
@@ -159,20 +179,34 @@ export function EpubView(props: BookViewProps) {
     return () => {
       closed = true;
       opened.current = null;
+      annotations.current?.close();
+      annotations.current = null;
       saver.flush();
       view.close();
       view.remove();
       urls.revokeAll();
     };
-  }, [backend, book]);
+  }, [backend, book, updateMarks]);
 
   useEffect(() => {
     if (opened.current) applySettings(opened.current, settings);
   }, [settings]);
 
+  useEffect(() => {
+    annotations.current?.update(highlights, notes);
+    updateMarks();
+  }, [highlights, notes, updateMarks]);
+
   // React sets the color through the CSSOM, which the CSP (no inline style) allows.
   const { background } = PAGE_COLORS[settings.pageTheme];
-  return <div ref={host} className="reader-view min-h-0 flex-1 px-12" style={{ background }} />;
+  // In the margin, right before the text.
+  const marksLeft = `calc(50% - min(${settings.columnWidth}px, 100% - 6rem) / 2 - 2.5rem)`;
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col" data-page-theme={settings.pageTheme} style={{ background }}>
+      <div ref={host} className="reader-view min-h-0 flex-1 px-12" />
+      <NoteMarks marks={noteMarks} left={marksLeft} onOpen={onAnnotation} t={t} />
+    </div>
+  );
 }
 
 interface Asked {

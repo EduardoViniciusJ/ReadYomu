@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { PAGE_COLORS } from "./reader/epub/bookStyle";
 
 // Vitest runs from frontend/.
 const css = readFileSync("src/styles.css", "utf8");
@@ -50,6 +51,32 @@ it.each(["readyomu-dark", "readyomu-light"])("%s: the weakest mark of the readin
   const mixed = [1, 3, 5].map((start) => Math.round(part("color-info", start) * strength + part("color-base-100", start) * (1 - strength)));
   const mark = `#${mixed.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
   expect(contrast(mark, colors.get("color-base-100") ?? "")).toBeGreaterThanOrEqual(3);
+});
+
+describe.each(["light", "sepia", "dark"] as const)("highlights on the %s page", (theme) => {
+  const rules = (selector: string) => css.split(`${selector} {`).find((part, at) => at > 0 && part.includes("--highlight-opacity")) ?? "";
+  const own = theme === "light" ? "" : rules(`[data-page-theme="${theme}"]`).split("}")[0];
+  const base = rules(":root").split("}")[0];
+  const value = (name: string) => new RegExp(`--highlight-${name}: ([^;]+);`).exec(`${own}${base}`)?.[1] ?? expect.fail(name);
+  const opacity = Number(value("opacity"));
+
+  /** As the browser paints it over the page: the color covers the text too. */
+  const under = (color: string, page: string) => {
+    const mixed = [1, 3, 5].map((start) => {
+      const [paint, below] = [color, page].map((hex) => Number.parseInt(hex.slice(start, start + 2), 16)) as [number, number];
+      const painted = value("blend") === "multiply" ? (paint * below) / 255 : paint;
+      return Math.round(painted * opacity + below * (1 - opacity));
+    });
+    return `#${mixed.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
+  };
+
+  it.each(["yellow", "green", "blue", "pink", "orange"])("%s keeps the text and the links at 4.5:1, and shows", (name) => {
+    const { background, text, link } = PAGE_COLORS[theme];
+    const color = value(name);
+    expect(contrast(under(color, text), under(color, background))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(under(color, link), under(color, background))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(under(color, background), background)).toBeGreaterThanOrEqual(1.2);
+  });
 });
 
 it("measures the WCAG reference values", () => {

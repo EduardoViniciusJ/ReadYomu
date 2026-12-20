@@ -12,6 +12,7 @@ import type {
   ReadingSettings,
   ReadingStats,
 } from "../contracts";
+import { sampleAnnotations } from "./sampleAnnotations";
 import { sampleImports } from "./sampleImports";
 
 const THINGS = [
@@ -137,6 +138,7 @@ export function sampleBackend(count: number): Backend {
     deleteBookmark: async (bookId, bookmarkId) => {
       bookmarks.set(bookId, (bookmarks.get(bookId) ?? []).filter(({ id }) => id !== bookmarkId));
     },
+    ...sampleAnnotations(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),
     searchBook: async () => ({ hits: [], nextCursor: null }),

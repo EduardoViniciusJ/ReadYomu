@@ -9,6 +9,7 @@ import {
   FocusIcon,
   FullScreenIcon,
   LanguagesIcon,
+  NoteIcon,
   PanelIcon,
 } from "./icons";
 import { SettingsPopover } from "./SettingsPopover";
@@ -25,6 +26,8 @@ interface TopBarProps {
   onSettings: (next: ReadingSettings) => void;
   bookmarked: boolean;
   onToggleBookmark: () => void;
+  /** Null when a book of this format cannot have notes yet. */
+  onAddNote: (() => void) | null;
   focusMode: boolean;
   onToggleFocusMode: () => void;
   fullScreen: boolean;
@@ -36,7 +39,7 @@ interface TopBarProps {
 /** UI-SPEC order: back, title · chapter, reading tools, then canvas, panel and full screen. */
 export function TopBar(props: TopBarProps) {
   const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, format, settings, onSettings, onClose, t } = props;
-  const { bookmarked, onToggleBookmark, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen } = props;
+  const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen } = props;
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-base-300 px-2">
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
@@ -66,6 +69,18 @@ export function TopBar(props: TopBarProps) {
       <Toggle name={t.bookmark} keys="Ctrl+D" pressed={bookmarked} onClick={onToggleBookmark}>
         <BookmarkIcon />
       </Toggle>
+      {onAddNote && (
+        <button
+          type="button"
+          className="btn btn-square btn-ghost btn-sm"
+          aria-label={t.noteHere}
+          title={`${t.noteHere} (Ctrl+M)`}
+          aria-keyshortcuts="Control+M"
+          onClick={onAddNote}
+        >
+          <NoteIcon />
+        </button>
+      )}
       <span aria-hidden="true" className="mx-1 h-6 border-l border-base-300" />
       <Soon name={t.canvas} t={t}>
         <CanvasIcon />

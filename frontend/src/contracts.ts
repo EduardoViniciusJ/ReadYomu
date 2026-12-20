@@ -99,6 +99,88 @@ export interface Bookmark extends NewBookmark {
   createdAt: number;
 }
 
+/** A key; the real color depends on the theme. */
+export type HighlightColor = "yellow" | "green" | "blue" | "pink" | "orange";
+
+/** In fractions of the page, from its top left corner. */
+export interface PageRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** What a highlight covers of one PDF page. */
+export interface PagePart {
+  page: number;
+  /** UTF-16 units of the page's text, as pdf.js gives it. */
+  start: number;
+  end: number;
+  rects: PageRect[];
+}
+
+/** EPUB; TXT, whose `start` and `end` count in the whole file; PDF, one part per page. */
+export type HighlightAnchor = { cfi: string } | { cfi: string; start: number; end: number } | { parts: PagePart[] };
+
+export interface HighlightPlace extends BookLocator {
+  anchor: HighlightAnchor;
+  /** The text, up to 20,000 UTF-16 units. */
+  quote: string;
+  /** The text right before and after, up to 32 units each, to find it again. */
+  prefix: string;
+  suffix: string;
+}
+
+export interface Highlight extends HighlightPlace {
+  id: string;
+  color: HighlightColor;
+  note: string | null;
+  /** Its text was not found in the book. */
+  orphan: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** EPUB and TXT; or PDF, where `y` is how far down the page, from 0 to 1. */
+export type NoteAnchor = { cfi: string } | { page: number; y: number };
+
+export interface NotePlace extends BookLocator {
+  anchor: NoteAnchor;
+}
+
+export interface BookNote {
+  id: string;
+  /** Null, with `offset` and `anchor`, in a note of the whole book. */
+  segment: number | null;
+  offset: number | null;
+  anchor: NoteAnchor | null;
+  body: string;
+  source: "user" | "ai";
+  createdAt: number;
+  updatedAt: number;
+}
+
+/**
+ * Highlights and notes. Refused with `invalid_anchor`, `invalid_quote`, `invalid_color`,
+ * `note_empty`, `note_too_long` or `not_found`.
+ */
+export interface AnnotationStore {
+  /** In reading order. */
+  listHighlights(bookId: string): Promise<Highlight[]>;
+  createHighlight(bookId: string, place: HighlightPlace, color: HighlightColor, note: string | null): Promise<Highlight>;
+  setHighlightColor(id: string, color: HighlightColor): Promise<void>;
+  /** `null` takes the note away. */
+  setHighlightNote(id: string, note: string | null): Promise<void>;
+  moveHighlight(id: string, place: HighlightPlace): Promise<Highlight>;
+  markHighlightOrphan(id: string): Promise<void>;
+  deleteHighlight(id: string): Promise<void>;
+  listNotes(bookId: string): Promise<BookNote[]>;
+  /** Without a place, the note belongs to the whole book. */
+  createNote(bookId: string, place: NotePlace | null, body: string): Promise<BookNote>;
+  editNote(id: string, body: string): Promise<void>;
+  deleteNote(id: string): Promise<void>;
+}
+
 /** Part of a book file, read in pieces so a large PDF does not load whole. */
 export interface ByteRange {
   /** Size of the whole file, in bytes. */
@@ -173,7 +255,7 @@ export interface CommandError {
 }
 
 /** Everything the interface can ask of the app. Tests inject a fake one. */
-export interface Backend extends ReadingTime {
+export interface Backend extends ReadingTime, AnnotationStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

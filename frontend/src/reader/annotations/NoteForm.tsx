@@ -1,0 +1,63 @@
+import { type FormEvent, type KeyboardEvent, useState } from "react";
+import type { Messages } from "../../i18n";
+
+/** UTF-16 units, the same limit as Rust's. */
+const MAX_NOTE = 10_000;
+
+interface NoteFormProps {
+  text: string;
+  /** Saving it empty takes the note away. */
+  canBeEmpty: boolean;
+  onChanged: () => void;
+  onSave: (text: string) => Promise<void>;
+  onCancel: () => void;
+  t: Messages;
+}
+
+/** Writes a note, in plain text. If it could not be saved, the text stays here. */
+export function NoteForm({ text, canBeEmpty, onChanged, onSave, onCancel, t }: NoteFormProps) {
+  const [draft, setDraft] = useState(text);
+  const [saving, setSaving] = useState(false);
+  const ready = !saving && (canBeEmpty || draft.trim() !== "");
+  const save = async () => {
+    if (!ready) return;
+    setSaving(true);
+    await onSave(draft);
+    setSaving(false);
+  };
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    void save();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
+    event.preventDefault();
+    void save();
+  };
+  return (
+    <form className="flex w-72 flex-col gap-2" onSubmit={onSubmit}>
+      <textarea
+        autoFocus
+        // The user goes on from the end of the text.
+        onFocus={({ target }) => target.setSelectionRange(target.value.length, target.value.length)}
+        aria-label={t.note}
+        className="textarea h-28 w-full resize-y"
+        maxLength={MAX_NOTE}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          onChanged();
+        }}
+        onKeyDown={onKeyDown}
+      />
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
+          {t.cancel}
+        </button>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={!ready} title={`${t.save} (Ctrl+Enter)`}>
+          {t.save}
+        </button>
+      </div>
+    </form>
+  );
+}

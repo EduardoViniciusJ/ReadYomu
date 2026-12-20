@@ -1,0 +1,148 @@
+import * as Popover from "@radix-ui/react-popover";
+import { useEffect, useRef, useState } from "react";
+import type { HighlightColor, NotePlace } from "../../contracts";
+import type { Messages } from "../../i18n";
+import type { BookSelection, ShownAnnotation } from "../types";
+import { COLORS, lastColor, rememberColor } from "./colors";
+import { HighlightMenu, NoteMenu, SelectionMenu } from "./menus";
+import { NoteForm } from "./NoteForm";
+import type { Annotations } from "./useAnnotations";
+
+/** What the menu is about: selected text, something already saved, or a new note at a place. */
+export type MenuTarget =
+  | { kind: "selection"; selection: BookSelection; rect: DOMRect }
+  | ShownAnnotation
+  | { kind: "here"; place: NotePlace; rect: DOMRect };
+
+interface AnnotationMenuProps {
+  target: MenuTarget;
+  annotations: Annotations;
+  /** `backToBook`: the user is done here, so the keyboard goes back to the book. */
+  onClose: (backToBook: boolean) => void;
+  /** The user started writing: losing the selection no longer closes the menu. */
+  onWriting: () => void;
+  t: Messages;
+}
+
+/** The menu over the book. Give it a `key` per target, so each one starts fresh. */
+export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: AnnotationMenuProps) {
+  const anchor = useRef({ getBoundingClientRect: () => target.rect });
+  const content = useRef<HTMLDivElement>(null);
+  const [writing, setWriting] = useState(target.kind === "here");
+  // A note half written is not lost by a click outside.
+  const changed = useRef(false);
+
+  const highlight = target.kind === "highlight" ? annotations.highlights.find(({ id }) => id === target.id) : undefined;
+  const note = target.kind === "note" ? annotations.notes.find(({ id }) => id === target.id) : undefined;
+  const place = target.kind === "selection" ? target.selection.place : null;
+
+  const closeIf = async (saving: Promise<boolean>) => {
+    if (await saving) onClose(true);
+  };
+  const write = () => {
+    setWriting(true);
+    onWriting();
+  };
+  const paint = (color: HighlightColor) => {
+    rememberColor(color);
+    if (place) void closeIf(annotations.highlight(place, color, null));
+    else if (highlight) void annotations.setColor(highlight.id, color);
+  };
+  const saveNote = (text: string): Promise<boolean> => {
+    if (place) return annotations.highlight(place, lastColor(), text);
+    if (highlight) return annotations.setHighlightNote(highlight.id, text);
+    if (note) return annotations.editNote(note.id, text);
+    return target.kind === "here" ? annotations.addNote(target.place, text) : Promise.resolve(false);
+  };
+
+  const paints = place !== null || highlight !== undefined;
+  useMenuKeys(!writing, content, (key) => {
+    const chosen = COLORS[Number(key) - 1];
+    if (chosen && paints) paint(chosen.color);
+    else if (key === "n" && (paints || note)) write();
+    else return false;
+    return true;
+  });
+  const leave = () => {
+    if (!changed.current) onClose(false);
+  };
+  const latestLeave = useRef(leave);
+  latestLeave.current = leave;
+  useEffect(() => {
+    // The book may be in a frame: a click there only takes the focus from the window.
+    // A selection has its own end, and the focus may be in the book already.
+    if (target.kind === "selection" && !writing) return;
+    const left = () => latestLeave.current();
+    window.addEventListener("blur", left);
+    return () => window.removeEventListener("blur", left);
+  }, [target.kind, writing]);
+
+  // Deleted, or not listed yet.
+  if ((target.kind === "highlight" && !highlight) || (target.kind === "note" && !note)) return null;
+  return (
+    // Not modal: Radix's scroll lock injects a <style>, which the CSP blocks.
+    <Popover.Root open modal={false}>
+      <Popover.Anchor virtualRef={anchor} />
+      <Popover.Portal>
+        <Popover.Content
+          ref={content}
+          aria-label={target.kind === "selection" ? t.highlightMenu : highlight ? t.highlight : t.note}
+          side="bottom"
+          sideOffset={8}
+          collisionPadding={8}
+          className="z-20 max-w-96 rounded-box border border-base-300 bg-base-200 p-2 text-sm text-base-content shadow-lg"
+          // The selection stays in the book, ready for Ctrl+C or to be extended.
+          onOpenAutoFocus={(event) => target.kind === "selection" && event.preventDefault()}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+          onEscapeKeyDown={(event) => {
+            event.preventDefault();
+            onClose(true);
+          }}
+          onInteractOutside={leave}
+        >
+          {writing ? (
+            <NoteForm
+              text={highlight?.note ?? note?.body ?? ""}
+              canBeEmpty={Boolean(highlight?.note)}
+              onChanged={() => (changed.current = true)}
+              onSave={(text) => closeIf(saveNote(text))}
+              onCancel={() => onClose(true)}
+              t={t}
+            />
+          ) : target.kind === "selection" ? (
+            <SelectionMenu selection={target.selection} onPaint={paint} onWrite={write} onDone={() => onClose(true)} t={t} />
+          ) : highlight ? (
+            <HighlightMenu
+              highlight={highlight}
+              onPaint={paint}
+              onWrite={write}
+              onDelete={() => void closeIf(annotations.removeHighlight(highlight.id))}
+              t={t}
+            />
+          ) : (
+            note && <NoteMenu text={note.body} onWrite={write} onDelete={() => void closeIf(annotations.removeNote(note.id))} t={t} />
+          )}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+/** The menu's keys work with the focus still in the book; Tab goes into the menu. */
+function useMenuKeys(on: boolean, content: { current: HTMLElement | null }, onKey: (key: string) => boolean) {
+  const latest = useRef(onKey);
+  latest.current = onKey;
+  useEffect(() => {
+    if (!on) return;
+    const pressed = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
+      const inside = content.current?.contains(document.activeElement);
+      if (event.key === "Tab" && !inside) content.current?.querySelector("button")?.focus();
+      else if (!latest.current(event.key.toLowerCase())) return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", pressed);
+    return () => window.removeEventListener("keydown", pressed);
+  }, [on, content]);
+}

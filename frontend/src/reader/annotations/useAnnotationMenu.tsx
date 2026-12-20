@@ -1,0 +1,81 @@
+import { type RefObject, useCallback, useState } from "react";
+import type { BookFormat, NotePlace } from "../../contracts";
+import type { Messages } from "../../i18n";
+import type { BookPlace, BookSelection, BookViewControls, ShownAnnotation } from "../types";
+import { AnnotationMenu, type MenuTarget } from "./AnnotationMenu";
+import type { Annotations } from "./useAnnotations";
+
+interface Options {
+  annotations: Annotations;
+  controls: RefObject<BookViewControls | null>;
+  format: BookFormat;
+  t: Messages;
+}
+
+interface OpenMenu {
+  target: MenuTarget;
+  /** One per target, so the menu starts fresh. */
+  turn: number;
+  writing: boolean;
+}
+
+const opening = (current: OpenMenu | null, target: MenuTarget): OpenMenu => ({
+  target,
+  turn: (current?.turn ?? 0) + 1,
+  writing: target.kind === "here",
+});
+
+/** Which annotation menu is open over the book, and what opens it. */
+export function useAnnotationMenu({ annotations, controls, format, t }: Options) {
+  const [open, setOpen] = useState<OpenMenu | null>(null);
+  const show = useCallback((target: MenuTarget) => setOpen((current) => opening(current, target)), []);
+
+  const onSelection = useCallback(
+    (selection: BookSelection | null) =>
+      setOpen((current) => {
+        // Whoever is writing a note keeps it open.
+        if (current?.writing) return current;
+        if (selection) return opening(current, { kind: "selection", selection, rect: selection.rect });
+        return current?.target.kind === "selection" ? null : current;
+      }),
+    [],
+  );
+  const onAnnotation = useCallback(
+    (annotation: ShownAnnotation) => setOpen((current) => (current?.writing ? current : opening(current, annotation))),
+    [],
+  );
+  const onWriting = useCallback(() => setOpen((current) => current && { ...current, writing: true }), []);
+  const onClose = useCallback(
+    (backToBook: boolean) => {
+      setOpen(null);
+      if (!backToBook) return;
+      controls.current?.clearSelection();
+      controls.current?.focus();
+    },
+    [controls],
+  );
+
+  /** A note at the place on screen; `over` is the book, to put the form near its top. */
+  const writeHere = (over: HTMLElement | null) => {
+    const place = controls.current?.place();
+    if (!place || !over || open?.writing) return;
+    const { left, top, width } = over.getBoundingClientRect();
+    show({ kind: "here", place: notePlace(format, place), rect: new DOMRect(left + width / 2, top + 8, 0, 0) });
+  };
+  /** Each call goes to the next highlight on screen. */
+  const showNext = () => {
+    if (open?.writing) return;
+    const next = controls.current?.nextHighlight(open?.target.kind === "highlight" ? open.target.id : null);
+    if (next) show(next);
+  };
+
+  const menu = open && (
+    <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} t={t} />
+  );
+  return { menu, onSelection, onAnnotation, writeHere, showNext };
+}
+
+function notePlace(format: BookFormat, { cfi, segment, offset }: BookPlace): NotePlace {
+  const anchor = format === "pdf" ? { page: segment, y: offset / 1000 } : { cfi };
+  return { segment, offset, anchor };
+}

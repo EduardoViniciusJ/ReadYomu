@@ -36,6 +36,10 @@ export function PdfView({ backend, book, t, settings, onSettings, onReady, onLoc
         },
         show: ({ locator, snippet }, occurrence) => navigation.show(locator.segment, { match: snippet.match, occurrence }),
         clearMark: () => navigation.clearMark(),
+        // TODO: highlights and notes, in the next step of T28.
+        clearSelection: () => {},
+        focus: () => {},
+        nextHighlight: () => null,
       }),
     [onReady],
   );

@@ -1,4 +1,4 @@
-import type { Backend, BookLocator, BookSummary, ReadingSettings, SearchHit } from "../contracts";
+import type { Backend, BookLocator, BookNote, BookSummary, Highlight, HighlightPlace, ReadingSettings, SearchHit } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
 
 /** One entry of the table of contents. `href` is whatever the view understands. */
@@ -39,6 +39,22 @@ export interface BookPlace extends BookLocator {
   quote: string;
 }
 
+/** Text the user selected in the book. */
+export interface BookSelection {
+  /** Null when the book cannot keep a highlight there. */
+  place: HighlightPlace | null;
+  text: string;
+  /** Where its end is on the app's screen. */
+  rect: DOMRect;
+}
+
+/** A highlight or note on screen. */
+export interface ShownAnnotation {
+  kind: "highlight" | "note";
+  id: string;
+  rect: DOMRect;
+}
+
 /** What the frame (top bar, keyboard, TOC) can ask of a view. */
 export interface BookViewControls {
   goLeft(): void;
@@ -59,6 +75,11 @@ export interface BookViewControls {
    */
   show(hit: SearchHit, occurrence: number): void;
   clearMark(): void;
+  clearSelection(): void;
+  /** Gives the keyboard back to the book. */
+  focus(): void;
+  /** The highlight on screen after `id`, or the first one; null when there is none. */
+  nextHighlight(id: string | null): ShownAnnotation | null;
 }
 
 /** The contract between the reader frame and the view of each format. */
@@ -74,4 +95,14 @@ export interface BookViewProps {
   onError(key: MessageKey): void;
   /** The user clicked a link that leaves the book. */
   onExternalLink(href: string): void;
+  highlights: Highlight[];
+  notes: BookNote[];
+  /** Once the user finishes selecting, and null when nothing is selected anymore. */
+  onSelection(selection: BookSelection | null): void;
+  /** The user clicked a highlight or a note. */
+  onAnnotation(annotation: ShownAnnotation): void;
+  /** The text of a highlight is in another place now. */
+  onHighlightMoved(id: string, place: HighlightPlace): void;
+  /** The text of a highlight is not in the book anymore. */
+  onHighlightLost(id: string): void;
 }

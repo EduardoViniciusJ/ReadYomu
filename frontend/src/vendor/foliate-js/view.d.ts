@@ -29,11 +29,20 @@ export interface FoliateRelocate {
   range?: Range | null;
 }
 
+/** Draws over a page, outside the book's frame. Only `getClientRects` of a range is used. */
+export interface FoliateOverlayer {
+  add(key: string, range: Pick<Range, "getClientRects">, draw: (rects: DOMRect[]) => SVGElement): void;
+  remove(key: string): void;
+  hitTest(point: { x: number; y: number }): [string, unknown] | [];
+}
+
 /** The part that lays the pages out. A fixed-layout book has no `setStyles`. */
 export interface FoliateRenderer extends HTMLElement {
-  getContents(): { index: number; doc: Document }[];
+  /** A fixed-layout book only tells `doc`. */
+  getContents(): { index: number; doc: Document; overlayer?: FoliateOverlayer }[];
   goTo(target: { index: number; anchor?: (doc: Document) => Range | number }): Promise<void>;
   setStyles?(css: string): void;
+  focusView?(): void;
 }
 
 export interface FoliateView extends HTMLElement {
@@ -47,4 +56,6 @@ export interface FoliateView extends HTMLElement {
   goToFraction(fraction: number): Promise<void>;
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
+  getCFI(index: number, range?: Range): string;
+  resolveCFI(cfi: string): { index: number; anchor: (doc: Document) => Range };
 }

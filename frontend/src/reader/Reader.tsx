@@ -1,7 +1,9 @@
 import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Backend, BookSummary, ReadingSettings, SearchHit, UiLanguage } from "../contracts";
+import type { Backend, BookSummary, HighlightPlace, ReadingSettings, SearchHit, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
+import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
+import { useAnnotations } from "./annotations/useAnnotations";
 import { LinkDialog, webLink } from "./LinkDialog";
 import { inOrder } from "./position";
 import { ReaderFooter } from "./ReaderFooter";
@@ -42,11 +44,32 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
   const [link, setLink] = useState<string | null>(null);
   const shownError = error ?? settingsError ?? actionError;
   const controls = useRef<BookViewControls | null>(null);
+  const page = useRef<HTMLElement>(null);
   const View = views[book.format];
+  const annotations = useAnnotations(backend, book.id, failed);
+  const annotationMenu = useAnnotationMenu({ annotations, controls, format: book.format, t });
+  const { moveHighlight, loseHighlight } = annotations;
+  const [lost, setLost] = useState(false);
+  const onHighlightMoved = useCallback((id: string, place: HighlightPlace) => void moveHighlight(id, place), [moveHighlight]);
+  const onHighlightLost = useCallback(
+    (id: string) => {
+      setLost(true);
+      void loseHighlight(id);
+    },
+    [loseHighlight],
+  );
+  // TODO: PDF, in the next step of T28.
+  const hasNotes = book.format !== "pdf";
+  const addNote = () => {
+    setActionError(null);
+    if (hasNotes) annotationMenu.writeHere(page.current);
+  };
 
   const onReady = useCallback((items: TocItem[], next: BookViewControls) => {
     controls.current = next;
     setToc(items);
+    // The second click of a double click that opened the book selects text here.
+    document.getSelection()?.removeAllRanges();
   }, []);
 
   const showPanel = (next: "toc" | "search" | null) => {
@@ -91,6 +114,8 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     search: () => showPanel("search"),
     goTo: () => setGoToOpen(location !== null && !link),
     bookmark: toggleBookmark,
+    note: addNote,
+    nextHighlight: annotationMenu.showNext,
     fullScreen: () => setFullScreen(!fullScreen),
     escape: () => {
       // The browser closes the dialog itself.
@@ -122,6 +147,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
           onSettings={changeSettings}
           bookmarked={marked.length > 0}
           onToggleBookmark={toggleBookmark}
+          onAddNote={hasNotes ? addNote : null}
           focusMode={focusMode}
           onToggleFocusMode={toggleFocusMode}
           fullScreen={fullScreen}
@@ -131,10 +157,18 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
         />
       </div>
       <div className="flex min-h-0 flex-1">
-        <main className="relative flex min-w-0 flex-1 flex-col">
+        <main ref={page} className="relative flex min-w-0 flex-1 flex-col">
           {shownError && (
             <p role="alert" className="px-6 pt-4 text-error">
               {t[shownError]}
+            </p>
+          )}
+          {lost && (
+            <p role="status" className="flex items-center gap-2 px-6 pt-2 text-sm">
+              {t.highlightLost}
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setLost(false)}>
+                {t.close}
+              </button>
             </p>
           )}
           {!toc && !error && <p className="absolute inset-x-0 top-4 text-center text-sm text-muted">{t.openingBook}</p>}
@@ -148,6 +182,12 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
             onLocation={setLocation}
             onError={setError}
             onExternalLink={onExternalLink}
+            highlights={annotations.highlights}
+            notes={annotations.notes}
+            onSelection={annotationMenu.onSelection}
+            onAnnotation={annotationMenu.onAnnotation}
+            onHighlightMoved={onHighlightMoved}
+            onHighlightLost={onHighlightLost}
           />
           {(!focusMode || goToOpen) && (
             <ReaderFooter
@@ -176,6 +216,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
           />
         )}
       </div>
+      {annotationMenu.menu}
       {link && <LinkDialog url={link} onOpen={openLink} onClose={() => setLink(null)} t={t} />}
     </div>
   );
