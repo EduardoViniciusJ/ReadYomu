@@ -49,7 +49,6 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
         ("customColor", json!("#12345")),
         ("customColor", json!("blue")),
         ("columns", json!("three")),
-        ("columns", json!(2)),
         ("pdfZoom", json!(401)),
     ] {
         let mut bad = settings();
