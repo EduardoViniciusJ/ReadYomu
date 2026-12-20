@@ -15,3 +15,27 @@ export const FocusIcon = icon(<path d="M4 6h16M7 12h10M4 18h16" />);
 export const HighlightIcon = icon(<path d="m14 5 5 5-8 8H6v-5ZM4 21h16" />);
 export const CopyIcon = icon(<path d="M9 9h11v11H9ZM5 15H4V4h11v1" />);
 export const DeleteIcon = icon(<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />);
+
+/** Lines of text closer or farther apart: `lines` fit in the same height. */
+export function SpacingIcon({ lines }: { lines: number }) {
+  const gap = 16 / (lines - 1);
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-2">
+      {Array.from({ length: lines }, (_, line) => (
+        <path key={line} d={`M5 ${4 + line * gap}h14`} />
+      ))}
+    </svg>
+  );
+}
+
+/** A column of text `lines` units wide. */
+export function LinesIcon({ lines }: { lines: number }) {
+  const left = 12 - lines / 2;
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-2">
+      {[6, 10, 14, 18].map((y) => (
+        <path key={y} d={`M${left} ${y}h${lines}`} />
+      ))}
+    </svg>
+  );
+}

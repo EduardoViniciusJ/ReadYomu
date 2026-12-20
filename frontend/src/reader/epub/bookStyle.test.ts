@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { PageTheme } from "../../contracts";
 import { DEFAULT_READING_SETTINGS } from "../../dev/sampleBackend";
-import { bookStyle, PAGE_COLORS } from "./bookStyle";
+import { bookStyle } from "./bookStyle";
+import { contrast, pageColors } from "./pageColors";
 import { epubPlaces } from "./places";
 
 describe("bookStyle", () => {
@@ -14,14 +15,22 @@ describe("bookStyle", () => {
 
   it("keeps the book's own colors only on white paper", () => {
     const recolored = (pageTheme: PageTheme) => /body \* \{ color/.test(bookStyle({ ...DEFAULT_READING_SETTINGS, pageTheme }));
-    expect(["light", "sepia", "dark"].map((theme) => recolored(theme as PageTheme))).toEqual([false, true, true]);
+    expect(["light", "sepia", "dark", "custom"].map((theme) => recolored(theme as PageTheme))).toEqual([false, true, true, true]);
   });
 
-  it("is readable in every page color (WCAG AA)", () => {
-    for (const { background, text, link } of Object.values(PAGE_COLORS)) {
-      expect(contrast(background, text)).toBeGreaterThanOrEqual(4.5);
-      expect(contrast(background, link)).toBeGreaterThanOrEqual(4.5);
+  it("is readable in every page color (WCAG AA); contrast.test.ts checks the highlights of the themes", () => {
+    for (const pageTheme of ["light", "sepia", "dark", "custom"] as const) {
+      const { background, text, link } = pageColors({ ...DEFAULT_READING_SETTINGS, pageTheme });
+      expect(contrast(background, text), pageTheme).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(background, link), pageTheme).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  it("paints a custom page with text that reads on it", () => {
+    const css = bookStyle({ ...DEFAULT_READING_SETTINGS, pageTheme: "custom", customColor: "#1e2a3b" });
+    expect(css).toContain("background: #1e2a3b !important");
+    expect(css).toContain("color-scheme: dark");
+    expect(css).toContain("color: #F4F4F5 !important");
   });
 });
 
@@ -41,16 +50,3 @@ describe("epubPlaces", () => {
     expect(places.find({ segment: 1, offset: 7 })).toEqual({ index: 0, offset: 0 });
   });
 });
-
-function contrast(a: string, b: string): number {
-  const [light = 0, dark = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (light + 0.05) / (dark + 0.05);
-}
-
-function luminance(hex: string): number {
-  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
-    const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}

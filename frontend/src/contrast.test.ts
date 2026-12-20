@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { PAGE_COLORS } from "./reader/epub/bookStyle";
+import { DEFAULT_READING_SETTINGS } from "./dev/sampleBackend";
+import { pageColors } from "./reader/epub/pageColors";
 
 // Vitest runs from frontend/.
 const css = readFileSync("src/styles.css", "utf8");
@@ -71,7 +72,7 @@ describe.each(["light", "sepia", "dark"] as const)("highlights on the %s page", 
   };
 
   it.each(["yellow", "green", "blue", "pink", "orange"])("%s keeps the text and the links at 4.5:1, and shows", (name) => {
-    const { background, text, link } = PAGE_COLORS[theme];
+    const { background, text, link } = pageColors({ ...DEFAULT_READING_SETTINGS, pageTheme: theme });
     const color = value(name);
     expect(contrast(under(color, text), under(color, background))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(under(color, link), under(color, background))).toBeGreaterThanOrEqual(4.5);

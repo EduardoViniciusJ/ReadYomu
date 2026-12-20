@@ -1,0 +1,215 @@
+import { type ReactNode, useId } from "react";
+import type { PageTheme, ReadingFont, ReadingSettings } from "../contracts";
+import type { MessageKey, Messages } from "../i18n";
+import { pageColors, PRESET_COLORS } from "./epub/pageColors";
+import { CloseIcon, LinesIcon, SpacingIcon } from "./icons";
+
+interface SettingsPanelProps {
+  settings: ReadingSettings;
+  onSettings: (next: ReadingSettings) => void;
+  onClose: () => void;
+  t: Messages;
+}
+
+/** The limits are Rust's (crates/domain/src/reading.rs). */
+const FONT_SIZE = { least: 14, most: 32 };
+
+/** Any value Rust accepts can be saved; the card closest to it shows as chosen. */
+const SPACINGS: Card[] = [
+  { value: 140, name: "spacingSmall", lines: 3 },
+  { value: 160, name: "spacingMedium", lines: 4 },
+  { value: 200, name: "spacingLarge", lines: 5 },
+];
+const WIDTHS: Card[] = [
+  { value: 560, name: "widthNarrow", lines: 8 },
+  { value: 680, name: "widthMedium", lines: 12 },
+  { value: 840, name: "widthWide", lines: 16 },
+];
+
+interface Card {
+  value: number;
+  name: MessageKey;
+  /** How the icon draws it. */
+  lines: number;
+}
+
+const THEMES: { theme: PageTheme; name: MessageKey }[] = [
+  { theme: "light", name: "pageWhite" },
+  { theme: "sepia", name: "pageSepia" },
+  { theme: "dark", name: "pageBlack" },
+  { theme: "custom", name: "pageCustom" },
+];
+
+/** "Aa", for EPUB and TXT, in the place of the side panel. */
+export function SettingsPanel({ settings, onSettings, onClose, t }: SettingsPanelProps) {
+  const ids = useId();
+  const change = (next: Partial<ReadingSettings>) => onSettings({ ...settings, ...next });
+  const fonts: Record<ReadingFont, string> = { serif: t.fontSerif, sans: t.fontSans };
+  return (
+    <aside id="reader-panel" aria-labelledby={`${ids}title`} className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200">
+      <div className="flex shrink-0 items-center gap-2 border-b border-base-300 py-2 pr-2 pl-4">
+        <h2 id={`${ids}title`} className="flex-1 text-sm font-semibold">
+          {t.readingSettings}
+        </h2>
+        <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.close} title={t.close} onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 divide-y divide-base-300 overflow-y-auto px-4 text-sm">
+        <Section title={t.font} htmlFor={`${ids}font`}>
+          <select
+            id={`${ids}font`}
+            className="select select-sm w-full"
+            value={settings.font}
+            onChange={(event) => change({ font: event.target.value as ReadingFont })}
+          >
+            {(Object.entries(fonts) as [ReadingFont, string][]).map(([font, name]) => (
+              <option key={font} value={font}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </Section>
+        <Section title={t.fontSize} htmlFor={`${ids}size`}>
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="w-4 text-center text-xs font-semibold">
+              A
+            </span>
+            <input
+              id={`${ids}size`}
+              type="range"
+              className="range range-primary range-sm flex-1"
+              min={FONT_SIZE.least}
+              max={FONT_SIZE.most}
+              step={1}
+              value={settings.fontSize}
+              aria-valuetext={`${settings.fontSize} px`}
+              onChange={(event) => change({ fontSize: Number(event.target.value) })}
+            />
+            <span aria-hidden="true" className="w-4 text-center text-xl font-semibold">
+              A
+            </span>
+          </div>
+        </Section>
+        <PageColors settings={settings} onChange={change} t={t} />
+        <Cards title={t.lineSpacing} cards={SPACINGS} value={settings.lineSpacing} onChoose={(lineSpacing) => change({ lineSpacing })} t={t} icon={SpacingIcon} />
+        <Cards title={t.columnWidth} cards={WIDTHS} value={settings.columnWidth} onChoose={(columnWidth) => change({ columnWidth })} t={t} icon={LinesIcon} />
+      </div>
+    </aside>
+  );
+}
+
+function Section({ title, htmlFor, children }: { title: string; htmlFor: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2 py-4">
+      <label htmlFor={htmlFor} className="font-medium">
+        {title}
+      </label>
+      {children}
+    </section>
+  );
+}
+
+interface PageColorsProps {
+  settings: ReadingSettings;
+  onChange: (next: Partial<ReadingSettings>) => void;
+  t: Messages;
+}
+
+function PageColors({ settings, onChange, t }: PageColorsProps) {
+  const name = useId();
+  return (
+    <fieldset className="flex flex-col gap-3 py-4">
+      <legend className="float-left mb-2 w-full font-medium">{t.pageTheme}</legend>
+      <div className="flex gap-4">
+        {THEMES.map(({ theme, name: label }) => (
+          <label key={theme} className="flex w-16 cursor-pointer flex-col items-center gap-1.5 text-xs">
+            <input
+              type="radio"
+              name={name}
+              className="peer sr-only"
+              checked={settings.pageTheme === theme}
+              onChange={() => onChange({ pageTheme: theme })}
+            />
+            <Circle color={pageColors({ ...settings, pageTheme: theme }).background} custom={theme === "custom"} />
+            {t[label]}
+          </label>
+        ))}
+      </div>
+      {settings.pageTheme === "custom" && <ColorPicker color={settings.customColor} onColor={(customColor) => onChange({ customColor })} t={t} />}
+    </fieldset>
+  );
+}
+
+/** The ring shows the chosen one and the keyboard focus. React sets the color through the CSSOM. */
+function Circle({ color, custom = false }: { color: string; custom?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-10 place-items-center rounded-full border border-base-content/30 ring-offset-2 ring-offset-base-200 peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary"
+      style={{ background: color }}
+    >
+      {custom && <span className="size-3 rounded-full border-2 border-dashed border-current mix-blend-difference" />}
+    </span>
+  );
+}
+
+/** Ready-made colors and any other through the system's own picker. */
+function ColorPicker({ color, onColor, t }: { color: string; onColor: (color: string) => void; t: Messages }) {
+  const name = useId();
+  const other = !PRESET_COLORS.includes(color);
+  return (
+    <div role="radiogroup" aria-label={t.customColor} className="flex flex-wrap items-center gap-2 rounded-box bg-base-100 p-3">
+      {PRESET_COLORS.map((preset) => (
+        <label key={preset} className="cursor-pointer" title={preset}>
+          <input type="radio" name={name} className="peer sr-only" aria-label={preset} checked={preset === color} onChange={() => onColor(preset)} />
+          <span
+            aria-hidden="true"
+            className="block size-7 rounded-full border border-base-content/30 ring-offset-2 ring-offset-base-100 peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary"
+            style={{ background: preset }}
+          />
+        </label>
+      ))}
+      <label className={`flex cursor-pointer items-center gap-2 rounded-field px-2 py-1 text-xs ${other ? "bg-primary text-primary-content" : "hover:bg-base-300"}`}>
+        <input
+          type="color"
+          className="size-7 cursor-pointer rounded-full border border-base-content/30 bg-transparent"
+          value={color}
+          onChange={(event) => onColor(event.target.value)}
+        />
+        {t.otherColor}
+      </label>
+    </div>
+  );
+}
+
+interface CardsProps {
+  title: string;
+  cards: Card[];
+  value: number;
+  onChoose: (value: number) => void;
+  icon: (props: { lines: number }) => ReactNode;
+  t: Messages;
+}
+
+function Cards({ title, cards, value, onChoose, icon: Icon, t }: CardsProps) {
+  const name = useId();
+  const closest = cards.reduce((best, card) => (Math.abs(card.value - value) < Math.abs(best.value - value) ? card : best));
+  return (
+    <fieldset className="py-4">
+      <legend className="float-left mb-2 w-full font-medium">{title}</legend>
+      <div className="grid grid-cols-3 gap-2">
+        {cards.map((card) => (
+          <label
+            key={card.value}
+            className="flex cursor-pointer flex-col items-center gap-1.5 rounded-box border border-base-300 bg-base-100 px-2 py-3 text-xs has-checked:border-primary has-checked:bg-primary/10 has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-primary"
+          >
+            <input type="radio" name={name} className="sr-only" checked={card === closest} onChange={() => onChoose(card.value)} />
+            <Icon lines={card.lines} />
+            {t[card.name]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

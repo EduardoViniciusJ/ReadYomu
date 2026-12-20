@@ -8,12 +8,16 @@ import { LinkDialog, webLink } from "./LinkDialog";
 import { inOrder } from "./position";
 import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
+import { SettingsPanel } from "./SettingsPanel";
 import { SidePanel } from "./SidePanel";
 import { TopBar } from "./TopBar";
 import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
 import { bookmarksOn, useBookmarks } from "./useBookmarks";
 import { useShortcuts } from "./useShortcuts";
 import { BOOK_VIEWS } from "./views";
+
+/** What shows in the place of the side panel. */
+type Panel = "toc" | "search" | "settings";
 
 interface ReaderProps {
   backend: Backend;
@@ -32,7 +36,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
-  const [panel, setPanel] = useState<"toc" | "search" | null>("toc");
+  const [panel, setPanel] = useState<Panel | null>("toc");
   const { settings, changeSettings, settingsError } = useSettings(backend, saved);
   // The last action that failed; the book stays open.
   const [actionError, setActionError] = useState<MessageKey | null>(null);
@@ -70,7 +74,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     document.getSelection()?.removeAllRanges();
   }, []);
 
-  const showPanel = (next: "toc" | "search" | null) => {
+  const showPanel = (next: Panel | null) => {
     if (panel === "search") controls.current?.clearMark();
     setPanel(next);
   };
@@ -95,7 +99,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     }
   };
   const toggleFocusMode = () => {
-    if (!focusMode && panel === "search") showPanel(null);
+    if (!focusMode && (panel === "search" || panel === "settings")) showPanel(null);
     setFocusMode(!focusMode);
   };
   // Links of other kinds (mail, files) do nothing.
@@ -118,7 +122,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     escape: () => {
       // The browser closes the dialog itself.
       if (link) return false;
-      if (panel === "search") showPanel(null);
+      if (panel === "search" || panel === "settings") showPanel(null);
       else if (focusMode) setFocusMode(false);
       else if (fullScreen) setFullScreen(false);
       else return false;
@@ -141,8 +145,11 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
           searchOpen={panel === "search"}
           onToggleSearch={() => showPanel(panel === "search" ? null : "search")}
           format={book.format}
-          settings={settings}
-          onSettings={changeSettings}
+          settingsOpen={panel === "settings"}
+          onToggleSettings={() => {
+            setFocusMode(false);
+            showPanel(panel === "settings" ? null : "settings");
+          }}
           bookmarked={marked.length > 0}
           onToggleBookmark={toggleBookmark}
           onAddNote={addNote}
@@ -201,6 +208,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
             />
           )}
         </main>
+        {panel === "settings" && <SettingsPanel settings={settings} onSettings={changeSettings} onClose={() => showPanel(null)} t={t} />}
         {panel === "search" && <SearchPanel backend={backend} book={book} onShow={showHit} onClose={() => showPanel(null)} t={t} />}
         {panel === "toc" && !focusMode && (
           <SidePanel

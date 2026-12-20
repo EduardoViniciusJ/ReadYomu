@@ -1,11 +1,5 @@
-import type { PageTheme, ReadingFont, ReadingSettings } from "../../contracts";
-
-/** DESIGN-GUIDELINES, "Temas da página do livro". */
-export const PAGE_COLORS: Record<PageTheme, { background: string; text: string; link: string }> = {
-  light: { background: "#FFFFFF", text: "#1A1A1A", link: "#1D4ED8" },
-  sepia: { background: "#F4ECD8", text: "#5B4636", link: "#1D4ED8" },
-  dark: { background: "#020205", text: "#E4E4E7", link: "#93C5FD" },
-};
+import type { ReadingFont, ReadingSettings } from "../../contracts";
+import { pageColors } from "./pageColors";
 
 // TODO: Literata and Inter (DESIGN-GUIDELINES), once they ship with the app.
 const FONTS: Record<ReadingFont, string> = {
@@ -19,13 +13,14 @@ const CODE = "pre, code, kbd, samp, tt, pre *, code *";
  * The style sheet foliate puts over the book's own. The user's choices win over the
  * publisher's; headings, code and spacing between paragraphs stay as the book has them.
  */
-export function bookStyle({ font, fontSize, lineSpacing, pageTheme }: ReadingSettings): string {
-  const { background, text, link } = PAGE_COLORS[pageTheme];
+export function bookStyle(settings: ReadingSettings): string {
+  const { font, fontSize, lineSpacing, pageTheme } = settings;
+  const { background, text, link, dark } = pageColors(settings);
   return `
 html {
   background: ${background} !important;
   color: ${text};
-  color-scheme: ${pageTheme === "dark" ? "dark" : "light"};
+  color-scheme: ${dark ? "dark" : "light"};
   font-size: ${fontSize}px !important;
 }
 body {

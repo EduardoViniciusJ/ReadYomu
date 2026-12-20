@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import "../../vendor/foliate-js/view.js";
 import type { ArrivedBy, ReadingSettings } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
@@ -9,8 +9,9 @@ import type { BookPages } from "../pages";
 import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
 import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
 import { EpubAnnotations, type NoteMark } from "./annotations";
-import { bookStyle, PAGE_COLORS } from "./bookStyle";
+import { bookStyle } from "./bookStyle";
 import { BlobUrls, openEpub, openText } from "./books";
+import { pageColors } from "./pageColors";
 import type { Places } from "./places";
 import { protectPage } from "./protect";
 
@@ -197,12 +198,18 @@ export function EpubView(props: BookViewProps) {
     updateMarks();
   }, [highlights, notes, updateMarks]);
 
-  // React sets the color through the CSSOM, which the CSP (no inline style) allows.
-  const { background } = PAGE_COLORS[settings.pageTheme];
+  // React sets the colors through the CSSOM, which the CSP (no inline style) allows.
+  const colors = pageColors(settings);
+  const custom = settings.pageTheme === "custom";
+  const style = {
+    background: colors.background,
+    // The themes have theirs in styles.css.
+    ...(custom && { "--highlight-opacity": String(colors.highlightOpacity), "--highlight-blend": colors.highlightBlend }),
+  } as CSSProperties;
   // In the margin, right before the text.
   const marksLeft = `calc(50% - min(${settings.columnWidth}px, 100% - 6rem) / 2 - 2.5rem)`;
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col" data-page-theme={settings.pageTheme} style={{ background }}>
+    <div className="relative flex min-h-0 flex-1 flex-col" data-page-theme={settings.pageTheme} style={style}>
       <div ref={host} className="reader-view min-h-0 flex-1 px-12" />
       <NoteMarks marks={noteMarks} left={marksLeft} onOpen={onAnnotation} t={t} />
     </div>

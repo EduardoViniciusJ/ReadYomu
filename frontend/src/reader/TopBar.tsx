@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { BookFormat, ReadingSettings } from "../contracts";
+import type { BookFormat } from "../contracts";
 import type { Messages } from "../i18n";
 import { SearchIcon } from "../library/icons";
 import {
@@ -11,8 +11,8 @@ import {
   LanguagesIcon,
   NoteIcon,
   PanelIcon,
+  SettingsIcon,
 } from "./icons";
-import { SettingsPopover } from "./SettingsPopover";
 
 interface TopBarProps {
   title: string;
@@ -22,8 +22,9 @@ interface TopBarProps {
   searchOpen: boolean;
   onToggleSearch: () => void;
   format: BookFormat;
-  settings: ReadingSettings;
-  onSettings: (next: ReadingSettings) => void;
+  /** The "Aa" panel; EPUB and TXT only. */
+  settingsOpen: boolean;
+  onToggleSettings: () => void;
   bookmarked: boolean;
   onToggleBookmark: () => void;
   onAddNote: () => void;
@@ -37,7 +38,7 @@ interface TopBarProps {
 
 /** UI-SPEC order: back, title · chapter, reading tools, then canvas, panel and full screen. */
 export function TopBar(props: TopBarProps) {
-  const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, format, settings, onSettings, onClose, t } = props;
+  const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, format, settingsOpen, onToggleSettings, onClose, t } = props;
   const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen } = props;
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-base-300 px-2">
@@ -61,7 +62,11 @@ export function TopBar(props: TopBarProps) {
         <SearchIcon />
       </Toggle>
       {/* The zoom of a PDF is in its own bar. */}
-      {format !== "pdf" && <SettingsPopover settings={settings} onSettings={onSettings} t={t} />}
+      {format !== "pdf" && (
+        <Toggle name={t.readingSettings} panel pressed={settingsOpen} onClick={onToggleSettings}>
+          <SettingsIcon />
+        </Toggle>
+      )}
       <Soon name={t.languagePair} t={t}>
         <LanguagesIcon />
       </Soon>
