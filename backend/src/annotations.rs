@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::library::find;
+use crate::places::{Place, Places};
 use crate::store::{Book, Highlight, Note, NotePoint, Passage, Store, StoreError};
 
 /// Every failure is the stable code the interface translates.
@@ -48,6 +49,9 @@ pub struct HighlightView {
     note: Option<String>,
     /// The text was not found in the book.
     orphan: bool,
+    chapter: Option<String>,
+    /// Estimated in an EPUB or a TXT.
+    page: Option<u32>,
     created_at: i64,
     updated_at: i64,
 }
@@ -62,13 +66,16 @@ pub struct NoteView {
     anchor: Option<NoteAnchor>,
     body: String,
     source: &'static str,
+    chapter: Option<String>,
+    page: Option<u32>,
     created_at: i64,
     updated_at: i64,
 }
 
-impl From<Highlight> for HighlightView {
-    fn from(highlight: Highlight) -> Self {
+impl HighlightView {
+    fn new(highlight: Highlight, places: &Places) -> Self {
         let passage = highlight.passage;
+        let Place { chapter, page } = places.at(passage.location);
         Self {
             id: highlight.id,
             segment: passage.location.segment,
@@ -80,15 +87,19 @@ impl From<Highlight> for HighlightView {
             color: highlight.color.tag(),
             note: highlight.note,
             orphan: highlight.orphan,
+            chapter,
+            page,
             created_at: highlight.created_at,
             updated_at: highlight.updated_at,
         }
     }
 }
 
-impl From<Note> for NoteView {
-    fn from(note: Note) -> Self {
+impl NoteView {
+    fn new(note: Note, places: &Places) -> Self {
         let location = note.point.as_ref().map(|point| point.location);
+        let place = location.map(|at| places.at(at));
+        let (chapter, page) = place.map_or((None, None), |place| (place.chapter, place.page));
         Self {
             id: note.id,
             segment: location.map(|at| at.segment),
@@ -96,6 +107,8 @@ impl From<Note> for NoteView {
             anchor: note.point.map(|point| point.anchor),
             body: note.body,
             source: note.source.tag(),
+            chapter,
+            page,
             created_at: note.created_at,
             updated_at: note.updated_at,
         }
@@ -105,7 +118,9 @@ impl From<Note> for NoteView {
 pub fn highlights(store: &Store, book_id: &str) -> Result<Vec<HighlightView>> {
     let book = find(store, book_id)?;
     let highlights = store.library.highlights(&book.id).map_err(code)?;
-    Ok(highlights.into_iter().map(HighlightView::from).collect())
+    let places = places(store, &book)?;
+    let view = |highlight| HighlightView::new(highlight, &places);
+    Ok(highlights.into_iter().map(view).collect())
 }
 
 pub fn add_highlight(
@@ -121,7 +136,8 @@ pub fn add_highlight(
     let library = &store.library;
     let id = library.add_highlight(&book.id, &passage, color, note);
     let id = id.map_err(code)?;
-    Ok(library.highlight(&id).map_err(code)?.into())
+    let highlight = library.highlight(&id).map_err(code)?;
+    Ok(HighlightView::new(highlight, &places(store, &book)?))
 }
 
 pub fn set_color(store: &Store, id: &str, color: &str) -> Result<()> {
@@ -137,10 +153,12 @@ pub fn set_note(store: &Store, id: &str, note: Option<&str>) -> Result<()> {
 }
 
 pub fn move_highlight(store: &Store, id: &str, place: HighlightPlace) -> Result<HighlightView> {
-    let passage = passage(place, &highlighted_book(store, id)?)?;
+    let book = highlighted_book(store, id)?;
+    let passage = passage(place, &book)?;
     let library = &store.library;
     library.move_highlight(id, &passage).map_err(code)?;
-    Ok(library.highlight(id).map_err(code)?.into())
+    let highlight = library.highlight(id).map_err(code)?;
+    Ok(HighlightView::new(highlight, &places(store, &book)?))
 }
 
 pub fn mark_orphan(store: &Store, id: &str) -> Result<()> {
@@ -156,7 +174,9 @@ pub fn delete_highlight(store: &Store, id: &str) -> Result<()> {
 pub fn notes(store: &Store, book_id: &str) -> Result<Vec<NoteView>> {
     let book = find(store, book_id)?;
     let notes = store.library.notes(&book.id).map_err(code)?;
-    Ok(notes.into_iter().map(NoteView::from).collect())
+    let places = places(store, &book)?;
+    let view = |note| NoteView::new(note, &places);
+    Ok(notes.into_iter().map(view).collect())
 }
 
 pub fn add_note(
@@ -171,7 +191,8 @@ pub fn add_note(
     let library = &store.library;
     let id = library.add_note(&book.id, point.as_ref(), body);
     let id = id.map_err(code)?;
-    Ok(library.note(&id).map_err(code)?.into())
+    let note = library.note(&id).map_err(code)?;
+    Ok(NoteView::new(note, &places(store, &book)?))
 }
 
 pub fn edit_note(store: &Store, id: &str, body: &str) -> Result<()> {
@@ -187,6 +208,10 @@ pub fn delete_note(store: &Store, id: &str) -> Result<()> {
 
 fn code(error: StoreError) -> &'static str {
     error.code()
+}
+
+fn places(store: &Store, book: &Book) -> Result<Places> {
+    Places::of(store, book).map_err(code)
 }
 
 /// The book of a highlight. What a removed book kept is out of reach.

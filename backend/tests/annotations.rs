@@ -421,7 +421,7 @@ fn notes_are_created_edited_and_deleted() {
     let created = setup.note(&book, note_place(2, 40), "Nota 📚").unwrap();
     let mut expected = json!({
         "id": created["id"], "segment": 2, "offset": 40, "anchor": { "cfi": CFI },
-        "body": "Nota 📚", "source": "user",
+        "body": "Nota 📚", "source": "user", "chapter": null, "page": null,
         "createdAt": created["createdAt"], "updatedAt": created["createdAt"],
     });
     assert_eq!(created, expected);

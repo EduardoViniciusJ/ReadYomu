@@ -127,6 +127,16 @@ impl Content {
         Ok(entries.collect::<Result<_, _>>()?)
     }
 
+    /// Characters of each segment, in order.
+    pub fn lengths(&self, book_id: &str) -> Result<Vec<u64>, StoreError> {
+        let conn = self.conn();
+        let sql = "SELECT length(text) FROM book_segments WHERE book_id = ?1 ORDER BY segment";
+        let mut statement = conn.prepare(sql)?;
+        let lengths = statement.query_map([book_id], |row| row.get::<_, i64>(0))?;
+        let lengths = lengths.collect::<Result<Vec<_>, _>>()?;
+        Ok(lengths.into_iter().map(i64::unsigned_abs).collect())
+    }
+
     /// Characters of the whole book.
     pub fn chars(&self, book_id: &str) -> Result<u64, StoreError> {
         let sql = "SELECT coalesce(SUM(length(text)), 0) FROM book_segments WHERE book_id = ?1";

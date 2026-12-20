@@ -1,10 +1,17 @@
 //! Highlights and notes. These commands use the disk, so they run off the main thread.
 
-use tauri::{Runtime, State, WebviewWindow};
+use std::fs;
 
-use super::{CommandError, authorize, store};
+use tauri::{Runtime, State, WebviewWindow};
+use tauri_plugin_dialog::DialogExt;
+
+use super::{CommandError, Controller, authorize, store};
 use crate::annotations::{self, HighlightPlace, HighlightView, NotePlace, NoteView};
+use crate::notes_export;
 use crate::store::Database;
+
+/// The file was not written: the folder is read-only, the disk is full, and so on.
+const NOTES_NOT_SAVED: &str = "notes_not_saved";
 
 /// The highlights of a book, in reading order.
 #[tauri::command(async)]
@@ -135,4 +142,28 @@ pub fn delete_note<R: Runtime>(
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
     Ok(annotations::delete_note(store(&database)?, &id)?)
+}
+
+/// Asks the user where to save the highlights and notes of a book, in Markdown, and
+/// saves them there. `false` when the user gave up. The dialog is the app's own, so the
+/// window never chooses a path.
+#[tauri::command(async)]
+pub fn export_notes_markdown<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    controller: State<'_, Controller>,
+    book_id: String,
+) -> Result<bool, CommandError> {
+    authorize(window.label())?;
+    let language = controller.snapshot()?.ui_language;
+    let export = notes_export::export(store(&database)?, &book_id, language)?;
+    let dialog = window.dialog().file().set_parent(&window);
+    let dialog = dialog.set_file_name(export.file_name);
+    let chosen = dialog.add_filter("Markdown", &["md"]).blocking_save_file();
+    let Some(chosen) = chosen else {
+        return Ok(false);
+    };
+    let path = chosen.into_path().map_err(|_| NOTES_NOT_SAVED)?;
+    fs::write(path, export.markdown).map_err(|_| NOTES_NOT_SAVED)?;
+    Ok(true)
 }
