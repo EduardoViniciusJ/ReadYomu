@@ -8,6 +8,7 @@ pub mod import;
 mod ipc;
 mod library;
 mod links;
+pub mod notes_export;
 mod preferences;
 mod reading;
 mod search;

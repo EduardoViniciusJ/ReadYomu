@@ -1,0 +1,294 @@
+//! The highlights and notes of a book as a Markdown file.
+
+use std::{fs, path::Path};
+
+use readyomu_domain::{
+    BookFormat, HighlightAnchor, HighlightColor, Location, NoteAnchor, PagePart, Rect, UiLanguage,
+};
+use readyomu_lib::notes_export::export;
+use readyomu_lib::store::{
+    Added, Annotations, NewBook, NotePoint, Passage, Segment, Store, TocEntry, new_id,
+};
+
+/// An empty data folder inside `target/`. Never the user's folder.
+fn store(test: &str) -> Store {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("notes-export-{test}"));
+    let _ = fs::remove_dir_all(&dir);
+    Store::open(&dir).unwrap()
+}
+
+fn add_book(store: &Store, format: BookFormat, title: &str, author: Option<&str>) -> String {
+    let book = NewBook {
+        id: new_id(),
+        file_hash: format!("hash of {title}"),
+        format,
+        title: title.into(),
+        author: author.map(Into::into),
+        language: None,
+        page_count: (format == BookFormat::Pdf).then_some(9),
+        has_cover: false,
+        needs_ocr: false,
+    };
+    assert_eq!(store.library.add_book(&book).unwrap(), Added::New);
+    book.id
+}
+
+/// The length of each segment, and the table of contents.
+fn save_text(store: &Store, book_id: &str, lengths: &[usize], toc: &[(u32, &str)]) {
+    let segment = |length: &usize| Segment {
+        text: "a".repeat(*length),
+        ..Segment::default()
+    };
+    let segments: Vec<Segment> = lengths.iter().map(segment).collect();
+    let entry = |(segment, title): &(u32, &str)| TocEntry {
+        depth: 0,
+        title: (*title).into(),
+        segment: *segment,
+        fragment: None,
+    };
+    let toc: Vec<TocEntry> = toc.iter().map(entry).collect();
+    store.content.save(book_id, 1, &segments, &toc).unwrap();
+}
+
+fn at(segment: u32, offset: u32) -> Location {
+    Location { segment, offset }
+}
+
+fn text_anchor() -> HighlightAnchor {
+    HighlightAnchor::Epub {
+        cfi: "epubcfi(/6/4!/4/2,/1:0,/1:9)".into(),
+    }
+}
+
+fn highlight(
+    store: &Store,
+    book_id: &str,
+    passage: (Location, HighlightAnchor, &str),
+    color: HighlightColor,
+    note: Option<&str>,
+) -> String {
+    let (location, anchor, quote) = passage;
+    let passage = Passage {
+        location,
+        anchor,
+        quote: quote.into(),
+        prefix: String::new(),
+        suffix: String::new(),
+    };
+    store
+        .library
+        .add_highlight(book_id, &passage, color, note)
+        .unwrap()
+}
+
+fn note(store: &Store, book_id: &str, location: Option<Location>, body: &str) {
+    let anchor = NoteAnchor::Text {
+        cfi: "epubcfi(/6/4!/4/2/1:0)".into(),
+    };
+    let point = location.map(|location| NotePoint { location, anchor });
+    store
+        .library
+        .add_note(book_id, point.as_ref(), body)
+        .unwrap();
+}
+
+fn lines(lines: &[&str]) -> String {
+    lines.join("\n")
+}
+
+/// A book with a note of the whole book, a highlight with a note and a note in a chapter,
+/// saved out of order.
+fn sample_book(store: &Store) -> String {
+    let book = add_book(
+        store,
+        BookFormat::Epub,
+        "Dom *Casmurro*",
+        Some("Machado de Assis"),
+    );
+    save_text(
+        store,
+        &book,
+        &[3000, 100],
+        &[(0, "Capítulo 1"), (1, "Capítulo 2")],
+    );
+    note(store, &book, Some(at(1, 0)), "Fim");
+    let passage = (at(0, 1600), text_anchor(), "Uma frase");
+    highlight(
+        store,
+        &book,
+        passage,
+        HighlightColor::Yellow,
+        Some("Bonita"),
+    );
+    note(store, &book, None, "Ler de novo");
+    book
+}
+
+#[test]
+fn the_markdown_has_title_author_and_each_item_in_book_order() {
+    let store = store("order");
+    let book = sample_book(&store);
+    let exported = export(&store, &book, UiLanguage::PtBr).unwrap();
+    let expected = lines(&[
+        "# Dom \\*Casmurro\\*",
+        "",
+        "Machado de Assis",
+        "",
+        "---",
+        "",
+        "**Nota:** Ler de novo",
+        "",
+        "*Livro inteiro*",
+        "",
+        "---",
+        "",
+        "> Uma frase",
+        "",
+        "**Nota:** Bonita",
+        "",
+        "*Capítulo 1 · ≈ p. 2 · amarelo*",
+        "",
+        "---",
+        "",
+        "**Nota:** Fim",
+        "",
+        "*Capítulo 2 · ≈ p. 3*",
+        "",
+    ]);
+    assert_eq!(exported.markdown, expected);
+}
+
+#[test]
+fn the_labels_follow_the_language_of_the_app() {
+    let store = store("english");
+    let book = sample_book(&store);
+    let markdown = export(&store, &book, UiLanguage::En).unwrap().markdown;
+    for line in [
+        "**Note:** Ler de novo",
+        "*Whole book*",
+        "**Note:** Bonita",
+        "*Capítulo 1 · ≈ p. 2 · yellow*",
+    ] {
+        assert!(
+            markdown.contains(&format!("\n{line}\n")),
+            "{line}\n{markdown}"
+        );
+    }
+    assert!(!markdown.contains("Nota:"), "{markdown}");
+}
+
+#[test]
+fn a_pdf_page_is_exact_and_a_lost_highlight_says_so() {
+    let store = store("pdf");
+    let book = add_book(&store, BookFormat::Pdf, "Manual", None);
+    let rects = vec![Rect {
+        x: 0.1,
+        y: 0.5,
+        w: 0.5,
+        h: 0.02,
+    }];
+    let part = PagePart {
+        page: 5,
+        start: 0,
+        end: 6,
+        rects,
+    };
+    let anchor = HighlightAnchor::Pdf { parts: vec![part] };
+    let passage = (at(5, 10), anchor, "Página");
+    let id = highlight(&store, &book, passage, HighlightColor::Pink, None);
+    store.library.mark_highlight_orphan(&id).unwrap();
+
+    let markdown = export(&store, &book, UiLanguage::PtBr).unwrap().markdown;
+    let item = lines(&[
+        "> Página",
+        "",
+        "*p. 6 · rosa · texto não encontrado no livro*",
+        "",
+    ]);
+    assert!(markdown.ends_with(&item), "{markdown}");
+    let english = export(&store, &book, UiLanguage::En).unwrap().markdown;
+    assert!(
+        english.ends_with("*p. 6 · pink · text not found in the book*\n"),
+        "{english}"
+    );
+}
+
+#[test]
+fn markdown_characters_are_escaped() {
+    let store = store("escape");
+    let book = add_book(
+        &store,
+        BookFormat::Epub,
+        "O *livro* #1\nsegunda linha",
+        Some("<Autor>"),
+    );
+    let quote = "  # Título\n- item\n\n1. um <b>x</b> a|b ~s~ &amp; `c` [l](u) _i_ \\ fim  ";
+    let note = "linha 1\nlinha 2\n\n\n+ outra\n12) doze\n===";
+    let passage = (at(0, 0), text_anchor(), quote);
+    highlight(&store, &book, passage, HighlightColor::Blue, Some(note));
+
+    let markdown = export(&store, &book, UiLanguage::PtBr).unwrap().markdown;
+    let expected = lines(&[
+        "# O \\*livro\\* \\#1 segunda linha",
+        "",
+        "\\<Autor\\>",
+        "",
+        "---",
+        "",
+        "> \\# Título",
+        "> \\- item",
+        ">",
+        "> 1\\. um \\<b\\>x\\</b\\> a\\|b \\~s\\~ \\&amp; \\`c\\` \\[l\\](u) \\_i\\_ \\\\ fim",
+        "",
+        "**Nota:** linha 1\\",
+        "linha 2",
+        "",
+        "\\+ outra\\",
+        "12\\) doze\\",
+        "\\===",
+        "",
+        "*azul*",
+        "",
+    ]);
+    assert_eq!(markdown, expected);
+}
+
+#[test]
+fn a_book_without_notes_says_so() {
+    let store = store("empty");
+    let book = add_book(&store, BookFormat::Txt, "Livro", None);
+    let exported = export(&store, &book, UiLanguage::PtBr).unwrap();
+    assert_eq!(exported.markdown, "# Livro\n\n*Nenhum destaque ou nota.*\n");
+    let english = export(&store, &book, UiLanguage::En).unwrap();
+    assert_eq!(english.markdown, "# Livro\n\n*No highlights or notes.*\n");
+}
+
+#[test]
+fn a_removed_book_cannot_be_exported() {
+    let store = store("removed");
+    let book = sample_book(&store);
+    store.remove_book(&book, Annotations::Keep).unwrap();
+    let refused = export(&store, &book, UiLanguage::PtBr).map(|done| done.markdown);
+    assert_eq!(refused, Err("not_found"));
+    let invalid = export(&store, "../readyomu.db", UiLanguage::PtBr).map(|done| done.markdown);
+    assert_eq!(invalid, Err("invalid_book_id"));
+}
+
+#[test]
+fn the_file_name_comes_from_the_title() {
+    let store = store("file-name");
+    for (title, expected) in [
+        ("Dom Casmurro", "Dom Casmurro - notas.md"),
+        ("Dom: \"Casmurro\"? <1/2>\\*|", "Dom Casmurro 12 - notas.md"),
+        ("  Fim...  ", "Fim - notas.md"),
+        ("???", "notas.md"),
+        ("CON", "CON - notas.md"),
+    ] {
+        let book = add_book(&store, BookFormat::Epub, title, None);
+        let exported = export(&store, &book, UiLanguage::PtBr).unwrap();
+        assert_eq!(exported.file_name, expected, "{title:?}");
+    }
+    let long = add_book(&store, BookFormat::Epub, &"é".repeat(300), None);
+    let name = export(&store, &long, UiLanguage::En).unwrap().file_name;
+    assert_eq!(name, format!("{} - notes.md", "é".repeat(100)));
+}
