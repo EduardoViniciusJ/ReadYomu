@@ -7,7 +7,7 @@ Leitor de estudo para desktop: importe seus livros (PDF, EPUB, TXT), traduza pas
 **Status:** em desenvolvimento. O esqueleto do app abre a janela; as funcionalidades ainda não existem.
 
 ## Funcionalidades (planejadas)
-- Biblioteca no estilo do Kindle para PC: grade ou lista, filtros, coleções, "continuar lendo", importar arrastando.
+- Biblioteca de leitor digital para PC: grade ou lista, filtros, coleções, "continuar lendo", importar arrastando.
 - Leitor de PDF e EPUB fluido em arquivos grandes, com temas claro, escuro e sépia, busca, sumário e marcadores.
 - Tradução por hover offline (OPUS-MT e M2M100), com dicionário, voz do sistema e vocabulário com flashcards.
 - Destaques e notas com exportação em Markdown.

@@ -32,7 +32,7 @@ export const HIGHLIGHTS: Record<HighlightColor, string> = {
   orange: "#FB923C",
 };
 
-/** Ready-made page colors for "custom". No green: it is the Kindle's. */
+/** Ready-made page colors for "custom". */
 export const PRESET_COLORS = ["#fbf6ea", "#efe4d0", "#e6e3dd", "#dbe7f0", "#ece3f3", "#f5e1e1", "#2e2f36", "#1e2a3b", "#3a2e2a"];
 
 export function pageColors({ pageTheme, customColor }: ReadingSettings): PageColors {
