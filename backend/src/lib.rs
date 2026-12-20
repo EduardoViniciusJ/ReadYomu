@@ -12,6 +12,7 @@ mod preferences;
 mod reading;
 mod search;
 pub mod store;
+pub mod update;
 mod window;
 
 use std::{path::Path, thread};
