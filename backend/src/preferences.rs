@@ -137,6 +137,7 @@ mod tests {
                     "lineSpacing": 160,
                     "columnWidth": 680,
                     "pageTheme": "light",
+                    "customColor": "#dbe7f0",
                     "pdfZoom": 100
                 }
             })
@@ -159,6 +160,19 @@ mod tests {
     }
 
     #[test]
+    fn reading_settings_saved_before_the_custom_color_still_open() {
+        let dir = TempDir::new("before-custom-color");
+        let old = r#"{ "ui_language": "en", "reading_settings": {
+            "font": "sans", "fontSize": 24, "lineSpacing": 160,
+            "columnWidth": 680, "pageTheme": "dark", "pdfZoom": 100 } }"#;
+        let loaded = load_text(&dir, old);
+        assert_eq!(loaded.ui_language, UiLanguage::En);
+        let settings = serde_json::to_value(loaded.reading_settings).unwrap();
+        assert_eq!(settings["fontSize"], 24);
+        assert_eq!(settings["pageTheme"], "dark");
+    }
+
+    #[test]
     fn invalid_content_uses_the_defaults() {
         let dir = TempDir::new("invalid");
         let invalid = [
@@ -168,6 +182,7 @@ mod tests {
             r#"{ "ui_language": "xx", "ui_theme": "light" }"#,
             r#"{ "ui_language": "en", "ui_theme": 1 }"#,
             r#"{ "ui_language": "en", "reading_settings": { "fontSize": 900 } }"#,
+            r##"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "custom", "customColor": "#zzzzzz", "pdfZoom": 100 } }"##,
             r#"{ "ui_language": "en", "ui_theme": "light", "extra": true }"#,
         ];
         for text in invalid {
