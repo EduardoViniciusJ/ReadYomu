@@ -2,7 +2,8 @@ import { type ReactNode, useState } from "react";
 import type { Highlight, HighlightColor } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookSelection } from "../types";
-import { COLORS } from "./colors";
+import { CopyIcon, DeleteIcon, HighlightIcon, NoteIcon } from "../icons";
+import { COLORS, lastColor } from "./colors";
 
 interface SelectionMenuProps {
   selection: BookSelection;
@@ -12,27 +13,24 @@ interface SelectionMenuProps {
   t: Messages;
 }
 
-/** For text just selected. */
+/** For text just selected: a bar like an e-reader's. */
 export function SelectionMenu({ selection, onPaint, onWrite, onDone, t }: SelectionMenuProps) {
   const [copyFailed, setCopyFailed] = useState(false);
   const copy = () => navigator.clipboard.writeText(selection.text).then(onDone, () => setCopyFailed(true));
+  const last = lastColor();
   return (
     // Pressing a button must not undo the selection.
     <div className="flex flex-col gap-2" onMouseDown={(event) => event.preventDefault()}>
       <div className="flex flex-wrap items-center gap-1">
         {selection.place && (
           <>
+            <Action icon={<HighlightIcon />} label={t.highlight} title={`${t.highlight}: ${t[nameOf(last)]}`} onClick={() => onPaint(last)} />
             <Swatches chosen={null} onPaint={onPaint} t={t} />
-            <Action onClick={onWrite} title={`${t.writeNote} (N)`}>
-              {t.note}
-            </Action>
+            <Line />
+            <Action icon={<NoteIcon />} label={t.note} name={t.writeNote} title={`${t.writeNote} (N)`} onClick={onWrite} />
           </>
         )}
-        {selection.text && (
-          <Action onClick={() => void copy()} title={`${t.copy} (Ctrl+C)`}>
-            {t.copy}
-          </Action>
-        )}
+        {selection.text && <Action icon={<CopyIcon />} label={t.copy} title={`${t.copy} (Ctrl+C)`} onClick={() => void copy()} />}
       </div>
       {!selection.place && <p className="px-2 pb-1 text-xs text-muted">{t[selection.whyNot ?? "fixedLayoutNoHighlight"]}</p>}
       {copyFailed && (
@@ -56,16 +54,18 @@ export function HighlightMenu({ highlight, onPaint, onWrite, onDelete, t }: High
   const { color, note } = highlight;
   return (
     <div className="flex flex-col gap-2">
-      <Swatches chosen={color} onPaint={onPaint} t={t} />
       {note && <NoteText text={note} />}
       <Buttons
         onWrite={onWrite}
-        writeLabel={note ? t.editNote : t.writeNote}
+        writeName={note ? t.editNote : t.writeNote}
         onDelete={onDelete}
-        deleteLabel={t.deleteHighlight}
+        deleteName={t.deleteHighlight}
         question={note ? t.deleteWithNote : null}
         t={t}
-      />
+      >
+        <Swatches chosen={color} onPaint={onPaint} t={t} />
+        <Line />
+      </Buttons>
     </div>
   );
 }
@@ -74,31 +74,33 @@ export function NoteMenu({ text, onWrite, onDelete, t }: { text: string; onWrite
   return (
     <div className="flex flex-col gap-2">
       <NoteText text={text} />
-      <Buttons onWrite={onWrite} writeLabel={t.editNote} onDelete={onDelete} deleteLabel={t.deleteNote} question={t.deleteNoteSure} t={t} />
+      <Buttons onWrite={onWrite} writeName={t.editNote} onDelete={onDelete} deleteName={t.deleteNote} question={t.deleteNoteSure} t={t} />
     </div>
   );
 }
 
 /** Plain text, whatever is written in it. */
 function NoteText({ text }: { text: string }) {
-  return <p className="max-h-40 overflow-y-auto px-2 wrap-anywhere whitespace-pre-wrap">{text}</p>;
+  return <p className="max-h-40 overflow-y-auto px-2 pt-1 wrap-anywhere whitespace-pre-wrap">{text}</p>;
 }
 
 interface ButtonsProps {
   onWrite: () => void;
-  writeLabel: string;
+  writeName: string;
   onDelete: () => void;
-  deleteLabel: string;
+  deleteName: string;
   /** Asked before deleting something the user wrote. */
   question: string | null;
+  /** Shown before the buttons. */
+  children?: ReactNode;
   t: Messages;
 }
 
-function Buttons({ onWrite, writeLabel, onDelete, deleteLabel, question, t }: ButtonsProps) {
+function Buttons({ onWrite, writeName, onDelete, deleteName, question, children, t }: ButtonsProps) {
   const [asking, setAsking] = useState(false);
   if (asking) {
     return (
-      <div role="group" aria-label={question ?? undefined} className="flex flex-col gap-2 px-2">
+      <div role="group" aria-label={question ?? undefined} className="flex flex-col gap-2 px-2 pb-1">
         <p>{question}</p>
         <div className="flex justify-end gap-2">
           <button type="button" autoFocus className="btn btn-ghost btn-sm" onClick={() => setAsking(false)}>
@@ -112,40 +114,62 @@ function Buttons({ onWrite, writeLabel, onDelete, deleteLabel, question, t }: Bu
     );
   }
   return (
-    <div className="flex flex-wrap gap-1">
-      <Action onClick={onWrite} title={`${writeLabel} (N)`}>
-        {writeLabel}
-      </Action>
-      <Action onClick={question ? () => setAsking(true) : onDelete}>{deleteLabel}</Action>
+    <div className="flex flex-wrap items-center gap-1">
+      {children}
+      <Action icon={<NoteIcon />} label={t.note} name={writeName} title={`${writeName} (N)`} onClick={onWrite} />
+      <Action icon={<DeleteIcon />} label={t.delete} name={deleteName} title={deleteName} onClick={question ? () => setAsking(true) : onDelete} />
     </div>
   );
 }
 
-function Action({ onClick, title, children }: { onClick: () => void; title?: string; children: ReactNode }) {
+interface ActionProps {
+  icon: ReactNode;
+  /** Shown under the icon. */
+  label: string;
+  /** For screen readers, when the label alone is too short. */
+  name?: string;
+  title: string;
+  onClick: () => void;
+}
+
+/** Icon on top, name below. */
+function Action({ icon, label, name, title, onClick }: ActionProps) {
   return (
-    <button type="button" className="btn btn-ghost btn-sm font-normal" title={title} onClick={onClick}>
-      {children}
+    <button
+      type="button"
+      className="btn btn-ghost h-auto min-w-16 flex-col gap-1 px-2 py-1.5 text-xs font-normal [&>svg]:size-5"
+      aria-label={name}
+      title={title}
+      onClick={onClick}
+    >
+      {icon}
+      {label}
     </button>
   );
 }
 
-/** The five colors. The number is the key of each, so the color is not the only sign. */
+function Line() {
+  return <span aria-hidden="true" className="mx-1 h-8 border-l border-base-300" />;
+}
+
+const nameOf = (color: HighlightColor) => COLORS.find((each) => each.color === color)?.name ?? "colorYellow";
+
+/** The five colors. The keys 1 to 5 paint too: they are in the name, so the color is not the only sign. */
 function Swatches({ chosen, onPaint, t }: { chosen: HighlightColor | null; onPaint: (color: HighlightColor) => void; t: Messages }) {
   return (
-    <div role="group" aria-label={t.highlightColor} className="flex gap-1 p-1">
+    <div role="group" aria-label={t.highlightColor} className="flex items-center gap-1.5 px-1">
       {COLORS.map(({ color, name }, index) => (
         <button
           key={color}
           type="button"
-          aria-label={t[name]}
+          aria-label={`${t[name]} (${index + 1})`}
+          aria-keyshortcuts={String(index + 1)}
           aria-pressed={chosen === null ? undefined : color === chosen}
           title={`${t[name]} (${index + 1})`}
           className="swatch"
           data-color={color}
           onClick={() => onPaint(color)}
-        >
-          <span aria-hidden="true">{index + 1}</span>
-        </button>
+        />
       ))}
     </div>
   );

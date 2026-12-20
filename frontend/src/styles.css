@@ -236,15 +236,11 @@
 
   /* A highlight color in the menu over the book. */
   .swatch {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
+    width: 1.5rem;
+    height: 1.5rem;
     border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--color-base-content) 25%, transparent);
     background: var(--swatch);
-    color: #09090B;
-    font-size: 0.75rem;
-    font-weight: 600;
     cursor: pointer;
   }
   .swatch:hover { filter: brightness(1.1); }
