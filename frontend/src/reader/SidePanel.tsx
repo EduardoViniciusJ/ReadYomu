@@ -1,9 +1,16 @@
+import type { ReactNode } from "react";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
 import { CloseIcon } from "./icons";
 import type { TocItem } from "./types";
 
+export type SideTab = "ai" | "toc";
+
 interface SidePanelProps {
+  tab: SideTab;
+  onTab: (tab: SideTab) => void;
+  /** The content of the AI tab. */
+  ai: ReactNode;
   /** Null while the book opens. */
   toc: TocItem[] | null;
   currentHref: string | null;
@@ -16,25 +23,46 @@ interface SidePanelProps {
   t: Messages;
 }
 
-/** Right panel. Only the table of contents works now; AI (T29) and notes (T27) come later. */
-export function SidePanel({ toc, currentHref, approximatePages, onGoTo, bookmarks, onBookmark, onRemoveBookmark, t }: SidePanelProps) {
+/** Right panel: the AI terminal and the table of contents; notes come later. */
+export function SidePanel({ tab, onTab, ai, toc, currentHref, approximatePages, onGoTo, bookmarks, onBookmark, onRemoveBookmark, t }: SidePanelProps) {
   const paged = toc?.some(function hasPage(item): boolean {
     return Boolean(item.page) || (item.subitems ?? []).some(hasPage);
   });
   return (
     <aside id="reader-panel" aria-label={t.sidePanel} className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200">
       <div role="tablist" aria-label={t.sidePanel} className="tabs tabs-border shrink-0 px-2">
-        <button type="button" role="tab" disabled aria-selected={false} className="tab" title={t.comingSoon}>
+        <button
+          type="button"
+          role="tab"
+          id="tab-ai"
+          aria-selected={tab === "ai"}
+          aria-controls="panel-ai"
+          className={`tab ${tab === "ai" ? "tab-active" : ""}`}
+          onClick={() => onTab("ai")}
+        >
           {t.tabAi}
         </button>
         <button type="button" role="tab" disabled aria-selected={false} className="tab" title={t.comingSoon}>
           {t.tabNotes}
         </button>
-        <button type="button" role="tab" id="tab-toc" aria-selected aria-controls="panel-toc" className="tab tab-active">
+        <button
+          type="button"
+          role="tab"
+          id="tab-toc"
+          aria-selected={tab === "toc"}
+          aria-controls="panel-toc"
+          className={`tab ${tab === "toc" ? "tab-active" : ""}`}
+          onClick={() => onTab("toc")}
+        >
           {t.tabToc}
         </button>
       </div>
-      <div id="panel-toc" role="tabpanel" aria-labelledby="tab-toc" className="min-h-0 flex-1 overflow-y-auto p-2">
+      {tab === "ai" && (
+        <div id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" className="flex min-h-0 flex-1 flex-col">
+          {ai}
+        </div>
+      )}
+      <div hidden={tab !== "toc"} id="panel-toc" role="tabpanel" aria-labelledby="tab-toc" className="min-h-0 flex-1 overflow-y-auto p-2">
         {toc?.length === 0 && <p className="p-2 text-sm text-muted">{t.noToc}</p>}
         {toc && toc.length > 0 && (
           <>

@@ -30,6 +30,8 @@ export interface AppSnapshot {
   readingSettings: ReadingSettings;
   /** Minutes of reading a day; `null` is off. */
   dailyGoalMinutes: number | null;
+  /** The short notice of the terminal was read once. */
+  terminalNoticeSeen: boolean;
 }
 
 export type BookFormat = "epub" | "pdf" | "txt";
@@ -277,7 +279,26 @@ export interface CommandError {
 }
 
 /** Everything the interface can ask of the app. Tests inject a fake one. */
-export interface Backend extends ReadingTime, AnnotationStore, Collections {
+/** Where the shell's output and its end arrive. */
+export interface TerminalListener {
+  output(bytes: Uint8Array): void;
+  /** The shell ended, with its exit code when there is one. */
+  exit(code: number | null): void;
+}
+
+/** The user's own shell in the reader, in the session folder of the book. */
+export interface Terminals {
+  /** Returns the id of the terminal; at most one is open, so a new one closes the old. */
+  openTerminal(bookId: string, cols: number, rows: number, listener: TerminalListener): Promise<number>;
+  /** Only what the user typed, pasted or chose with a click. */
+  writeTerminal(id: number, data: string): Promise<void>;
+  resizeTerminal(id: number, cols: number, rows: number): Promise<void>;
+  /** Ends the shell and every program running in it. */
+  closeTerminal(id: number): Promise<void>;
+  dismissTerminalNotice(): Promise<AppSnapshot>;
+}
+
+export interface Backend extends ReadingTime, AnnotationStore, Collections, Terminals {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

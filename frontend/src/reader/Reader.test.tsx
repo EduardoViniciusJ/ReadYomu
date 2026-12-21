@@ -144,9 +144,9 @@ describe("Reader", () => {
     expect(screen.getByText("Este livro não tem sumário.")).toBeTruthy();
   });
 
-  it("keeps AI and notes as tabs that are not available yet", () => {
+  it("opens on the table of contents and keeps notes as a tab that is not available yet", () => {
     show();
-    expect(screen.getByRole("tab", { name: "IA" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("tab", { name: "IA" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("tab", { name: "Notas" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByRole("tab", { name: "Sumário" }).getAttribute("aria-selected")).toBe("true");
   });

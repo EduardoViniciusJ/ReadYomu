@@ -1,0 +1,175 @@
+import { FitAddon } from "@xterm/addon-fit";
+import { type ITheme, Terminal } from "@xterm/xterm";
+import "@xterm/xterm/css/xterm.css";
+import type { Terminals } from "../../contracts";
+import { errorKey } from "../../errors";
+import type { MessageKey } from "../../i18n";
+
+export type TerminalStatus = { kind: "idle" | "running" | "ended" } | { kind: "failed"; error: MessageKey };
+
+/** The command line programs the buttons start. Only these, and only with a click. */
+export const PROGRAMS = { claude: "claude", codex: "codex", gemini: "gemini" } as const;
+export type Program = keyof typeof PROGRAMS;
+
+/**
+ * The terminal of an open book. It belongs to the reader, not to the panel: the
+ * panel lends it a place on screen, and hiding the panel keeps the shell running.
+ * The shell starts the first time the terminal shows and ends with `dispose`.
+ */
+export class TerminalSession {
+  private readonly host: HTMLDivElement;
+  private term: Terminal | null = null;
+  private readonly fit = new FitAddon();
+  private id: number | null = null;
+  /** What the user typed before Rust gave the id, such as the reply to the first cursor query. */
+  private pending: string[] = [];
+  private observer: ResizeObserver | null = null;
+  private size = { cols: 0, rows: 0 };
+  private status: TerminalStatus = { kind: "idle" };
+  private readonly listeners = new Set<() => void>();
+  private disposed = false;
+
+  constructor(
+    private readonly backend: Terminals,
+    private readonly bookId: string,
+  ) {
+    this.host = document.createElement("div");
+    this.host.className = "terminal-host";
+  }
+
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  readonly getStatus = () => this.status;
+
+  /** Shows the terminal in `place`; the first time, the shell starts. */
+  attach(place: HTMLElement): void {
+    place.append(this.host);
+    const term = this.term ?? this.create();
+    this.observer = new ResizeObserver(() => this.fitToPlace());
+    this.observer.observe(place);
+    this.fitToPlace();
+    if (this.status.kind === "idle") this.start();
+    else term.focus();
+  }
+
+  /** Takes the terminal off the screen; the shell goes on. */
+  detach(): void {
+    this.observer?.disconnect();
+    this.observer = null;
+    this.host.remove();
+  }
+
+  /** Types the program's name and Enter, after the user clicked its button. */
+  run(program: Program): void {
+    this.send(`${PROGRAMS[program]}\r`);
+    this.term?.focus();
+  }
+
+  /** Starts a new shell after the old one ended. */
+  restart(): void {
+    this.term?.reset();
+    this.start();
+  }
+
+  /** The reader closed: the shell and its programs end. */
+  dispose(): void {
+    this.disposed = true;
+    this.detach();
+    this.closeShell();
+    this.term?.dispose();
+    this.listeners.clear();
+  }
+
+  private create(): Terminal {
+    const term = new Terminal({ cursorBlink: true, fontFamily: "monospace", fontSize: 13, theme: themeFrom(document.documentElement) });
+    term.loadAddon(this.fit);
+    term.open(this.host);
+    term.onData((data) => this.send(data));
+    term.attachCustomKeyEventHandler((event) => clipboardKeys(term, event));
+    this.term = term;
+    return term;
+  }
+
+  private start(): void {
+    const term = this.term;
+    if (!term) return;
+    this.id = null;
+    this.pending = [];
+    this.setStatus({ kind: "running" });
+    const listener = {
+      output: (bytes: Uint8Array) => term.write(bytes),
+      exit: () => {
+        // Rust keeps the ended terminal until it is closed.
+        this.closeShell();
+        this.setStatus({ kind: "ended" });
+      },
+    };
+    const { cols, rows } = this.size;
+    this.backend.openTerminal(this.bookId, cols || 80, rows || 24, listener).then(
+      (id) => {
+        if (this.disposed) return void this.backend.closeTerminal(id).catch(() => {});
+        this.id = id;
+        const typed = this.pending.join("");
+        this.pending = [];
+        if (typed) this.send(typed);
+        term.focus();
+      },
+      (reason: unknown) => this.setStatus({ kind: "failed", error: errorKey(reason) }),
+    );
+  }
+
+  private send(data: string): void {
+    if (this.status.kind !== "running") return;
+    if (this.id === null) return void this.pending.push(data);
+    this.backend.writeTerminal(this.id, data).catch((reason: unknown) => this.fail(reason));
+  }
+
+  private fitToPlace(): void {
+    if (!this.term || !this.host.isConnected) return;
+    const next = this.fit.proposeDimensions();
+    if (!next || !Number.isFinite(next.cols) || next.cols < 2 || next.rows < 1) return;
+    if (next.cols === this.size.cols && next.rows === this.size.rows) return;
+    this.size = { cols: next.cols, rows: next.rows };
+    this.term.resize(next.cols, next.rows);
+    if (this.id !== null) this.backend.resizeTerminal(this.id, next.cols, next.rows).catch((reason: unknown) => this.fail(reason));
+  }
+
+  private closeShell(): void {
+    if (this.id !== null) void this.backend.closeTerminal(this.id).catch(() => {});
+    this.id = null;
+  }
+
+  private fail(reason: unknown): void {
+    this.closeShell();
+    this.setStatus({ kind: "failed", error: errorKey(reason) });
+  }
+
+  private setStatus(next: TerminalStatus): void {
+    this.status = next;
+    this.listeners.forEach((listener) => listener());
+  }
+}
+
+/** Ctrl+C copies when there is a selection (else it interrupts, as in any shell); Ctrl+V pastes. */
+function clipboardKeys(term: Terminal, event: KeyboardEvent): boolean {
+  if (event.type !== "keydown" || !event.ctrlKey || event.altKey || event.metaKey) return true;
+  if (event.code === "KeyC" && (event.shiftKey || term.hasSelection())) {
+    event.preventDefault();
+    void navigator.clipboard?.writeText(term.getSelection()).catch(() => {});
+    return false;
+  }
+  // Left to the browser, which pastes into the terminal (bracketed paste included).
+  return event.code !== "KeyV";
+}
+
+/** The app's colors, from the theme on the page. */
+function themeFrom(root: HTMLElement): ITheme {
+  const style = getComputedStyle(root);
+  const color = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  const background = color("--color-base-200", "#18181b");
+  const foreground = color("--color-base-content", "#ffffff");
+  return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: color("--color-primary", "#1845f5") };
+}

@@ -36,6 +36,8 @@ export function App({ backend, startBook }: AppProps) {
         t={t}
         settings={snapshot.readingSettings}
         onClose={() => setReading(null)}
+        terminalNoticeSeen={snapshot.terminalNoticeSeen}
+        onDismissTerminalNotice={() => void run(() => backend.dismissTerminalNotice())}
       />
     );
 

@@ -15,6 +15,7 @@ import type {
 import { sampleAnnotations } from "./sampleAnnotations";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
+import { sampleTerminal } from "./sampleTerminal";
 
 const THINGS = [
   "O Farol", "A Última Chuva", "Cartas", "O Relógio", "The Glass Orchard", "A Quiet Engine", "O Jardim", "Notes",
@@ -91,6 +92,7 @@ export function sampleBackend(count: number): Backend {
     uiTheme: "dark",
     readingSettings: DEFAULT_READING_SETTINGS,
     dailyGoalMinutes: null,
+    terminalNoticeSeen: false,
   };
   const change = (next: Partial<AppSnapshot>) => {
     state = { ...state, ...next, revision: state.revision + 1 };
@@ -132,6 +134,8 @@ export function sampleBackend(count: number): Backend {
       positions.set(bookId, { cfi, progress, segment, offset });
     },
     markReadUntilHere: async () => {},
+    ...sampleTerminal(),
+    dismissTerminalNotice: async () => change({ terminalNoticeSeen: true }),
     listBookmarks: async (bookId) => bookmarks.get(bookId) ?? [],
     addBookmark: async (bookId, bookmark) => {
       const added = { ...bookmark, id: crypto.randomUUID(), createdAt: Date.now() };

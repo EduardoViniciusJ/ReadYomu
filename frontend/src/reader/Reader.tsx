@@ -9,7 +9,8 @@ import { inOrder } from "./position";
 import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./SettingsPanel";
-import { SidePanel } from "./SidePanel";
+import { type SideTab, SidePanel } from "./SidePanel";
+import { TerminalPanel, useTerminalSession } from "./terminal/TerminalPanel";
 import { TopBar } from "./TopBar";
 import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
 import { bookmarksOn, useBookmarks } from "./useBookmarks";
@@ -29,14 +30,30 @@ interface ReaderProps {
   onClose: () => void;
   /** Tests inject fake views. */
   views?: Record<BookSummary["format"], ComponentType<BookViewProps>>;
+  /** The short notice of the terminal was read once. */
+  terminalNoticeSeen?: boolean;
+  onDismissTerminalNotice?: () => void;
 }
 
 /** The reader frame: the same bar, panel and keys for every format; the view comes from BOOK_VIEWS. */
-export function Reader({ backend, book, language, t, settings: saved, onClose, views = BOOK_VIEWS }: ReaderProps) {
+export function Reader({
+  backend,
+  book,
+  language,
+  t,
+  settings: saved,
+  onClose,
+  views = BOOK_VIEWS,
+  terminalNoticeSeen = false,
+  onDismissTerminalNotice = () => {},
+}: ReaderProps) {
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [panel, setPanel] = useState<Panel | null>("toc");
+  const [sideTab, setSideTab] = useState<SideTab>("toc");
+  // Here, not in the panel: hiding the panel keeps the shell; closing the book ends it.
+  const terminal = useTerminalSession(backend, book.id);
   const { settings, changeSettings, settingsError } = useSettings(backend, saved);
   // The last action that failed; the book stays open.
   const [actionError, setActionError] = useState<MessageKey | null>(null);
@@ -219,6 +236,9 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
         {panel === "search" && <SearchPanel backend={backend} book={book} onShow={showHit} onClose={() => showPanel(null)} t={t} />}
         {panel === "toc" && !focusMode && (
           <SidePanel
+            tab={sideTab}
+            onTab={setSideTab}
+            ai={<TerminalPanel session={terminal} noticeSeen={terminalNoticeSeen} onDismissNotice={onDismissTerminalNotice} t={t} />}
             toc={toc}
             currentHref={location?.tocHref ?? null}
             approximatePages={location?.page?.approximate ?? false}
