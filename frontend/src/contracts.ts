@@ -6,6 +6,8 @@ export type UiTheme = "dark" | "light";
 export type ReadingFont = "serif" | "sans";
 /** `custom` is the color in `customColor`. */
 export type PageTheme = "light" | "sepia" | "dark" | "custom";
+/** `auto`: two when the window is wide enough. */
+export type Columns = "one" | "two" | "auto";
 
 /** Rust refuses values out of these limits with `invalid_reading_settings`. The zoom is for PDFs; the rest, for EPUB and TXT. */
 export interface ReadingSettings {
@@ -19,6 +21,8 @@ export interface ReadingSettings {
   pageTheme: PageTheme;
   /** `#rrggbb`; kept while another theme is chosen. */
   customColor: string;
+  /** Missing in settings saved before it existed: Rust reads them as `one`. */
+  columns: Columns;
   /** Percent, 50 to 400. */
   pdfZoom: number;
 }

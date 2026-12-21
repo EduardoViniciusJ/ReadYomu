@@ -29,7 +29,7 @@ describe("bridge", () => {
   });
 
   it("sends every reading setting", async () => {
-    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", customColor: "#203a4c", pdfZoom: 150 } as const;
+    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", customColor: "#203a4c", columns: "two", pdfZoom: 150 } as const;
     await bridge.setReadingSettings(settings);
     expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
   });

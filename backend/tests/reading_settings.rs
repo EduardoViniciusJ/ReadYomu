@@ -13,6 +13,7 @@ fn settings() -> Value {
         "columnWidth": 800,
         "pageTheme": "custom",
         "customColor": "#1e2a3b",
+        "columns": "auto",
         "pdfZoom": 125
     })
 }
@@ -47,6 +48,7 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
         ("pageTheme", json!("red")),
         ("customColor", json!("#12345")),
         ("customColor", json!("blue")),
+        ("columns", json!("three")),
         ("pdfZoom", json!(401)),
     ] {
         let mut bad = settings();
