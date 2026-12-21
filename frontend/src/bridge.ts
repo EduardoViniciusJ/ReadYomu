@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -85,6 +85,16 @@ export const bridge: Backend = {
     invoke("record_reading", { bookId, seconds, utcOffsetMinutes: utcOffsetMinutes() }),
   getReadingStats: () => invoke("get_reading_stats", { utcOffsetMinutes: utcOffsetMinutes() }),
   setDailyGoal: (minutes) => invoke("set_daily_goal", { minutes }),
+  openTerminal: (bookId, cols, rows, listener) => {
+    // Raw bytes: a character cut between two pieces is joined by the terminal.
+    const output = new Channel<ArrayBuffer>((bytes) => listener.output(new Uint8Array(bytes)));
+    const exit = new Channel<number | null>((code) => listener.exit(code));
+    return invoke("terminal_open", { bookId, cols, rows, output, exit });
+  },
+  writeTerminal: (id, data) => invoke("terminal_write", { id, data }),
+  resizeTerminal: (id, cols, rows) => invoke("terminal_resize", { id, cols, rows }),
+  closeTerminal: (id) => invoke("terminal_close", { id }),
+  dismissTerminalNotice: () => invoke("dismiss_terminal_notice"),
   subscribe: (listener) =>
     getCurrentWindow().listen<AppSnapshot>("app-state-changed", (event) => listener(event.payload)),
   checkUpdate: () => invoke("check_update"),

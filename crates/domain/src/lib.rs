@@ -8,6 +8,7 @@ mod reading;
 mod search;
 mod state;
 pub mod stats;
+mod terminal;
 
 pub use annotation::{
     HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_NOTE_UNITS, MAX_QUOTE_UNITS,
@@ -28,6 +29,7 @@ pub use search::{
     Snippet,
 };
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
+pub use terminal::{MAX_TERMINAL_INPUT, TerminalSize, terminal_input};
 
 /// Bundle identifier. It names the user's data folder, so it must never change.
 pub const APP_IDENTIFIER: &str = "com.readyomu.desktop";

@@ -45,6 +45,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_daily_goal",
             "check_update",
             "install_update",
+            "terminal_open",
+            "terminal_write",
+            "terminal_resize",
+            "terminal_close",
+            "dismiss_terminal_notice",
         ]),
     ))?;
     Ok(())

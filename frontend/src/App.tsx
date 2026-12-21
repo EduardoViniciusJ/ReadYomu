@@ -27,7 +27,10 @@ export function App({ backend, startBook }: AppProps) {
   const language = snapshot?.uiLanguage ?? DEFAULT_LANGUAGE;
   const t = messages(language);
   // If the state never arrives, the error still needs colors to be readable.
-  useDocumentAppearance(language, snapshot?.uiTheme ?? (error ? "dark" : undefined));
+  useDocumentAppearance(
+    language,
+    snapshot?.uiTheme ?? (error ? "dark" : undefined),
+  );
 
   if (!snapshot) return error && <StartError text={t[error]} />;
   if (reading)
@@ -43,6 +46,10 @@ export function App({ backend, startBook }: AppProps) {
           backend.closeBook(reading.id).catch(() => {});
           setReading(null);
         }}
+        terminalNoticeSeen={snapshot.terminalNoticeSeen}
+        onDismissTerminalNotice={() =>
+          void run(() => backend.dismissTerminalNotice())
+        }
       />
     );
 

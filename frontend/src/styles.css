@@ -275,4 +275,10 @@
       linear-gradient(#7C2D12 0 0) 3.4rem 100% / 1.4rem 3.5rem no-repeat,
       linear-gradient(#14532D 0 0) 5rem 100% / 0.9rem 4.6rem no-repeat;
   }
+
+  /* The terminal fills the AI tab; the library measures it to count rows and columns. */
+  .terminal-host {
+    height: 100%;
+    padding: 0.25rem;
+  }
 }

@@ -41,6 +41,8 @@ const KEYS = new Map<string, MessageKey>([
   ["update_signature_invalid", "errorUpdateSignature"],
   ["update_insecure", "errorUpdateInsecure"],
   ["update_failed", "errorUpdateFailed"],
+  ["terminal_unavailable", "errorTerminalUnavailable"],
+  ["terminal_not_found", "errorTerminalNotFound"],
 ]);
 
 function isCommandError(error: unknown): error is CommandError {

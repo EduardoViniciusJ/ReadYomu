@@ -52,6 +52,8 @@ pub struct AppSnapshot {
     pub reading_settings: ReadingSettings,
     /// Minutes of reading a day; `None` is off.
     pub daily_goal_minutes: Option<u16>,
+    /// The short notice of the terminal was read once.
+    pub terminal_notice_seen: bool,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -62,6 +64,7 @@ pub struct AppState {
     ui_theme: UiTheme,
     reading_settings: ReadingSettings,
     daily_goal_minutes: Option<u16>,
+    terminal_notice_seen: bool,
 }
 
 impl AppState {
@@ -73,6 +76,7 @@ impl AppState {
             ui_theme,
             reading_settings: ReadingSettings::default(),
             daily_goal_minutes: None,
+            terminal_notice_seen: false,
         }
     }
 
@@ -88,6 +92,12 @@ impl AppState {
         self
     }
 
+    /// The same state, remembering whether the terminal notice was read.
+    pub fn with_terminal_notice_seen(mut self, seen: bool) -> Self {
+        self.terminal_notice_seen = seen;
+        self
+    }
+
     pub fn revision(&self) -> u32 {
         self.revision
     }
@@ -99,6 +109,7 @@ impl AppState {
             ui_theme: self.ui_theme,
             reading_settings: self.reading_settings,
             daily_goal_minutes: self.daily_goal_minutes,
+            terminal_notice_seen: self.terminal_notice_seen,
         }
     }
 
@@ -130,6 +141,15 @@ impl AppState {
         if minutes != self.daily_goal_minutes {
             self.advance()?;
             self.daily_goal_minutes = minutes;
+        }
+        Ok(())
+    }
+
+    /// The user read the terminal notice: it does not show again.
+    pub fn dismiss_terminal_notice(&mut self) -> Result<(), DomainError> {
+        if !self.terminal_notice_seen {
+            self.advance()?;
+            self.terminal_notice_seen = true;
         }
         Ok(())
     }
@@ -221,6 +241,25 @@ mod tests {
         assert_eq!(state.revision(), 2);
     }
 
+    #[test]
+    fn terminal_notice_shows_until_dismissed_once() {
+        let mut state = AppState::default();
+        assert!(!state.snapshot().terminal_notice_seen, "shown at first");
+        state.dismiss_terminal_notice().unwrap();
+        state.dismiss_terminal_notice().unwrap();
+        assert!(state.snapshot().terminal_notice_seen);
+        assert_eq!(state.revision(), 1);
+    }
+
+    #[test]
+    fn restored_terminal_notice_starts_at_revision_zero() {
+        let snapshot = AppState::default()
+            .with_terminal_notice_seen(true)
+            .snapshot();
+        assert!(snapshot.terminal_notice_seen);
+        assert_eq!(snapshot.revision, 0);
+    }
+
     fn larger_text() -> ReadingSettings {
         let settings = serde_json::json!({
             "font": "serif", "fontSize": 24, "lineSpacing": 160,
@@ -287,6 +326,7 @@ mod tests {
                 "uiLanguage": "pt-BR",
                 "uiTheme": "dark",
                 "dailyGoalMinutes": null,
+                "terminalNoticeSeen": false,
                 "readingSettings": {
                     "font": "serif",
                     "fontSize": 18,

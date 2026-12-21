@@ -13,6 +13,7 @@ mod mcp_bridge;
 pub mod notes_export;
 mod places;
 mod preferences;
+pub mod pty;
 mod reading;
 mod search;
 pub mod store;
@@ -74,7 +75,12 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::get_reading_stats,
             ipc::set_daily_goal,
             ipc::check_update,
-            ipc::install_update
+            ipc::install_update,
+            ipc::terminal::terminal_open,
+            ipc::terminal::terminal_write,
+            ipc::terminal::terminal_resize,
+            ipc::terminal::terminal_close,
+            ipc::terminal::dismiss_terminal_notice
         ])
 }
 
@@ -88,6 +94,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(import::Importer::start(app, data_dir));
     app.manage(CurrentBook::default());
     start_mcp_bridge(app, data_dir);
+    app.manage(pty::Terminals::default());
     window::open_main(app, saved.ui_theme)
 }
 
@@ -141,6 +148,10 @@ pub fn run() -> tauri::Result<()> {
         .build(tauri::generate_context!())?
         .run(|app, event| {
             if let RunEvent::Exit = event {
+                // The shell of the terminal and its programs end with the app.
+                if let Some(terminals) = app.try_state::<pty::Terminals>() {
+                    terminals.close_all();
+                }
                 stop(app);
             }
         });

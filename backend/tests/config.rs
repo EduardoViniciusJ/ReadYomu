@@ -99,6 +99,11 @@ fn main_capability_is_local_and_minimal() {
         "allow-set-daily-goal",
         "allow-check-update",
         "allow-install-update",
+        "allow-terminal-open",
+        "allow-terminal-write",
+        "allow-terminal-resize",
+        "allow-terminal-close",
+        "allow-dismiss-terminal-notice",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);

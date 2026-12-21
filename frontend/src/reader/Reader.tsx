@@ -1,5 +1,19 @@
-import { type ComponentType, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Backend, BookSummary, HighlightPlace, ReadingSettings, SearchHit, UiLanguage } from "../contracts";
+import {
+  type ComponentType,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type {
+  Backend,
+  BookSummary,
+  HighlightPlace,
+  ReadingSettings,
+  SearchHit,
+  UiLanguage,
+} from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
@@ -11,8 +25,14 @@ import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { type SideTab, SidePanel } from "./SidePanel";
+import { TerminalPanel, useTerminalSession } from "./terminal/TerminalPanel";
 import { TopBar } from "./TopBar";
-import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
+import type {
+  BookLocation,
+  BookViewControls,
+  BookViewProps,
+  TocItem,
+} from "./types";
 import { bookmarksOn, useBookmarks } from "./useBookmarks";
 import { useCtrlWheel, zoomed } from "./useCtrlWheel";
 import { useShortcuts } from "./useShortcuts";
@@ -31,19 +51,40 @@ interface ReaderProps {
   onClose: () => void;
   /** Tests inject fake views. */
   views?: Record<BookSummary["format"], ComponentType<BookViewProps>>;
+  /** The short notice of the terminal was read once. */
+  terminalNoticeSeen?: boolean;
+  onDismissTerminalNotice?: () => void;
 }
 
 /** The reader frame: the same bar, panel and keys for every format; the view comes from BOOK_VIEWS. */
-export function Reader({ backend, book, language, t, settings: saved, onClose, views = BOOK_VIEWS }: ReaderProps) {
+export function Reader({
+  backend,
+  book,
+  language,
+  t,
+  settings: saved,
+  onClose,
+  views = BOOK_VIEWS,
+  terminalNoticeSeen = false,
+  onDismissTerminalNotice = () => {},
+}: ReaderProps) {
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [panel, setPanel] = useState<Panel | null>("toc");
   const [sideTab, setSideTab] = useState<SideTab>("toc");
-  const { settings, changeSettings, settingsError } = useSettings(backend, saved);
+  // Here, not in the panel: hiding the panel keeps the shell; closing the book ends it.
+  const terminal = useTerminalSession(backend, book.id);
+  const { settings, changeSettings, settingsError } = useSettings(
+    backend,
+    saved,
+  );
   // The last action that failed; the book stays open.
   const [actionError, setActionError] = useState<MessageKey | null>(null);
-  const failed = useCallback((reason: unknown) => setActionError(errorKey(reason)), []);
+  const failed = useCallback(
+    (reason: unknown) => setActionError(errorKey(reason)),
+    [],
+  );
   const { bookmarks, add, remove } = useBookmarks(backend, book.id, failed);
   const [focusMode, setFocusMode] = useState(false);
   const [fullScreen, setFullScreen] = useFullScreen(backend, failed);
@@ -54,10 +95,18 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
   const page = useRef<HTMLElement>(null);
   const View = views[book.format];
   const annotations = useAnnotations(backend, book.id, failed);
-  const annotationMenu = useAnnotationMenu({ annotations, controls, format: book.format, t });
+  const annotationMenu = useAnnotationMenu({
+    annotations,
+    controls,
+    format: book.format,
+    t,
+  });
   const { moveHighlight, loseHighlight } = annotations;
   const [lost, setLost] = useState(false);
-  const onHighlightMoved = useCallback((id: string, place: HighlightPlace) => void moveHighlight(id, place), [moveHighlight]);
+  const onHighlightMoved = useCallback(
+    (id: string, place: HighlightPlace) => void moveHighlight(id, place),
+    [moveHighlight],
+  );
   const onHighlightLost = useCallback(
     (id: string) => {
       setLost(true);
@@ -89,7 +138,8 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     underSettings.current = focusMode ? null : panel;
     showPanel("settings");
   };
-  const showHit = (hit: SearchHit, occurrence: number) => controls.current?.show(hit, occurrence);
+  const showHit = (hit: SearchHit, occurrence: number) =>
+    controls.current?.show(hit, occurrence);
 
   const marked = location ? bookmarksOn(bookmarks, location.visible) : [];
   const toggleBookmark = () => {
@@ -110,11 +160,15 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     }
   };
   const toggleFocusMode = () => {
-    if (!focusMode && (panel === "search" || panel === "settings")) showPanel(null);
+    if (!focusMode && (panel === "search" || panel === "settings"))
+      showPanel(null);
     setFocusMode(!focusMode);
   };
   // Links of other kinds (mail, files) do nothing.
-  const onExternalLink = useCallback((href: string) => setLink(webLink(href)), []);
+  const onExternalLink = useCallback(
+    (href: string) => setLink(webLink(href)),
+    [],
+  );
   const openLink = () => {
     setActionError(null);
     if (link) backend.openExternalLink(link).catch(failed);
@@ -123,7 +177,11 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
 
   useCtrlWheel((direction) => {
     const next = zoomed(settings, book.format, direction);
-    if (next.fontSize !== settings.fontSize || next.pdfZoom !== settings.pdfZoom) changeSettings(next);
+    if (
+      next.fontSize !== settings.fontSize ||
+      next.pdfZoom !== settings.pdfZoom
+    )
+      changeSettings(next);
   });
 
   useShortcuts({
@@ -148,7 +206,10 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
   });
 
   return (
-    <div data-focus-mode={focusMode || undefined} className="relative flex h-screen flex-col bg-base-100 text-base-content">
+    <div
+      data-focus-mode={focusMode || undefined}
+      className="relative flex h-screen flex-col bg-base-100 text-base-content"
+    >
       <div className={focusMode ? "hidden-bar" : "shrink-0"}>
         <TopBar
           title={book.title}
@@ -183,14 +244,25 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
             </p>
           )}
           {lost && (
-            <p role="status" className="flex items-center gap-2 px-6 pt-2 text-sm">
+            <p
+              role="status"
+              className="flex items-center gap-2 px-6 pt-2 text-sm"
+            >
               {t.highlightLost}
-              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setLost(false)}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-xs"
+                onClick={() => setLost(false)}
+              >
                 {t.close}
               </button>
             </p>
           )}
-          {!toc && !error && <p className="absolute inset-x-0 top-4 text-center text-sm text-muted">{t.openingBook}</p>}
+          {!toc && !error && (
+            <p className="absolute inset-x-0 top-4 text-center text-sm text-muted">
+              {t.openingBook}
+            </p>
+          )}
           <View
             backend={backend}
             book={book}
@@ -217,18 +289,45 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
               goToOpen={goToOpen}
               onGoToOpen={setGoToOpen}
               onGoToPage={(typed) => controls.current?.goToPage(typed) ?? false}
-              onGoToProgress={book.format === "pdf" ? null : (progress) => controls.current?.goToProgress?.(progress)}
+              onGoToProgress={
+                book.format === "pdf"
+                  ? null
+                  : (progress) => controls.current?.goToProgress?.(progress)
+              }
               onReadUntilHere={markReadUntilHere}
               t={t}
             />
           )}
         </main>
-        {panel === "settings" && <SettingsPanel settings={settings} onSettings={changeSettings} onClose={toggleSettings} t={t} />}
-        {panel === "search" && <SearchPanel backend={backend} book={book} onShow={showHit} onClose={() => showPanel(null)} t={t} />}
+        {panel === "settings" && (
+          <SettingsPanel
+            settings={settings}
+            onSettings={changeSettings}
+            onClose={toggleSettings}
+            t={t}
+          />
+        )}
+        {panel === "search" && (
+          <SearchPanel
+            backend={backend}
+            book={book}
+            onShow={showHit}
+            onClose={() => showPanel(null)}
+            t={t}
+          />
+        )}
         {panel === "toc" && !focusMode && (
           <SidePanel
             tab={sideTab}
             onTab={setSideTab}
+            ai={
+              <TerminalPanel
+                session={terminal}
+                noticeSeen={terminalNoticeSeen}
+                onDismissNotice={onDismissTerminalNotice}
+                t={t}
+              />
+            }
             noteCount={annotations.highlights.length + annotations.notes.length}
             notes={
               <NotesPanel
@@ -252,7 +351,14 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
         )}
       </div>
       {annotationMenu.menu}
-      {link && <LinkDialog url={link} onOpen={openLink} onClose={() => setLink(null)} t={t} />}
+      {link && (
+        <LinkDialog
+          url={link}
+          onOpen={openLink}
+          onClose={() => setLink(null)}
+          t={t}
+        />
+      )}
     </div>
   );
 }
@@ -261,7 +367,10 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
 function useSettings(backend: Backend, saved: ReadingSettings) {
   const [settings, setSettings] = useState(saved);
   const [settingsError, setSettingsError] = useState<MessageKey | null>(null);
-  const save = useMemo(() => inOrder((next: ReadingSettings) => backend.setReadingSettings(next)), [backend]);
+  const save = useMemo(
+    () => inOrder((next: ReadingSettings) => backend.setReadingSettings(next)),
+    [backend],
+  );
   const changeSettings = useCallback(
     (next: ReadingSettings) => {
       setSettings(next);
@@ -278,7 +387,11 @@ function useFullScreen(backend: Backend, onError: (reason: unknown) => void) {
   const [on, setOn] = useState(false);
   const current = useRef(on);
   current.current = on;
-  const change = useCallback((next: boolean) => void backend.setFullScreen(next).then(() => setOn(next), onError), [backend, onError]);
+  const change = useCallback(
+    (next: boolean) =>
+      void backend.setFullScreen(next).then(() => setOn(next), onError),
+    [backend, onError],
+  );
   useEffect(
     () => () => {
       if (current.current) backend.setFullScreen(false).catch(() => {});

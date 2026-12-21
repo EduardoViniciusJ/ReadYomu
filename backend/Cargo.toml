@@ -29,6 +29,8 @@ tauri-plugin-updater = "=2.14.1"
 # Opens a web link of a book in the system browser (links.rs). With this feature,
 # Windows takes the address in one system call, without a shell in between.
 open = { version = "=5.4.5", features = ["shellexecute-on-windows"] }
+# The embedded terminal (pty/): a pseudo terminal on each system, ConPTY on Windows.
+portable-pty = "=0.9.0"
 uuid = { version = "1", default-features = false, features = ["std", "v7"] }
 # The local channel of the MCP sidecar (mcp_bridge): named pipe or Unix socket,
 # on the runtime Tauri already runs. No network port.
