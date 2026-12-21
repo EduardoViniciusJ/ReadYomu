@@ -7,6 +7,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::book_files::{self, BookFile};
 use crate::bookmarks::{self, BookmarkInput, BookmarkSummary};
+use crate::current_book::CurrentBook;
 use crate::import::{self, Importer, library_dir};
 use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
 use crate::links;
@@ -230,15 +231,32 @@ pub fn list_books<R: Runtime>(
     Ok(library::list(store(&database)?)?)
 }
 
-/// Marks the book as opened now. The reader then asks for its files.
+/// Marks the book as opened now. The reader then asks for its files. Until
+/// `close_book`, it is the book the AI tools see.
 #[tauri::command(async)]
 pub fn open_book<R: Runtime>(
     window: WebviewWindow<R>,
     database: State<'_, Database>,
+    current: State<'_, CurrentBook>,
     book_id: String,
 ) -> Result<BookSummary, CommandError> {
     authorize(window.label())?;
-    Ok(library::open(store(&database)?, &book_id)?)
+    let book = library::open(store(&database)?, &book_id)?;
+    current.open(&book_id);
+    Ok(book)
+}
+
+/// The reader closed the book: the AI tools no longer see it.
+#[tauri::command]
+pub fn close_book<R: Runtime>(
+    window: WebviewWindow<R>,
+    current: State<'_, CurrentBook>,
+    book_id: String,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    library::check_id(&book_id)?;
+    current.close(&book_id);
+    Ok(())
 }
 
 /// Deletes the library's copy of the book and, unless `keep_notes`, its notes.

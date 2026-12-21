@@ -38,7 +38,11 @@ export function App({ backend, startBook }: AppProps) {
         language={language}
         t={t}
         settings={snapshot.readingSettings}
-        onClose={() => setReading(null)}
+        onClose={() => {
+          // Best effort: the AI tools would only see the closed book a bit longer.
+          backend.closeBook(reading.id).catch(() => {});
+          setReading(null);
+        }}
       />
     );
 

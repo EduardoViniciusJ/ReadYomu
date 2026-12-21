@@ -74,16 +74,24 @@ jobs:
       - name: npm audit (production dependencies)
         run: npm audit --prefix frontend --omit=dev
 
-      - name: Tauri build (no installer)
-        if: runner.os != 'Linux'
-        run: npm --prefix frontend run tauri -- build --no-bundle
+      # The MCP sidecar goes in only when packaging (tauri.sidecar.conf.json),
+      # so cargo test and clippy above never need it built.
+      - name: MCP sidecar
+        shell: bash
+        run: bash backend/binaries/build-sidecar.sh
 
-      - name: Tauri build (.deb with PDFium and the licenses inside)
+      # With this config the build fails if the sidecar binary is missing.
+      - name: Tauri build (no installer, with the sidecar config)
+        if: runner.os != 'Linux'
+        run: npm --prefix frontend run tauri -- build --no-bundle --config tauri.sidecar.conf.json
+
+      - name: Tauri build (.deb with PDFium, the sidecar and the licenses inside)
         if: runner.os == 'Linux'
         run: |
-          npm --prefix frontend run tauri -- build --bundles deb
+          npm --prefix frontend run tauri -- build --bundles deb --config tauri.sidecar.conf.json
           dpkg-deb --contents target/release/bundle/deb/*.deb > deb-files.txt
           cat deb-files.txt
+          grep -q '/usr/bin/readyomu-mcp$' deb-files.txt
           grep -q '/pdfium/libpdfium\.so$' deb-files.txt
           grep -q '/pdfium/LICENSE$' deb-files.txt
           grep -q '/pdfium/licenses/pdfium\.txt$' deb-files.txt

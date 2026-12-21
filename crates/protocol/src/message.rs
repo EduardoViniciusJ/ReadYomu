@@ -1,0 +1,77 @@
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::{PROTOCOL_VERSION, ProtocolError};
+
+/// What the sidecar sends.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum ToApp {
+    /// The first message of every connection.
+    Hello {
+        protocol: u32,
+        token: String,
+    },
+    Call {
+        id: u64,
+        tool: Tool,
+    },
+}
+
+/// The tools the app answers. Each one only reads or writes ReadYomu data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tool {
+    GetCurrentBook,
+}
+
+/// What the app sends.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum FromApp {
+    /// The hello was accepted.
+    Welcome,
+    /// The connection ends: `code` says why.
+    Refused {
+        code: String,
+    },
+    Result {
+        id: u64,
+        value: Value,
+    },
+    Error {
+        id: u64,
+        code: String,
+    },
+}
+
+/// Accepts only a hello of this protocol with the token of this run of the app.
+pub fn check_hello(message: &ToApp, token: &str) -> Result<(), ProtocolError> {
+    let ToApp::Hello {
+        protocol,
+        token: given,
+    } = message
+    else {
+        return Err(ProtocolError::Unauthorized);
+    };
+    if *protocol != PROTOCOL_VERSION {
+        return Err(ProtocolError::UnsupportedProtocol);
+    }
+    if !same_token(token, given) {
+        return Err(ProtocolError::Unauthorized);
+    }
+    Ok(())
+}
+
+/// Compares in a time that does not depend on where the tokens differ.
+pub fn same_token(expected: &str, given: &str) -> bool {
+    let (expected, given) = (expected.as_bytes(), given.as_bytes());
+    if expected.is_empty() || expected.len() != given.len() {
+        return false;
+    }
+    let differences = expected
+        .iter()
+        .zip(given)
+        .fold(0, |all, (a, b)| all | (a ^ b));
+    differences == 0
+}

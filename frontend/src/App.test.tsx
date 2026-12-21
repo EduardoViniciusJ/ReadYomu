@@ -80,9 +80,31 @@ describe("App", () => {
       importedAt: 0,
       pageCount: null,
     };
-    render(<App backend={fakeBackend().backend} startBook={book} />);
+    const { backend } = fakeBackend({ closeBook: vi.fn(async () => {}) });
+    render(<App backend={backend} startBook={book} />);
     expect(await heading("O Farol")).toBeTruthy();
+    expect(backend.closeBook).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
+    expect(await heading("Todos")).toBeTruthy();
+    expect(backend.closeBook).toHaveBeenCalledExactlyOnceWith("b1");
+  });
+
+  it("goes back to the library even if closing the book fails", async () => {
+    const book: BookSummary = {
+      id: "b1",
+      title: "O Farol",
+      author: null,
+      language: "pt-BR",
+      format: "pdf",
+      status: "unread",
+      progress: 0,
+      lastOpenedAt: null,
+      importedAt: 0,
+      pageCount: null,
+    };
+    const { backend } = fakeBackend({ closeBook: vi.fn(() => Promise.reject({ code: "state_unavailable" })) });
+    render(<App backend={backend} startBook={book} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Biblioteca" }));
     expect(await heading("Todos")).toBeTruthy();
   });
 

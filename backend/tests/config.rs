@@ -65,6 +65,7 @@ fn main_capability_is_local_and_minimal() {
         "allow-search-book",
         "allow-list-books",
         "allow-open-book",
+        "allow-close-book",
         "allow-remove-book",
         "allow-list-collections",
         "allow-create-collection",
