@@ -20,7 +20,7 @@ fn identifier_matches_domain_constant() {
 #[test]
 fn pdfium_ships_in_the_resource_folder() {
     let resources = read_json("tauri.conf.json")["bundle"]["resources"].clone();
-    assert_eq!(resources, json!({ "../target/pdfium/": "pdfium/" }));
+    assert_eq!(resources["../target/pdfium/"], "pdfium/");
     let dir = readyomu_lib::import::pdfium_dir(std::path::Path::new("res"));
     assert_eq!(dir, std::path::Path::new("res").join("pdfium"));
 }
@@ -153,4 +153,16 @@ fn base64_decode(text: &str) -> Vec<u8> {
         }
     }
     out
+}
+
+/// CDLA-Permissive-2.0 asks for its text to go with the data (deny.toml).
+#[test]
+fn the_license_of_the_certificate_list_ships_with_the_app() {
+    let resources = read_json("tauri.conf.json")["bundle"]["resources"].clone();
+    let file = "licenses/webpki-root-certs.txt";
+    assert_eq!(resources[file], file);
+    let text = std::fs::read_to_string(format!("{}/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    assert!(text.contains("Community Data License Agreement - Permissive - Version 2.0"));
+    let notice = std::fs::read_to_string(format!("{}/../NOTICE", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    assert!(notice.contains("webpki-root-certs"));
 }
