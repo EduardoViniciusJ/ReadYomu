@@ -252,6 +252,7 @@ pub fn close_book<R: Runtime>(
     book_id: String,
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
+    library::check_id(&book_id)?;
     current.close(&book_id);
     Ok(())
 }

@@ -285,6 +285,8 @@ export interface Backend extends ReadingTime, AnnotationStore, Collections {
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */
   openBook(bookId: string): Promise<BookSummary>;
+  /** The reader closed the book: the AI tools stop seeing it. */
+  closeBook(bookId: string): Promise<void>;
   /** Deletes the library's copy of the book, never the user's own file. */
   removeBook(bookId: string, keepNotes: boolean): Promise<void>;
   /** The system dialog; empty when the user gives up. `filterName` names the book files in it. */

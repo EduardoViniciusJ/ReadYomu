@@ -30,3 +30,5 @@ impl std::fmt::Display for ProtocolError {
         f.write_str(self.code())
     }
 }
+
+impl std::error::Error for ProtocolError {}

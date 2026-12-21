@@ -94,6 +94,12 @@ impl Setup {
 
     /// Sends `bytes` as they are and returns every message until the app closes.
     fn raw(&self, bytes: Vec<u8>) -> Vec<FromApp> {
+        self.raw_some(bytes, usize::MAX)
+    }
+
+    /// Like `raw`, but stops after `count` messages: a pipe cannot be half
+    /// closed, so the app may still wait for more calls.
+    fn raw_some(&self, bytes: Vec<u8>, count: usize) -> Vec<FromApp> {
         let connection = connection(&self.dir);
         block_on(async {
             let stream = connect(&connection.address).await.expect("channel is open");
@@ -106,7 +112,10 @@ impl Setup {
             let mut read = BufReader::new(read);
             let mut messages = Vec::new();
             let reading = async {
-                while let Ok(Some(line)) = read_line(&mut read, MAX_RESPONSE_BYTES).await {
+                while messages.len() < count {
+                    let Ok(Some(line)) = read_line(&mut read, MAX_RESPONSE_BYTES).await else {
+                        break;
+                    };
                     messages.push(decode::<FromApp>(&line).expect("a message of the app"));
                 }
             };
@@ -250,7 +259,7 @@ fn a_message_over_the_limit_is_refused() {
 fn several_calls_go_through_one_connection() {
     let setup = setup("several");
     let token = connection(&setup.dir).token;
-    let answers = setup.raw([hello(&token), call(), call()].concat());
+    let answers = setup.raw_some([hello(&token), call(), call()].concat(), 3);
     let error = FromApp::Error {
         id: 1,
         code: "no_book_open".into(),
@@ -419,4 +428,12 @@ fn the_sidecar_tool_reads_the_open_book_from_the_app() {
     let book: Value = serde_json::from_str(text).unwrap();
     assert_eq!(book["id"], id);
     assert_eq!(book["title"], "O Farol");
+}
+
+#[test]
+fn the_sidecar_looks_in_the_data_folder_of_this_app() {
+    assert_eq!(
+        readyomu_mcp::args::APP_IDENTIFIER,
+        readyomu_domain::APP_IDENTIFIER
+    );
 }

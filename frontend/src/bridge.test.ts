@@ -34,11 +34,13 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
   });
 
-  it("lists, opens and removes books", async () => {
+  it("lists, opens, closes and removes books", async () => {
     await bridge.listBooks();
     expect(command).toHaveBeenLastCalledWith("list_books", {});
     await bridge.openBook("b1");
     expect(command).toHaveBeenLastCalledWith("open_book", { bookId: "b1" });
+    await bridge.closeBook("b1");
+    expect(command).toHaveBeenLastCalledWith("close_book", { bookId: "b1" });
     await bridge.removeBook("b1", true);
     expect(command).toHaveBeenLastCalledWith("remove_book", { bookId: "b1", keepNotes: true });
   });

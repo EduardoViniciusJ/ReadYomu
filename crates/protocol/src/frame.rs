@@ -5,8 +5,10 @@ use crate::ProtocolError;
 
 /// The message as one line ending in `\n`, if it fits in `limit` bytes without it.
 pub fn encode<T: Serialize>(message: &T, limit: usize) -> Result<Vec<u8>, ProtocolError> {
-    let _ = limit;
     let mut line = serde_json::to_vec(message).map_err(|_| ProtocolError::Malformed)?;
+    if line.len() > limit {
+        return Err(ProtocolError::TooLarge);
+    }
     line.push(b'\n');
     Ok(line)
 }
@@ -22,15 +24,26 @@ pub async fn read_line<R: AsyncBufRead + Unpin>(
     reader: &mut R,
     limit: usize,
 ) -> Result<Option<Vec<u8>>, ProtocolError> {
-    let _ = limit;
     let mut line = Vec::new();
-    let read = reader.read_until(b'\n', &mut line).await;
-    match read {
-        Ok(0) => Ok(None),
-        Ok(_) => {
-            line.pop();
-            Ok(Some(line))
+    loop {
+        let buffer = reader.fill_buf().await;
+        let buffer = buffer.map_err(|_| ProtocolError::ConnectionLost)?;
+        if buffer.is_empty() {
+            return match line.is_empty() {
+                true => Ok(None),
+                false => Err(ProtocolError::ConnectionLost),
+            };
         }
-        Err(_) => Err(ProtocolError::ConnectionLost),
+        let end = buffer.iter().position(|&byte| byte == b'\n');
+        let part = &buffer[..end.unwrap_or(buffer.len())];
+        if line.len() + part.len() > limit {
+            return Err(ProtocolError::TooLarge);
+        }
+        line.extend_from_slice(part);
+        let used = part.len() + usize::from(end.is_some());
+        reader.consume(used);
+        if end.is_some() {
+            return Ok(Some(line));
+        }
     }
 }

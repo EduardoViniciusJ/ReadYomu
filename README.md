@@ -44,6 +44,14 @@ npm --prefix frontend run tauri dev                    # desenvolvimento
 npm --prefix frontend run tauri -- build --no-bundle   # executável de produção, sem instalador
 ```
 
+Instalador com o servidor MCP (`readyomu-mcp`) dentro: compile o sidecar e passe a configuração dele, que fica fora do `tauri.conf.json` para os testes não dependerem dele.
+```bash
+bash backend/binaries/build-sidecar.sh
+npm --prefix frontend run tauri -- build --config tauri.sidecar.conf.json
+```
+
+O sidecar acha o app pela pasta de dados (ou por `--data-dir <pasta>`) e fala com ele por um named pipe (Windows) ou socket Unix, com um token novo a cada abertura do app. Não abre porta de rede.
+
 ## Testes e checagens
 Os mesmos comandos rodam no CI (GitHub Actions, Windows e Linux; macOS pausado) a cada PR.
 

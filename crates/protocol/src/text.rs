@@ -9,6 +9,19 @@ pub struct Piece<'a> {
 /// Up to `max` characters of `text`, from the character `start`. A character is
 /// never cut in half.
 pub fn piece(text: &str, start: usize, max: usize) -> Piece<'_> {
-    let _ = (start, max);
-    Piece { text, next: None }
+    let begin = text
+        .char_indices()
+        .nth(start)
+        .map_or(text.len(), |(at, _)| at);
+    let rest = &text[begin..];
+    match rest.char_indices().nth(max) {
+        Some((end, _)) => Piece {
+            text: &rest[..end],
+            next: Some(start + max),
+        },
+        None => Piece {
+            text: rest,
+            next: None,
+        },
+    }
 }

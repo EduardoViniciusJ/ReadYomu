@@ -62,7 +62,12 @@ fn reply(answer: Result<Value, String>) -> CallToolResult {
 /// What the AI reads when the app could not answer. In English: the AI tells the
 /// user in their language. The code at the end is stable.
 pub fn message(code: &str) -> String {
-    code.to_string()
+    let text = match code {
+        crate::app::APP_NOT_RUNNING => "ReadYomu is not open. Open ReadYomu and try again.",
+        "no_book_open" => "No book is open in ReadYomu. Open a book and try again.",
+        _ => "ReadYomu could not answer.",
+    };
+    format!("{text} ({code})")
 }
 
 /// Serves MCP over `read`/`write` (stdio in the real program) until the CLI closes it.

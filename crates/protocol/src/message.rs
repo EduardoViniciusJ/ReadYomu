@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ProtocolError;
+use crate::{PROTOCOL_VERSION, ProtocolError};
 
 /// What the sidecar sends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,12 +47,31 @@ pub enum FromApp {
 
 /// Accepts only a hello of this protocol with the token of this run of the app.
 pub fn check_hello(message: &ToApp, token: &str) -> Result<(), ProtocolError> {
-    let _ = (message, token);
+    let ToApp::Hello {
+        protocol,
+        token: given,
+    } = message
+    else {
+        return Err(ProtocolError::Unauthorized);
+    };
+    if *protocol != PROTOCOL_VERSION {
+        return Err(ProtocolError::UnsupportedProtocol);
+    }
+    if !same_token(token, given) {
+        return Err(ProtocolError::Unauthorized);
+    }
     Ok(())
 }
 
 /// Compares in a time that does not depend on where the tokens differ.
 pub fn same_token(expected: &str, given: &str) -> bool {
-    let _ = (expected, given);
-    true
+    let (expected, given) = (expected.as_bytes(), given.as_bytes());
+    if expected.is_empty() || expected.len() != given.len() {
+        return false;
+    }
+    let differences = expected
+        .iter()
+        .zip(given)
+        .fold(0, |all, (a, b)| all | (a ^ b));
+    differences == 0
 }

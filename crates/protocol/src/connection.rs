@@ -27,6 +27,9 @@ pub fn socket_path(data_dir: &Path) -> PathBuf {
 /// Every pipe of the app starts like this: always on this computer (`.`).
 #[cfg(windows)]
 pub const PIPE_PREFIX: &str = r"\\.\pipe\readyomu-";
+/// 16 random bytes.
+#[cfg(windows)]
+pub const PIPE_RANDOM_HEX: usize = 32;
 
 /// A pipe name with a random part, so no other program can guess it first.
 #[cfg(windows)]
@@ -37,6 +40,19 @@ pub fn pipe_name(random_hex: &str) -> String {
 /// Whether `address` can be the app's: a local pipe of the app, or the socket
 /// in the data folder. A changed file must never send the token elsewhere.
 pub fn address_is_safe(data_dir: &Path, address: &str) -> bool {
-    let _ = (data_dir, address);
-    true
+    is_ours(data_dir, address)
+}
+
+/// The prefix, then exactly the random part of `pipe_name`.
+#[cfg(windows)]
+fn is_ours(_data_dir: &Path, address: &str) -> bool {
+    let Some(random) = address.strip_prefix(PIPE_PREFIX) else {
+        return false;
+    };
+    random.len() == PIPE_RANDOM_HEX && random.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+#[cfg(unix)]
+fn is_ours(data_dir: &Path, address: &str) -> bool {
+    Path::new(address) == socket_path(data_dir)
 }
