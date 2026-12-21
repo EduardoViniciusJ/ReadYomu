@@ -4,8 +4,12 @@
 use std::{
     io::{Read, Write},
     path::Path,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
+    time::{Duration, Instant},
 };
 
 use portable_pty::{ChildKiller, MasterPty, PtySize, native_pty_system};
@@ -15,6 +19,8 @@ use super::{TerminalError, TerminalSink, shell};
 
 /// Large enough for a screen redrawn at once.
 const READ_CHUNK: usize = 64 * 1024;
+/// How long quitting waits for the shell to end.
+const QUIT_WAIT: Duration = Duration::from_secs(3);
 
 pub(super) struct Session {
     id: u64,
@@ -22,6 +28,7 @@ pub(super) struct Session {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
+    ended: Arc<AtomicBool>,
 }
 
 impl Session {
@@ -45,10 +52,16 @@ impl Session {
         let writer = master.take_writer().map_err(unavailable)?;
         let killer = child.clone_killer();
         let pid = child.process_id();
+        let ended = Arc::new(AtomicBool::new(false));
+        let ended_by_shell = Arc::clone(&ended);
         spawn_reader(reader, Arc::clone(&sink))?;
         thread::Builder::new()
             .name("terminal-wait".into())
-            .spawn(move || sink.exit(child.wait().ok().map(|status| status.exit_code())))
+            .spawn(move || {
+                let code = child.wait().ok().map(|status| status.exit_code());
+                ended_by_shell.store(true, Ordering::Release);
+                sink.exit(code);
+            })
             .map_err(unavailable)?;
         Ok(Self {
             id,
@@ -56,6 +69,7 @@ impl Session {
             master,
             writer,
             killer,
+            ended,
         })
     }
 
@@ -94,6 +108,25 @@ impl Session {
         let _ = thread::Builder::new()
             .name("terminal-close".into())
             .spawn(move || drop(master));
+    }
+
+    /// Like `close`, but returns once the shell is gone (or after a few
+    /// seconds): the app is quitting and its threads end with it.
+    pub(super) fn close_now(self) {
+        let Self {
+            master,
+            writer,
+            mut killer,
+            ended,
+            ..
+        } = self;
+        drop(writer);
+        let _ = killer.kill();
+        drop(master);
+        let start = Instant::now();
+        while !ended.load(Ordering::Acquire) && start.elapsed() < QUIT_WAIT {
+            thread::sleep(Duration::from_millis(10));
+        }
     }
 }
 

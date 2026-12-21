@@ -221,6 +221,18 @@ fn dropping_the_terminals_ends_the_shell() {
 }
 
 #[test]
+fn quitting_the_app_ends_the_shell_before_it_returns() {
+    let dir = folder("quit");
+    let terminals = Terminals::default();
+    let screen = Screen::default();
+    let id = open(&terminals, &dir, size(80, 24), &screen);
+    let shell = terminals.shell_pid(id).unwrap();
+    terminals.close_all();
+    assert!(!alive(shell), "the app may end right after this call");
+    assert_eq!(terminals.write(id, b"x"), Err(TerminalError::NotFound));
+}
+
+#[test]
 fn a_new_terminal_replaces_the_old_one() {
     let dir = folder("replace");
     let terminals = Terminals::default();

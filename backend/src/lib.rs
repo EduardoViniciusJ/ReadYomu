@@ -101,5 +101,14 @@ pub fn run() -> tauri::Result<()> {
             let data_dir = app.path().app_data_dir()?;
             Ok(start(app.handle(), &data_dir)?)
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?
+        .run(|app, event| {
+            // The shell of the terminal and its programs end with the app.
+            if let tauri::RunEvent::Exit = event
+                && let Some(terminals) = app.try_state::<pty::Terminals>()
+            {
+                terminals.close_all();
+            }
+        });
+    Ok(())
 }

@@ -95,6 +95,14 @@ impl Terminals {
         }
     }
 
+    /// The app is quitting: ends the shell now, not in the background.
+    pub fn close_all(&self) {
+        let session = self.lock().ok().and_then(|mut current| current.take());
+        if let Some(session) = session {
+            session.close_now();
+        }
+    }
+
     /// Process id of the shell, for the tests.
     pub fn shell_pid(&self, id: u64) -> Option<u32> {
         self.with(id, |session| Ok(session.pid())).ok().flatten()
