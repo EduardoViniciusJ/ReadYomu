@@ -39,9 +39,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "create_note",
             "edit_note",
             "delete_note",
+            "export_notes_markdown",
             "record_reading",
             "get_reading_stats",
             "set_daily_goal",
+            "check_update",
+            "install_update",
         ]),
     ))?;
     Ok(())

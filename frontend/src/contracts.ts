@@ -6,6 +6,8 @@ export type UiTheme = "dark" | "light";
 export type ReadingFont = "serif" | "sans";
 /** `custom` is the color in `customColor`. */
 export type PageTheme = "light" | "sepia" | "dark" | "custom";
+/** `auto`: two when the window is wide enough. */
+export type Columns = "one" | "two" | "auto";
 
 /** Rust refuses values out of these limits with `invalid_reading_settings`. The zoom is for PDFs; the rest, for EPUB and TXT. */
 export interface ReadingSettings {
@@ -19,6 +21,8 @@ export interface ReadingSettings {
   pageTheme: PageTheme;
   /** `#rrggbb`; kept while another theme is chosen. */
   customColor: string;
+  /** Missing in settings saved before it existed: Rust reads them as `one`. */
+  columns: Columns;
   /** Percent, 50 to 400. */
   pdfZoom: number;
 }
@@ -140,6 +144,10 @@ export interface Highlight extends HighlightPlace {
   note: string | null;
   /** Its text was not found in the book. */
   orphan: boolean;
+  /** The entry of the table of contents it is in, if any. */
+  chapter: string | null;
+  /** Exact in a PDF; estimated by the size of the text in an EPUB or a TXT. Null while the app does not know. */
+  page: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -159,6 +167,9 @@ export interface BookNote {
   anchor: NoteAnchor | null;
   body: string;
   source: "user" | "ai";
+  /** As in a highlight; null in a note of the whole book. */
+  chapter: string | null;
+  page: number | null;
   createdAt: number;
   updatedAt: number;
 }
@@ -182,6 +193,11 @@ export interface AnnotationStore {
   createNote(bookId: string, place: NotePlace | null, body: string): Promise<BookNote>;
   editNote(id: string, body: string): Promise<void>;
   deleteNote(id: string): Promise<void>;
+  /**
+   * Asks where to save the highlights and notes of the book, in Markdown, and saves them.
+   * False when the user gave up. Refused with `not_found` or `notes_not_saved`.
+   */
+  exportNotesMarkdown(bookId: string): Promise<boolean>;
 }
 
 /** Part of a book file, read in pieces so a large PDF does not load whole. */
@@ -270,6 +286,24 @@ export interface Collections {
   setBookInCollection(id: string, bookId: string, included: boolean): Promise<void>;
 }
 
+/** A new version of the app. */
+export interface UpdateInfo {
+  version: string;
+  /** Text of the release, plain text. */
+  notes: string | null;
+}
+
+/** Signed updates. The window only asks; Rust checks and installs. */
+export interface Updates {
+  /** `null`: no new version, or updates are off. Only reads the release manifest. */
+  checkUpdate(): Promise<UpdateInfo | null>;
+  /** Downloads, checks the signature, installs and restarts. Refused with
+   * `update_unavailable`, `update_signature_invalid`, `update_insecure` or `update_failed`. */
+  installUpdate(): Promise<void>;
+  /** Whole percent downloaded, or `null` while the size is unknown. */
+  subscribeUpdateProgress(listener: (percent: number | null) => void): Promise<() => void>;
+}
+
 /** What a rejected command carries. `code` is stable; never show it raw. */
 export interface CommandError {
   code: string;
@@ -277,7 +311,7 @@ export interface CommandError {
 }
 
 /** Everything the interface can ask of the app. Tests inject a fake one. */
-export interface Backend extends ReadingTime, AnnotationStore, Collections {
+export interface Backend extends ReadingTime, AnnotationStore, Collections, Updates {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

@@ -1,6 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import "../../vendor/foliate-js/view.js";
-import type { ArrivedBy, ReadingSettings } from "../../contracts";
+import type { ArrivedBy } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
 import { openErrorKey } from "../../errors";
 import { NoteMarks } from "../annotations/NoteMarks";
@@ -11,6 +11,7 @@ import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem 
 import { EpubAnnotations, type NoteMark } from "./annotations";
 import { bookStyle } from "./bookStyle";
 import { BlobUrls, openEpub, openText, pagesOf } from "./books";
+import { type ColumnLayout, columnLayout } from "./columns";
 import { pageColors } from "./pageColors";
 import type { Places } from "./places";
 import { protectPage } from "./protect";
@@ -28,6 +29,20 @@ export function EpubView(props: BookViewProps) {
   const { backend, book, settings, highlights, notes, onAnnotation, t } = props;
   const annotations = useRef<EpubAnnotations | null>(null);
   const [noteMarks, setNoteMarks] = useState<NoteMark[]>([]);
+  // How wide the text is: for the highlights on screen and the marks of the notes beside it.
+  const [textWidth, setTextWidth] = useState(settings.columnWidth);
+  const textWidthNow = useRef(textWidth);
+  const laidOut = useRef("");
+  const layOut = useCallback((view: FoliateView) => {
+    const { settings: current } = latest.current;
+    const layout = columnLayout(current.columns, current.columnWidth, view.getBoundingClientRect().width);
+    const key = `${layout.count} ${layout.inlineSize} ${layout.gap}`;
+    textWidthNow.current = layout.textWidth;
+    setTextWidth(layout.textWidth);
+    if (key === laidOut.current) return;
+    laidOut.current = key;
+    applyLayout(view, layout);
+  }, []);
   const updateMarks = useCallback(() => {
     const top = host.current?.getBoundingClientRect().top ?? 0;
     setNoteMarks((annotations.current?.noteMarks() ?? []).map((mark) => ({ ...mark, top: mark.top - top })));
@@ -153,19 +168,23 @@ export function EpubView(props: BookViewProps) {
       updateMarks();
     });
     element.append(view);
+    // "Auto" makes two columns once the window is wide enough.
+    const resized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => opened.current && layOut(opened.current));
+    resized?.observe(view);
 
     const open = async () => {
       const opening = book.format === "txt" ? openText(backend, book, urls) : openEpub(backend, book.id, urls);
       const [content, saved] = await Promise.all([opening, backend.getReadingPosition(book.id)]);
       if (closed) return;
       places = content.places;
-      const columnWidth = () => latest.current.settings.columnWidth;
-      annotations.current = new EpubAnnotations(view, places, book.format, columnWidth, () => latest.current);
+      annotations.current = new EpubAnnotations(view, places, book.format, () => textWidthNow.current, () => latest.current);
       annotations.current.update(latest.current.highlights, latest.current.notes);
       await withTimeout(view.open(content.book));
       if (closed) return;
       opened.current = view;
-      applySettings(view, latest.current.settings);
+      laidOut.current = "";
+      layOut(view);
+      view.renderer?.setStyles?.(bookStyle(latest.current.settings));
       await withTimeout(view.init({ lastLocation: saved?.cfi || null, showTextStart: true }));
       if (closed) return;
       const toc = tocOf(content.book.toc ?? []);
@@ -183,6 +202,7 @@ export function EpubView(props: BookViewProps) {
 
     return () => {
       closed = true;
+      resized?.disconnect();
       opened.current = null;
       annotations.current?.close();
       annotations.current = null;
@@ -191,11 +211,13 @@ export function EpubView(props: BookViewProps) {
       view.remove();
       urls.revokeAll();
     };
-  }, [backend, book, updateMarks]);
+  }, [backend, book, updateMarks, layOut]);
 
   useEffect(() => {
-    if (opened.current) applySettings(opened.current, settings);
-  }, [settings]);
+    if (!opened.current) return;
+    layOut(opened.current);
+    opened.current.renderer?.setStyles?.(bookStyle(settings));
+  }, [settings, layOut]);
 
   useEffect(() => {
     annotations.current?.update(highlights, notes);
@@ -211,7 +233,7 @@ export function EpubView(props: BookViewProps) {
     ...(custom && { "--highlight-opacity": String(colors.highlightOpacity), "--highlight-blend": colors.highlightBlend }),
   } as CSSProperties;
   // In the margin, right before the text.
-  const marksLeft = `calc(50% - min(${settings.columnWidth}px, 100% - 6rem) / 2 - 2.5rem)`;
+  const marksLeft = `calc(50% - min(${textWidth}px, 100% - 6rem) / 2 - 2.5rem)`;
   return (
     <div className="relative flex min-h-0 flex-1 flex-col" data-page-theme={settings.pageTheme} style={style}>
       <div ref={host} className="reader-view min-h-0 flex-1 px-12" />
@@ -227,12 +249,11 @@ interface Asked {
   spot?: string;
 }
 
-/** One column, as wide as chosen. foliate takes both as attributes and applies them through the CSSOM. */
-function applySettings({ renderer }: FoliateView, settings: ReadingSettings) {
-  renderer?.setAttribute("max-column-count", "1");
-  renderer?.setAttribute("gap", "0%");
-  renderer?.setAttribute("max-inline-size", `${settings.columnWidth}px`);
-  renderer?.setStyles?.(bookStyle(settings));
+/** foliate takes the columns as attributes and applies them through the CSSOM. */
+function applyLayout({ renderer }: FoliateView, { count, inlineSize, gap }: ColumnLayout) {
+  renderer?.setAttribute("max-column-count", String(count));
+  renderer?.setAttribute("gap", gap);
+  renderer?.setAttribute("max-inline-size", `${inlineSize}px`);
 }
 
 /** First and last point of the page on screen, as Rust counts them. */

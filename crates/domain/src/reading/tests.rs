@@ -10,6 +10,7 @@ fn settings() -> Value {
         "columnWidth": 720,
         "pageTheme": "sepia",
         "customColor": "#203a4c",
+        "columns": "two",
         "pdfZoom": 150
     })
 }
@@ -122,6 +123,40 @@ fn settings_saved_before_the_custom_color_still_open() {
     let default = serde_json::to_value(ReadingSettings::default()).unwrap();
     assert_eq!(opened["customColor"], default["customColor"]);
     assert_eq!(opened["fontSize"], 20);
+}
+
+#[test]
+fn every_column_choice_is_kept() {
+    for value in ["one", "two", "auto"] {
+        let checked = with("columns", json!(value)).unwrap();
+        assert_eq!(serde_json::to_value(checked).unwrap()["columns"], value);
+    }
+}
+
+#[test]
+fn unknown_column_choices_are_refused() {
+    for value in [
+        json!(""),
+        json!("One"),
+        json!("three"),
+        json!("2"),
+        json!(2),
+    ] {
+        let mut changed = settings();
+        changed["columns"] = value.clone();
+        let refused = serde_json::from_value::<ReadingSettings>(changed);
+        assert!(refused.is_err(), "{value}");
+    }
+}
+
+#[test]
+fn settings_saved_before_the_columns_still_open_in_one_column() {
+    let mut saved = settings();
+    saved.as_object_mut().unwrap().remove("columns");
+    let opened =
+        serde_json::to_value(serde_json::from_value::<ReadingSettings>(saved).unwrap()).unwrap();
+    assert_eq!(opened["columns"], "one");
+    assert_eq!(opened["customColor"], "#203a4c");
 }
 
 #[test]

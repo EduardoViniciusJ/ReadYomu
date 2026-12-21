@@ -93,6 +93,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
     }
   };
   const open = (book: BookSummary) => void attempt(async () => onRead(await backend.openBook(book.id)));
+  const exportNotes = (book: BookSummary) => void attempt(async () => void (await backend.exportNotesMarkdown(book.id)));
   const choose = () => void attempt(async () => imports.start(await backend.chooseFiles(t.bookFiles)));
   const collect = (book: BookSummary, { id }: Collection, included: boolean) =>
     void attempt(async () => {
@@ -111,6 +112,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   const actions: BookActions = {
     onOpen: open,
     onRemove: setRemoving,
+    onExportNotes: exportNotes,
     onSelect: ({ id }) => setSelectedId(id),
     collections,
     onCollect: collect,
@@ -236,6 +238,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           t={t}
           onOpen={open}
           onRemove={setRemoving}
+          onExportNotes={exportNotes}
           onClose={() => setSelectedId(null)}
         />
       )}

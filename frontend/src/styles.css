@@ -249,11 +249,21 @@
       0 0 0 2px var(--color-base-200),
       0 0 0 4px var(--color-base-content);
   }
-  .swatch[data-color="yellow"] { --swatch: var(--highlight-yellow); }
-  .swatch[data-color="green"] { --swatch: var(--highlight-green); }
-  .swatch[data-color="blue"] { --swatch: var(--highlight-blue); }
-  .swatch[data-color="pink"] { --swatch: var(--highlight-pink); }
-  .swatch[data-color="orange"] { --swatch: var(--highlight-orange); }
+  .swatch[data-color="yellow"],
+  .note-color[data-color="yellow"] { --swatch: var(--highlight-yellow); }
+  .swatch[data-color="green"],
+  .note-color[data-color="green"] { --swatch: var(--highlight-green); }
+  .swatch[data-color="blue"],
+  .note-color[data-color="blue"] { --swatch: var(--highlight-blue); }
+  .swatch[data-color="pink"],
+  .note-color[data-color="pink"] { --swatch: var(--highlight-pink); }
+  .swatch[data-color="orange"],
+  .note-color[data-color="orange"] { --swatch: var(--highlight-orange); }
+
+  /* A highlight in the notes panel: a bar of its color. */
+  .note-color {
+    border-left: 4px solid var(--swatch);
+  }
 
   /* Three books on an empty shelf. */
   .empty-shelf {

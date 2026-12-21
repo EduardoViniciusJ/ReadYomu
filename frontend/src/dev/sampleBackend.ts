@@ -62,6 +62,7 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   columnWidth: 680,
   pageTheme: "light",
   customColor: "#dbe7f0",
+  columns: "one",
   pdfZoom: 100,
 };
 
@@ -132,6 +133,9 @@ export function sampleBackend(count: number): Backend {
       positions.set(bookId, { cfi, progress, segment, offset });
     },
     markReadUntilHere: async () => {},
+    checkUpdate: async () => null,
+    installUpdate: () => Promise.reject({ code: "update_unavailable" }),
+    subscribeUpdateProgress: async () => () => {},
     closeBook: async () => {},
     listBookmarks: async (bookId) => bookmarks.get(bookId) ?? [],
     addBookmark: async (bookId, bookmark) => {

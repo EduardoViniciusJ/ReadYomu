@@ -6,6 +6,8 @@ import { Library } from "./library/Library";
 import { useImports } from "./library/useImports";
 import { Reader } from "./reader/Reader";
 import { useReadingTime } from "./stats/useReadingTime";
+import { UpdateNotice } from "./update/UpdateNotice";
+import { useUpdate } from "./update/useUpdate";
 import { useAppState } from "./useAppState";
 import { useDocumentAppearance } from "./useDocumentAppearance";
 
@@ -21,6 +23,7 @@ export function App({ backend, startBook }: AppProps) {
   // Here, not in the library, so the progress goes on while a book is open.
   const imports = useImports(backend);
   useReadingTime(backend, reading?.id ?? null);
+  const update = useUpdate(backend);
   const language = snapshot?.uiLanguage ?? DEFAULT_LANGUAGE;
   const t = messages(language);
   // If the state never arrives, the error still needs colors to be readable.
@@ -60,17 +63,20 @@ export function App({ backend, startBook }: AppProps) {
     </div>
   );
   return (
-    <Library
-      backend={backend}
-      imports={imports}
-      language={language}
-      t={t}
-      error={error}
-      goal={snapshot.dailyGoalMinutes}
-      onGoal={(minutes) => void run(() => backend.setDailyGoal(minutes))}
-      settings={settings}
-      onRead={setReading}
-    />
+    <>
+      <Library
+        backend={backend}
+        imports={imports}
+        language={language}
+        t={t}
+        error={error}
+        goal={snapshot.dailyGoalMinutes}
+        onGoal={(minutes) => void run(() => backend.setDailyGoal(minutes))}
+        settings={settings}
+        onRead={setReading}
+      />
+      <UpdateNotice update={update} t={t} />
+    </>
   );
 }
 

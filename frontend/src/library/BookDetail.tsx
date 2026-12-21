@@ -12,11 +12,12 @@ interface BookDetailProps {
   t: Messages;
   onOpen: (book: BookSummary) => void;
   onRemove: (book: BookSummary) => void;
+  onExportNotes: (book: BookSummary) => void;
   onClose: () => void;
 }
 
-/** The chosen book, at the right of the shelf. Notes come with their own task. */
-export function BookDetail({ backend, book, language, t, onOpen, onRemove, onClose }: BookDetailProps) {
+/** The chosen book, at the right of the shelf. */
+export function BookDetail({ backend, book, language, t, onOpen, onRemove, onExportNotes, onClose }: BookDetailProps) {
   return (
     <aside
       aria-label={t.details}
@@ -58,11 +59,12 @@ export function BookDetail({ backend, book, language, t, onOpen, onRemove, onClo
         <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpen(book)}>
           {t.openInReader}
         </button>
-        {[t.openCanvas, t.exportNotes].map((name) => (
-          <button key={name} type="button" disabled title={t.comingSoon} className="btn btn-sm">
-            {name}
-          </button>
-        ))}
+        <button type="button" disabled title={t.comingSoon} className="btn btn-sm">
+          {t.openCanvas}
+        </button>
+        <button type="button" className="btn btn-sm" onClick={() => onExportNotes(book)}>
+          {t.exportNotes}…
+        </button>
         <button type="button" className="btn btn-ghost btn-sm text-error" onClick={() => onRemove(book)}>
           {t.removeBook}…
         </button>
