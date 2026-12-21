@@ -86,4 +86,8 @@ export const bridge: Backend = {
   setDailyGoal: (minutes) => invoke("set_daily_goal", { minutes }),
   subscribe: (listener) =>
     getCurrentWindow().listen<AppSnapshot>("app-state-changed", (event) => listener(event.payload)),
+  checkUpdate: () => invoke("check_update"),
+  installUpdate: () => invoke("install_update"),
+  subscribeUpdateProgress: (listener) =>
+    getCurrentWindow().listen<number | null>("update-progress", (event) => listener(event.payload)),
 };

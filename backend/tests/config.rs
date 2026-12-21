@@ -20,7 +20,7 @@ fn identifier_matches_domain_constant() {
 #[test]
 fn pdfium_ships_in_the_resource_folder() {
     let resources = read_json("tauri.conf.json")["bundle"]["resources"].clone();
-    assert_eq!(resources, json!({ "../target/pdfium/": "pdfium/" }));
+    assert_eq!(resources["../target/pdfium/"], "pdfium/");
     let dir = readyomu_lib::import::pdfium_dir(std::path::Path::new("res"));
     assert_eq!(dir, std::path::Path::new("res").join("pdfium"));
 }
@@ -96,7 +96,75 @@ fn main_capability_is_local_and_minimal() {
         "allow-record-reading",
         "allow-get-reading-stats",
         "allow-set-daily-goal",
+        "allow-check-update",
+        "allow-install-update",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);
+}
+
+/// Only Rust calls the updater: the window cannot check, download or install by itself.
+#[test]
+fn the_window_has_no_updater_nor_process_permission() {
+    let cap = read_json("capabilities/main.json");
+    let permissions = cap["permissions"].as_array().unwrap();
+    assert!(permissions.iter().all(|p| {
+        let p = p.as_str().unwrap();
+        !p.starts_with("updater:") && !p.starts_with("process:")
+    }));
+}
+
+#[test]
+fn updates_come_from_github_over_https_signed_for_their_version() {
+    let updater = read_json("tauri.conf.json")["plugins"]["updater"].clone();
+    assert_eq!(
+        updater["endpoints"],
+        json!([
+            "https://github.com/EduardoViniciusJ/ReadYomu/releases/latest/download/latest.json"
+        ])
+    );
+    assert_eq!(updater["requireSignedVersion"], true);
+    assert!(updater.get("dangerousInsecureTransportProtocol").is_none());
+    // The author's public key; empty until it is made, which turns updates off.
+    let pubkey = updater["pubkey"].as_str().expect("pubkey is a string");
+    if !pubkey.is_empty() {
+        use std::io::Read;
+        let mut decoded = String::new();
+        base64_decode(pubkey)
+            .as_slice()
+            .read_to_string(&mut decoded)
+            .unwrap();
+        assert!(decoded.starts_with("untrusted comment: minisign public key"));
+    }
+}
+
+/// Standard base64, enough for a public key.
+fn base64_decode(text: &str) -> Vec<u8> {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut bits = 0u32;
+    let mut count = 0;
+    let mut out = Vec::new();
+    for byte in text.bytes().filter(|b| *b != b'=') {
+        let value = ALPHABET.iter().position(|a| *a == byte).expect("base64") as u32;
+        bits = (bits << 6) | value;
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            out.push((bits >> count) as u8);
+        }
+    }
+    out
+}
+
+/// CDLA-Permissive-2.0 asks for its text to go with the data (deny.toml).
+#[test]
+fn the_license_of_the_certificate_list_ships_with_the_app() {
+    let resources = read_json("tauri.conf.json")["bundle"]["resources"].clone();
+    let file = "licenses/webpki-root-certs.txt";
+    assert_eq!(resources[file], file);
+    let text = std::fs::read_to_string(format!("{}/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    assert!(text.contains("Community Data License Agreement - Permissive - Version 2.0"));
+    let notice =
+        std::fs::read_to_string(format!("{}/../NOTICE", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    assert!(notice.contains("webpki-root-certs"));
 }

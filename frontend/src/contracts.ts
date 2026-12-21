@@ -286,6 +286,24 @@ export interface Collections {
   setBookInCollection(id: string, bookId: string, included: boolean): Promise<void>;
 }
 
+/** A new version of the app. */
+export interface UpdateInfo {
+  version: string;
+  /** Text of the release, plain text. */
+  notes: string | null;
+}
+
+/** Signed updates. The window only asks; Rust checks and installs. */
+export interface Updates {
+  /** `null`: no new version, or updates are off. Only reads the release manifest. */
+  checkUpdate(): Promise<UpdateInfo | null>;
+  /** Downloads, checks the signature, installs and restarts. Refused with
+   * `update_unavailable`, `update_signature_invalid`, `update_insecure` or `update_failed`. */
+  installUpdate(): Promise<void>;
+  /** Whole percent downloaded, or `null` while the size is unknown. */
+  subscribeUpdateProgress(listener: (percent: number | null) => void): Promise<() => void>;
+}
+
 /** What a rejected command carries. `code` is stable; never show it raw. */
 export interface CommandError {
   code: string;
@@ -293,7 +311,7 @@ export interface CommandError {
 }
 
 /** Everything the interface can ask of the app. Tests inject a fake one. */
-export interface Backend extends ReadingTime, AnnotationStore, Collections {
+export interface Backend extends ReadingTime, AnnotationStore, Collections, Updates {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

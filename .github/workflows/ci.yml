@@ -78,7 +78,7 @@ jobs:
         if: runner.os != 'Linux'
         run: npm --prefix frontend run tauri -- build --no-bundle
 
-      - name: Tauri build (.deb with PDFium inside)
+      - name: Tauri build (.deb with PDFium and the licenses inside)
         if: runner.os == 'Linux'
         run: |
           npm --prefix frontend run tauri -- build --bundles deb
@@ -87,6 +87,7 @@ jobs:
           grep -q '/pdfium/libpdfium\.so$' deb-files.txt
           grep -q '/pdfium/LICENSE$' deb-files.txt
           grep -q '/pdfium/licenses/pdfium\.txt$' deb-files.txt
+          grep -q '/licenses/webpki-root-certs\.txt$' deb-files.txt
 
   deny:
     name: cargo deny

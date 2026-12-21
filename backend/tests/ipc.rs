@@ -344,3 +344,46 @@ fn import_is_denied_to_other_windows_and_origins() {
         paths,
     ));
 }
+
+/// Without the author's public key, there is nothing to offer and nothing to install.
+#[test]
+fn updates_are_off_without_a_public_key() {
+    let app = start(&data_dir("updates_are_off_without_a_public_key"));
+    let main = main_window(&app);
+    assert_eq!(invoke(&main, "check_update", json!({})), Ok(Value::Null));
+    assert_eq!(
+        invoke(&main, "install_update", json!({})),
+        Err(json!({ "code": "update_unavailable" }))
+    );
+}
+
+#[test]
+fn only_the_main_window_asks_for_updates() {
+    let app = start(&data_dir("only_the_main_window_asks_for_updates"));
+    let other = open(&app, "other");
+    assert_denied_by_acl(invoke(&other, "check_update", json!({})));
+    assert_denied_by_acl(invoke(&other, "install_update", json!({})));
+    let main = main_window(&app);
+    assert_denied_by_acl(invoke_from(
+        "https://example.com",
+        &main,
+        "check_update",
+        json!({}),
+    ));
+}
+
+/// The plugin's own commands stay closed: the window goes through Rust.
+#[test]
+fn the_updater_plugin_is_not_reachable_from_the_window() {
+    let app = start(&data_dir(
+        "the_updater_plugin_is_not_reachable_from_the_window",
+    ));
+    let main = main_window(&app);
+    for command in [
+        "plugin:updater|check",
+        "plugin:updater|download_and_install",
+        "plugin:updater|install",
+    ] {
+        assert_denied_by_acl(invoke(&main, command, json!({})));
+    }
+}

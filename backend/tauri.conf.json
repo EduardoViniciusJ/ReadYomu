@@ -26,10 +26,20 @@
       "devCsp": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' blob:; img-src 'self' blob:; font-src 'self' blob:; connect-src ipc: http://ipc.localhost http://127.0.0.1:1420 ws://127.0.0.1:1420; base-uri 'none'; form-action 'none'; frame-src blob:; object-src 'none'"
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": ["https://github.com/EduardoViniciusJ/ReadYomu/releases/latest/download/latest.json"],
+      "requireSignedVersion": true
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": { "../target/pdfium/": "pdfium/" },
+    "resources": {
+      "../target/pdfium/": "pdfium/",
+      "licenses/webpki-root-certs.txt": "licenses/webpki-root-certs.txt"
+    },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
   }
 }

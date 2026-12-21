@@ -25,6 +25,13 @@ allow = [
 ]
 confidence-threshold = 0.9
 
+# Mozilla's list of trusted certificate authorities, as data, for the updater's
+# https (tauri-plugin-updater -> reqwest -> rustls-platform-verifier). A permissive
+# data license: its text ships with the app (backend/licenses/, NOTICE).
+[[licenses.exceptions]]
+crate = "webpki-root-certs"
+allow = ["CDLA-Permissive-2.0"]
+
 [licenses.private]
 ignore = true
 
