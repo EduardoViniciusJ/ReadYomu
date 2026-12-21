@@ -10,8 +10,8 @@ import type { BookViewControls, BookViewProps } from "../types";
 const t = messages("pt-BR");
 const rect = { left: 100, top: 100, width: 80, height: 20, right: 180, bottom: 120 } as DOMRect;
 const place: HighlightPlace = { segment: 1, offset: 4, anchor: { cfi: "epubcfi(/6/4!/4/2,/1:4,/1:9)" }, quote: "coração", prefix: "o ", suffix: " 😀" };
-const saved: Highlight = { ...place, id: "h1", color: "green", note: null, orphan: false, createdAt: 0, updatedAt: 0 };
-const note: BookNote = { id: "n1", segment: 1, offset: 0, anchor: { cfi: "epubcfi(/6/4)" }, body: "solta <b>x</b>", source: "user", createdAt: 0, updatedAt: 0 };
+const saved: Highlight = { ...place, id: "h1", color: "green", note: null, orphan: false, chapter: null, page: null, createdAt: 0, updatedAt: 0 };
+const note: BookNote = { id: "n1", segment: 1, offset: 0, anchor: { cfi: "epubcfi(/6/4)" }, body: "solta <b>x</b>", source: "user", chapter: null, page: null, createdAt: 0, updatedAt: 0 };
 
 beforeEach(() => {
   // jsdom has no layout, and no DOMRect.

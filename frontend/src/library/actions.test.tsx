@@ -150,9 +150,8 @@ describe("details and menu", () => {
     expect(card().getAttribute("aria-pressed")).toBe("true");
     expect(details().textContent).toContain("Nell Ashgrove");
     expect(details().textContent).toContain("1.200 páginas");
-    for (const name of ["Abrir canvas", "Exportar notas"]) {
-      expect(within(details()).getByRole<HTMLButtonElement>("button", { name }).disabled).toBe(true);
-    }
+    expect(within(details()).getByRole<HTMLButtonElement>("button", { name: "Abrir canvas" }).disabled).toBe(true);
+    expect(within(details()).getByRole<HTMLButtonElement>("button", { name: "Exportar notas…" }).disabled).toBe(false);
     await click(within(details()).getByRole("button", { name: "Fechar" }));
     expect(screen.queryByRole("complementary", { name: "Detalhes do livro" })).toBeNull();
   });
@@ -163,7 +162,7 @@ describe("details and menu", () => {
     expect(names).toEqual([
       ["Abrir", null],
       ["Abrir canvas", "true"],
-      ["Exportar notas", "true"],
+      ["Exportar notas…", null],
       ["Adicionar à coleção›", null],
       ["Remover…", null],
     ]);
@@ -179,6 +178,26 @@ describe("details and menu", () => {
     await show();
     fireEvent.keyDown(button("Ações de O Farol"), { key: "Enter" });
     checkMenu();
+  });
+
+  it("exports the notes from the details and from the menu", async () => {
+    const exportNotesMarkdown = vi.fn(async () => true);
+    await show([farol], { exportNotesMarkdown });
+    await click(card());
+    await click(within(details()).getByRole("button", { name: "Exportar notas…" }));
+    expect(exportNotesMarkdown).toHaveBeenCalledExactlyOnceWith("b1");
+    fireEvent.contextMenu(card());
+    await click(screen.getByRole("menuitem", { name: "Exportar notas…" }));
+    await waitFor(() => expect(exportNotesMarkdown).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says why the notes were not exported", async () => {
+    const exportNotesMarkdown = vi.fn(async () => Promise.reject({ code: "notes_not_saved" }));
+    await show([farol], { exportNotesMarkdown });
+    await click(card());
+    await click(within(details()).getByRole("button", { name: "Exportar notas…" }));
+    expect(screen.getByRole("alert").textContent).toBe("Não foi possível salvar o arquivo. Escolha outra pasta.");
   });
 
   // The CSP would block it. See Menu and ConfirmDialog.

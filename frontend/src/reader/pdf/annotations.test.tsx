@@ -90,6 +90,8 @@ const saved = (place: HighlightPlace, more: Partial<Highlight> = {}): Highlight 
   color: "blue",
   note: null,
   orphan: false,
+  chapter: null,
+  page: null,
   createdAt: 1,
   updatedAt: 1,
   ...more,
@@ -174,7 +176,7 @@ describe("highlights of a PDF", () => {
   });
 
   it("show the loose notes of the page at their height", async () => {
-    const note: BookNote = { id: "n1", segment: 0, offset: 500, anchor: { page: 0, y: 0.5 }, body: "x", source: "user", createdAt: 0, updatedAt: 0 };
+    const note: BookNote = { id: "n1", segment: 0, offset: 500, anchor: { page: 0, y: 0.5 }, body: "x", source: "user", chapter: null, page: null, createdAt: 0, updatedAt: 0 };
     const { onAnnotation } = await open({ notes: [note] });
     const mark = document.querySelector<HTMLElement>('[data-page="0"] button');
     expect(mark?.style.top).toBe("400px");

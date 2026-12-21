@@ -3,7 +3,7 @@
 use std::{fs, path::Path};
 
 use readyomu_domain::BookFormat;
-use readyomu_lib::store::{Added, Database, NewBook, Store, new_id};
+use readyomu_lib::store::{Added, Database, NewBook, Segment, Store, TocEntry, new_id};
 use serde_json::{Value, json};
 use tauri::{
     App, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
@@ -124,6 +124,7 @@ fn book_commands(book_id: &str) -> Vec<(&'static str, Value)> {
         ("create_highlight", highlight),
         ("list_notes", json!({ "bookId": book_id })),
         ("create_note", json!({ "bookId": book_id, "body": "nota" })),
+        ("export_notes_markdown", json!({ "bookId": book_id })),
     ]
 }
 
@@ -160,7 +161,7 @@ fn only_the_local_main_window_may_call_the_commands() {
         note_commands(&id),
     ]
     .concat();
-    assert_eq!(commands.len(), 11);
+    assert_eq!(commands.len(), 12);
     for (cmd, body) in commands {
         for (url, window) in [(LOCAL_URL, &other), ("https://example.com", &setup.main)] {
             let error = call(url, window, cmd, body.clone()).expect_err(cmd);
@@ -204,7 +205,7 @@ fn a_highlight_is_created_and_listed() {
     let expected = json!({
         "id": created["id"], "segment": 2, "offset": 40, "anchor": { "cfi": CFI },
         "quote": "coração 📚", "prefix": "antes ", "suffix": " depois", "color": "green",
-        "note": "Reler", "orphan": false,
+        "note": "Reler", "orphan": false, "chapter": null, "page": null,
         "createdAt": created["createdAt"], "updatedAt": created["createdAt"],
     });
     assert_eq!(created, expected);
@@ -420,7 +421,7 @@ fn notes_are_created_edited_and_deleted() {
     let created = setup.note(&book, note_place(2, 40), "Nota 📚").unwrap();
     let mut expected = json!({
         "id": created["id"], "segment": 2, "offset": 40, "anchor": { "cfi": CFI },
-        "body": "Nota 📚", "source": "user",
+        "body": "Nota 📚", "source": "user", "chapter": null, "page": null,
         "createdAt": created["createdAt"], "updatedAt": created["createdAt"],
     });
     assert_eq!(created, expected);
@@ -545,4 +546,109 @@ fn places_made_by_the_reader_are_accepted_and_come_back_the_same() {
             assert_eq!(&saved[field], value, "{place}");
         }
     }
+}
+
+/// Saves the text of a book: the length of each segment, and its table of contents.
+fn save_text(store: &Store, book_id: &str, lengths: &[usize], toc: &[(u32, &str)]) {
+    let segment = |length: &usize| Segment {
+        text: "a".repeat(*length),
+        ..Segment::default()
+    };
+    let segments: Vec<Segment> = lengths.iter().map(segment).collect();
+    let entry = |(segment, title): &(u32, &str)| TocEntry {
+        depth: 0,
+        title: (*title).into(),
+        segment: *segment,
+        fragment: None,
+    };
+    let toc: Vec<TocEntry> = toc.iter().map(entry).collect();
+    store.content.save(book_id, 1, &segments, &toc).unwrap();
+}
+
+fn chapter_and_page(item: &Value) -> (Value, Value) {
+    (item["chapter"].clone(), item["page"].clone())
+}
+
+#[test]
+fn highlights_and_notes_tell_their_chapter_and_page() {
+    let setup = setup("chapter-page");
+    let book = setup.add(BookFormat::Epub, "Livro");
+    save_text(
+        setup.store(),
+        &book,
+        &[3000, 100],
+        &[(0, "Capítulo 1"), (1, "Capítulo 2")],
+    );
+    let created = setup.highlight(&book, place(0, 1600, "a")).unwrap();
+    assert_eq!(chapter_and_page(&created), (json!("Capítulo 1"), json!(2)));
+    setup.highlight(&book, place(1, 5000, "b")).unwrap();
+    setup.note(&book, note_place(1, 0), "c").unwrap();
+    setup.note(&book, Value::Null, "do livro todo").unwrap();
+
+    let highlights = setup.list("list_highlights", &book);
+    let places: Vec<_> = highlights.iter().map(chapter_and_page).collect();
+    // The page is estimated by the size of the text, and never passes the last one.
+    let expected = [
+        (json!("Capítulo 1"), json!(2)),
+        (json!("Capítulo 2"), json!(3)),
+    ];
+    assert_eq!(places, expected);
+    let notes = setup.list("list_notes", &book);
+    let places: Vec<_> = notes.iter().map(chapter_and_page).collect();
+    let expected = [(Value::Null, Value::Null), (json!("Capítulo 2"), json!(3))];
+    assert_eq!(places, expected);
+
+    let mut moved = place(1, 0, "b");
+    moved["anchor"] = json!({ "cfi": "epubcfi(/6/8!/4/2,/1:0,/1:9)" });
+    let body = json!({ "id": created["id"], "place": moved });
+    let moved = setup.call("move_highlight", body).unwrap();
+    assert_eq!(chapter_and_page(&moved), (json!("Capítulo 2"), json!(3)));
+}
+
+#[test]
+fn a_pdf_page_is_exact_even_without_text() {
+    let setup = setup("pdf-page");
+    let book = setup.add(BookFormat::Pdf, "PDF");
+    let rects = json!([{ "x": 0.1, "y": 0.5, "w": 0.5, "h": 0.02 }]);
+    let mut highlight = place(5, 900, "trecho");
+    highlight["anchor"] = json!({ "parts": [{ "page": 5, "start": 3, "end": 9, "rects": rects }] });
+    let created = setup.highlight(&book, highlight).unwrap();
+    assert_eq!(chapter_and_page(&created), (Value::Null, json!(6)));
+
+    save_text(setup.store(), &book, &[10; 7], &[(2, "Introdução")]);
+    let point = json!({ "segment": 1, "offset": 500, "anchor": { "page": 1, "y": 0.5 } });
+    let note = setup.note(&book, point, "nota").unwrap();
+    assert_eq!(chapter_and_page(&note), (Value::Null, json!(2)));
+    let listed = setup.list("list_highlights", &book);
+    assert_eq!(
+        chapter_and_page(&listed[0]),
+        (json!("Introdução"), json!(6))
+    );
+}
+
+#[test]
+fn the_chapter_is_the_first_one_of_the_nearest_segment_before() {
+    let setup = setup("chapter-rule");
+    let book = setup.add(BookFormat::Epub, "Livro");
+    let toc = [
+        (1, "Parte I"),
+        (1, "Capítulo 1"),
+        (3, "  "),
+        (4, "Capítulo 2"),
+    ];
+    save_text(setup.store(), &book, &[100; 6], &toc);
+    for segment in [0, 1, 2, 3, 4, 5] {
+        setup.highlight(&book, place(segment, 0, "x")).unwrap();
+    }
+    let listed = setup.list("list_highlights", &book);
+    let chapters: Vec<_> = listed.iter().map(|item| item["chapter"].clone()).collect();
+    // A blank title does not count.
+    let expected = [
+        Value::Null,
+        json!("Parte I"),
+        json!("Parte I"),
+        json!("Parte I"),
+    ];
+    assert_eq!(chapters[..4], expected);
+    assert_eq!(chapters[4..], [json!("Capítulo 2"), json!("Capítulo 2")]);
 }
