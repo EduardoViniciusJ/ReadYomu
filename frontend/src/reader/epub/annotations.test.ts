@@ -85,6 +85,8 @@ const saved = (place: HighlightPlace | null, more: Partial<Highlight> = {}): Hig
   color: "green",
   note: null,
   orphan: false,
+  chapter: null,
+  page: null,
   createdAt: 0,
   updatedAt: 0,
   ...more,
@@ -197,7 +199,7 @@ describe("EpubAnnotations", () => {
   it("marks a note in the chapter of its place, and ignores a broken place", async () => {
     const book = open([ONE, TWO]);
     const { place } = await book.select("O mar");
-    const note = { id: "n1", segment: 0, offset: 0, anchor: place?.anchor as { cfi: string }, body: "x", source: "user", createdAt: 0, updatedAt: 0 } satisfies BookNote;
+    const note = { id: "n1", segment: 0, offset: 0, anchor: place?.anchor as { cfi: string }, body: "x", source: "user", chapter: null, page: null, createdAt: 0, updatedAt: 0 } satisfies BookNote;
     book.annotations.update([], [note, { ...note, id: "n2", anchor: { cfi: "epubcfi(/6/2!/4/900/1:7)" } }, { ...note, id: "n3", segment: null, offset: null, anchor: null }]);
     expect(book.annotations.noteMarks()).toEqual([{ id: "n1", top: 10 }]);
     book.go(1);

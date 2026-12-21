@@ -144,11 +144,30 @@ describe("Reader", () => {
     expect(screen.getByText("Este livro não tem sumário.")).toBeTruthy();
   });
 
-  it("keeps AI and notes as tabs that are not available yet", () => {
+  it("keeps AI as a tab that is not available yet", () => {
     show();
     expect(screen.getByRole("tab", { name: "IA" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("tab", { name: "Notas" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("tab", { name: "Notas" }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("tab", { name: "Sumário" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("lists the highlights and notes in their tab, and a click goes to the passage", async () => {
+    const backend = sampleBackend(0);
+    const place = { segment: 2, offset: 40, anchor: { cfi: "epubcfi(/6/6!/4/2,/1:0,/1:5)" }, quote: "Velas", prefix: "", suffix: "" };
+    await backend.createHighlight("b1", place, "pink", "Reler");
+    await backend.createNote("b1", null, "Do livro todo");
+    const { controls, ready } = show("pt-BR", backend);
+    ready();
+    fireEvent.click(await screen.findByRole("tab", { name: "Notas 2" }));
+    const tab = screen.getByRole("tab", { name: "Notas 2" });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    const list = screen.getByRole("tabpanel", { name: "Notas 2" });
+    fireEvent.click(within(list).getByRole("button", { name: /Velas/ }));
+    expect(controls.goToPlace).toHaveBeenCalledExactlyOnceWith({ segment: 2, offset: 40, cfi: place.anchor.cfi });
+    // The tab stays chosen when the panel comes back.
+    fireEvent.click(screen.getByRole("button", { name: "Painel lateral" }));
+    fireEvent.click(screen.getByRole("button", { name: "Painel lateral" }));
+    expect(screen.getByRole("tab", { name: "Notas 2" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("hides and shows the side panel", () => {

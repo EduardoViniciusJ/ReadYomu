@@ -3,13 +3,14 @@ import type { Backend, BookSummary, HighlightPlace, ReadingSettings, SearchHit, 
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
+import { NotesPanel } from "./annotations/NotesPanel";
 import { useAnnotations } from "./annotations/useAnnotations";
 import { LinkDialog, webLink } from "./LinkDialog";
 import { inOrder } from "./position";
 import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./SettingsPanel";
-import { SidePanel } from "./SidePanel";
+import { type SideTab, SidePanel } from "./SidePanel";
 import { TopBar } from "./TopBar";
 import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
 import { bookmarksOn, useBookmarks } from "./useBookmarks";
@@ -37,6 +38,7 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
   const [location, setLocation] = useState<BookLocation | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
   const [panel, setPanel] = useState<Panel | null>("toc");
+  const [sideTab, setSideTab] = useState<SideTab>("toc");
   const { settings, changeSettings, settingsError } = useSettings(backend, saved);
   // The last action that failed; the book stays open.
   const [actionError, setActionError] = useState<MessageKey | null>(null);
@@ -219,6 +221,19 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
         {panel === "search" && <SearchPanel backend={backend} book={book} onShow={showHit} onClose={() => showPanel(null)} t={t} />}
         {panel === "toc" && !focusMode && (
           <SidePanel
+            tab={sideTab}
+            onTab={setSideTab}
+            noteCount={annotations.highlights.length + annotations.notes.length}
+            notes={
+              <NotesPanel
+                format={book.format}
+                highlights={annotations.highlights}
+                notes={annotations.notes}
+                onGoTo={(place) => controls.current?.goToPlace(place)}
+                onExport={() => backend.exportNotesMarkdown(book.id)}
+                t={t}
+              />
+            }
             toc={toc}
             currentHref={location?.tocHref ?? null}
             approximatePages={location?.page?.approximate ?? false}

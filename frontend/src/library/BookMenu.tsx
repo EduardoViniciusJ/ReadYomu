@@ -7,6 +7,8 @@ export interface BookActions {
   onSelect(book: BookSummary): void;
   onOpen(book: BookSummary): void;
   onRemove(book: BookSummary): void;
+  /** Asks where to save the highlights and notes, in Markdown. */
+  onExportNotes(book: BookSummary): void;
   /** The ones a book can go into. */
   collections: Collection[];
   onCollect(book: BookSummary, collection: Collection, included: boolean): void;
@@ -43,12 +45,13 @@ function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts
       <MenuItem menu={menu} onSelect={() => actions.onOpen(book)}>
         {t.openBook}
       </MenuItem>
-      {/* Canvas and the export of notes do not exist yet. */}
-      {[t.openCanvas, t.exportNotes].map((name) => (
-        <MenuItem key={name} menu={menu} disabled>
-          {name}
-        </MenuItem>
-      ))}
+      {/* The canvas does not exist yet. */}
+      <MenuItem menu={menu} disabled>
+        {t.openCanvas}
+      </MenuItem>
+      <MenuItem menu={menu} onSelect={() => afterClose(() => actions.onExportNotes(book))}>
+        {t.exportNotes}…
+      </MenuItem>
       <SubMenu menu={menu} name={t.addToCollection}>
         {actions.collections.map((collection) => (
           <MenuCheck
