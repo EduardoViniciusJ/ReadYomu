@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { ADOPTED_STYLE_MODULE, rewriteXtermStyles } from "./src/reader/terminal/xtermStyles";
 
 // foliate-js can open formats ReadYomu does not read with it (PDF, MOBI, FB2,
 // comics) and has text-to-speech; those files are not vendored, so their
@@ -52,9 +54,37 @@ function pdfjsDecoders(): Plugin {
   };
 }
 
+/**
+ * The terminal library writes inline styles, which the CSP blocks; this takes
+ * them out at build time (see src/reader/terminal/xtermStyles.ts). The build
+ * fails if the library is used but its code was not the one expected.
+ */
+function xtermWithoutInlineStyles(): Plugin {
+  const adopted = fileURLToPath(new URL("src/reader/terminal/adoptedStyle.ts", import.meta.url));
+  let rewritten = false;
+  return {
+    name: "xterm-without-inline-styles",
+    enforce: "pre",
+    resolveId: (source) => (source === ADOPTED_STYLE_MODULE ? adopted : null),
+    transform(code, id) {
+      if (!id.replaceAll("\\", "/").includes("/node_modules/@xterm/xterm/lib/")) return null;
+      rewritten = true;
+      return { code: rewriteXtermStyles(code), map: null };
+    },
+    generateBundle(_, bundle) {
+      const usesXterm = Object.values(bundle).some(
+        (chunk) => chunk.type === "chunk" && Object.keys(chunk.modules).some((id) => id.includes("@xterm/xterm/lib/")),
+      );
+      if (usesXterm && !rewritten) this.error("@xterm/xterm went into the build without its styles taken out");
+    },
+  };
+}
+
 export default defineConfig({
   clearScreen: false,
-  plugins: [foliateLeftOut(), react(), tailwindcss(), pdfjsDecoders()],
+  plugins: [foliateLeftOut(), xtermWithoutInlineStyles(), react(), tailwindcss(), pdfjsDecoders()],
+  // Served as it is, so the plugin above also runs in development.
+  optimizeDeps: { exclude: ["@xterm/xterm"] },
   // pdf.js data files, built in as base64 (see src/reader/pdf/bundledData.ts).
   assetsInclude: ["**/*.bcmap", "**/*.pfb"],
   server: { host: "127.0.0.1", port: 1420, strictPort: true },
