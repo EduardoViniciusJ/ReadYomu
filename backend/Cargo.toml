@@ -28,11 +28,19 @@ tauri-plugin-single-instance = "=2.5.5"
 # Windows takes the address in one system call, without a shell in between.
 open = { version = "=5.4.5", features = ["shellexecute-on-windows"] }
 uuid = { version = "1", default-features = false, features = ["std", "v7"] }
+# The local channel of the MCP sidecar (mcp_bridge): named pipe or Unix socket,
+# on the runtime Tauri already runs. No network port.
+readyomu-protocol = { path = "../crates/protocol" }
+tokio = { version = "1", default-features = false, features = ["io-util", "net", "rt", "sync", "time"] }
+# The token of each run (same version uuid already brings).
+getrandom = "=0.4.4"
 
 [dev-dependencies]
 tauri = { version = "=2.13.0", default-features = false, features = ["test"] }
 # Builds the EPUBs of the import tests.
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# The sidecar's client and MCP server, to test the channel from end to end.
+readyomu-mcp = { path = "../crates/mcp" }
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

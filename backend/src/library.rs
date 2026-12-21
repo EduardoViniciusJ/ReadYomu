@@ -86,14 +86,20 @@ fn code(error: StoreError) -> &'static str {
 /// The book, if it is in the library: not for a removed one. The id that comes
 /// back is safe to use in a path.
 pub fn find(store: &Store, id: &str) -> Result<Book> {
-    if id.len() != BOOK_ID_LEN || uuid::Uuid::try_parse(id).is_err() {
-        return Err("invalid_book_id");
-    }
+    check_id(id)?;
     let book = store.library.book(id).map_err(code)?;
     if book.removed {
         return Err(StoreError::NotFound.code());
     }
     Ok(book)
+}
+
+/// A UUID with hyphens, so safe to use in a path.
+pub fn check_id(id: &str) -> Result<()> {
+    if id.len() != BOOK_ID_LEN || uuid::Uuid::try_parse(id).is_err() {
+        return Err("invalid_book_id");
+    }
+    Ok(())
 }
 
 pub fn list(store: &Store) -> Result<Vec<BookSummary>> {

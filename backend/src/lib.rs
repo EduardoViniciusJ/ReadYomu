@@ -4,19 +4,24 @@ mod annotations;
 mod book_files;
 mod bookmarks;
 mod collections;
+mod current_book;
 pub mod import;
 mod ipc;
 mod library;
 mod links;
+mod mcp_bridge;
 mod preferences;
 mod reading;
 mod search;
 pub mod store;
 mod window;
 
-use std::{path::Path, thread};
+use std::{path::Path, sync::Arc, thread};
 
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Manager, RunEvent, Runtime};
+
+use current_book::CurrentBook;
+use mcp_bridge::{Handler, McpBridge};
 
 /// Registers the commands. Tests pass `tauri::test::mock_builder()`.
 pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
@@ -29,6 +34,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
         ipc::search_book,
         ipc::list_books,
         ipc::open_book,
+        ipc::close_book,
         ipc::remove_book,
         ipc::collections::list_collections,
         ipc::collections::create_collection,
@@ -70,7 +76,35 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(ipc::Controller::new(&saved, file));
     open_database(app, data_dir);
     app.manage(import::Importer::start(app, data_dir));
+    app.manage(CurrentBook::default());
+    start_mcp_bridge(app, data_dir);
     window::open_main(app, saved.ui_theme)
+}
+
+/// Closes what the app opened for the outside: the channel of the MCP sidecar.
+pub fn stop<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(bridge) = app.try_state::<McpBridge>() {
+        bridge.stop();
+    }
+}
+
+/// The app works without the channel: the AI tools then say the app is closed.
+fn start_mcp_bridge<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) {
+    let runtime = tauri::async_runtime::handle();
+    let bridge = McpBridge::start(runtime.inner(), data_dir, mcp_handler(app));
+    if let Ok(bridge) = bridge {
+        app.manage(bridge);
+    }
+}
+
+/// Runs off the async threads: the tools read the databases.
+fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
+    let app = app.clone();
+    Arc::new(move |tool| {
+        let database = app.state::<store::Database>();
+        let store = database.store().map_err(|error| error.code())?;
+        mcp_bridge::tools::answer(store, &app.state::<CurrentBook>(), tool)
+    })
 }
 
 /// Opens the databases in the background, so the window never waits for the disk.
@@ -94,5 +128,11 @@ pub fn run() -> tauri::Result<()> {
             let data_dir = app.path().app_data_dir()?;
             Ok(start(app.handle(), &data_dir)?)
         })
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                stop(app);
+            }
+        });
+    Ok(())
 }

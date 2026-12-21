@@ -5,9 +5,21 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
-# MCP sidecar (stdio). Built for real in stage 4.
+# MCP sidecar: the user's AI CLI runs it over stdio; it asks the app through
+# the local channel of readyomu-protocol. No network port.
+[lib]
+name = "readyomu_mcp"
+
+[[bin]]
+name = "readyomu-mcp"
+path = "src/main.rs"
+
 [dependencies]
 readyomu-protocol = { path = "../protocol" }
+# Only the server over stdio: no HTTP, no client, no chrono.
+rmcp = { version = "=3.16.0", default-features = false, features = ["server", "macros", "transport-io"] }
+serde_json = "1"
+tokio = { version = "1", default-features = false, features = ["io-std", "io-util", "macros", "net", "rt", "time"] }
 
 [lints]
 workspace = true
