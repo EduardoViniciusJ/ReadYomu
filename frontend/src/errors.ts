@@ -13,6 +13,7 @@ const KEYS = new Map<string, MessageKey>([
   ["invalid_color", "errorInvalidColor"],
   ["note_empty", "errorNoteEmpty"],
   ["note_too_long", "errorNoteTooLong"],
+  ["notes_not_saved", "errorNotesNotSaved"],
   ["preferences_not_saved", "errorPreferencesNotSaved"],
   ["invalid_daily_goal", "errorInvalidDailyGoal"],
   ["reader_unavailable", "errorReaderUnavailable"],
@@ -36,6 +37,10 @@ const KEYS = new Map<string, MessageKey>([
   ["database_error", "errorDatabase"],
   ["database_migration_failed", "errorDatabase"],
   ["database_too_new", "errorDatabaseTooNew"],
+  ["update_unavailable", "errorUpdateUnavailable"],
+  ["update_signature_invalid", "errorUpdateSignature"],
+  ["update_insecure", "errorUpdateInsecure"],
+  ["update_failed", "errorUpdateFailed"],
   ["terminal_unavailable", "errorTerminalUnavailable"],
   ["terminal_not_found", "errorTerminalNotFound"],
 ]);

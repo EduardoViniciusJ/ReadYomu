@@ -46,6 +46,28 @@ impl PageTheme {
     }
 }
 
+/// How many columns of text a page of EPUB or TXT shows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Columns {
+    #[default]
+    One,
+    Two,
+    /// Two when the window is wide enough.
+    Auto,
+}
+
+impl Columns {
+    fn from_tag(tag: &str) -> Result<Self, DomainError> {
+        match tag {
+            "one" => Ok(Self::One),
+            "two" => Ok(Self::Two),
+            "auto" => Ok(Self::Auto),
+            _ => Err(DomainError::InvalidReadingSettings),
+        }
+    }
+}
+
 /// A color as `#rrggbb`, always in small letters. It ends up in a style sheet,
 /// so nothing else gets through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -89,6 +111,9 @@ pub struct ReadingSettingsInput {
     /// Missing in settings saved before it existed.
     #[serde(default)]
     pub custom_color: Option<String>,
+    /// Missing in settings saved before it existed.
+    #[serde(default)]
+    pub columns: Option<String>,
     pub pdf_zoom: i64,
 }
 
@@ -107,6 +132,7 @@ pub struct ReadingSettings {
     page_theme: PageTheme,
     /// Kept while another theme is chosen.
     custom_color: Color,
+    columns: Columns,
     /// Percent.
     pdf_zoom: u16,
 }
@@ -120,6 +146,7 @@ impl Default for ReadingSettings {
             column_width: 680,
             page_theme: PageTheme::Light,
             custom_color: DEFAULT_CUSTOM_COLOR,
+            columns: Columns::One,
             pdf_zoom: 100,
         }
     }
@@ -138,6 +165,10 @@ impl TryFrom<ReadingSettingsInput> for ReadingSettings {
             custom_color: match input.custom_color {
                 Some(text) => Color::from_hex(&text)?,
                 None => DEFAULT_CUSTOM_COLOR,
+            },
+            columns: match input.columns {
+                Some(tag) => Columns::from_tag(&tag)?,
+                None => Columns::One,
             },
             pdf_zoom: within(input.pdf_zoom, 50, 400)?,
         })

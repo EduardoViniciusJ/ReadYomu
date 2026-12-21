@@ -6,6 +6,8 @@ import { Library } from "./library/Library";
 import { useImports } from "./library/useImports";
 import { Reader } from "./reader/Reader";
 import { useReadingTime } from "./stats/useReadingTime";
+import { UpdateNotice } from "./update/UpdateNotice";
+import { useUpdate } from "./update/useUpdate";
 import { useAppState } from "./useAppState";
 import { useDocumentAppearance } from "./useDocumentAppearance";
 
@@ -21,10 +23,14 @@ export function App({ backend, startBook }: AppProps) {
   // Here, not in the library, so the progress goes on while a book is open.
   const imports = useImports(backend);
   useReadingTime(backend, reading?.id ?? null);
+  const update = useUpdate(backend);
   const language = snapshot?.uiLanguage ?? DEFAULT_LANGUAGE;
   const t = messages(language);
   // If the state never arrives, the error still needs colors to be readable.
-  useDocumentAppearance(language, snapshot?.uiTheme ?? (error ? "dark" : undefined));
+  useDocumentAppearance(
+    language,
+    snapshot?.uiTheme ?? (error ? "dark" : undefined),
+  );
 
   if (!snapshot) return error && <StartError text={t[error]} />;
   if (reading)
@@ -35,9 +41,15 @@ export function App({ backend, startBook }: AppProps) {
         language={language}
         t={t}
         settings={snapshot.readingSettings}
-        onClose={() => setReading(null)}
+        onClose={() => {
+          // Best effort: the AI tools would only see the closed book a bit longer.
+          backend.closeBook(reading.id).catch(() => {});
+          setReading(null);
+        }}
         terminalNoticeSeen={snapshot.terminalNoticeSeen}
-        onDismissTerminalNotice={() => void run(() => backend.dismissTerminalNotice())}
+        onDismissTerminalNotice={() =>
+          void run(() => backend.dismissTerminalNotice())
+        }
       />
     );
 
@@ -58,17 +70,20 @@ export function App({ backend, startBook }: AppProps) {
     </div>
   );
   return (
-    <Library
-      backend={backend}
-      imports={imports}
-      language={language}
-      t={t}
-      error={error}
-      goal={snapshot.dailyGoalMinutes}
-      onGoal={(minutes) => void run(() => backend.setDailyGoal(minutes))}
-      settings={settings}
-      onRead={setReading}
-    />
+    <>
+      <Library
+        backend={backend}
+        imports={imports}
+        language={language}
+        t={t}
+        error={error}
+        goal={snapshot.dailyGoalMinutes}
+        onGoal={(minutes) => void run(() => backend.setDailyGoal(minutes))}
+        settings={settings}
+        onRead={setReading}
+      />
+      <UpdateNotice update={update} t={t} />
+    </>
   );
 }
 

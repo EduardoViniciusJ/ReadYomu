@@ -29,16 +29,18 @@ describe("bridge", () => {
   });
 
   it("sends every reading setting", async () => {
-    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", customColor: "#203a4c", pdfZoom: 150 } as const;
+    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", customColor: "#203a4c", columns: "two", pdfZoom: 150 } as const;
     await bridge.setReadingSettings(settings);
     expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
   });
 
-  it("lists, opens and removes books", async () => {
+  it("lists, opens, closes and removes books", async () => {
     await bridge.listBooks();
     expect(command).toHaveBeenLastCalledWith("list_books", {});
     await bridge.openBook("b1");
     expect(command).toHaveBeenLastCalledWith("open_book", { bookId: "b1" });
+    await bridge.closeBook("b1");
+    expect(command).toHaveBeenLastCalledWith("close_book", { bookId: "b1" });
     await bridge.removeBook("b1", true);
     expect(command).toHaveBeenLastCalledWith("remove_book", { bookId: "b1", keepNotes: true });
   });
@@ -73,6 +75,19 @@ describe("bridge", () => {
     await bridge.subscribeImports(listener);
     await emit("import-progress", { ticket: 7, status: "queued" });
     expect(listener).toHaveBeenCalledExactlyOnceWith({ ticket: 7, status: "queued" });
+  });
+
+  it("checks and installs updates, and delivers the download progress", async () => {
+    command.mockReturnValueOnce({ version: "0.2.0", notes: null });
+    expect(await bridge.checkUpdate()).toEqual({ version: "0.2.0", notes: null });
+    expect(command).toHaveBeenLastCalledWith("check_update", {});
+    await bridge.installUpdate();
+    expect(command).toHaveBeenLastCalledWith("install_update", {});
+    const listener = vi.fn();
+    await bridge.subscribeUpdateProgress(listener);
+    await emit("update-progress", 40);
+    await emit("update-progress", null);
+    expect(listener.mock.calls).toEqual([[40], [null]]);
   });
 
   it("tells when files are dragged over the window and dropped", async () => {
@@ -158,6 +173,7 @@ describe("bridge", () => {
       [() => bridge.createNote("b1", point, "oi"), "create_note", { bookId: "b1", place: point, body: "oi" }],
       [() => bridge.editNote("n1", "oi"), "edit_note", { id: "n1", body: "oi" }],
       [() => bridge.deleteNote("n1"), "delete_note", { id: "n1" }],
+      [() => bridge.exportNotesMarkdown("b1"), "export_notes_markdown", { bookId: "b1" }],
     ];
     for (const [call, name, args] of calls) {
       await call();

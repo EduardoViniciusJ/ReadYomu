@@ -4,13 +4,16 @@ import type { Messages } from "../i18n";
 import { CloseIcon } from "./icons";
 import type { TocItem } from "./types";
 
-export type SideTab = "ai" | "toc";
+export type SideTab = "ai" | "notes" | "toc";
 
 interface SidePanelProps {
   tab: SideTab;
   onTab: (tab: SideTab) => void;
   /** The content of the AI tab. */
   ai: ReactNode;
+  /** Highlights and notes of the book. */
+  noteCount: number;
+  notes: ReactNode;
   /** Null while the book opens. */
   toc: TocItem[] | null;
   currentHref: string | null;
@@ -23,55 +26,114 @@ interface SidePanelProps {
   t: Messages;
 }
 
-/** Right panel: the AI terminal and the table of contents; notes come later. */
-export function SidePanel({ tab, onTab, ai, toc, currentHref, approximatePages, onGoTo, bookmarks, onBookmark, onRemoveBookmark, t }: SidePanelProps) {
+/** Right panel: the AI terminal, the notes, and the table of contents with the bookmarks. */
+export function SidePanel({
+  tab,
+  onTab,
+  ai,
+  noteCount,
+  notes,
+  toc,
+  currentHref,
+  approximatePages,
+  onGoTo,
+  bookmarks,
+  onBookmark,
+  onRemoveBookmark,
+  t,
+}: SidePanelProps) {
   const paged = toc?.some(function hasPage(item): boolean {
     return Boolean(item.page) || (item.subitems ?? []).some(hasPage);
   });
+  const tabButton = (name: SideTab, label: ReactNode) => (
+    <button
+      type="button"
+      role="tab"
+      id={`tab-${name}`}
+      aria-selected={tab === name}
+      aria-controls={`panel-${name}`}
+      className={`tab ${tab === name ? "tab-active" : ""}`}
+      onClick={() => onTab(name)}
+    >
+      {label}
+    </button>
+  );
   return (
-    <aside id="reader-panel" aria-label={t.sidePanel} className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200">
-      <div role="tablist" aria-label={t.sidePanel} className="tabs tabs-border shrink-0 px-2">
-        <button
-          type="button"
-          role="tab"
-          id="tab-ai"
-          aria-selected={tab === "ai"}
-          aria-controls="panel-ai"
-          className={`tab ${tab === "ai" ? "tab-active" : ""}`}
-          onClick={() => onTab("ai")}
-        >
-          {t.tabAi}
-        </button>
-        <button type="button" role="tab" disabled aria-selected={false} className="tab" title={t.comingSoon}>
-          {t.tabNotes}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-toc"
-          aria-selected={tab === "toc"}
-          aria-controls="panel-toc"
-          className={`tab ${tab === "toc" ? "tab-active" : ""}`}
-          onClick={() => onTab("toc")}
-        >
-          {t.tabToc}
-        </button>
+    <aside
+      id="reader-panel"
+      aria-label={t.sidePanel}
+      className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200"
+    >
+      <div
+        role="tablist"
+        aria-label={t.sidePanel}
+        className="tabs tabs-border shrink-0 px-2"
+      >
+        {tabButton("ai", t.tabAi)}
+        {tabButton(
+          "notes",
+          <>
+            {t.tabNotes}
+            {noteCount > 0 && (
+              <>
+                {" "}
+                <span className="badge badge-sm ml-1 tabular-nums">
+                  {noteCount}
+                </span>
+              </>
+            )}
+          </>,
+        )}
+        {tabButton("toc", t.tabToc)}
       </div>
       {tab === "ai" && (
-        <div id="panel-ai" role="tabpanel" aria-labelledby="tab-ai" className="flex min-h-0 flex-1 flex-col">
+        <div
+          id="panel-ai"
+          role="tabpanel"
+          aria-labelledby="tab-ai"
+          className="flex min-h-0 flex-1 flex-col"
+        >
           {ai}
         </div>
       )}
-      <div hidden={tab !== "toc"} id="panel-toc" role="tabpanel" aria-labelledby="tab-toc" className="min-h-0 flex-1 overflow-y-auto p-2">
-        {toc?.length === 0 && <p className="p-2 text-sm text-muted">{t.noToc}</p>}
-        {toc && toc.length > 0 && (
-          <>
-            <TocList items={toc} currentHref={currentHref} onGoTo={onGoTo} t={t} />
-            {paged && approximatePages && <p className="px-2 pt-2 text-xs text-muted">{t.approximatePagesHint}</p>}
-          </>
-        )}
-        <BookmarkList bookmarks={bookmarks} onBookmark={onBookmark} onRemove={onRemoveBookmark} t={t} />
-      </div>
+      {tab !== "ai" && (
+        <div
+          id={`panel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${tab}`}
+          className="min-h-0 flex-1 overflow-y-auto p-2"
+        >
+          {tab === "notes" && notes}
+          {tab === "toc" && (
+            <>
+              {toc?.length === 0 && (
+                <p className="p-2 text-sm text-muted">{t.noToc}</p>
+              )}
+              {toc && toc.length > 0 && (
+                <>
+                  <TocList
+                    items={toc}
+                    currentHref={currentHref}
+                    onGoTo={onGoTo}
+                    t={t}
+                  />
+                  {paged && approximatePages && (
+                    <p className="px-2 pt-2 text-xs text-muted">
+                      {t.approximatePagesHint}
+                    </p>
+                  )}
+                </>
+              )}
+              <BookmarkList
+                bookmarks={bookmarks}
+                onBookmark={onBookmark}
+                onRemove={onRemoveBookmark}
+                t={t}
+              />
+            </>
+          )}
+        </div>
+      )}
     </aside>
   );
 }
@@ -83,13 +145,23 @@ interface BookmarkListProps {
   t: Messages;
 }
 
-function BookmarkList({ bookmarks, onBookmark, onRemove, t }: BookmarkListProps) {
+function BookmarkList({
+  bookmarks,
+  onBookmark,
+  onRemove,
+  t,
+}: BookmarkListProps) {
   return (
-    <section aria-labelledby="bookmarks-title" className="mt-4 border-t border-base-300 pt-3">
+    <section
+      aria-labelledby="bookmarks-title"
+      className="mt-4 border-t border-base-300 pt-3"
+    >
       <h2 id="bookmarks-title" className="px-2 pb-1 text-sm font-semibold">
         {t.bookmarks}
       </h2>
-      {bookmarks.length === 0 && <p className="p-2 text-sm text-muted">{t.noBookmarks}</p>}
+      {bookmarks.length === 0 && (
+        <p className="p-2 text-sm text-muted">{t.noBookmarks}</p>
+      )}
       <ul className="flex flex-col gap-0.5">
         {bookmarks.map((bookmark) => (
           <li key={bookmark.id} className="flex items-center gap-1">
@@ -99,8 +171,15 @@ function BookmarkList({ bookmarks, onBookmark, onRemove, t }: BookmarkListProps)
               onClick={() => onBookmark(bookmark)}
             >
               {/* Only a PDF has no text: there the place is the page. */}
-              <span className="block truncate">{bookmark.label ?? (bookmark.quote || `${t.page} ${bookmark.segment + 1}`)}</span>
-              {bookmark.label && bookmark.quote && <span className="block truncate text-xs text-muted">{bookmark.quote}</span>}
+              <span className="block truncate">
+                {bookmark.label ??
+                  (bookmark.quote || `${t.page} ${bookmark.segment + 1}`)}
+              </span>
+              {bookmark.label && bookmark.quote && (
+                <span className="block truncate text-xs text-muted">
+                  {bookmark.quote}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -140,7 +219,10 @@ function TocList({ items, currentHref, onGoTo, t }: TocListProps) {
             {item.page && (
               <>
                 <span className="sr-only">{`, ${t.page} ${item.page}`}</span>
-                <span aria-hidden="true" className="shrink-0 tabular-nums opacity-80">
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 tabular-nums opacity-80"
+                >
                   {item.page}
                 </span>
               </>
@@ -148,7 +230,12 @@ function TocList({ items, currentHref, onGoTo, t }: TocListProps) {
           </button>
           {item.subitems && item.subitems.length > 0 && (
             <div className="pl-4">
-              <TocList items={item.subitems} currentHref={currentHref} onGoTo={onGoTo} t={t} />
+              <TocList
+                items={item.subitems}
+                currentHref={currentHref}
+                onGoTo={onGoTo}
+                t={t}
+              />
             </div>
           )}
         </li>

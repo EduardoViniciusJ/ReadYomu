@@ -1,8 +1,8 @@
 import { type ReactNode, useId } from "react";
-import type { PageTheme, ReadingFont, ReadingSettings } from "../contracts";
+import type { Columns, PageTheme, ReadingFont, ReadingSettings } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
 import { type PageColors as PageColorSet, pageColors, PRESET_COLORS } from "./epub/pageColors";
-import { CloseIcon, LinesIcon, PaletteIcon, SpacingIcon } from "./icons";
+import { CloseIcon, ColumnsIcon, LinesIcon, PaletteIcon, SpacingIcon } from "./icons";
 
 interface SettingsPanelProps {
   settings: ReadingSettings;
@@ -15,22 +15,30 @@ interface SettingsPanelProps {
 const FONT_SIZE = { least: 14, most: 32 };
 
 /** Any value Rust accepts can be saved; the card closest to it shows as chosen. */
-const SPACINGS: Card[] = [
-  { value: 140, name: "spacingSmall", lines: 3 },
-  { value: 160, name: "spacingMedium", lines: 4 },
-  { value: 200, name: "spacingLarge", lines: 5 },
+const SPACINGS: Card<number>[] = [
+  { value: 140, name: "spacingSmall", icon: <SpacingIcon lines={3} /> },
+  { value: 160, name: "spacingMedium", icon: <SpacingIcon lines={4} /> },
+  { value: 200, name: "spacingLarge", icon: <SpacingIcon lines={5} /> },
 ];
-const WIDTHS: Card[] = [
-  { value: 560, name: "widthNarrow", lines: 8 },
-  { value: 680, name: "widthMedium", lines: 12 },
-  { value: 840, name: "widthWide", lines: 16 },
+const WIDTHS: Card<number>[] = [
+  { value: 560, name: "widthNarrow", icon: <LinesIcon lines={8} /> },
+  { value: 680, name: "widthMedium", icon: <LinesIcon lines={12} /> },
+  { value: 840, name: "widthWide", icon: <LinesIcon lines={16} /> },
+];
+const COLUMNS: Card<Columns>[] = [
+  { value: "one", name: "columnsOne", icon: <ColumnsIcon count={1} /> },
+  { value: "two", name: "columnsTwo", icon: <ColumnsIcon count={2} /> },
+  { value: "auto", name: "columnsAuto", icon: <ColumnsIcon count="auto" /> },
 ];
 
-interface Card {
-  value: number;
+interface Card<T> {
+  value: T;
   name: MessageKey;
-  /** How the icon draws it. */
-  lines: number;
+  icon: ReactNode;
+}
+
+function closest(cards: Card<number>[], value: number): number {
+  return cards.reduce((best, card) => (Math.abs(card.value - value) < Math.abs(best - value) ? card.value : best), cards[0]?.value ?? value);
 }
 
 const THEMES: { theme: PageTheme; name: MessageKey }[] = [
@@ -92,8 +100,9 @@ export function SettingsPanel({ settings, onSettings, onClose, t }: SettingsPane
           </div>
         </Section>
         <PageColors settings={settings} onChange={change} t={t} />
-        <Cards title={t.lineSpacing} cards={SPACINGS} value={settings.lineSpacing} onChoose={(lineSpacing) => change({ lineSpacing })} t={t} icon={SpacingIcon} />
-        <Cards title={t.columnWidth} cards={WIDTHS} value={settings.columnWidth} onChoose={(columnWidth) => change({ columnWidth })} t={t} icon={LinesIcon} />
+        <Cards title={t.lineSpacing} cards={SPACINGS} chosen={closest(SPACINGS, settings.lineSpacing)} onChoose={(lineSpacing) => change({ lineSpacing })} t={t} />
+        <Cards title={t.columnWidth} cards={WIDTHS} chosen={closest(WIDTHS, settings.columnWidth)} onChoose={(columnWidth) => change({ columnWidth })} t={t} />
+        <Cards title={t.columns} cards={COLUMNS} chosen={settings.columns} onChoose={(columns) => change({ columns })} t={t} />
       </div>
     </aside>
   );
@@ -185,18 +194,16 @@ function ColorPicker({ color, onColor, t }: { color: string; onColor: (color: st
   );
 }
 
-interface CardsProps {
+interface CardsProps<T> {
   title: string;
-  cards: Card[];
-  value: number;
-  onChoose: (value: number) => void;
-  icon: (props: { lines: number }) => ReactNode;
+  cards: Card<T>[];
+  chosen: T;
+  onChoose: (value: T) => void;
   t: Messages;
 }
 
-function Cards({ title, cards, value, onChoose, icon: Icon, t }: CardsProps) {
+function Cards<T extends string | number>({ title, cards, chosen, onChoose, t }: CardsProps<T>) {
   const name = useId();
-  const closest = cards.reduce((best, card) => (Math.abs(card.value - value) < Math.abs(best.value - value) ? card : best));
   return (
     <section className="flex flex-col gap-3 py-4">
       <h3 id={`${name}title`} className="font-medium">
@@ -208,8 +215,8 @@ function Cards({ title, cards, value, onChoose, icon: Icon, t }: CardsProps) {
             key={card.value}
             className="relative flex cursor-pointer flex-col items-center gap-1.5 rounded-box border border-base-300 bg-base-100 px-2 py-3 text-xs has-checked:border-primary has-checked:bg-primary/10 has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-primary"
           >
-            <input type="radio" name={name} className="sr-only" checked={card === closest} onChange={() => onChoose(card.value)} />
-            <Icon lines={card.lines} />
+            <input type="radio" name={name} className="sr-only" checked={card.value === chosen} onChange={() => onChoose(card.value)} />
+            {card.icon}
             {t[card.name]}
           </label>
         ))}

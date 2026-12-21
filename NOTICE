@@ -45,3 +45,12 @@ Prebuilt binaries: pdfium-binaries
   https://github.com/bblanchon/pdfium-binaries
   MIT License, Copyright 2014-2025 Benoit Blanchon. Text: pdfium/LICENSE.
   Version and SHA-256 of each file: backend/pdfium/pdfium.lock.
+
+------------------------------------------------------------------------
+webpki-root-certs (1.0.12)
+  https://github.com/rustls/webpki-roots
+  The Mozilla CA list of trusted certificate authorities, used to check the
+  https connection of the updater. Community Data License Agreement -
+  Permissive, Version 2.0 (CDLA-Permissive-2.0).
+  The text ships with the app, in licenses/webpki-root-certs.txt
+  (in the repository: backend/licenses/webpki-root-certs.txt).

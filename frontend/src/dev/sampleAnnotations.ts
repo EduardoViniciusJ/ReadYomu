@@ -4,6 +4,8 @@ import type { AnnotationStore, BookNote, Highlight } from "../contracts";
 /** `highlights` and `notes` are the saved ones, for every book. */
 export function sampleAnnotations(highlights: Highlight[] = [], notes: BookNote[] = []): AnnotationStore {
   const times = () => ({ createdAt: Date.now(), updatedAt: Date.now() });
+  // Rust knows the chapter and the page; here the page is the segment, as in a PDF.
+  const where = (segment: number | null) => ({ chapter: null, page: segment === null ? null : segment + 1 });
   const change = <T extends { id: string }>(list: T[], id: string, next: Partial<T>): T => {
     const at = list.findIndex((item) => item.id === id);
     const old = list[at];
@@ -18,23 +20,25 @@ export function sampleAnnotations(highlights: Highlight[] = [], notes: BookNote[
   return {
     listHighlights: async () => [...highlights],
     createHighlight: async (_bookId, place, color, note) => {
-      const added = { ...place, color, note, id: crypto.randomUUID(), orphan: false, ...times() };
+      const added = { ...place, color, note, id: crypto.randomUUID(), orphan: false, ...where(place.segment), ...times() };
       highlights.push(added);
       return added;
     },
     setHighlightColor: async (id, color) => void change(highlights, id, { color }),
     setHighlightNote: async (id, note) => void change(highlights, id, { note }),
-    moveHighlight: async (id, place) => change(highlights, id, { ...place, orphan: false }),
+    moveHighlight: async (id, place) => change(highlights, id, { ...place, orphan: false, ...where(place.segment) }),
     markHighlightOrphan: async (id) => void change(highlights, id, { orphan: true }),
     deleteHighlight: async (id) => remove(highlights, id),
     listNotes: async () => [...notes],
     createNote: async (_bookId, place, body) => {
       const at = place ?? { segment: null, offset: null, anchor: null };
-      const added: BookNote = { ...at, body, source: "user", id: crypto.randomUUID(), ...times() };
+      const added: BookNote = { ...at, body, source: "user", id: crypto.randomUUID(), ...where(at.segment), ...times() };
       notes.push(added);
       return added;
     },
     editNote: async (id, body) => void change(notes, id, { body }),
     deleteNote: async (id) => remove(notes, id),
+    // The real one asks where to save; here nothing is written.
+    exportNotesMarkdown: async () => true,
   };
 }

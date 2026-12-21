@@ -8,6 +8,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::book_files::{self, BookFile};
 use crate::bookmarks::{self, BookmarkInput, BookmarkSummary};
+use crate::current_book::CurrentBook;
 use crate::import::{self, Importer, library_dir};
 use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
 use crate::links;
@@ -15,15 +16,17 @@ use crate::preferences::{Preferences, PreferencesFile};
 use crate::reading::{self, ReadingStats};
 use crate::search;
 use crate::store::{Database, Store, now};
+use crate::update::{self, UpdateInfo};
 use readyomu_domain::stats::daily_goal;
 use readyomu_domain::{
     AppSnapshot, AppState, DomainError, ReadingSettingsInput, SearchPage, UiLanguage, UiTheme,
 };
 use serde::Serialize;
-use tauri::{Emitter, Runtime, State, WebviewWindow, ipc::Response};
+use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow, ipc::Response};
 
 const MAIN_WINDOW: &str = "main";
 const STATE_EVENT: &str = "app-state-changed";
+const UPDATE_EVENT: &str = "update-progress";
 
 /// Error sent to the interface: a stable code, never an internal detail.
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -230,15 +233,32 @@ pub fn list_books<R: Runtime>(
     Ok(library::list(store(&database)?)?)
 }
 
-/// Marks the book as opened now. The reader then asks for its files.
+/// Marks the book as opened now. The reader then asks for its files. Until
+/// `close_book`, it is the book the AI tools see.
 #[tauri::command(async)]
 pub fn open_book<R: Runtime>(
     window: WebviewWindow<R>,
     database: State<'_, Database>,
+    current: State<'_, CurrentBook>,
     book_id: String,
 ) -> Result<BookSummary, CommandError> {
     authorize(window.label())?;
-    Ok(library::open(store(&database)?, &book_id)?)
+    let book = library::open(store(&database)?, &book_id)?;
+    current.open(&book_id);
+    Ok(book)
+}
+
+/// The reader closed the book: the AI tools no longer see it.
+#[tauri::command]
+pub fn close_book<R: Runtime>(
+    window: WebviewWindow<R>,
+    current: State<'_, CurrentBook>,
+    book_id: String,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    library::check_id(&book_id)?;
+    current.close(&book_id);
+    Ok(())
 }
 
 /// Deletes the library's copy of the book and, unless `keep_notes`, its notes.
@@ -478,4 +498,31 @@ mod tests {
             code("revision_exhausted")
         );
     }
+}
+
+/// The new version, or `null`: none, or updates are off. Only reads `latest.json`.
+#[tauri::command]
+pub async fn check_update<R: Runtime>(
+    window: WebviewWindow<R>,
+    app: AppHandle<R>,
+) -> Result<Option<UpdateInfo>, CommandError> {
+    authorize(window.label())?;
+    let update = update::check(&app).await?;
+    Ok(update.as_ref().map(UpdateInfo::from))
+}
+
+/// Downloads the new version, checks its signature, installs it and restarts.
+/// The download reports through `update-progress` events: a whole percent, or
+/// `null` while the size is unknown.
+#[tauri::command]
+pub async fn install_update<R: Runtime>(
+    window: WebviewWindow<R>,
+    app: AppHandle<R>,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    let update = update::check(&app).await?.ok_or("update_unavailable")?;
+    let progress = |percent: Option<u8>| {
+        let _ = window.emit_to(MAIN_WINDOW, UPDATE_EVENT, percent);
+    };
+    Ok(update::install(&app, update, progress).await?)
 }

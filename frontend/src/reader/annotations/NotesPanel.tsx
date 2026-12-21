@@ -1,0 +1,143 @@
+import { useState } from "react";
+import { errorKey } from "../../errors";
+import type { BookFormat, BookLocator, BookNote, Highlight, HighlightColor } from "../../contracts";
+import type { MessageKey, Messages } from "../../i18n";
+import type { BookPlace } from "../types";
+import { COLORS } from "./colors";
+
+/** A highlight or a note, as the panel lists them. */
+type Item = { kind: "highlight"; item: Highlight } | { kind: "note"; item: BookNote };
+
+interface NotesPanelProps {
+  format: BookFormat;
+  highlights: Highlight[];
+  notes: BookNote[];
+  onGoTo: (place: Omit<BookPlace, "quote">) => void;
+  /** Resolves to false when the user gave up. */
+  onExport: () => Promise<boolean>;
+  t: Messages;
+}
+
+/** Everything the user marked in the book, in the order of the book. */
+export function NotesPanel({ format, highlights, notes, onGoTo, onExport, t }: NotesPanelProps) {
+  const [color, setColor] = useState<HighlightColor | null>(null);
+  const [withNote, setWithNote] = useState(false);
+  const [exported, setExported] = useState<MessageKey | null>(null);
+  const all = inBookOrder(highlights, notes);
+  const shown = all.filter((entry) => matches(entry, color, withNote));
+  const exportNotes = () => {
+    setExported(null);
+    onExport().then(
+      (saved) => setExported(saved ? "notesExported" : null),
+      (reason: unknown) => setExported(errorKey(reason)),
+    );
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2 px-2">
+        <button type="button" className="btn btn-sm" onClick={exportNotes}>
+          {t.exportMarkdown}
+        </button>
+        {exported && (
+          <p role={exported === "notesExported" ? "status" : "alert"} className={`text-xs ${exported === "notesExported" ? "text-muted" : "text-error"}`}>
+            {t[exported]}
+          </p>
+        )}
+      </div>
+      <div role="group" aria-label={t.filterByColor} className="flex flex-wrap items-center gap-1.5 px-2">
+        <button type="button" aria-pressed={color === null} className="btn btn-ghost btn-xs aria-pressed:btn-active" onClick={() => setColor(null)}>
+          {t.allColors}
+        </button>
+        {COLORS.map(({ color: each, name }) => (
+          <button
+            key={each}
+            type="button"
+            aria-label={t[name]}
+            title={t[name]}
+            aria-pressed={color === each}
+            className="swatch"
+            data-color={each}
+            onClick={() => setColor(color === each ? null : each)}
+          />
+        ))}
+      </div>
+      <label className="flex items-center gap-2 px-2 text-sm">
+        <input type="checkbox" className="checkbox checkbox-sm" checked={withNote} onChange={(event) => setWithNote(event.target.checked)} />
+        {t.onlyWithNote}
+      </label>
+      {all.length === 0 && <p className="p-2 text-sm text-muted">{t.noAnnotations}</p>}
+      {all.length > 0 && shown.length === 0 && <p className="p-2 text-sm text-muted">{t.noAnnotationsFiltered}</p>}
+      <ul className="flex flex-col gap-1">
+        {shown.map((entry) => (
+          <li key={`${entry.kind}-${entry.item.id}`}>
+            <Entry entry={entry} format={format} onGoTo={onGoTo} t={t} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Entry({ entry, format, onGoTo, t }: { entry: Item; format: BookFormat; onGoTo: NotesPanelProps["onGoTo"]; t: Messages }) {
+  const target = placeOf(entry);
+  const highlight = entry.kind === "highlight" ? entry.item : null;
+  const note = highlight ? highlight.note : (entry.item as BookNote).body;
+  const content = (
+    <>
+      {highlight && <span className="line-clamp-3 block">{highlight.quote}</span>}
+      {note && <span className={`line-clamp-4 block whitespace-pre-line ${highlight ? "mt-1 text-muted" : ""}`}>{note}</span>}
+      <span className="mt-1 block text-xs text-muted">{where(entry.item, format, t)}</span>
+      {highlight?.orphan && (
+        <span role="note" className="mt-1 block text-xs text-warning">
+          {t.textNotFound}
+        </span>
+      )}
+    </>
+  );
+  const look = "block w-full rounded-field py-1.5 pr-2 pl-3 text-left text-sm";
+  const color = highlight ? { "data-color": highlight.color } : {};
+  if (!target) {
+    return (
+      <div className={`${look} ${highlight ? "note-color" : ""}`} {...color}>
+        {content}
+      </div>
+    );
+  }
+  return (
+    <button type="button" className={`${look} hover:bg-base-300 ${highlight ? "note-color" : ""}`} {...color} onClick={() => onGoTo(target)}>
+      {content}
+    </button>
+  );
+}
+
+/** The chapter and the page; a note of the whole book says so. */
+function where(item: Highlight | BookNote, format: BookFormat, t: Messages): string {
+  if (item.segment === null) return t.wholeBook;
+  const page = item.page === null ? null : `${t.pageShort} ${format === "pdf" ? "" : "≈"}${item.page}`;
+  return [item.chapter, page].filter(Boolean).join(" · ");
+}
+
+/** Where a click takes the reader; null for a note of the whole book. */
+function placeOf({ item }: Item): Omit<BookPlace, "quote"> | null {
+  if (item.segment === null || item.offset === null) return null;
+  const cfi = item.anchor && "cfi" in item.anchor ? item.anchor.cfi : "";
+  return { segment: item.segment, offset: item.offset, cfi };
+}
+
+function matches({ kind, item }: Item, color: HighlightColor | null, withNote: boolean): boolean {
+  if (kind === "note") return color === null;
+  return (color === null || item.color === color) && (!withNote || Boolean(item.note));
+}
+
+/** The same order as the exported file: the notes of the whole book, then the book; the highlight first in the same place. */
+export function inBookOrder(highlights: Highlight[], notes: BookNote[]): Item[] {
+  const whole = notes.filter((note) => note.segment === null).map((item): Item => ({ kind: "note", item }));
+  const placed: Item[] = [
+    ...highlights.map((item): Item => ({ kind: "highlight", item })),
+    ...notes.filter((note) => note.segment !== null).map((item): Item => ({ kind: "note", item })),
+  ];
+  const at = ({ item }: Item): BookLocator => ({ segment: item.segment ?? 0, offset: item.offset ?? 0 });
+  const rank = (entry: Item) => (entry.kind === "highlight" ? 0 : 1);
+  placed.sort((a, b) => at(a).segment - at(b).segment || at(a).offset - at(b).offset || rank(a) - rank(b));
+  return [...whole, ...placed];
+}

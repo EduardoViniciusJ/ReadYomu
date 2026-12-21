@@ -4,68 +4,84 @@ mod annotations;
 mod book_files;
 mod bookmarks;
 mod collections;
+mod current_book;
 pub mod import;
 mod ipc;
 mod library;
 mod links;
+mod mcp_bridge;
+pub mod notes_export;
+mod places;
 mod preferences;
 pub mod pty;
 mod reading;
 mod search;
 pub mod store;
+pub mod update;
 mod window;
 
-use std::{path::Path, thread};
+use std::{path::Path, sync::Arc, thread};
 
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Manager, RunEvent, Runtime};
+
+use current_book::CurrentBook;
+use mcp_bridge::{Handler, McpBridge};
 
 /// Registers the commands. Tests pass `tauri::test::mock_builder()`.
 pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
-    builder.invoke_handler(tauri::generate_handler![
-        ipc::get_state,
-        ipc::set_ui_language,
-        ipc::set_ui_theme,
-        ipc::set_reading_settings,
-        ipc::import_files,
-        ipc::search_book,
-        ipc::list_books,
-        ipc::open_book,
-        ipc::remove_book,
-        ipc::collections::list_collections,
-        ipc::collections::create_collection,
-        ipc::collections::rename_collection,
-        ipc::collections::delete_collection,
-        ipc::collections::set_book_in_collection,
-        ipc::list_book_files,
-        ipc::read_book_file,
-        ipc::read_book_range,
-        ipc::get_reading_position,
-        ipc::save_reading_position,
-        ipc::mark_read_until_here,
-        ipc::list_bookmarks,
-        ipc::add_bookmark,
-        ipc::delete_bookmark,
-        ipc::open_external_link,
-        ipc::annotations::list_highlights,
-        ipc::annotations::create_highlight,
-        ipc::annotations::set_highlight_color,
-        ipc::annotations::set_highlight_note,
-        ipc::annotations::move_highlight,
-        ipc::annotations::mark_highlight_orphan,
-        ipc::annotations::delete_highlight,
-        ipc::annotations::list_notes,
-        ipc::annotations::create_note,
-        ipc::annotations::edit_note,
-        ipc::annotations::delete_note,
-        ipc::record_reading,
-        ipc::get_reading_stats,
-        ipc::set_daily_goal,
-        ipc::terminal::terminal_open,
-        ipc::terminal::terminal_write,
-        ipc::terminal::terminal_resize,
-        ipc::terminal::terminal_close,
-        ipc::terminal::dismiss_terminal_notice
-    ])
+    // Its own commands stay closed: no `updater:` permission (capabilities/main.json).
+    let updater = tauri_plugin_updater::Builder::new().build();
+    builder
+        .plugin(updater)
+        .invoke_handler(tauri::generate_handler![
+            ipc::get_state,
+            ipc::set_ui_language,
+            ipc::set_ui_theme,
+            ipc::set_reading_settings,
+            ipc::import_files,
+            ipc::search_book,
+            ipc::list_books,
+            ipc::open_book,
+            ipc::close_book,
+            ipc::remove_book,
+            ipc::collections::list_collections,
+            ipc::collections::create_collection,
+            ipc::collections::rename_collection,
+            ipc::collections::delete_collection,
+            ipc::collections::set_book_in_collection,
+            ipc::list_book_files,
+            ipc::read_book_file,
+            ipc::read_book_range,
+            ipc::get_reading_position,
+            ipc::save_reading_position,
+            ipc::mark_read_until_here,
+            ipc::list_bookmarks,
+            ipc::add_bookmark,
+            ipc::delete_bookmark,
+            ipc::open_external_link,
+            ipc::annotations::list_highlights,
+            ipc::annotations::create_highlight,
+            ipc::annotations::set_highlight_color,
+            ipc::annotations::set_highlight_note,
+            ipc::annotations::move_highlight,
+            ipc::annotations::mark_highlight_orphan,
+            ipc::annotations::delete_highlight,
+            ipc::annotations::list_notes,
+            ipc::annotations::create_note,
+            ipc::annotations::edit_note,
+            ipc::annotations::delete_note,
+            ipc::annotations::export_notes_markdown,
+            ipc::record_reading,
+            ipc::get_reading_stats,
+            ipc::set_daily_goal,
+            ipc::check_update,
+            ipc::install_update,
+            ipc::terminal::terminal_open,
+            ipc::terminal::terminal_write,
+            ipc::terminal::terminal_resize,
+            ipc::terminal::terminal_close,
+            ipc::terminal::dismiss_terminal_notice
+        ])
 }
 
 /// Restores the state saved in `data_dir` and only then opens the main window,
@@ -76,8 +92,36 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(ipc::Controller::new(&saved, file));
     open_database(app, data_dir);
     app.manage(import::Importer::start(app, data_dir));
+    app.manage(CurrentBook::default());
+    start_mcp_bridge(app, data_dir);
     app.manage(pty::Terminals::default());
     window::open_main(app, saved.ui_theme)
+}
+
+/// Closes what the app opened for the outside: the channel of the MCP sidecar.
+pub fn stop<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(bridge) = app.try_state::<McpBridge>() {
+        bridge.stop();
+    }
+}
+
+/// The app works without the channel: the AI tools then say the app is closed.
+fn start_mcp_bridge<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) {
+    let runtime = tauri::async_runtime::handle();
+    let bridge = McpBridge::start(runtime.inner(), data_dir, mcp_handler(app));
+    if let Ok(bridge) = bridge {
+        app.manage(bridge);
+    }
+}
+
+/// Runs off the async threads: the tools read the databases.
+fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
+    let app = app.clone();
+    Arc::new(move |tool| {
+        let database = app.state::<store::Database>();
+        let store = database.store().map_err(|error| error.code())?;
+        mcp_bridge::tools::answer(store, &app.state::<CurrentBook>(), tool)
+    })
 }
 
 /// Opens the databases in the background, so the window never waits for the disk.
@@ -103,11 +147,12 @@ pub fn run() -> tauri::Result<()> {
         })
         .build(tauri::generate_context!())?
         .run(|app, event| {
-            // The shell of the terminal and its programs end with the app.
-            if let tauri::RunEvent::Exit = event
-                && let Some(terminals) = app.try_state::<pty::Terminals>()
-            {
-                terminals.close_all();
+            if let RunEvent::Exit = event {
+                // The shell of the terminal and its programs end with the app.
+                if let Some(terminals) = app.try_state::<pty::Terminals>() {
+                    terminals.close_all();
+                }
+                stop(app);
             }
         });
     Ok(())

@@ -1,0 +1,127 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { BookFormat, BookNote, Highlight } from "../../contracts";
+import { messages } from "../../i18n";
+import { NotesPanel } from "./NotesPanel";
+
+afterEach(cleanup);
+
+const t = messages("pt-BR");
+const cfi = (n: number) => `epubcfi(/6/${n}!/4/2,/1:0,/1:5)`;
+
+function highlight(id: string, segment: number, offset: number, more: Partial<Highlight> = {}): Highlight {
+  return {
+    id,
+    segment,
+    offset,
+    anchor: { cfi: cfi(segment) },
+    quote: `Trecho ${id}`,
+    prefix: "",
+    suffix: "",
+    color: "yellow",
+    note: null,
+    orphan: false,
+    chapter: "Capítulo 1",
+    page: 3,
+    createdAt: 0,
+    updatedAt: 0,
+    ...more,
+  };
+}
+
+function note(id: string, at: { segment: number; offset: number } | null, body: string): BookNote {
+  return {
+    id,
+    segment: at?.segment ?? null,
+    offset: at?.offset ?? null,
+    anchor: at ? { cfi: cfi(at.segment) } : null,
+    body,
+    source: "user",
+    chapter: at ? "Capítulo 2" : null,
+    page: at ? 9 : null,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+}
+
+const highlights = [
+  highlight("h2", 4, 0, { color: "blue", note: "Por quê?\nPensar." }),
+  highlight("h1", 1, 10),
+  highlight("h3", 4, 0, { color: "pink", orphan: true, chapter: null, page: null }),
+];
+const notes = [note("n1", { segment: 4, offset: 0 }, "Solta"), note("n0", null, "Do livro todo")];
+
+function show(format: BookFormat = "epub", shown = { highlights, notes }, onExport = vi.fn(async () => true)) {
+  const onGoTo = vi.fn();
+  render(<NotesPanel format={format} highlights={shown.highlights} notes={shown.notes} onGoTo={onGoTo} onExport={onExport} t={t} />);
+  return { onGoTo, onExport };
+}
+
+const items = () => screen.getAllByRole("listitem").map((item) => item.textContent);
+const filter = (name: string) => within(screen.getByRole("group", { name: "Filtrar por cor" })).getByRole("button", { name });
+
+describe("the notes panel", () => {
+  it("lists everything in the order of the book, with the chapter and the page", () => {
+    show();
+    expect(items()).toEqual([
+      "Do livro todoLivro inteiro",
+      "Trecho h1Capítulo 1 · p. ≈3",
+      "Trecho h2Por quê?\nPensar.Capítulo 1 · p. ≈3",
+      "Trecho h3Trecho não encontrado no livro",
+      "SoltaCapítulo 2 · p. ≈9",
+    ]);
+  });
+
+  it("shows the exact page of a PDF", () => {
+    show("pdf", { highlights: [highlight("h1", 2, 0, { chapter: null, page: 3 })], notes: [] });
+    expect(items()).toEqual(["Trecho h1p. 3"]);
+  });
+
+  it("takes the reader to the passage, but a note of the whole book has no place", () => {
+    const { onGoTo } = show();
+    fireEvent.click(screen.getByRole("button", { name: /Trecho h2/ }));
+    expect(onGoTo).toHaveBeenCalledExactlyOnceWith({ segment: 4, offset: 0, cfi: cfi(4) });
+    fireEvent.click(screen.getByRole("button", { name: /Solta/ }));
+    expect(onGoTo).toHaveBeenLastCalledWith({ segment: 4, offset: 0, cfi: cfi(4) });
+    expect(screen.queryByRole("button", { name: /Do livro todo/ })).toBeNull();
+  });
+
+  it("filters by color and by having a note", () => {
+    show();
+    fireEvent.click(filter("Azul"));
+    expect(filter("Azul").getAttribute("aria-pressed")).toBe("true");
+    expect(filter("Todas").getAttribute("aria-pressed")).toBe("false");
+    expect(items()).toEqual(["Trecho h2Por quê?\nPensar.Capítulo 1 · p. ≈3"]);
+    // The same color again takes the filter away.
+    fireEvent.click(filter("Azul"));
+    expect(items()).toHaveLength(5);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Só com nota" }));
+    expect(items()).toEqual(["Do livro todoLivro inteiro", "Trecho h2Por quê?\nPensar.Capítulo 1 · p. ≈3", "SoltaCapítulo 2 · p. ≈9"]);
+    fireEvent.click(filter("Rosa"));
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.getByText("Nada com este filtro.")).toBeTruthy();
+  });
+
+  it("says when the book has nothing yet", () => {
+    show("epub", { highlights: [], notes: [] });
+    expect(screen.getByText(/Nenhum destaque ou nota neste livro/)).toBeTruthy();
+  });
+
+  it("exports, and says how it went", async () => {
+    const { onExport } = show();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Exportar .md" })));
+    expect(onExport).toHaveBeenCalledOnce();
+    expect(screen.getByRole("status").textContent).toBe("Notas exportadas.");
+  });
+
+  it("says nothing when the user gives up, and why it failed", async () => {
+    const answers = [async () => false, async () => Promise.reject({ code: "notes_not_saved" })];
+    show("epub", { highlights, notes }, vi.fn(() => (answers.shift() as () => Promise<boolean>)()));
+    const exportButton = screen.getByRole("button", { name: "Exportar .md" });
+    await act(async () => void fireEvent.click(exportButton));
+    expect(screen.queryByRole("status")).toBeNull();
+    await act(async () => void fireEvent.click(exportButton));
+    expect(screen.getByRole("alert").textContent).toBe("Não foi possível salvar o arquivo. Escolha outra pasta.");
+  });
+});
