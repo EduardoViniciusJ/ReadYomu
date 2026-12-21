@@ -1,9 +1,18 @@
+import type { ReactNode } from "react";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
 import { CloseIcon } from "./icons";
 import type { TocItem } from "./types";
 
+/** The tabs that work now; the AI one comes with the console. */
+export type SideTab = "notes" | "toc";
+
 interface SidePanelProps {
+  tab: SideTab;
+  onTab: (tab: SideTab) => void;
+  /** Highlights and notes of the book. */
+  noteCount: number;
+  notes: ReactNode;
   /** Null while the book opens. */
   toc: TocItem[] | null;
   currentHref: string | null;
@@ -16,33 +25,58 @@ interface SidePanelProps {
   t: Messages;
 }
 
-/** Right panel. Only the table of contents works now; AI (T29) and notes (T27) come later. */
-export function SidePanel({ toc, currentHref, approximatePages, onGoTo, bookmarks, onBookmark, onRemoveBookmark, t }: SidePanelProps) {
+/** Right panel: the notes, and the table of contents with the bookmarks. */
+export function SidePanel({ tab, onTab, noteCount, notes, toc, currentHref, approximatePages, onGoTo, bookmarks, onBookmark, onRemoveBookmark, t }: SidePanelProps) {
   const paged = toc?.some(function hasPage(item): boolean {
     return Boolean(item.page) || (item.subitems ?? []).some(hasPage);
   });
+  const tabButton = (name: SideTab, label: ReactNode) => (
+    <button
+      type="button"
+      role="tab"
+      id={`tab-${name}`}
+      aria-selected={tab === name}
+      aria-controls={`panel-${name}`}
+      className={`tab ${tab === name ? "tab-active" : ""}`}
+      onClick={() => onTab(name)}
+    >
+      {label}
+    </button>
+  );
   return (
     <aside id="reader-panel" aria-label={t.sidePanel} className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200">
       <div role="tablist" aria-label={t.sidePanel} className="tabs tabs-border shrink-0 px-2">
         <button type="button" role="tab" disabled aria-selected={false} className="tab" title={t.comingSoon}>
           {t.tabAi}
         </button>
-        <button type="button" role="tab" disabled aria-selected={false} className="tab" title={t.comingSoon}>
-          {t.tabNotes}
-        </button>
-        <button type="button" role="tab" id="tab-toc" aria-selected aria-controls="panel-toc" className="tab tab-active">
-          {t.tabToc}
-        </button>
-      </div>
-      <div id="panel-toc" role="tabpanel" aria-labelledby="tab-toc" className="min-h-0 flex-1 overflow-y-auto p-2">
-        {toc?.length === 0 && <p className="p-2 text-sm text-muted">{t.noToc}</p>}
-        {toc && toc.length > 0 && (
+        {tabButton(
+          "notes",
           <>
-            <TocList items={toc} currentHref={currentHref} onGoTo={onGoTo} t={t} />
-            {paged && approximatePages && <p className="px-2 pt-2 text-xs text-muted">{t.approximatePagesHint}</p>}
+            {t.tabNotes}
+            {noteCount > 0 && (
+              <>
+                {" "}
+                <span className="badge badge-sm ml-1 tabular-nums">{noteCount}</span>
+              </>
+            )}
+          </>,
+        )}
+        {tabButton("toc", t.tabToc)}
+      </div>
+      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto p-2">
+        {tab === "notes" && notes}
+        {tab === "toc" && (
+          <>
+            {toc?.length === 0 && <p className="p-2 text-sm text-muted">{t.noToc}</p>}
+            {toc && toc.length > 0 && (
+              <>
+                <TocList items={toc} currentHref={currentHref} onGoTo={onGoTo} t={t} />
+                {paged && approximatePages && <p className="px-2 pt-2 text-xs text-muted">{t.approximatePagesHint}</p>}
+              </>
+            )}
+            <BookmarkList bookmarks={bookmarks} onBookmark={onBookmark} onRemove={onRemoveBookmark} t={t} />
           </>
         )}
-        <BookmarkList bookmarks={bookmarks} onBookmark={onBookmark} onRemove={onRemoveBookmark} t={t} />
       </div>
     </aside>
   );

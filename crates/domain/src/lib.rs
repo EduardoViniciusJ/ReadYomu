@@ -20,8 +20,8 @@ pub use format::{
     pick_reader,
 };
 pub use reading::{
-    Arrival, PageTheme, Progress, ReadingFont, ReadingSettings, ReadingSettingsInput, Visible,
-    reached,
+    Arrival, Columns, PageTheme, Progress, ReadingFont, ReadingSettings, ReadingSettingsInput,
+    Visible, reached,
 };
 pub use search::{
     BookSearch, MAX_QUERY_CHARS, PAGE_SIZE, SearchCursor, SearchHit, SearchPage, SearchQuery,

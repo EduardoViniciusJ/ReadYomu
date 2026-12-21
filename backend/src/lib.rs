@@ -8,6 +8,8 @@ pub mod import;
 mod ipc;
 mod library;
 mod links;
+pub mod notes_export;
+mod places;
 mod preferences;
 mod reading;
 mod search;
@@ -61,6 +63,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::annotations::create_note,
             ipc::annotations::edit_note,
             ipc::annotations::delete_note,
+            ipc::annotations::export_notes_markdown,
             ipc::record_reading,
             ipc::get_reading_stats,
             ipc::set_daily_goal,

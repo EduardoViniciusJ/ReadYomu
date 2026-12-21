@@ -77,6 +77,7 @@ export const bridge: Backend = {
   createNote: (bookId, place, body) => invoke("create_note", { bookId, place, body }),
   editNote: (id, body) => invoke("edit_note", { id, body }),
   deleteNote: (id) => invoke("delete_note", { id }),
+  exportNotesMarkdown: (bookId) => invoke("export_notes_markdown", { bookId }),
   openExternalLink: (url) => invoke("open_external_link", { url }),
   setFullScreen: (on) => getCurrentWindow().setFullscreen(on),
   recordReading: (bookId, seconds) =>

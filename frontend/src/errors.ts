@@ -13,6 +13,7 @@ const KEYS = new Map<string, MessageKey>([
   ["invalid_color", "errorInvalidColor"],
   ["note_empty", "errorNoteEmpty"],
   ["note_too_long", "errorNoteTooLong"],
+  ["notes_not_saved", "errorNotesNotSaved"],
   ["preferences_not_saved", "errorPreferencesNotSaved"],
   ["invalid_daily_goal", "errorInvalidDailyGoal"],
   ["reader_unavailable", "errorReaderUnavailable"],

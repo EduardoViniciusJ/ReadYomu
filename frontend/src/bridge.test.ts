@@ -29,7 +29,7 @@ describe("bridge", () => {
   });
 
   it("sends every reading setting", async () => {
-    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", customColor: "#203a4c", pdfZoom: 150 } as const;
+    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", customColor: "#203a4c", columns: "two", pdfZoom: 150 } as const;
     await bridge.setReadingSettings(settings);
     expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
   });
@@ -171,6 +171,7 @@ describe("bridge", () => {
       [() => bridge.createNote("b1", point, "oi"), "create_note", { bookId: "b1", place: point, body: "oi" }],
       [() => bridge.editNote("n1", "oi"), "edit_note", { id: "n1", body: "oi" }],
       [() => bridge.deleteNote("n1"), "delete_note", { id: "n1" }],
+      [() => bridge.exportNotesMarkdown("b1"), "export_notes_markdown", { bookId: "b1" }],
     ];
     for (const [call, name, args] of calls) {
       await call();
