@@ -13,6 +13,7 @@ import { SidePanel } from "./SidePanel";
 import { TopBar } from "./TopBar";
 import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
 import { bookmarksOn, useBookmarks } from "./useBookmarks";
+import { useCtrlWheel, zoomed } from "./useCtrlWheel";
 import { useShortcuts } from "./useShortcuts";
 import { BOOK_VIEWS } from "./views";
 
@@ -117,6 +118,11 @@ export function Reader({ backend, book, language, t, settings: saved, onClose, v
     if (link) backend.openExternalLink(link).catch(failed);
     setLink(null);
   };
+
+  useCtrlWheel((direction) => {
+    const next = zoomed(settings, book.format, direction);
+    if (next.fontSize !== settings.fontSize || next.pdfZoom !== settings.pdfZoom) changeSettings(next);
+  });
 
   useShortcuts({
     left: () => controls.current?.goLeft(),

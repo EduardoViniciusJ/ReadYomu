@@ -1,7 +1,7 @@
 /**
  * Runs from the app on every page the book shows (the page itself runs nothing):
  * applies the styles the cleaning moved aside, keeps links from navigating the
- * frame, and passes the keys on to the app while the book has the focus.
+ * frame, and passes the keys and Ctrl with the mouse wheel on to the app.
  */
 export function protectPage(doc: Document) {
   applyMovedStyles(doc);
@@ -20,6 +20,17 @@ export function protectPage(doc: Document) {
     // On the app's <body>, so an open popover hears Escape too.
     if (!document.body.dispatchEvent(copy)) event.preventDefault();
   });
+  // Ctrl with the wheel changes the size of the text, never the zoom of the WebView.
+  doc.addEventListener(
+    "wheel",
+    (event) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const { deltaX, deltaY, deltaMode, ctrlKey } = event;
+      document.body.dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, deltaMode, ctrlKey, bubbles: true, cancelable: true }));
+    },
+    { passive: false },
+  );
 }
 
 /** The CSP blocks style attributes; setting the same CSS through the CSSOM is allowed. */

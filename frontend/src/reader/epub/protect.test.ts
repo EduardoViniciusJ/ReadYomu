@@ -47,4 +47,16 @@ describe("protectPage", () => {
     window.removeEventListener("keydown", heard);
     expect(heard.mock.calls.map(([{ key, ctrlKey }]) => [key, ctrlKey])).toEqual([["ArrowRight", false], ["f", true]]);
   });
+
+  it("passes Ctrl with the wheel on to the app and keeps the WebView from zooming", () => {
+    const { doc } = page("<p>x</p>");
+    const heard = vi.fn();
+    window.addEventListener("wheel", heard);
+    const turn = (init: WheelEventInit) => doc.body.dispatchEvent(new WheelEvent("wheel", { ...init, bubbles: true, cancelable: true }));
+    expect(turn({ deltaY: -100, ctrlKey: true })).toBe(false);
+    // Without Ctrl, the wheel is the book's.
+    expect(turn({ deltaY: 100 })).toBe(true);
+    window.removeEventListener("wheel", heard);
+    expect(heard.mock.calls.map(([{ deltaY, ctrlKey }]) => [deltaY, ctrlKey])).toEqual([[-100, true]]);
+  });
 });

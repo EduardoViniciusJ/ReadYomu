@@ -213,10 +213,11 @@ describe("reading settings", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Sépia" }));
     fireEvent.click(screen.getByRole("radio", { name: "Grande" }));
     fireEvent.click(screen.getByRole("radio", { name: "Estreita" }));
-    const expected = { ...DEFAULT_READING_SETTINGS, font: "sans", fontSize: 20, pageTheme: "sepia", lineSpacing: 200, columnWidth: 560 };
+    fireEvent.click(screen.getByRole("radio", { name: "Duas" }));
+    const expected = { ...DEFAULT_READING_SETTINGS, font: "sans", fontSize: 20, pageTheme: "sepia", lineSpacing: 200, columnWidth: 560, columns: "two" };
     expect(settings()).toEqual(expected);
     await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith(expected));
-    expect(save).toHaveBeenCalledTimes(5);
+    expect(save).toHaveBeenCalledTimes(6);
     fireEvent.click(toggle);
     expect(settingsPanel()).toBeNull();
     // The table of contents was open before.
@@ -231,6 +232,7 @@ describe("reading settings", () => {
     expect(checked("Médio")).toBe(true);
     expect(checked("Larga")).toBe(true);
     expect(checked("Branco")).toBe(true);
+    expect(checked("Uma")).toBe(true);
     const slider = screen.getByRole("slider", { name: "Tamanho da letra" });
     expect([slider.getAttribute("min"), slider.getAttribute("max"), slider.getAttribute("aria-valuetext")]).toEqual(["14", "32", "24 px"]);
   });
@@ -281,12 +283,59 @@ describe("reading settings", () => {
   it("speaks English too", () => {
     show("en");
     fireEvent.click(screen.getByRole("button", { name: "Reading settings" }));
-    for (const name of ["White", "Sepia", "Black", "Custom", "Small", "Wide"]) expect(screen.getByRole("radio", { name })).toBeTruthy();
+    for (const name of ["White", "Sepia", "Black", "Custom", "Small", "Wide", "One", "Two", "Automatic"]) expect(screen.getByRole("radio", { name })).toBeTruthy();
     expect(screen.getByRole("slider", { name: "Text size" })).toBeTruthy();
   });
 });
 
 const key = (name: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(document.body, { key: name, ...init });
+
+describe("Ctrl with the mouse wheel", () => {
+  /** Whether the WebView would have zoomed the page. */
+  const wheel = (deltaY: number, ctrlKey = true, deltaMode = 0) => fireEvent.wheel(document.body, { deltaY, ctrlKey, deltaMode });
+
+  it("changes the size of the text of an EPUB, a notch at a time, within the limits, and saves it", async () => {
+    const backend = sampleBackend(0);
+    const save = vi.spyOn(backend, "setReadingSettings");
+    const { settings } = show("pt-BR", backend, book, { ...DEFAULT_READING_SETTINGS, fontSize: 18 });
+    expect(wheel(-100)).toBe(false);
+    expect(settings().fontSize).toBe(20);
+    wheel(100);
+    wheel(100);
+    expect(settings().fontSize).toBe(16);
+    for (let notch = 0; notch < 5; notch++) wheel(100);
+    expect(settings().fontSize).toBe(14);
+    await vi.waitFor(() => expect(save).toHaveBeenLastCalledWith({ ...DEFAULT_READING_SETTINGS, fontSize: 14 }));
+    // Nothing left to change: nothing to save.
+    expect(save).toHaveBeenCalledTimes(4);
+    for (let notch = 0; notch < 12; notch++) wheel(-3, true, 1);
+    expect(settings().fontSize).toBe(32);
+  });
+
+  it("adds up the small steps of a touchpad, and starts over when it turns back", () => {
+    const { settings } = show();
+    for (const deltaY of [-20, -20, 20, -20, -20]) wheel(deltaY);
+    expect(settings().fontSize).toBe(DEFAULT_READING_SETTINGS.fontSize);
+    wheel(-20);
+    expect(settings().fontSize).toBe(DEFAULT_READING_SETTINGS.fontSize + 2);
+  });
+
+  it("zooms a PDF by the same steps as Ctrl + and Ctrl −", () => {
+    const { settings } = show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
+    wheel(-100);
+    expect(settings().pdfZoom).toBe(110);
+    wheel(100);
+    wheel(100);
+    expect(settings().pdfZoom).toBe(90);
+    expect(settings().fontSize).toBe(DEFAULT_READING_SETTINGS.fontSize);
+  });
+
+  it("leaves the wheel alone without Ctrl", () => {
+    const { settings } = show();
+    expect(wheel(-100, false)).toBe(true);
+    expect(settings()).toEqual(DEFAULT_READING_SETTINGS);
+  });
+});
 const here = { progress: 0.42, chapter: "Two", tocHref: "two.xhtml" };
 
 describe("bookmarks", () => {
