@@ -163,6 +163,7 @@ fn the_license_of_the_certificate_list_ships_with_the_app() {
     assert_eq!(resources[file], file);
     let text = std::fs::read_to_string(format!("{}/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
     assert!(text.contains("Community Data License Agreement - Permissive - Version 2.0"));
-    let notice = std::fs::read_to_string(format!("{}/../NOTICE", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let notice =
+        std::fs::read_to_string(format!("{}/../NOTICE", env!("CARGO_MANIFEST_DIR"))).unwrap();
     assert!(notice.contains("webpki-root-certs"));
 }

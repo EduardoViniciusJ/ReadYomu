@@ -132,6 +132,9 @@ export function sampleBackend(count: number): Backend {
       positions.set(bookId, { cfi, progress, segment, offset });
     },
     markReadUntilHere: async () => {},
+    checkUpdate: async () => null,
+    installUpdate: () => Promise.reject({ code: "update_unavailable" }),
+    subscribeUpdateProgress: async () => () => {},
     listBookmarks: async (bookId) => bookmarks.get(bookId) ?? [],
     addBookmark: async (bookId, bookmark) => {
       const added = { ...bookmark, id: crypto.randomUUID(), createdAt: Date.now() };

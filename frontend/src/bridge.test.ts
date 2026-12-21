@@ -75,6 +75,19 @@ describe("bridge", () => {
     expect(listener).toHaveBeenCalledExactlyOnceWith({ ticket: 7, status: "queued" });
   });
 
+  it("checks and installs updates, and delivers the download progress", async () => {
+    command.mockReturnValueOnce({ version: "0.2.0", notes: null });
+    expect(await bridge.checkUpdate()).toEqual({ version: "0.2.0", notes: null });
+    expect(command).toHaveBeenLastCalledWith("check_update", {});
+    await bridge.installUpdate();
+    expect(command).toHaveBeenLastCalledWith("install_update", {});
+    const listener = vi.fn();
+    await bridge.subscribeUpdateProgress(listener);
+    await emit("update-progress", 40);
+    await emit("update-progress", null);
+    expect(listener.mock.calls).toEqual([[40], [null]]);
+  });
+
   it("tells when files are dragged over the window and dropped", async () => {
     const listener = vi.fn();
     await bridge.subscribeDrops(listener);

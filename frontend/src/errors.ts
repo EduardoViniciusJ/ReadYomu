@@ -36,6 +36,10 @@ const KEYS = new Map<string, MessageKey>([
   ["database_error", "errorDatabase"],
   ["database_migration_failed", "errorDatabase"],
   ["database_too_new", "errorDatabaseTooNew"],
+  ["update_unavailable", "errorUpdateUnavailable"],
+  ["update_signature_invalid", "errorUpdateSignature"],
+  ["update_insecure", "errorUpdateInsecure"],
+  ["update_failed", "errorUpdateFailed"],
 ]);
 
 function isCommandError(error: unknown): error is CommandError {
