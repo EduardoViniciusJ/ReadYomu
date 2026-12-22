@@ -2,9 +2,15 @@
 //! command line the app types in the terminal after a click. The login is always
 //! the program's own; nothing here ever sees a credential.
 
+mod config;
+mod line;
+
 use serde::{Deserialize, Serialize};
 
 use crate::DomainError;
+
+pub use config::{ClaudeServer, McpConfig, OpencodeServer, mcp_config};
+pub use line::{McpPaths, ProgramRef, Shell, login_line, quote, start_line};
 
 /// The name of the ReadYomu server in each program's MCP settings.
 pub const MCP_SERVER: &str = "readyomu";
@@ -45,24 +51,40 @@ impl AiAgent {
     pub const ALL: [Self; 3] = [Self::Claude, Self::Codex, Self::Opencode];
 
     pub fn from_tag(tag: &str) -> Result<Self, DomainError> {
-        let _ = tag;
-        Err(DomainError::UnsupportedAiAgent)
+        match tag {
+            "claude" => Ok(Self::Claude),
+            "codex" => Ok(Self::Codex),
+            "opencode" => Ok(Self::Opencode),
+            _ => Err(DomainError::UnsupportedAiAgent),
+        }
     }
 
     /// The command that starts it, as found on the PATH.
     pub const fn program(self) -> &'static str {
-        ""
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+            Self::Opencode => "opencode",
+        }
     }
 
     /// Arguments that make the program say, by its exit code alone, whether it
     /// has a login. `None`: it cannot tell without reading credentials.
     pub const fn login_status_args(self) -> Option<&'static [&'static str]> {
-        None
+        match self {
+            Self::Claude => Some(&["auth", "status"]),
+            Self::Codex => Some(&["login", "status"]),
+            Self::Opencode => None,
+        }
     }
 
     /// The settings file the program reads from the session folder, if any.
     pub const fn config_file(self) -> Option<&'static str> {
-        None
+        match self {
+            Self::Claude => Some(CLAUDE_CONFIG_FILE),
+            Self::Codex => None,
+            Self::Opencode => Some(OPENCODE_CONFIG_FILE),
+        }
     }
 }
 
@@ -77,112 +99,50 @@ pub enum AiAction {
 
 impl AiAction {
     pub fn from_tag(tag: &str) -> Result<Self, DomainError> {
-        let _ = tag;
-        Err(DomainError::InvalidValue)
+        match tag {
+            "login" => Ok(Self::Login),
+            "start" => Ok(Self::Start),
+            _ => Err(DomainError::InvalidValue),
+        }
     }
-}
-
-/// The shell of the terminal, which decides how text is quoted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Shell {
-    /// Windows PowerShell 5.1.
-    PowerShell,
-    /// sh, bash, zsh and the like.
-    Posix,
-}
-
-/// How the shell finds the program.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ProgramRef<'a> {
-    /// By its name, on the PATH.
-    OnPath,
-    /// By the path the user gave.
-    At(&'a str),
-}
-
-/// Where things are when a program starts with the ReadYomu server.
-#[derive(Debug, Clone, Copy)]
-pub struct McpPaths<'a> {
-    /// The readyomu-mcp program.
-    pub sidecar: &'a str,
-    /// The app's data folder, given to the sidecar.
-    pub data_dir: &'a str,
-    /// The settings file written for the program, when it reads one.
-    pub config: &'a str,
 }
 
 /// Whether `path` can be a program the user picked: absolute, of sane length,
 /// with nothing that could break the line typed in the terminal. On Windows, it
 /// must also end in a program extension. That the file exists is checked apart.
 pub fn check_program_path(path: &str, windows: bool) -> Result<(), DomainError> {
-    let _ = (path, windows);
-    Ok(())
+    let sane =
+        !path.is_empty() && path.len() <= MAX_PROGRAM_PATH && !path.chars().any(char::is_control);
+    let fits = if windows {
+        windows_absolute(path) && windows_program(path)
+    } else {
+        path.starts_with('/')
+    };
+    if sane && fits {
+        Ok(())
+    } else {
+        Err(DomainError::InvalidProgramPath)
+    }
 }
 
-/// The line that runs the program's own login.
-pub fn login_line(
-    agent: AiAgent,
-    program: ProgramRef,
-    shell: Shell,
-) -> Result<String, DomainError> {
-    let _ = (agent, program, shell);
-    Ok(String::new())
+/// `C:\...` or `C:/...`, or a network path `\\server\...`.
+fn windows_absolute(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    let drive = bytes.len() > 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/');
+    drive || path.starts_with(r"\\")
 }
 
-/// The line that starts the program with the ReadYomu server and its reading
-/// tools approved.
-pub fn start_line(
-    agent: AiAgent,
-    program: ProgramRef,
-    paths: &McpPaths,
-    shell: Shell,
-) -> Result<String, DomainError> {
-    let _ = (agent, program, paths, shell);
-    Ok(String::new())
-}
-
-/// `text` as one argument for `shell`, whatever it holds. Control characters
-/// are refused: they would end the line typed in the terminal.
-pub fn quote(text: &str, shell: Shell) -> Result<String, DomainError> {
-    let _ = shell;
-    Ok(text.to_owned())
-}
-
-/// The settings file of the program that reads one, as a value to write as JSON.
-pub fn mcp_config(agent: AiAgent, sidecar: &str, data_dir: &str) -> Option<McpConfig> {
-    let _ = (agent, sidecar, data_dir);
-    None
-}
-
-/// The settings files the programs read, shaped as each one expects.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(untagged)]
-pub enum McpConfig {
-    Claude {
-        #[serde(rename = "mcpServers")]
-        mcp_servers: std::collections::BTreeMap<&'static str, ClaudeServer>,
-    },
-    Opencode {
-        #[serde(rename = "$schema")]
-        schema: &'static str,
-        mcp: std::collections::BTreeMap<&'static str, OpencodeServer>,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct ClaudeServer {
-    #[serde(rename = "type")]
-    pub kind: &'static str,
-    pub command: String,
-    pub args: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct OpencodeServer {
-    #[serde(rename = "type")]
-    pub kind: &'static str,
-    pub command: Vec<String>,
-    pub enabled: bool,
+/// The extensions a terminal runs as programs.
+fn windows_program(path: &str) -> bool {
+    let Some((_, extension)) = path.rsplit_once('.') else {
+        return false;
+    };
+    ["exe", "cmd", "bat", "com"]
+        .iter()
+        .any(|known| extension.eq_ignore_ascii_case(known))
 }
 
 /// What the app remembers about the AI programs.
@@ -205,20 +165,33 @@ pub struct AiPaths {
 
 impl AiPaths {
     pub fn get(&self, agent: AiAgent) -> Option<&str> {
-        let _ = agent;
-        None
+        match agent {
+            AiAgent::Claude => self.claude.as_deref(),
+            AiAgent::Codex => self.codex.as_deref(),
+            AiAgent::Opencode => self.opencode.as_deref(),
+        }
     }
 
     pub fn set(&mut self, agent: AiAgent, path: Option<String>) {
-        let _ = (agent, path);
+        let slot = match agent {
+            AiAgent::Claude => &mut self.claude,
+            AiAgent::Codex => &mut self.codex,
+            AiAgent::Opencode => &mut self.opencode,
+        };
+        *slot = path;
     }
 }
 
 impl AiSettings {
     /// Saved settings, without the paths that are no longer valid (a file
     /// edited by hand may hold anything).
-    pub fn checked(self, windows: bool) -> Self {
-        let _ = windows;
+    pub fn checked(mut self, windows: bool) -> Self {
+        for agent in AiAgent::ALL {
+            let path = self.paths.get(agent);
+            if path.is_some_and(|path| check_program_path(path, windows).is_err()) {
+                self.paths.set(agent, None);
+            }
+        }
         self
     }
 }

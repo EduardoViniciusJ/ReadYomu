@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AiAgent, AiSettings, DomainError, ReadingSettings};
+use crate::{AiAgent, AiSettings, DomainError, ReadingSettings, check_program_path};
 
 /// Languages the interface is available in. The wire format is the language tag.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,8 +104,8 @@ impl AppState {
 
     /// The same state with the saved AI settings, without the paths that are no
     /// longer valid.
-    pub fn with_ai(self, saved: AiSettings, windows: bool) -> Self {
-        let _ = (saved, windows);
+    pub fn with_ai(mut self, saved: AiSettings, windows: bool) -> Self {
+        self.ai = saved.checked(windows);
         self
     }
 
@@ -174,13 +174,22 @@ impl AppState {
         path: Option<String>,
         windows: bool,
     ) -> Result<(), DomainError> {
-        let _ = (agent, path, windows);
+        if let Some(path) = &path {
+            check_program_path(path, windows)?;
+        }
+        if self.ai.paths.get(agent) != path.as_deref() {
+            self.advance()?;
+            self.ai.paths.set(agent, path);
+        }
         Ok(())
     }
 
     /// The program the user started last, shown first next time.
     pub fn set_last_ai(&mut self, agent: AiAgent) -> Result<(), DomainError> {
-        let _ = agent;
+        if self.ai.last != Some(agent) {
+            self.advance()?;
+            self.ai.last = Some(agent);
+        }
         Ok(())
     }
 
@@ -357,6 +366,10 @@ mod tests {
                 "uiTheme": "dark",
                 "dailyGoalMinutes": null,
                 "terminalNoticeSeen": false,
+                "ai": {
+                    "last": null,
+                    "paths": { "claude": null, "codex": null, "opencode": null }
+                },
                 "readingSettings": {
                     "font": "serif",
                     "fontSize": 18,

@@ -7,11 +7,12 @@ mod login;
 mod sidecar;
 
 use std::{
-    io,
+    env, fs, io,
     path::{Path, PathBuf},
+    thread,
 };
 
-use readyomu_domain::{AiAgent, AiSettings};
+use readyomu_domain::{AiAgent, AiSettings, mcp_config};
 use serde::Serialize;
 
 pub use find::find_on_path;
@@ -47,14 +48,60 @@ pub struct Located {
 
 /// The program of `agent`: at the path the user gave, or else on the PATH.
 pub fn locate(agent: AiAgent, given: Option<&str>) -> Option<Located> {
-    let _ = (agent, given);
-    None
+    match given {
+        Some(path) => {
+            let path = PathBuf::from(path);
+            path.is_file().then_some(Located { path, given: true })
+        }
+        None => {
+            let path = env::var_os("PATH");
+            let pathext = env::var_os("PATHEXT");
+            let path = find_on_path(agent.program(), path.as_deref(), pathext.as_deref())?;
+            Some(Located { path, given: false })
+        }
+    }
 }
 
 /// The state of every program, checked at the same time.
 pub fn statuses(settings: &AiSettings) -> Vec<AgentStatus> {
-    let _ = settings;
-    Vec::new()
+    thread::scope(|scope| {
+        let checks: Vec<_> = AiAgent::ALL
+            .map(|agent| scope.spawn(move || status(agent, settings.paths.get(agent))))
+            .into_iter()
+            .collect();
+        AiAgent::ALL
+            .into_iter()
+            .zip(checks)
+            .map(|(agent, check)| check.join().unwrap_or_else(|_| not_installed(agent)))
+            .collect()
+    })
+}
+
+fn status(agent: AiAgent, given: Option<&str>) -> AgentStatus {
+    let Some(located) = locate(agent, given) else {
+        return not_installed(agent);
+    };
+    let state = match agent.login_status_args() {
+        None => AgentState::Installed,
+        Some(args) => match login_status(&located.path, args, LOGIN_TIMEOUT) {
+            Login::Ready => AgentState::Ready,
+            Login::NeedsLogin => AgentState::NeedsLogin,
+            Login::Unknown => AgentState::Installed,
+        },
+    };
+    AgentStatus {
+        agent,
+        state,
+        path: located.path.to_str().map(String::from),
+    }
+}
+
+fn not_installed(agent: AiAgent) -> AgentStatus {
+    AgentStatus {
+        agent,
+        state: AgentState::NotInstalled,
+        path: None,
+    }
 }
 
 /// Writes, in the session folder, the settings file the program of `agent`
@@ -65,6 +112,20 @@ pub fn write_config(
     sidecar: &Path,
     data_dir: &Path,
 ) -> io::Result<Option<PathBuf>> {
-    let _ = (agent, session_dir, sidecar, data_dir);
-    Ok(None)
+    let Some(name) = agent.config_file() else {
+        return Ok(None);
+    };
+    let config = mcp_config(agent, utf8(sidecar)?, utf8(data_dir)?);
+    let bytes = serde_json::to_vec_pretty(&config)?;
+    let file = session_dir.join(name);
+    // Whole or not at all: a program never reads half a file.
+    let part = session_dir.join(format!("{name}.part"));
+    fs::write(&part, bytes)?;
+    fs::rename(&part, &file)?;
+    Ok(Some(file))
+}
+
+fn utf8(path: &Path) -> io::Result<&str> {
+    path.to_str()
+        .ok_or_else(|| io::ErrorKind::InvalidData.into())
 }

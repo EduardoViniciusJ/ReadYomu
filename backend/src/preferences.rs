@@ -9,8 +9,9 @@ use std::{
 use readyomu_domain::{AiSettings, AppSnapshot, ReadingSettings, UiLanguage, UiTheme};
 use serde::{Deserialize, Serialize};
 
-/// Far above the real size (under 300 bytes); anything larger is not ours.
-const MAX_BYTES: u64 = 4 * 1024;
+/// Far above the real size (under 300 bytes, about 7 KiB with the longest
+/// paths of the AI programs); anything larger is not ours.
+const MAX_BYTES: u64 = 16 * 1024;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
