@@ -9,6 +9,7 @@ mod error;
 mod highlights;
 pub mod migrations;
 mod notes;
+mod pages;
 mod positions;
 mod reading;
 
@@ -29,6 +30,7 @@ pub use content::{Content, Segment, TocEntry};
 pub use error::StoreError;
 pub use highlights::{Highlight, Passage};
 pub use notes::{Note, NotePoint};
+pub use pages::PublisherPages;
 pub use positions::{Position, SavedPosition};
 pub use reading::{BookPace, DayTotal};
 
@@ -69,6 +71,7 @@ impl Database {
 pub struct Store {
     pub library: Library,
     pub content: Content,
+    pub pages: PublisherPages,
 }
 
 impl Store {
@@ -77,6 +80,7 @@ impl Store {
         Ok(Self {
             library: Library::open(dir)?,
             content: Content::open(&dir.join("content.db"))?,
+            pages: PublisherPages::new(dir),
         })
     }
 
@@ -84,6 +88,7 @@ impl Store {
     /// The text goes first: if the rest fails, it can be extracted again.
     pub fn remove_book(&self, id: &str, annotations: Annotations) -> Result<(), StoreError> {
         self.content.delete(id)?;
+        self.pages.forget(id);
         self.library.remove_book(id, annotations)
     }
 }

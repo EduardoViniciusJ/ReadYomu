@@ -1,6 +1,8 @@
 //! Where a highlight or a note is, in words: its chapter and its page.
 
-use readyomu_domain::{BookFormat, Location, stats::CHARS_PER_PAGE};
+use std::sync::Arc;
+
+use readyomu_domain::{BookFormat, Location, PageMark, page_at, stats::CHARS_PER_PAGE};
 
 use crate::store::{Book, Store, StoreError, TocEntry};
 
@@ -11,12 +13,18 @@ pub struct Places {
     toc: Vec<TocEntry>,
     /// Characters of each segment; empty in a PDF, whose pages are the segments.
     lengths: Vec<u64>,
+    /// The pages the publisher printed; empty if the book has none.
+    marks: Arc<Vec<PageMark>>,
 }
 
+#[derive(Default)]
 pub struct Place {
     pub chapter: Option<String>,
     /// Exact in a PDF; estimated by the size of the text in an EPUB or a TXT.
     pub page: Option<u32>,
+    /// The page the publisher printed, as it is printed ("49", "xiv"). When there is one,
+    /// `page` is only the estimate.
+    pub publisher_page: Option<String>,
 }
 
 impl Places {
@@ -31,6 +39,7 @@ impl Places {
             format: book.format,
             toc,
             lengths,
+            marks: store.pages.of(book),
         })
     }
 
@@ -38,6 +47,7 @@ impl Places {
         Place {
             chapter: self.chapter(at.segment),
             page: self.page(at),
+            publisher_page: page_at(&self.marks, at).map(str::to_owned),
         }
     }
 
