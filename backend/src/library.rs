@@ -63,8 +63,8 @@ pub struct ReadingPosition {
 /// A `Location` not checked: signed, so that a negative number gets a stable code.
 #[derive(Debug, Deserialize)]
 pub struct LocationInput {
-    segment: i64,
-    offset: i64,
+    pub segment: i64,
+    pub offset: i64,
 }
 
 /// What the reader shows now and how it got there.

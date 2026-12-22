@@ -80,7 +80,7 @@ fn messages_have_a_stable_wire_format() {
     };
     assert_eq!(
         line(&call),
-        "{\"call\":{\"id\":7,\"tool\":\"get_current_book\"}}\n"
+        "{\"call\":{\"id\":7,\"tool\":{\"name\":\"get_current_book\"}}}\n"
     );
     let welcome = encode(&FromApp::Welcome, 1024).unwrap();
     assert_eq!(welcome, b"\"welcome\"\n");
@@ -288,5 +288,82 @@ fn error_codes_are_stable() {
     ];
     for (error, code) in codes {
         assert_eq!(error.code(), code);
+    }
+}
+
+// --- T35: the reading tools ---
+
+#[test]
+fn the_reading_tools_are_protocol_2() {
+    // The tool now carries its arguments: a sidecar of version 1 is refused.
+    assert_eq!(PROTOCOL_VERSION, 2);
+}
+
+fn every_tool() -> Vec<Tool> {
+    vec![
+        Tool::GetCurrentBook,
+        Tool::GetCurrentPosition,
+        Tool::ReadCurrentPage {
+            cursor: Some(20_000),
+        },
+        Tool::GetSelection,
+        Tool::SearchBook {
+            query: "capitu".into(),
+            cursor: Some("3.120".into()),
+        },
+        Tool::ReadChapter {
+            chapter: Some(2),
+            cursor: None,
+        },
+        Tool::ListHighlights { cursor: Some(5) },
+        Tool::ListNotes { cursor: None },
+    ]
+}
+
+#[test]
+fn every_tool_goes_and_comes_back_the_same() {
+    for tool in every_tool() {
+        let call = ToApp::Call {
+            id: 3,
+            tool: tool.clone(),
+        };
+        let line = encode(&call, MAX_REQUEST_BYTES).unwrap();
+        let back: ToApp = decode(&line[..line.len() - 1]).unwrap();
+        assert_eq!(back, call, "{tool:?}");
+    }
+}
+
+#[test]
+fn a_tool_with_arguments_has_a_stable_wire_format() {
+    let call = ToApp::Call {
+        id: 1,
+        tool: Tool::ReadChapter {
+            chapter: Some(2),
+            cursor: Some(40),
+        },
+    };
+    let line = String::from_utf8(encode(&call, 1024).unwrap()).unwrap();
+    assert_eq!(
+        line,
+        "{\"call\":{\"id\":1,\"tool\":{\"name\":\"read_chapter\",\"args\":{\"chapter\":2,\"cursor\":40}}}}\n"
+    );
+}
+
+#[test]
+fn unknown_tools_and_arguments_are_refused() {
+    let lines: [&[u8]; 4] = [
+        b"{\"call\":{\"id\":1,\"tool\":{\"name\":\"create_note\"}}}",
+        b"{\"call\":{\"id\":1,\"tool\":{\"name\":\"read_chapter\",\"args\":{\"path\":\"C:/\"}}}}",
+        b"{\"call\":{\"id\":1,\"tool\":{\"name\":\"search_book\",\"args\":{}}}}",
+        b"{\"call\":{\"id\":1,\"tool\":{\"name\":\"list_notes\",\"args\":{\"cursor\":-1}}}}",
+    ];
+    for line in lines {
+        let decoded = decode::<ToApp>(line);
+        assert_eq!(
+            decoded,
+            Err(ProtocolError::Malformed),
+            "{}",
+            String::from_utf8_lossy(line)
+        );
     }
 }

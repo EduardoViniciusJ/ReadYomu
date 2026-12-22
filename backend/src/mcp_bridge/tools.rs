@@ -14,6 +14,7 @@ const NO_BOOK_OPEN: &str = "no_book_open";
 pub fn answer(store: &Store, current: &CurrentBook, tool: Tool) -> Result<Value, &'static str> {
     match tool {
         Tool::GetCurrentBook => to_value(&current_book(store, current)?),
+        _ => Err("not_implemented"),
     }
 }
 

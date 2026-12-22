@@ -193,6 +193,52 @@ fn version_1_library_gets_highlights_and_notes_without_losing_anything() {
     assert_eq!(version_1_rows(&backup), before);
 }
 
+/// T35: version 4 adds the no-spoiler mode, off, after a backup of version 3.
+#[test]
+fn version_3_library_gets_the_no_spoiler_mode_off_with_a_backup() {
+    let dir = data_dir("version-3");
+    let path = dir.join("readyomu.db");
+    let versions = [
+        include_str!("../src/store/library_v1.sql"),
+        include_str!("../src/store/library_v2.sql"),
+        include_str!("../src/store/library_v3.sql"),
+    ];
+    let conn = migrations::open(&path, &dir.join("backups"), &versions).expect("version 3");
+    conn.execute(
+        "INSERT INTO books (id, file_hash, format, title, title_sort, created_at, updated_at)
+            VALUES ('book', 'h1', 'epub', 'Dom Casmurro', 'dom casmurro', 1, 2)",
+        [],
+    )
+    .unwrap();
+    drop(conn);
+
+    let store = Store::open(&dir).unwrap();
+    assert!(!store.library.book("book").unwrap().no_spoiler);
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    let version: u32 = conn
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, 4);
+    let backup = Connection::open(dir.join("backups/readyomu-v3.db")).unwrap();
+    let title: String = backup
+        .query_row("SELECT title FROM books", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(title, "Dom Casmurro");
+}
+
+#[test]
+fn the_no_spoiler_mode_is_saved_per_book() {
+    let store = open("no-spoiler");
+    let first = add(&store, "h1", "One");
+    let second = add(&store, "h2", "Two");
+    store.library.set_no_spoiler(&first, true).unwrap();
+    assert!(store.library.book(&first).unwrap().no_spoiler);
+    assert!(!store.library.book(&second).unwrap().no_spoiler);
+    let missing = store.library.set_no_spoiler("missing", true);
+    assert_eq!(missing.map_err(|error| error.code()), Err("not_found"));
+}
+
 // --- Books ---
 
 #[test]

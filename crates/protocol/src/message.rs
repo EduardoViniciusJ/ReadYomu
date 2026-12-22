@@ -18,11 +18,39 @@ pub enum ToApp {
     },
 }
 
-/// The tools the app answers. Each one only reads or writes ReadYomu data.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+/// The tools the app answers. Each one only reads or writes ReadYomu data, of
+/// the book open in the reader. The app checks every argument.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    tag = "name",
+    content = "args",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
 pub enum Tool {
     GetCurrentBook,
+    GetCurrentPosition,
+    /// `cursor`: the character to go on from, as a previous answer gave it.
+    ReadCurrentPage {
+        cursor: Option<u32>,
+    },
+    GetSelection,
+    SearchBook {
+        query: String,
+        cursor: Option<String>,
+    },
+    /// `chapter` counts from 1; `None` is the one being read.
+    ReadChapter {
+        chapter: Option<u32>,
+        cursor: Option<u32>,
+    },
+    /// `cursor`: the item to go on from.
+    ListHighlights {
+        cursor: Option<u32>,
+    },
+    ListNotes {
+        cursor: Option<u32>,
+    },
 }
 
 /// What the app sends.

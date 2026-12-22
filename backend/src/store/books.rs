@@ -41,6 +41,8 @@ pub struct Book {
     /// Out of the library, with the annotations kept.
     pub removed: bool,
     pub created_at: i64,
+    /// The AI tools show nothing after how far the user has read (T35).
+    pub no_spoiler: bool,
 }
 
 /// What happened to the added file. The id is the one of the book already stored,
@@ -62,6 +64,11 @@ pub enum Annotations {
 }
 
 impl Library {
+    /// Turns the no-spoiler mode of a book on or off.
+    pub fn set_no_spoiler(&self, _book_id: &str, _on: bool) -> Result<(), StoreError> {
+        Ok(())
+    }
+
     /// The same file (same hash) never becomes two books.
     pub fn add_book(&self, book: &NewBook) -> Result<Added, StoreError> {
         let mut conn = self.conn();
@@ -182,5 +189,6 @@ fn read(row: &Row) -> Result<Book, SqlError> {
         last_opened_at: row.get("last_opened_at")?,
         removed: row.get::<_, Option<i64>>("removed_at")?.is_some(),
         created_at: row.get("created_at")?,
+        no_spoiler: false,
     })
 }
