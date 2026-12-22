@@ -7,8 +7,11 @@ mod login;
 mod sidecar;
 
 use std::{
-    env, fs, io,
+    env,
+    ffi::OsString,
+    fs, io,
     path::{Path, PathBuf},
+    sync::{Mutex, PoisonError},
     thread,
 };
 
@@ -37,6 +40,36 @@ pub enum AgentState {
     Ready,
     /// Installed; whether it has a login is not known.
     Installed,
+}
+
+/// The folders where programs are looked for, as the terminal's shell has them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SearchPath {
+    pub path: Option<OsString>,
+    pub pathext: Option<OsString>,
+}
+
+/// The search path of the app, read when it started. Tests set their own.
+pub struct ProgramSearch(Mutex<SearchPath>);
+
+impl ProgramSearch {
+    pub fn from_env() -> Self {
+        Self(Mutex::new(SearchPath {
+            path: env::var_os("PATH"),
+            pathext: env::var_os("PATHEXT"),
+        }))
+    }
+
+    pub fn get(&self) -> SearchPath {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    pub fn set(&self, search: SearchPath) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = search;
+    }
 }
 
 /// Where a program is, and whether the user gave that path.

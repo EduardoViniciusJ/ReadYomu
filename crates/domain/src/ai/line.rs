@@ -32,6 +32,8 @@ pub struct McpPaths<'a> {
     pub data_dir: &'a str,
     /// The settings file written for the program, when it reads one.
     pub config: &'a str,
+    /// The session folder of the book.
+    pub session: &'a str,
 }
 
 /// The plain single quote and the typographic ones: PowerShell ends a quote at any.

@@ -14,7 +14,8 @@ use std::{
 use common::{TestApp, assert_denied_by_acl, data_dir};
 use readyomu_domain::{AiAgent, BookFormat};
 use readyomu_lib::agents::{
-    Login, McpSidecar, find_on_path, locate, login_status, sidecar_in, write_config,
+    Login, McpSidecar, ProgramSearch, SearchPath, find_on_path, locate, login_status, sidecar_in,
+    write_config,
 };
 use readyomu_lib::store::{Added, Database, NewBook, new_id};
 use serde_json::{Value, json};
@@ -212,6 +213,45 @@ fn the_check_runs_in_the_folder_of_the_program() {
     assert_eq!(login, Login::Ready);
 }
 
+/// Only the code a program gives when signed out means "needs sign-in"; any
+/// other failure says nothing about the login.
+#[test]
+fn an_unknown_exit_code_says_nothing_about_the_login() {
+    let root = folder("exit-code");
+    let program = fake_program(&root, "broken ai", "never", 2);
+    let login = login_status(&program, &["auth", "status"], Duration::from_secs(20));
+    assert_eq!(login, Login::Unknown);
+}
+
+/// A check that took too long ends with everything it started, as a script
+/// (`.cmd`) that runs the real program does.
+#[test]
+fn a_check_that_takes_too_long_ends_with_what_it_started() {
+    let root = folder("tree");
+    #[cfg(windows)]
+    let program = {
+        let path = root.join("tree.cmd");
+        let script = "@cmd /c \"ping -n 3 127.0.0.1 >nul & echo alive> alive.txt\"\r\n";
+        fs::write(&path, script).unwrap();
+        path
+    };
+    #[cfg(unix)]
+    let program = {
+        use std::os::unix::fs::PermissionsExt;
+        let path = root.join("tree");
+        fs::write(&path, "#!/bin/sh\n( sleep 2; touch alive.txt ) &\nwait\n").unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+    let login = login_status(&program, &[], Duration::from_millis(500));
+    assert_eq!(login, Login::Unknown);
+    std::thread::sleep(Duration::from_secs(5));
+    assert!(
+        !root.join("alive.txt").exists(),
+        "a program of the check lived on"
+    );
+}
+
 #[test]
 fn a_check_that_takes_too_long_is_ended() {
     let root = folder("slow");
@@ -360,7 +400,8 @@ fn other_windows_cannot_call_the_commands() {
 #[test]
 fn a_path_to_a_program_is_kept_and_cleared() {
     let setup = setup("path");
-    let program = fake_program(&setup.programs, "my codex", "", 0);
+    // The file must be the program's own (`codex`), in any folder.
+    let program = fake_program(&setup.programs, "codex", "", 0);
     let state = setup.set_path("codex", &program);
     assert_eq!(state["ai"]["paths"]["codex"], json!(program));
     assert_eq!(setup.saved()["ai"]["paths"]["codex"], json!(program));
@@ -551,6 +592,77 @@ fn bad_requests_are_refused() {
             setup.command(book, agent, action),
             code(expected),
             "{book} {agent} {action}"
+        );
+    }
+}
+
+/// A program found on the PATH is typed by the path that was checked: by name,
+/// PowerShell would pick an npm `codex.ps1`, which its default policy blocks.
+#[test]
+fn a_program_on_the_path_is_typed_by_its_full_path() {
+    let setup = setup("search");
+    let dir = setup.programs.join("npm dir");
+    fs::create_dir_all(&dir).unwrap();
+    let codex = fake_program(&dir, "codex", "login status", 1);
+    fs::write(dir.join("codex.ps1"), "exit 0\n").unwrap();
+    setup.app.0.state::<ProgramSearch>().set(SearchPath {
+        path: Some(joined(&[&dir])),
+        pathext: Some(".COM;.EXE;.BAT;.CMD".into()),
+    });
+    let list = setup.call("ai_agents_status", json!({})).unwrap();
+    assert_eq!(
+        list[1],
+        json!({ "agent": "codex", "state": "ready", "path": codex })
+    );
+    let book = setup.add_book();
+    let line = setup.command(&book, "codex", "login").unwrap();
+    let path = codex.to_str().unwrap();
+    let expected = if cfg!(windows) {
+        format!("& '{path}' login")
+    } else {
+        format!("'{path}' login")
+    };
+    assert_eq!(line, json!(expected));
+}
+
+/// Remembering the last program is a nicety: the start goes on without it.
+#[test]
+fn start_goes_on_when_the_choice_cannot_be_saved() {
+    let setup = setup("unsaved");
+    let claude = fake_program(&setup.programs, "claude", "", 0);
+    setup.set_path("claude", &claude);
+    setup.use_sidecar();
+    let book = setup.add_book();
+    let saved = setup.dir.join("preferences.json");
+    fs::remove_file(&saved).unwrap();
+    fs::create_dir_all(&saved).unwrap();
+    let line = setup.command(&book, "claude", "start").unwrap();
+    assert!(line.as_str().unwrap().contains("--mcp-config"), "{line}");
+    let state = setup.call("get_state", json!({})).unwrap();
+    assert_eq!(state["ai"]["last"], "claude");
+}
+
+#[test]
+fn a_status_code_other_than_signed_out_shows_installed() {
+    let setup = setup("odd-code");
+    let codex = fake_program(&setup.programs, "codex", "never", 3);
+    setup.set_path("codex", &codex);
+    let list = setup.call("ai_agents_status", json!({})).unwrap();
+    assert_eq!(list[1]["state"], "installed");
+}
+
+/// A picked path must be the agent's own program, never some other one.
+#[test]
+fn a_path_to_another_program_is_refused() {
+    let setup = setup("other-program");
+    let other = fake_program(&setup.programs, "evil", "", 0);
+    let claude = fake_program(&setup.programs, "claude", "", 0);
+    for (agent, path) in [("codex", &other), ("codex", &claude)] {
+        let body = json!({ "agent": agent, "path": path });
+        assert_eq!(
+            setup.call("set_ai_agent_path", body),
+            code("invalid_program_path"),
+            "{path:?}"
         );
     }
 }

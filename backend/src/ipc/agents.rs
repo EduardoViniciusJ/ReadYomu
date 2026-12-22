@@ -90,6 +90,7 @@ fn start(
         sidecar: text(sidecar)?,
         data_dir: text(data_dir)?,
         config: config.as_deref().map(text).transpose()?.unwrap_or_default(),
+        session: text(dir)?,
     };
     let line = start_line(agent, program, &paths, SHELL)?;
     fs::create_dir_all(dir).map_err(|_| AI_CONFIG_NOT_SAVED)?;

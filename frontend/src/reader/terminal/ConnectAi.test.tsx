@@ -131,4 +131,32 @@ describe("connect your AI", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Verificar de novo" })));
     expect(backend.aiAgentsStatus).toHaveBeenCalledTimes(2);
   });
+
+  it("a check that failed stops checking and still offers install and the path", async () => {
+    setup({ backend: { aiAgentsStatus: () => Promise.reject({ code: "state_unavailable" }) } });
+    await settle();
+    expect(screen.queryByText("Verificando…")).toBeNull();
+    expect(screen.getAllByText("Não foi possível verificar")).toHaveLength(3);
+    for (const name of ["Claude Code", "Codex", "OpenCode"]) {
+      expect(screen.getByRole("button", { name: `Instalar ${name}` })).toBeTruthy();
+      expect(screen.getByRole("textbox", { name: `Caminho do programa ${name}` })).toBeTruthy();
+    }
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Verificar de novo" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("an older answer never replaces a newer one", async () => {
+    const answers: ((statuses: AgentStatus[]) => void)[] = [];
+    setup({
+      backend: { aiAgentsStatus: () => new Promise<AgentStatus[]>((resolve) => answers.push(resolve)) },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: "Caminho do programa Claude Code" }), {
+      target: { value: "C:\\x\\claude.exe" },
+    });
+    await act(async () => fireEvent.click(within(row("Claude Code")).getByRole("button", { name: "Salvar" })));
+    expect(answers).toHaveLength(2);
+    await act(async () => answers[1]([{ agent: "claude", state: "ready", path: "C:\\x\\claude.exe" }]));
+    await act(async () => answers[0]([{ agent: "claude", state: "notInstalled", path: null }]));
+    expect(within(row("Claude Code")).getByText("Pronta")).toBeTruthy();
+  });
 });

@@ -100,6 +100,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     start_mcp_bridge(app, data_dir);
     app.manage(pty::Terminals::default());
     app.manage(agents::McpSidecar::locate());
+    app.manage(agents::ProgramSearch::from_env());
     window::open_main(app, saved.ui_theme)
 }
 

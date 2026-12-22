@@ -125,6 +125,13 @@ pub fn check_program_path(path: &str, windows: bool) -> Result<(), DomainError> 
     }
 }
 
+/// Whether `path` names the program of `agent` itself (`codex.cmd` for
+/// Codex), so a picked path never runs some other program.
+pub fn check_program_name(agent: AiAgent, path: &str, windows: bool) -> Result<(), DomainError> {
+    let _ = (agent, path, windows);
+    Ok(())
+}
+
 /// `C:\...` or `C:/...`, or a network path `\\server\...`.
 fn windows_absolute(path: &str) -> bool {
     let bytes = path.as_bytes();

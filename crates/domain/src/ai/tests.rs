@@ -16,15 +16,21 @@ fn paths<'a>(sidecar: &'a str, data_dir: &'a str, config: &'a str) -> McpPaths<'
         sidecar,
         data_dir,
         config,
+        session: "",
     }
 }
 
+const SESSION: &str = r"C:\Users\Ana Maria\AppData\Roaming\com.readyomu.desktop\sessions\b1";
+
 fn windows_paths() -> McpPaths<'static> {
-    paths(
-        r"C:\Program Files\ReadYomu\readyomu-mcp.exe",
-        r"C:\Users\Ana Maria\AppData\Roaming\com.readyomu.desktop",
-        r"C:\Users\Ana Maria\AppData\Roaming\com.readyomu.desktop\sessions\b1\readyomu-mcp.json",
-    )
+    McpPaths {
+        session: SESSION,
+        ..paths(
+            r"C:\Program Files\ReadYomu\readyomu-mcp.exe",
+            r"C:\Users\Ana Maria\AppData\Roaming\com.readyomu.desktop",
+            r"C:\Users\Ana Maria\AppData\Roaming\com.readyomu.desktop\sessions\b1\readyomu-mcp.json",
+        )
+    }
 }
 
 #[test]
@@ -329,6 +335,8 @@ fn codex_on_posix_quotes_for_the_posix_shell() {
 
 #[test]
 fn opencode_starts_on_its_own_server_to_read_the_file_in_the_folder() {
+    // It reads `opencode.json` from the folder it starts in, so the line goes
+    // there first: the user may have left it with `cd`.
     assert_eq!(
         start_line(
             AiAgent::Opencode,
@@ -336,7 +344,9 @@ fn opencode_starts_on_its_own_server_to_read_the_file_in_the_folder() {
             &windows_paths(),
             Shell::PowerShell
         ),
-        Ok("opencode --standalone".into())
+        Ok(format!(
+            "Set-Location -LiteralPath '{SESSION}'; opencode --standalone"
+        ))
     );
     assert_eq!(
         start_line(
@@ -345,8 +355,91 @@ fn opencode_starts_on_its_own_server_to_read_the_file_in_the_folder() {
             &windows_paths(),
             Shell::PowerShell
         ),
-        Ok(r"& 'C:\npm\opencode.cmd' --standalone".into())
+        Ok(format!(
+            r"Set-Location -LiteralPath '{SESSION}'; & 'C:\npm\opencode.cmd' --standalone"
+        ))
     );
+    let posix = McpPaths {
+        session: "/home/o'brien/s/b1",
+        ..paths("/opt/readyomu-mcp", "/home/o'brien/d", "")
+    };
+    assert_eq!(
+        start_line(
+            AiAgent::Opencode,
+            ProgramRef::At("/opt/opencode"),
+            &posix,
+            Shell::Posix
+        ),
+        Ok(r"cd '/home/o'\''brien/s/b1' && '/opt/opencode' --standalone".into())
+    );
+    let broken = McpPaths {
+        session: "C:\\a\nb",
+        ..windows_paths()
+    };
+    assert_eq!(
+        start_line(
+            AiAgent::Opencode,
+            ProgramRef::OnPath,
+            &broken,
+            Shell::PowerShell
+        ),
+        Err(DomainError::UnsupportedPath)
+    );
+}
+
+#[test]
+fn a_picked_program_must_be_the_agents_own() {
+    for (agent, path) in [
+        (AiAgent::Claude, r"C:\Tools\claude.exe"),
+        (AiAgent::Codex, r"C:\Users\Ana Maria\npm\Codex.CMD"),
+        (AiAgent::Opencode, r"D:\opencode.bat"),
+    ] {
+        assert_eq!(check_program_name(agent, path, true), Ok(()), "{path}");
+    }
+    for (agent, path) in [
+        (AiAgent::Codex, r"C:\Windows\System32\cmd.exe"),
+        (AiAgent::Codex, r"C:\Tools\claude.exe"),
+        (AiAgent::Claude, r"C:\Tools\claude-evil.exe"),
+        (AiAgent::Claude, r"C:\claude.exe\run.bat"),
+    ] {
+        assert_eq!(
+            check_program_name(agent, path, true),
+            Err(DomainError::InvalidProgramPath),
+            "{path}"
+        );
+    }
+    assert_eq!(
+        check_program_name(AiAgent::Codex, "/usr/local/bin/codex", false),
+        Ok(())
+    );
+    assert_eq!(
+        check_program_name(AiAgent::Codex, "/usr/bin/bash", false),
+        Err(DomainError::InvalidProgramPath)
+    );
+    assert_eq!(
+        check_program_name(AiAgent::Codex, "/opt/Codex", false),
+        Err(DomainError::InvalidProgramPath),
+        "names are exact outside Windows"
+    );
+}
+
+#[test]
+fn the_state_refuses_another_program_for_an_agent() {
+    let mut state = AppState::default();
+    assert_eq!(
+        state.set_ai_path(
+            AiAgent::Codex,
+            Some(r"C:\Windows\System32\cmd.exe".into()),
+            true
+        ),
+        Err(DomainError::InvalidProgramPath)
+    );
+    let mut saved = AiSettings::default();
+    saved
+        .paths
+        .set(AiAgent::Claude, Some(r"C:\x\notepad.exe".into()));
+    let ai = AppState::default().with_ai(saved, true).snapshot().ai;
+    assert_eq!(ai.paths.get(AiAgent::Claude), None);
 }
 
 #[test]
