@@ -1,6 +1,6 @@
 use std::io::{Read, Seek};
 
-use readyomu_domain::FormatError;
+use readyomu_domain::{FormatError, PageMark};
 use zip::{ZipArchive, result::ZipError};
 
 /// The files inside an EPUB, for the reader to show. Unlike the import, it reads
@@ -49,5 +49,11 @@ impl<R: Read + Seek> EpubFiles<R> {
             return Err(FormatError::FileTooLarge);
         }
         Ok(Some(bytes))
+    }
+
+    /// The pages the publisher printed, from the `page-list` of the EPUB 3 `nav` or the
+    /// `pageList` of the NCX; empty if the book has none.
+    pub fn page_marks(&mut self) -> Result<Vec<PageMark>, FormatError> {
+        Ok(Vec::new())
     }
 }

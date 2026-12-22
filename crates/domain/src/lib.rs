@@ -4,6 +4,7 @@ mod annotation;
 mod book;
 mod error;
 mod format;
+mod pages;
 mod reading;
 mod search;
 mod state;
@@ -20,6 +21,7 @@ pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
     pick_reader,
 };
+pub use pages::{PageMark, page_at};
 pub use reading::{
     Arrival, Columns, PageTheme, Progress, ReadingFont, ReadingSettings, ReadingSettingsInput,
     Visible, reached,
