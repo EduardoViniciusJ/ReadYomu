@@ -85,6 +85,7 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
             "pageTheme": "light",
             "customColor": "#dbe7f0",
             "columns": "one",
+            "sidePanelWidth": 360,
             "pdfZoom": 100
         }
     })

@@ -11,6 +11,7 @@ fn settings() -> Value {
         "pageTheme": "sepia",
         "customColor": "#203a4c",
         "columns": "two",
+        "sidePanelWidth": 480,
         "pdfZoom": 150
     })
 }
@@ -43,6 +44,7 @@ fn numbers_at_the_limits_are_accepted_and_past_them_refused() {
         ("lineSpacing", 120, 220),
         ("columnWidth", 480, 960),
         ("pdfZoom", 50, 400),
+        ("sidePanelWidth", 280, 2000),
     ] {
         for value in [least, most] {
             let checked = serde_json::to_value(with(field, json!(value)).unwrap()).unwrap();
@@ -157,6 +159,26 @@ fn settings_saved_before_the_columns_still_open_in_one_column() {
         serde_json::to_value(serde_json::from_value::<ReadingSettings>(saved).unwrap()).unwrap();
     assert_eq!(opened["columns"], "one");
     assert_eq!(opened["customColor"], "#203a4c");
+}
+
+#[test]
+fn settings_saved_before_the_panel_width_still_open_at_the_default_width() {
+    let mut saved = settings();
+    saved.as_object_mut().unwrap().remove("sidePanelWidth");
+    let opened =
+        serde_json::to_value(serde_json::from_value::<ReadingSettings>(saved).unwrap()).unwrap();
+    assert_eq!(opened["sidePanelWidth"], 360);
+    assert_eq!(opened["columns"], "two");
+}
+
+#[test]
+fn the_panel_width_must_be_a_whole_number_in_range() {
+    for value in [json!(1.5), json!("360"), json!(null), json!(true)] {
+        let mut changed = settings();
+        changed["sidePanelWidth"] = value.clone();
+        let refused = serde_json::from_value::<ReadingSettings>(changed);
+        assert!(refused.is_err(), "{value}");
+    }
 }
 
 #[test]

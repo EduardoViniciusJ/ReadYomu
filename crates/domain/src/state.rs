@@ -335,6 +335,7 @@ mod tests {
                     "pageTheme": "light",
                     "customColor": "#dbe7f0",
                     "columns": "one",
+                    "sidePanelWidth": 360,
                     "pdfZoom": 100
                 }
             })
