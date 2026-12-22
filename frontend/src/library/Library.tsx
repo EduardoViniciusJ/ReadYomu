@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useDeferredValue, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { Backend, BookSummary, Collection, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
@@ -29,8 +29,10 @@ interface LibraryProps {
   /** Daily goal in minutes; `null` is off. */
   goal: number | null;
   onGoal: (minutes: number | null) => void;
-  /** Language and theme. */
+  /** Language and theme, in the sidebar. */
   settings: ReactNode;
+  /** The Settings screen; `menu` opens the sidebar in a narrow window. */
+  settingsPage: (menu: ReactNode) => ReactNode;
   /** The book is already marked as opened; show it in the reader. */
   onRead: (book: BookSummary) => void;
 }
@@ -38,12 +40,13 @@ interface LibraryProps {
 /** What the dialog that asks a name is for. A new collection may start with a book. */
 type Naming = { type: "new"; book: BookSummary | null } | { type: "rename"; collection: Collection };
 
-export function Library({ backend, imports, language, t, error, goal, onGoal, settings, onRead }: LibraryProps) {
+export function Library({ backend, imports, language, t, error, goal, onGoal, settings, settingsPage, onRead }: LibraryProps) {
   const { items: books, error: booksError, reload: reloadBooks } = useList(backend.listBooks, imports.version);
   const collectionList = useList(backend.listCollections, imports.version);
   const [query, setQuery] = useState<Query>(DEFAULT_QUERY);
   const [view, setView] = useState<View>({ layout: "grid", coverSize: "medium" });
   const [inStatistics, setInStatistics] = useState(false);
+  const [inSettings, setInSettings] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<BookSummary | null>(null);
@@ -56,11 +59,23 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
     (paths: string[]) => {
       // The progress of the import is with the books.
       setInStatistics(false);
+      setInSettings(false);
       start(paths);
     },
     [start],
   );
   const dropping = useDrops(backend, importDropped);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === ",") {
+        event.preventDefault();
+        setInSettings(true);
+        setInStatistics(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Typing stays smooth while a long list catches up.
   const shownQuery = useDeferredValue(query);
@@ -76,6 +91,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   /** The sidebar chooses a shelf or searches: both show the books. A shelf leaves the collection. */
   const showBooks = (change: Partial<Query>) => {
     setInStatistics(false);
+    setInSettings(false);
     if (change.status) setCollectionId(null);
     changeQuery(change);
   };
@@ -141,7 +157,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         collections={
           <CollectionList
             collections={collections}
-            shownId={inStatistics ? null : collectionId}
+            shownId={inStatistics || inSettings ? null : collectionId}
             actions={{
               onShow: ({ id }) => {
                 showBooks({ status: "all" });
@@ -156,7 +172,15 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           />
         }
         inStatistics={inStatistics}
-        onStatistics={() => setInStatistics(true)}
+        onStatistics={() => {
+          setInStatistics(true);
+          setInSettings(false);
+        }}
+        inSettings={inSettings}
+        onSettings={() => {
+          setInSettings(true);
+          setInStatistics(false);
+        }}
         open={menuOpen}
         onOpen={open}
         language={language}
@@ -164,7 +188,9 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       >
         {settings}
       </Sidebar>
-      {inStatistics ? (
+      {inSettings ? (
+        settingsPage(menu)
+      ) : inStatistics ? (
         <Statistics backend={backend} goal={goal} onGoal={onGoal} error={problem} language={language} t={t} menu={menu} />
       ) : (
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -230,7 +256,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           )}
         </main>
       )}
-      {selected && !inStatistics && (
+      {selected && !inStatistics && !inSettings && (
         <BookDetail
           backend={backend}
           book={selected}

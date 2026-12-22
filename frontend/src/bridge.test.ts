@@ -90,6 +90,14 @@ describe("bridge", () => {
     expect(listener.mock.calls).toEqual([[40], [null]]);
   });
 
+  it("sends the choice to ask for updates, and asks whether updates are on", async () => {
+    await bridge.setCheckUpdates(false);
+    expect(command).toHaveBeenLastCalledWith("set_check_updates", { enabled: false });
+    command.mockReturnValueOnce(true);
+    expect(await bridge.updatesEnabled()).toBe(true);
+    expect(command).toHaveBeenLastCalledWith("updates_enabled", {});
+  });
+
   it("tells when files are dragged over the window and dropped", async () => {
     const listener = vi.fn();
     await bridge.subscribeDrops(listener);
