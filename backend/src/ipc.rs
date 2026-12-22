@@ -1,5 +1,6 @@
 //! The only door between the interface and the app state.
 
+pub mod agents;
 pub mod annotations;
 pub mod collections;
 pub mod terminal;
@@ -73,7 +74,8 @@ impl Controller {
                 AppState::new(saved.ui_language, saved.ui_theme)
                     .with_reading_settings(saved.reading_settings)
                     .with_daily_goal(goal)
-                    .with_terminal_notice_seen(saved.terminal_notice_seen),
+                    .with_terminal_notice_seen(saved.terminal_notice_seen)
+                    .with_ai(saved.ai.clone(), cfg!(windows)),
             ),
             preferences,
         }

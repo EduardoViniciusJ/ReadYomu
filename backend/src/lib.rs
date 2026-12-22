@@ -1,5 +1,6 @@
 //! ReadYomu desktop app (Tauri). Commands, storage and engines live here.
 
+pub mod agents;
 mod annotations;
 mod book_files;
 mod bookmarks;
@@ -80,7 +81,10 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::terminal::terminal_write,
             ipc::terminal::terminal_resize,
             ipc::terminal::terminal_close,
-            ipc::terminal::dismiss_terminal_notice
+            ipc::terminal::dismiss_terminal_notice,
+            ipc::agents::ai_agents_status,
+            ipc::agents::ai_agent_command,
+            ipc::agents::set_ai_agent_path
         ])
 }
 
@@ -95,6 +99,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(CurrentBook::default());
     start_mcp_bridge(app, data_dir);
     app.manage(pty::Terminals::default());
+    app.manage(agents::McpSidecar::locate());
     window::open_main(app, saved.ui_theme)
 }
 

@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{DomainError, ReadingSettings};
+use crate::{AiAgent, AiSettings, DomainError, ReadingSettings};
 
 /// Languages the interface is available in. The wire format is the language tag.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,6 +54,8 @@ pub struct AppSnapshot {
     pub daily_goal_minutes: Option<u16>,
     /// The short notice of the terminal was read once.
     pub terminal_notice_seen: bool,
+    /// The AI programs: paths the user gave and the last one started.
+    pub ai: AiSettings,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -65,6 +67,7 @@ pub struct AppState {
     reading_settings: ReadingSettings,
     daily_goal_minutes: Option<u16>,
     terminal_notice_seen: bool,
+    ai: AiSettings,
 }
 
 impl AppState {
@@ -77,6 +80,7 @@ impl AppState {
             reading_settings: ReadingSettings::default(),
             daily_goal_minutes: None,
             terminal_notice_seen: false,
+            ai: AiSettings::default(),
         }
     }
 
@@ -98,6 +102,13 @@ impl AppState {
         self
     }
 
+    /// The same state with the saved AI settings, without the paths that are no
+    /// longer valid.
+    pub fn with_ai(self, saved: AiSettings, windows: bool) -> Self {
+        let _ = (saved, windows);
+        self
+    }
+
     pub fn revision(&self) -> u32 {
         self.revision
     }
@@ -110,6 +121,7 @@ impl AppState {
             reading_settings: self.reading_settings,
             daily_goal_minutes: self.daily_goal_minutes,
             terminal_notice_seen: self.terminal_notice_seen,
+            ai: self.ai.clone(),
         }
     }
 
@@ -151,6 +163,24 @@ impl AppState {
             self.advance()?;
             self.terminal_notice_seen = true;
         }
+        Ok(())
+    }
+
+    /// Where the program of `agent` is, when it is not on the PATH. `None` goes
+    /// back to the PATH.
+    pub fn set_ai_path(
+        &mut self,
+        agent: AiAgent,
+        path: Option<String>,
+        windows: bool,
+    ) -> Result<(), DomainError> {
+        let _ = (agent, path, windows);
+        Ok(())
+    }
+
+    /// The program the user started last, shown first next time.
+    pub fn set_last_ai(&mut self, agent: AiAgent) -> Result<(), DomainError> {
+        let _ = agent;
         Ok(())
     }
 

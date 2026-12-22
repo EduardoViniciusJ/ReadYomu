@@ -50,6 +50,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "terminal_resize",
             "terminal_close",
             "dismiss_terminal_notice",
+            "ai_agents_status",
+            "ai_agent_command",
+            "set_ai_agent_path",
         ]),
     ))?;
     Ok(())

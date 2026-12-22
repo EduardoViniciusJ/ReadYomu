@@ -1,5 +1,6 @@
 //! ReadYomu rules and state. Pure: no Tauri, no disk IO, no network.
 
+mod ai;
 mod annotation;
 mod book;
 mod error;
@@ -10,6 +11,11 @@ mod state;
 pub mod stats;
 mod terminal;
 
+pub use ai::{
+    AiAction, AiAgent, AiPaths, AiSettings, CLAUDE_CONFIG_FILE, ClaudeServer, MAX_PROGRAM_PATH,
+    MCP_SERVER, McpConfig, McpPaths, OPENCODE_CONFIG_FILE, OpencodeServer, ProgramRef, READ_TOOLS,
+    Shell, check_program_path, login_line, mcp_config, quote, start_line,
+};
 pub use annotation::{
     HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_NOTE_UNITS, MAX_QUOTE_UNITS,
     NoteAnchor, NoteSource, PagePart, Rect, check_note, check_quote,

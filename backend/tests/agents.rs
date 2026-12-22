@@ -1,0 +1,531 @@
+//! "Connect your AI" with fake programs: finding them on the PATH, their login
+//! by the exit code, the settings written for the ReadYomu server and the
+//! commands the window calls. Never the user's real programs or data folder.
+
+mod common;
+
+use std::{
+    ffi::OsString,
+    fs,
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+use common::{TestApp, assert_denied_by_acl, data_dir};
+use readyomu_domain::{AiAgent, BookFormat};
+use readyomu_lib::agents::{
+    Login, McpSidecar, find_on_path, locate, login_status, sidecar_in, write_config,
+};
+use readyomu_lib::store::{Added, Database, NewBook, new_id};
+use serde_json::{Value, json};
+use tauri::Manager;
+
+/// Empty folder of one test, inside `target/`, with a space in its name.
+fn folder(test: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("agents {test}"));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn joined(dirs: &[&Path]) -> OsString {
+    std::env::join_paths(dirs).unwrap()
+}
+
+/// A program that ends with 0 only when called with `ok_args`, else with `code`.
+#[cfg(windows)]
+fn fake_program(dir: &Path, name: &str, ok_args: &str, code: u8) -> PathBuf {
+    let path = dir.join(format!("{name}.cmd"));
+    let script = format!("@if \"%*\"==\"{ok_args}\" (exit /b 0) else (exit /b {code})\r\n");
+    fs::write(&path, script).unwrap();
+    path
+}
+
+#[cfg(unix)]
+fn fake_program(dir: &Path, name: &str, ok_args: &str, code: u8) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.join(name);
+    let script = format!("#!/bin/sh\n[ \"$*\" = \"{ok_args}\" ] && exit 0\nexit {code}\n");
+    fs::write(&path, script).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+/// A program that takes far longer than any check may.
+#[cfg(windows)]
+fn slow_program(dir: &Path) -> PathBuf {
+    let path = dir.join("slow.cmd");
+    fs::write(&path, "@ping -n 6 127.0.0.1 >nul\r\n").unwrap();
+    path
+}
+
+#[cfg(unix)]
+fn slow_program(dir: &Path) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.join("slow");
+    fs::write(&path, "#!/bin/sh\nsleep 5\n").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+// --- Finding the program -------------------------------------------------
+
+#[cfg(windows)]
+#[test]
+fn the_path_is_searched_in_order_with_each_extension() {
+    let root = folder("path");
+    let first = root.join("first dir");
+    let second = root.join("second dir");
+    fs::create_dir_all(&first).unwrap();
+    fs::create_dir_all(&second).unwrap();
+    fs::write(first.join("claude.cmd"), "").unwrap();
+    fs::write(second.join("claude.exe"), "").unwrap();
+    let pathext = OsString::from(".COM;.EXE;.BAT;.CMD");
+
+    let path = joined(&[&first, &second]);
+    let found = find_on_path("claude", Some(&path), Some(&pathext));
+    assert_eq!(
+        found,
+        Some(first.join("claude.cmd")),
+        "the first folder wins"
+    );
+
+    let path = joined(&[&second, &first]);
+    let found = find_on_path("claude", Some(&path), Some(&pathext));
+    assert_eq!(found, Some(second.join("claude.exe")));
+
+    let only_exe = OsString::from(".EXE");
+    let path = joined(&[&first]);
+    assert_eq!(find_on_path("claude", Some(&path), Some(&only_exe)), None);
+    assert_eq!(find_on_path("codex", Some(&path), Some(&pathext)), None);
+    assert_eq!(find_on_path("claude", None, Some(&pathext)), None);
+}
+
+#[cfg(windows)]
+#[test]
+fn without_pathext_the_usual_extensions_are_tried() {
+    let root = folder("pathext");
+    fs::write(root.join("opencode.cmd"), "").unwrap();
+    let path = joined(&[&root]);
+    assert_eq!(
+        find_on_path("opencode", Some(&path), None),
+        Some(root.join("opencode.cmd"))
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn quoted_folders_are_read_and_odd_ones_skipped() {
+    let root = folder("odd");
+    let spaced = root.join("with space");
+    fs::create_dir_all(&spaced).unwrap();
+    fs::write(spaced.join("codex.exe"), "").unwrap();
+    // A folder named like the program is not the program.
+    fs::create_dir_all(root.join("codex.exe")).unwrap();
+    let mut path = OsString::from(";.;relative\\dir;");
+    path.push(&root);
+    path.push(";\"");
+    path.push(&spaced);
+    path.push("\"");
+    let pathext = OsString::from(".EXE");
+    assert_eq!(
+        find_on_path("codex", Some(&path), Some(&pathext)),
+        Some(spaced.join("codex.exe"))
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn only_a_file_that_can_run_is_found() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = folder("exec");
+    let first = root.join("first dir");
+    let second = root.join("second dir");
+    fs::create_dir_all(&first).unwrap();
+    fs::create_dir_all(&second).unwrap();
+    fs::write(first.join("claude"), "").unwrap();
+    fake_program(&second, "claude", "", 0);
+    fs::set_permissions(first.join("claude"), fs::Permissions::from_mode(0o644)).unwrap();
+    let path = joined(&[Path::new("."), &first, &second]);
+    assert_eq!(
+        find_on_path("claude", Some(&path), None),
+        Some(second.join("claude"))
+    );
+}
+
+#[test]
+fn a_given_path_is_used_only_if_the_file_is_there() {
+    let root = folder("given");
+    let program = fake_program(&root, "my claude", "", 0);
+    let given = program.to_str().unwrap();
+    let located = locate(AiAgent::Claude, Some(given)).unwrap();
+    assert_eq!(located.path, program);
+    assert!(located.given);
+    fs::remove_file(&program).unwrap();
+    assert_eq!(locate(AiAgent::Claude, Some(given)), None);
+}
+
+// --- Login, by the exit code ---------------------------------------------
+
+#[test]
+fn the_login_comes_from_the_exit_code() {
+    let root = folder("login");
+    let program = fake_program(&root, "fake ai", "auth status", 1);
+    let timeout = Duration::from_secs(20);
+    assert_eq!(
+        login_status(&program, &["auth", "status"], timeout),
+        Login::Ready
+    );
+    assert_eq!(
+        login_status(&program, &["login", "status"], timeout),
+        Login::NeedsLogin
+    );
+    let missing = root.join("missing.exe");
+    assert_eq!(
+        login_status(&missing, &["auth", "status"], timeout),
+        Login::Unknown
+    );
+}
+
+#[test]
+fn a_check_that_takes_too_long_is_ended() {
+    let root = folder("slow");
+    let program = slow_program(&root);
+    let start = Instant::now();
+    let login = login_status(&program, &[], Duration::from_millis(300));
+    assert_eq!(login, Login::Unknown);
+    assert!(
+        start.elapsed() < Duration::from_secs(4),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+// --- The sidecar and the settings files ----------------------------------
+
+#[test]
+fn the_sidecar_is_found_next_to_the_app() {
+    let root = folder("sidecar");
+    assert_eq!(sidecar_in(&root), None);
+    let name = format!("readyomu-mcp{}", std::env::consts::EXE_SUFFIX);
+    fs::write(root.join(&name), "").unwrap();
+    assert_eq!(sidecar_in(&root), Some(root.join(name)));
+}
+
+#[test]
+fn claude_and_opencode_get_their_settings_file() {
+    let root = folder("config");
+    let sidecar = root.join("app dir").join("readyomu-mcp.exe");
+    let data = root.join("data dir");
+    let claude = write_config(AiAgent::Claude, &root, &sidecar, &data).unwrap();
+    assert_eq!(claude, Some(root.join("readyomu-mcp.json")));
+    let written: Value = serde_json::from_slice(&fs::read(claude.unwrap()).unwrap()).unwrap();
+    assert_eq!(
+        written["mcpServers"]["readyomu"],
+        json!({ "type": "stdio", "command": sidecar, "args": ["--data-dir", data] })
+    );
+
+    fs::write(root.join("opencode.json"), "old").unwrap();
+    let opencode = write_config(AiAgent::Opencode, &root, &sidecar, &data).unwrap();
+    assert_eq!(opencode, Some(root.join("opencode.json")));
+    let written: Value = serde_json::from_slice(&fs::read(opencode.unwrap()).unwrap()).unwrap();
+    assert_eq!(
+        written["mcp"]["readyomu"]["command"],
+        json!([sidecar, "--data-dir", data])
+    );
+
+    assert_eq!(
+        write_config(AiAgent::Codex, &root, &sidecar, &data).unwrap(),
+        None
+    );
+    let mut names: Vec<_> = fs::read_dir(&root)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["opencode.json", "readyomu-mcp.json"]);
+}
+
+// --- The commands of the window ------------------------------------------
+
+struct Setup {
+    app: TestApp,
+    dir: PathBuf,
+    programs: PathBuf,
+}
+
+fn setup(test: &str) -> Setup {
+    let dir = data_dir(&format!("agents-{test}"));
+    let app = TestApp::start(&dir);
+    let programs = folder(&format!("programs {test}"));
+    Setup { app, dir, programs }
+}
+
+impl Setup {
+    fn call(&self, cmd: &str, body: Value) -> Result<Value, Value> {
+        self.app.invoke(cmd, body)
+    }
+
+    fn add_book(&self) -> String {
+        let database = self.app.0.state::<Database>();
+        let book = NewBook {
+            id: new_id(),
+            file_hash: "hash".into(),
+            format: BookFormat::Txt,
+            title: "Livro".into(),
+            author: None,
+            language: None,
+            page_count: None,
+            has_cover: false,
+            needs_ocr: false,
+        };
+        let store = database.store().unwrap();
+        assert_eq!(store.library.add_book(&book).unwrap(), Added::New);
+        book.id
+    }
+
+    fn set_path(&self, agent: &str, path: &Path) -> Value {
+        let body = json!({ "agent": agent, "path": path });
+        self.call("set_ai_agent_path", body).expect("path saved")
+    }
+
+    fn command(&self, book: &str, agent: &str, action: &str) -> Result<Value, Value> {
+        let body = json!({ "bookId": book, "agent": agent, "action": action });
+        self.call("ai_agent_command", body)
+    }
+
+    /// A fake sidecar in a folder with a space, as the app's own.
+    fn use_sidecar(&self) -> PathBuf {
+        let sidecar = self.programs.join("app dir").join("readyomu-mcp.exe");
+        fs::create_dir_all(sidecar.parent().unwrap()).unwrap();
+        fs::write(&sidecar, "").unwrap();
+        self.app.0.state::<McpSidecar>().set(Some(sidecar.clone()));
+        sidecar
+    }
+
+    fn saved(&self) -> Value {
+        serde_json::from_slice(&fs::read(self.dir.join("preferences.json")).unwrap()).unwrap()
+    }
+}
+
+fn code(code: &str) -> Result<Value, Value> {
+    Err(json!({ "code": code }))
+}
+
+#[test]
+fn other_windows_cannot_call_the_commands() {
+    let setup = setup("acl");
+    let other = setup.app.open("other");
+    for (cmd, body) in [
+        ("ai_agents_status", json!({})),
+        (
+            "ai_agent_command",
+            json!({ "bookId": "b", "agent": "claude", "action": "start" }),
+        ),
+        (
+            "set_ai_agent_path",
+            json!({ "agent": "claude", "path": null }),
+        ),
+    ] {
+        let result = setup.app.invoke_from(common::LOCAL_URL, &other, cmd, body);
+        assert_denied_by_acl(result);
+    }
+}
+
+#[test]
+fn a_path_to_a_program_is_kept_and_cleared() {
+    let setup = setup("path");
+    let program = fake_program(&setup.programs, "my codex", "", 0);
+    let state = setup.set_path("codex", &program);
+    assert_eq!(state["ai"]["paths"]["codex"], json!(program));
+    assert_eq!(setup.saved()["ai"]["paths"]["codex"], json!(program));
+    let body = json!({ "agent": "codex", "path": null });
+    let state = setup.call("set_ai_agent_path", body).unwrap();
+    assert_eq!(state["ai"]["paths"]["codex"], Value::Null);
+}
+
+#[test]
+fn a_path_that_is_not_a_program_is_refused() {
+    let setup = setup("bad-path");
+    let missing = setup.programs.join("missing.exe");
+    let folder = setup.programs.join("folder.exe");
+    fs::create_dir_all(&folder).unwrap();
+    for path in [
+        json!("codex.exe"),
+        json!(missing),
+        json!(folder),
+        json!("C:\\a\nb.exe"),
+    ] {
+        let body = json!({ "agent": "codex", "path": path });
+        assert_eq!(
+            setup.call("set_ai_agent_path", body),
+            code("invalid_program_path"),
+            "{path}"
+        );
+    }
+    let body = json!({ "agent": "gemini", "path": null });
+    assert_eq!(
+        setup.call("set_ai_agent_path", body),
+        code("unsupported_ai_agent")
+    );
+    assert!(
+        !setup.dir.join("preferences.json").exists(),
+        "nothing saved"
+    );
+}
+
+#[test]
+fn the_list_shows_each_program_and_its_login() {
+    let setup = setup("status");
+    let claude = fake_program(&setup.programs, "claude", "auth status", 1);
+    let codex = fake_program(&setup.programs, "codex", "auth status", 1);
+    let opencode = fake_program(&setup.programs, "opencode", "", 0);
+    setup.set_path("claude", &claude);
+    setup.set_path("codex", &codex);
+    setup.set_path("opencode", &opencode);
+    let list = setup.call("ai_agents_status", json!({})).unwrap();
+    assert_eq!(
+        list,
+        json!([
+            { "agent": "claude", "state": "ready", "path": claude },
+            { "agent": "codex", "state": "needsLogin", "path": codex },
+            { "agent": "opencode", "state": "installed", "path": opencode },
+        ])
+    );
+}
+
+#[test]
+fn a_program_gone_from_its_path_is_not_installed() {
+    let setup = setup("gone");
+    let codex = fake_program(&setup.programs, "codex", "", 0);
+    setup.set_path("codex", &codex);
+    fs::remove_file(&codex).unwrap();
+    let list = setup.call("ai_agents_status", json!({})).unwrap();
+    assert_eq!(
+        list[1],
+        json!({ "agent": "codex", "state": "notInstalled", "path": null })
+    );
+    let book = setup.add_book();
+    assert_eq!(
+        setup.command(&book, "codex", "login"),
+        code("ai_not_installed")
+    );
+}
+
+#[test]
+fn login_types_the_programs_own_login() {
+    let setup = setup("login");
+    let claude = fake_program(&setup.programs, "claude", "", 0);
+    setup.set_path("claude", &claude);
+    let book = setup.add_book();
+    let line = setup.command(&book, "claude", "login").unwrap();
+    let path = claude.to_str().unwrap();
+    let expected = if cfg!(windows) {
+        format!("& '{path}' auth login")
+    } else {
+        format!("'{path}' auth login")
+    };
+    assert_eq!(line, json!(expected));
+    assert_eq!(
+        setup.call("get_state", json!({})).unwrap()["ai"]["last"],
+        Value::Null
+    );
+    let session = setup.dir.join("sessions").join(&book);
+    assert!(
+        !session.join("readyomu-mcp.json").exists(),
+        "login writes nothing"
+    );
+}
+
+#[test]
+fn start_writes_the_settings_and_remembers_the_program() {
+    let setup = setup("start");
+    let claude = fake_program(&setup.programs, "claude", "", 0);
+    setup.set_path("claude", &claude);
+    let sidecar = setup.use_sidecar();
+    let book = setup.add_book();
+    let line = setup.command(&book, "claude", "start").unwrap();
+    let line = line.as_str().unwrap();
+    let config = setup
+        .dir
+        .join("sessions")
+        .join(&book)
+        .join("readyomu-mcp.json");
+    assert!(
+        line.contains(&format!("--mcp-config '{}'", config.display())),
+        "{line}"
+    );
+    assert!(
+        line.contains("--allowedTools 'mcp__readyomu__get_current_book,"),
+        "{line}"
+    );
+    let written: Value = serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    assert_eq!(
+        written["mcpServers"]["readyomu"],
+        json!({ "type": "stdio", "command": sidecar, "args": ["--data-dir", setup.dir] })
+    );
+    let state = setup.call("get_state", json!({})).unwrap();
+    assert_eq!(state["ai"]["last"], "claude");
+    assert_eq!(setup.saved()["ai"]["last"], "claude");
+}
+
+#[test]
+fn codex_starts_with_the_server_on_its_command_line() {
+    let setup = setup("codex");
+    let codex = fake_program(&setup.programs, "codex", "", 0);
+    setup.set_path("codex", &codex);
+    let sidecar = setup.use_sidecar();
+    let book = setup.add_book();
+    let line = setup.command(&book, "codex", "start").unwrap();
+    let line = line.as_str().unwrap();
+    let command = format!("mcp_servers.readyomu.command=''{}''", sidecar.display());
+    assert!(line.contains(&command), "{line}");
+    assert!(line.contains("approval_mode=''approve''"), "{line}");
+    let session = setup.dir.join("sessions").join(&book);
+    assert_eq!(
+        fs::read_dir(session).unwrap().count(),
+        0,
+        "no file for codex"
+    );
+}
+
+#[test]
+fn start_without_the_sidecar_says_so() {
+    let setup = setup("no-sidecar");
+    let opencode = fake_program(&setup.programs, "opencode", "", 0);
+    setup.set_path("opencode", &opencode);
+    setup.app.0.state::<McpSidecar>().set(None);
+    let book = setup.add_book();
+    assert_eq!(
+        setup.command(&book, "opencode", "start"),
+        code("ai_sidecar_missing")
+    );
+    let session = setup.dir.join("sessions").join(&book);
+    assert!(!session.join("opencode.json").exists());
+    assert_eq!(
+        setup.call("get_state", json!({})).unwrap()["ai"]["last"],
+        Value::Null
+    );
+}
+
+#[test]
+fn bad_requests_are_refused() {
+    let setup = setup("bad");
+    let claude = fake_program(&setup.programs, "claude", "", 0);
+    setup.set_path("claude", &claude);
+    setup.use_sidecar();
+    let book = setup.add_book();
+    for (book, agent, action, expected) in [
+        ("", "claude", "start", "invalid_book_id"),
+        ("../../readyomu.db", "claude", "start", "invalid_book_id"),
+        (new_id().as_str(), "claude", "start", "not_found"),
+        (book.as_str(), "gemini", "start", "unsupported_ai_agent"),
+        (book.as_str(), "claude", "install", "invalid_value"),
+    ] {
+        assert_eq!(
+            setup.command(book, agent, action),
+            code(expected),
+            "{book} {agent} {action}"
+        );
+    }
+}

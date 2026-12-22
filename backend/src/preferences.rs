@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use readyomu_domain::{AppSnapshot, ReadingSettings, UiLanguage, UiTheme};
+use readyomu_domain::{AiSettings, AppSnapshot, ReadingSettings, UiLanguage, UiTheme};
 use serde::{Deserialize, Serialize};
 
 /// Far above the real size (under 300 bytes); anything larger is not ours.
@@ -22,6 +22,8 @@ pub struct Preferences {
     pub daily_goal_minutes: Option<u16>,
     /// The short notice of the terminal was read once.
     pub terminal_notice_seen: bool,
+    /// Paths of the AI programs the user gave, and the last one started.
+    pub ai: AiSettings,
 }
 
 impl From<&AppSnapshot> for Preferences {
@@ -32,6 +34,7 @@ impl From<&AppSnapshot> for Preferences {
             reading_settings: snapshot.reading_settings,
             daily_goal_minutes: snapshot.daily_goal_minutes,
             terminal_notice_seen: snapshot.terminal_notice_seen,
+            ai: snapshot.ai.clone(),
         }
     }
 }
@@ -77,6 +80,7 @@ impl PreferencesFile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use readyomu_domain::{AiAgent, AiPaths, MAX_PROGRAM_PATH};
 
     /// Folder of one test, inside the system temp folder; removed at the end.
     struct TempDir(PathBuf);
@@ -103,6 +107,13 @@ mod tests {
             reading_settings: ReadingSettings::default(),
             daily_goal_minutes: Some(20),
             terminal_notice_seen: true,
+            ai: AiSettings {
+                last: Some(AiAgent::Codex),
+                paths: AiPaths {
+                    claude: Some("/opt/claude".into()),
+                    ..AiPaths::default()
+                },
+            },
         }
     }
 
@@ -136,6 +147,10 @@ mod tests {
                 "ui_theme": "light",
                 "daily_goal_minutes": 20,
                 "terminal_notice_seen": true,
+                "ai": {
+                    "last": "codex",
+                    "paths": { "claude": "/opt/claude", "codex": null, "opencode": null }
+                },
                 "reading_settings": {
                     "font": "serif",
                     "fontSize": 18,
@@ -202,13 +217,29 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } } }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(
             load_text(&dir, &padded(MAX_BYTES + 1)),
             Preferences::default()
         );
+    }
+
+    #[test]
+    fn the_longest_program_paths_still_fit() {
+        let dir = TempDir::new("long-paths");
+        let long = format!(r"C:\{}.exe", "\\a".repeat((MAX_PROGRAM_PATH - 7) / 2));
+        assert!(long.len() <= MAX_PROGRAM_PATH);
+        let mut preferences = changed();
+        preferences.ai.paths = AiPaths {
+            claude: Some(long.clone()),
+            codex: Some(long.clone()),
+            opencode: Some(long),
+        };
+        let file = PreferencesFile::in_dir(&dir.0);
+        file.save(&preferences).unwrap();
+        assert_eq!(file.load(), preferences);
     }
 
     #[test]

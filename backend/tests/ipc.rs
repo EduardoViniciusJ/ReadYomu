@@ -77,6 +77,10 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
         "uiTheme": theme,
         "dailyGoalMinutes": null,
         "terminalNoticeSeen": false,
+        "ai": {
+            "last": null,
+            "paths": { "claude": null, "codex": null, "opencode": null }
+        },
         "readingSettings": {
             "font": "serif",
             "fontSize": 18,
