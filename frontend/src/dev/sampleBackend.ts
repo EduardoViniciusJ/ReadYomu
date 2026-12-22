@@ -135,6 +135,8 @@ export function sampleBackend(count: number): Backend {
       positions.set(bookId, { cfi, progress, segment, offset });
     },
     markReadUntilHere: async () => {},
+    setNoSpoiler: async () => {},
+    setReaderSelection: async () => {},
     checkUpdate: async () => null,
     installUpdate: () => Promise.reject({ code: "update_unavailable" }),
     subscribeUpdateProgress: async () => () => {},

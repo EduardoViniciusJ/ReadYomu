@@ -12,6 +12,8 @@ export const PreviousIcon = icon(<path d="m6 15 6-6 6 6" />);
 export const NextIcon = icon(<path d="m6 9 6 6 6-6" />);
 export const NoteIcon = icon(<path d="M5 4h14v11l-5 5H5ZM19 15h-5v5M8 9h8M8 13h4" />);
 export const PaletteIcon = icon(<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8ZM7.5 11h.01M10 7h.01M15 7.5h.01" />);
+/** An eye crossed out: the AI does not see what comes later. */
+export const NoSpoilerIcon = icon(<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6ZM12 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM4 20 20 4" />);
 export const FocusIcon = icon(<path d="M4 6h16M7 12h10M4 18h16" />);
 export const HighlightIcon = icon(<path d="m14 5 5 5-8 8H6v-5ZM4 21h16" />);
 export const CopyIcon = icon(<path d="M9 9h11v11H9ZM5 15H4V4h11v1" />);

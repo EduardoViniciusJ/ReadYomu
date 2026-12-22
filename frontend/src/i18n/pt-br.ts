@@ -114,6 +114,8 @@ export const ptBR = {
   highlightLost: "Um destaque deste livro não foi encontrado no texto. O trecho e a nota continuam salvos.",
   fixedLayoutNoHighlight: "Este livro tem páginas fixas, como uma imagem: ainda não dá para destacar nele.",
   focusMode: "Modo foco",
+  noSpoiler: "Sem spoiler",
+  noSpoilerHint: "A IA não vê nada depois do que você leu neste livro",
   goTo: "Ir para",
   go: "Ir",
   approximatePage: "Página aproximada",

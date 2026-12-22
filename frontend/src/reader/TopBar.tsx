@@ -9,6 +9,7 @@ import {
   FocusIcon,
   FullScreenIcon,
   LanguagesIcon,
+  NoSpoilerIcon,
   NoteIcon,
   PanelIcon,
   SettingsIcon,
@@ -27,6 +28,9 @@ interface TopBarProps {
   onToggleSettings: () => void;
   bookmarked: boolean;
   onToggleBookmark: () => void;
+  /** The AI tools show nothing after how far the user has read, in this book. */
+  noSpoiler: boolean;
+  onToggleNoSpoiler: () => void;
   onAddNote: () => void;
   focusMode: boolean;
   onToggleFocusMode: () => void;
@@ -40,6 +44,7 @@ interface TopBarProps {
 export function TopBar(props: TopBarProps) {
   const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, format, settingsOpen, onToggleSettings, onClose, t } = props;
   const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen } = props;
+  const { noSpoiler, onToggleNoSpoiler } = props;
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-base-300 px-2">
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
@@ -83,6 +88,9 @@ export function TopBar(props: TopBarProps) {
       >
         <NoteIcon />
       </button>
+      <Toggle name={t.noSpoiler} hint={t.noSpoilerHint} pressed={noSpoiler} onClick={onToggleNoSpoiler}>
+        <NoSpoilerIcon />
+      </Toggle>
       <span aria-hidden="true" className="mx-1 h-6 border-l border-base-300" />
       <Soon name={t.canvas} t={t}>
         <CanvasIcon />
@@ -106,18 +114,20 @@ interface ToggleProps {
   keys?: string;
   /** Opens and closes something in the place of the side panel. */
   panel?: boolean;
+  /** A longer tooltip than the name. */
+  hint?: string;
   pressed: boolean;
   onClick: () => void;
   children: ReactNode;
 }
 
-function Toggle({ name, keys, panel, pressed, onClick, children }: ToggleProps) {
+function Toggle({ name, keys, panel, hint, pressed, onClick, children }: ToggleProps) {
   return (
     <button
       type="button"
       className={`btn btn-square btn-sm ${pressed ? "btn-primary" : "btn-ghost"}`}
       aria-label={name}
-      title={keys ? `${name} (${keys})` : name}
+      title={keys ? `${name} (${keys})` : hint ? `${name}: ${hint}` : name}
       aria-keyshortcuts={keys?.replace("Ctrl", "Control")}
       aria-pressed={pressed}
       aria-controls={panel ? "reader-panel" : undefined}
