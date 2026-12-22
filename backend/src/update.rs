@@ -70,6 +70,11 @@ pub(crate) async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<Updat
     accept(updater.check().await.map_err(|error| code(&error))?)
 }
 
+/// Updates are on only with the author's public key.
+pub fn is_on<R: Runtime>(_app: &AppHandle<R>) -> bool {
+    false
+}
+
 /// The public key and the endpoints of `tauri.conf.json`. An endpoint that is
 /// not a valid address is dropped; with none left, `require_https` refuses.
 fn settings<R: Runtime>(app: &AppHandle<R>) -> (String, Vec<Url>) {

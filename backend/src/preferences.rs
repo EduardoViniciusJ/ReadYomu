@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 /// Far above the real size (under 300 bytes); anything larger is not ours.
 const MAX_BYTES: u64 = 4 * 1024;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Preferences {
     pub ui_language: UiLanguage,
@@ -22,6 +22,21 @@ pub struct Preferences {
     pub daily_goal_minutes: Option<u16>,
     /// The short notice of the terminal was read once.
     pub terminal_notice_seen: bool,
+    /// Ask for a new version when the app opens; on unless the user turned it off.
+    pub check_updates: bool,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            ui_language: UiLanguage::default(),
+            ui_theme: UiTheme::default(),
+            reading_settings: ReadingSettings::default(),
+            daily_goal_minutes: None,
+            terminal_notice_seen: false,
+            check_updates: true,
+        }
+    }
 }
 
 impl From<&AppSnapshot> for Preferences {
@@ -32,6 +47,7 @@ impl From<&AppSnapshot> for Preferences {
             reading_settings: snapshot.reading_settings,
             daily_goal_minutes: snapshot.daily_goal_minutes,
             terminal_notice_seen: snapshot.terminal_notice_seen,
+            check_updates: snapshot.check_updates,
         }
     }
 }
@@ -103,6 +119,7 @@ mod tests {
             reading_settings: ReadingSettings::default(),
             daily_goal_minutes: Some(20),
             terminal_notice_seen: true,
+            check_updates: false,
         }
     }
 
@@ -136,6 +153,7 @@ mod tests {
                 "ui_theme": "light",
                 "daily_goal_minutes": 20,
                 "terminal_notice_seen": true,
+                "check_updates": false,
                 "reading_settings": {
                     "font": "serif",
                     "fontSize": 18,
@@ -148,6 +166,14 @@ mod tests {
                 }
             })
         );
+    }
+
+    #[test]
+    fn a_file_without_the_choice_keeps_checking_for_updates() {
+        let dir = TempDir::new("old-file");
+        let loaded = load_text(&dir, r#"{ "ui_language": "en", "ui_theme": "light" }"#);
+        assert!(loaded.check_updates);
+        assert!(Preferences::default().check_updates);
     }
 
     #[test]
@@ -202,7 +228,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(
