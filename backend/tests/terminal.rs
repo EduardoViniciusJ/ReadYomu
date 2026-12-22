@@ -174,6 +174,38 @@ fn the_shell_starts_in_the_folder_and_answers_what_is_typed() {
     terminals.close(id).unwrap();
 }
 
+/// The path of the session folder is long and says nothing to the reader.
+#[test]
+fn the_prompt_is_short_and_hides_the_folder() {
+    let dir = folder("prompt");
+    let terminals = Terminals::default();
+    let screen = Screen::default();
+    let id = open(&terminals, &dir, size(200, 30), &screen);
+    screen.wait_text("ReadYomu \u{203a} ");
+    let name = dir.file_name().unwrap().to_str().unwrap();
+    assert!(!screen.text().contains(name), "{}", screen.text());
+    terminals.close(id).unwrap();
+}
+
+/// A profile the policy of Windows blocks would print an error in red.
+#[cfg(windows)]
+#[test]
+fn the_shell_starts_without_the_profile_of_the_user() {
+    let dir = folder("profile");
+    let terminals = Terminals::default();
+    let screen = Screen::default();
+    let id = open(&terminals, &dir, size(200, 30), &screen);
+    let line = r#"Write-Output ("args=" + ([Environment]::GetCommandLineArgs() -contains '-NoProfile') + ";")"#;
+    terminals.write(id, &typed(line)).unwrap();
+    let given = screen.wait_for("arguments", |output| {
+        ["args=True;", "args=False;"]
+            .into_iter()
+            .find(|answer| output.contains(answer))
+    });
+    assert_eq!(given, "args=True;");
+    terminals.close(id).unwrap();
+}
+
 #[test]
 fn resizing_reaches_the_shell() {
     let dir = folder("resize");
