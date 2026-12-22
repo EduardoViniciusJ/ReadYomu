@@ -54,6 +54,6 @@ impl<R: Read + Seek> EpubFiles<R> {
     /// The pages the publisher printed, from the `page-list` of the EPUB 3 `nav` or the
     /// `pageList` of the NCX; empty if the book has none.
     pub fn page_marks(&mut self) -> Result<Vec<PageMark>, FormatError> {
-        Ok(Vec::new())
+        super::pages::marks(&mut |name| self.read(name))
     }
 }

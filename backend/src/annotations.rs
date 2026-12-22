@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 
 use crate::library::find;
-use crate::places::{Place, Places};
+use crate::places::Places;
 use crate::store::{Book, Highlight, Note, NotePoint, Passage, Store, StoreError};
 
 /// Every failure is the stable code the interface translates.
@@ -52,6 +52,9 @@ pub struct HighlightView {
     chapter: Option<String>,
     /// Estimated in an EPUB or a TXT.
     page: Option<u32>,
+    /// The page the publisher printed, if the EPUB lists them: it replaces the estimate.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    publisher_page: Option<String>,
     created_at: i64,
     updated_at: i64,
 }
@@ -68,6 +71,8 @@ pub struct NoteView {
     source: &'static str,
     chapter: Option<String>,
     page: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    publisher_page: Option<String>,
     created_at: i64,
     updated_at: i64,
 }
@@ -75,7 +80,7 @@ pub struct NoteView {
 impl HighlightView {
     fn new(highlight: Highlight, places: &Places) -> Self {
         let passage = highlight.passage;
-        let Place { chapter, page } = places.at(passage.location);
+        let place = places.at(passage.location);
         Self {
             id: highlight.id,
             segment: passage.location.segment,
@@ -87,8 +92,9 @@ impl HighlightView {
             color: highlight.color.tag(),
             note: highlight.note,
             orphan: highlight.orphan,
-            chapter,
-            page,
+            chapter: place.chapter,
+            page: place.page,
+            publisher_page: place.publisher_page,
             created_at: highlight.created_at,
             updated_at: highlight.updated_at,
         }
@@ -99,7 +105,7 @@ impl NoteView {
     fn new(note: Note, places: &Places) -> Self {
         let location = note.point.as_ref().map(|point| point.location);
         let place = location.map(|at| places.at(at));
-        let (chapter, page) = place.map_or((None, None), |place| (place.chapter, place.page));
+        let place = place.unwrap_or_default();
         Self {
             id: note.id,
             segment: location.map(|at| at.segment),
@@ -107,8 +113,9 @@ impl NoteView {
             anchor: note.point.map(|point| point.anchor),
             body: note.body,
             source: note.source.tag(),
-            chapter,
-            page,
+            chapter: place.chapter,
+            page: place.page,
+            publisher_page: place.publisher_page,
             created_at: note.created_at,
             updated_at: note.updated_at,
         }

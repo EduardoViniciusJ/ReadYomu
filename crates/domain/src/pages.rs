@@ -11,8 +11,9 @@ pub struct PageMark {
 
 /// The label of the last mark, in the order of the list, that starts at or before `at`.
 /// `None` before the first one: the book says nothing about those pages.
-pub fn page_at(_marks: &[PageMark], _at: Location) -> Option<&str> {
-    None
+pub fn page_at(marks: &[PageMark], at: Location) -> Option<&str> {
+    let before = marks.iter().rev().find(|mark| mark.at <= at);
+    before.map(|mark| mark.label.as_str())
 }
 
 #[cfg(test)]

@@ -150,6 +150,8 @@ export interface Highlight extends HighlightPlace {
   chapter: string | null;
   /** Exact in a PDF; estimated by the size of the text in an EPUB or a TXT. Null while the app does not know. */
   page: number | null;
+  /** The page the publisher printed ("49", "xiv"), when the EPUB lists them; then `page` is only an estimate. */
+  publisherPage?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -172,6 +174,8 @@ export interface BookNote {
   /** As in a highlight; null in a note of the whole book. */
   chapter: string | null;
   page: number | null;
+  /** As in a highlight. */
+  publisherPage?: string;
   createdAt: number;
   updatedAt: number;
 }
