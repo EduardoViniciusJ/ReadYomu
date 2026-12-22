@@ -92,27 +92,59 @@ pub fn slice_units(text: &str, from: usize, to: usize) -> &str {
 }
 
 /// Where a highlight ends, for the no-spoiler check. `text` is the raw text of
-/// its segment, needed for an EPUB. `None`: the end is not known.
+/// its segment, needed for an EPUB. `None`: the end is not known, and the caller
+/// must treat it as after what was read.
 pub fn highlight_end(
     format: BookFormat,
     start: Location,
     anchor: &HighlightAnchor,
     quote: &str,
-    _text: Option<&str>,
+    text: Option<&str>,
 ) -> Option<Location> {
-    Some(match (format, anchor) {
-        (BookFormat::Pdf, HighlightAnchor::Pdf { parts }) => match parts.last() {
+    let at = |offset| Location {
+        segment: start.segment,
+        offset,
+    };
+    match (format, anchor) {
+        (BookFormat::Pdf, HighlightAnchor::Pdf { parts }) => Some(match parts.last() {
             Some(last) => Location {
                 segment: last.page,
                 offset: bottom(&last.rects),
             },
             None => start,
-        },
-        _ => Location {
-            segment: start.segment,
-            offset: start.offset.saturating_add(units(quote) as u32),
-        },
-    })
+        }),
+        (_, HighlightAnchor::Txt { end, .. }) => Some(at(*end)),
+        _ => {
+            let end = quote_end(text?, start.offset as usize, quote)?;
+            Some(at(u32::try_from(end).ok()?))
+        }
+    }
+}
+
+/// Where `quote` ends in `text`, in UTF-16 units, when it starts at the unit
+/// `from`. The quote is the text as the reader shows it: a run of spaces and
+/// breaks there may be any run in the book, or none between two blocks.
+fn quote_end(text: &str, from: usize, quote: &str) -> Option<usize> {
+    let begin = slice_units(text, from, usize::MAX);
+    let skipped = units(text) - units(begin);
+    let mut raw = begin.chars().peekable();
+    let mut end = skipped;
+    let mut read = skipped;
+    for wanted in quote.chars() {
+        while let Some(space) = raw.next_if(|c| c.is_whitespace()) {
+            read += space.len_utf16();
+        }
+        if wanted.is_whitespace() {
+            continue;
+        }
+        let found = raw.next()?;
+        read += found.len_utf16();
+        if found != wanted {
+            return None;
+        }
+        end = read;
+    }
+    Some(end)
 }
 
 /// The lowest edge of the rectangles, rounded down the page; the whole page if none.

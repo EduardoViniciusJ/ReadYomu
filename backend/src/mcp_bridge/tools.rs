@@ -2,18 +2,17 @@
 //! rules as the window, and with the no-spoiler mode applied here.
 
 use readyomu_protocol::Tool;
-use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use super::context::{NO_BOOK_OPEN, Reading};
+use super::context::{NO_BOOK_OPEN, Reading, content, short};
 use super::{lists, reading};
 use crate::current_book::CurrentBook;
 use crate::library;
-use crate::store::{Book, Store};
+use crate::store::Store;
 
 pub fn answer(store: &Store, current: &CurrentBook, tool: Tool) -> Result<Value, &'static str> {
     if tool == Tool::GetCurrentBook {
-        return to_value(&current_book(store, current)?);
+        return current_book(store, current);
     }
     let reading = Reading::new(store, current)?;
     match tool {
@@ -27,40 +26,21 @@ pub fn answer(store: &Store, current: &CurrentBook, tool: Tool) -> Result<Value,
     }
 }
 
-/// What the AI learns about the open book. No file path, no hash.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct OpenBook {
-    id: String,
-    title: String,
-    author: Option<String>,
-    language: Option<String>,
-    format: &'static str,
-    /// PDF only.
-    page_count: Option<u32>,
-    /// From 0 to 1.
-    progress: f64,
-}
-
-impl From<Book> for OpenBook {
-    fn from(book: Book) -> Self {
-        Self {
-            id: book.id,
-            title: book.title,
-            author: book.author,
-            language: book.language,
-            format: book.format.tag(),
-            page_count: book.page_count,
-            progress: book.progress,
-        }
-    }
-}
-
-fn current_book(store: &Store, current: &CurrentBook) -> Result<OpenBook, &'static str> {
+/// What the AI learns about the open book. No file path, no hash. Title and
+/// author come from the book file, so they travel marked as content, cut short.
+fn current_book(store: &Store, current: &CurrentBook) -> Result<Value, &'static str> {
     let id = current.get().ok_or(NO_BOOK_OPEN)?;
-    Ok(library::find(store, &id)?.into())
-}
-
-fn to_value<T: Serialize>(value: &T) -> Result<Value, &'static str> {
-    serde_json::to_value(value).map_err(|_| "invalid_value")
+    let book = library::find(store, &id)?;
+    let from_file = json!({
+        "title": short(&book.title),
+        "author": book.author.as_deref().map(short),
+    });
+    Ok(json!({
+        "id": book.id,
+        "language": book.language,
+        "format": book.format.tag(),
+        "pageCount": book.page_count,
+        "progress": book.progress,
+        "bookContent": content(from_file),
+    }))
 }

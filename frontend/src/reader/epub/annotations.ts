@@ -233,7 +233,10 @@ export class EpubAnnotations {
     const rect = rects.at(-1);
     if (!text || !rect) return null;
     const page = this.#page();
-    return { place: page && this.#placeOf(page.index, doc.body, range), text, rect };
+    const span = page && spanOf(doc.body, range);
+    // Rust cuts its raw text: the end comes from there, not from the readable text.
+    const end = page && span ? this.places.locate({ index: page.index, offset: span.end }) : undefined;
+    return { place: page && this.#placeOf(page.index, doc.body, range), end, text, rect };
   }
 
   /** The end of the visible part of a highlight; null when it is in another page. */

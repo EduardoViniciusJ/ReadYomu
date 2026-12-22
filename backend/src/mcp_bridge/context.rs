@@ -135,10 +135,15 @@ impl<'a> Reading<'a> {
 
     /// The text of a segment the AI may see; empty if it has none.
     pub fn segment(&self, segment: u32) -> Answer<String> {
+        let text = self.raw_segment(segment)?;
+        Ok(self.reach.visible(self.format(), segment, &text).to_owned())
+    }
+
+    /// The whole text of a segment, not cut: only to check places, never sent.
+    pub fn raw_segment(&self, segment: u32) -> Answer<String> {
         let found = self.store.content.segment(&self.book.id, segment);
         let text = found.map_err(|e| e.code())?.map(|s| s.text);
-        let text = text.unwrap_or_default();
-        Ok(self.reach.visible(self.format(), segment, &text).to_owned())
+        Ok(text.unwrap_or_default())
     }
 
     /// The text from `span.start` to `span.end`, cut by the mode. A PDF gives

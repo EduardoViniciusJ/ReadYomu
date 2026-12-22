@@ -33,7 +33,8 @@ pub fn set_no_spoiler<R: Runtime>(
 }
 
 /// What the user selected in the open book now; `None` when nothing is. A
-/// selection in another book is ignored.
+/// selection in another book is ignored. The old one goes first: a refused
+/// selection leaves nothing behind.
 #[tauri::command(async)]
 pub fn set_reader_selection<R: Runtime>(
     window: WebviewWindow<R>,
@@ -44,6 +45,7 @@ pub fn set_reader_selection<R: Runtime>(
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
     library::check_id(&book_id)?;
+    current.select(&book_id, None);
     let selection = match selection {
         Some(input) => Some(checked(store(&database)?, &book_id, input)?),
         None => None,

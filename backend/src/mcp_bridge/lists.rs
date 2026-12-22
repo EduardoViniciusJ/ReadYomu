@@ -1,5 +1,7 @@
 //! Search, highlights and notes of the open book, without what the mode hides.
 
+use std::collections::{HashMap, hash_map::Entry};
+
 use readyomu_domain::{Chapter, highlight_end};
 use readyomu_protocol::{MAX_RESPONSE_CHARS, piece};
 use serde_json::{Value, json};
@@ -37,25 +39,50 @@ pub fn search(reading: &Reading, query: &str, cursor: Option<&str>) -> Answer<Va
 pub fn highlights(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let all = reading.store.library.highlights(&reading.book.id);
     let all = all.map_err(|error| error.code())?;
-    let format = reading.format();
-    let seen = all.into_iter().filter(|highlight| {
-        let passage = &highlight.passage;
-        let end = highlight_end(
-            format,
-            passage.location,
-            &passage.anchor,
-            &passage.quote,
-            None,
-        );
-        reading.reach.allows(passage.location) && end.is_some_and(|end| reading.reach.allows(end))
-    });
+    let mut texts = HashMap::new();
+    let mut seen = Vec::new();
+    for highlight in all {
+        if is_read(reading, &highlight, &mut texts)? {
+            seen.push(highlight);
+        }
+    }
     let chapters = reading.chapters()?;
     let item =
         |highlight: &Highlight, room: usize| highlight_item(reading, &chapters, highlight, room);
     let size = |highlight: &Highlight| {
         chars(&highlight.passage.quote) + highlight.note.as_deref().map_or(0, chars)
     };
-    paged(reading, "highlights", seen.collect(), cursor, size, item)
+    paged(reading, "highlights", seen, cursor, size, item)
+}
+
+/// With the mode on, whether the whole highlight lies in what was read. Its end
+/// is found in the raw text of its chapter; an end not found counts as after.
+fn is_read(
+    reading: &Reading,
+    highlight: &Highlight,
+    texts: &mut HashMap<u32, String>,
+) -> Answer<bool> {
+    let passage = &highlight.passage;
+    if reading.reach.limit().is_none() {
+        return Ok(true);
+    }
+    if !reading.reach.allows(passage.location) {
+        return Ok(false);
+    }
+    let segment = passage.location.segment;
+    if let Entry::Vacant(entry) = texts.entry(segment) {
+        entry.insert(reading.raw_segment(segment)?);
+    }
+    let text = texts.get(&segment).map(String::as_str);
+    let format = reading.format();
+    let end = highlight_end(
+        format,
+        passage.location,
+        &passage.anchor,
+        &passage.quote,
+        text,
+    );
+    Ok(end.is_some_and(|end| reading.reach.allows(end)))
 }
 
 fn highlight_item(
