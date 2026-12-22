@@ -128,8 +128,19 @@ pub fn check_program_path(path: &str, windows: bool) -> Result<(), DomainError> 
 /// Whether `path` names the program of `agent` itself (`codex.cmd` for
 /// Codex), so a picked path never runs some other program.
 pub fn check_program_name(agent: AiAgent, path: &str, windows: bool) -> Result<(), DomainError> {
-    let _ = (agent, path, windows);
-    Ok(())
+    let own = if windows {
+        let name = path.rsplit(['\\', '/']).next().unwrap_or_default();
+        name.rsplit_once('.').is_some_and(|(stem, _)| {
+            stem.eq_ignore_ascii_case(agent.program()) && windows_program(name)
+        })
+    } else {
+        path.rsplit('/').next() == Some(agent.program())
+    };
+    if own {
+        Ok(())
+    } else {
+        Err(DomainError::InvalidProgramPath)
+    }
 }
 
 /// `C:\...` or `C:/...`, or a network path `\\server\...`.
@@ -194,8 +205,11 @@ impl AiSettings {
     /// edited by hand may hold anything).
     pub fn checked(mut self, windows: bool) -> Self {
         for agent in AiAgent::ALL {
-            let path = self.paths.get(agent);
-            if path.is_some_and(|path| check_program_path(path, windows).is_err()) {
+            let valid = |path: &str| {
+                check_program_path(path, windows).is_ok()
+                    && check_program_name(agent, path, windows).is_ok()
+            };
+            if self.paths.get(agent).is_some_and(|path| !valid(path)) {
                 self.paths.set(agent, None);
             }
         }

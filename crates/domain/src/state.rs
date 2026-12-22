@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{AiAgent, AiSettings, DomainError, ReadingSettings, check_program_path};
+use crate::{
+    AiAgent, AiSettings, DomainError, ReadingSettings, check_program_name, check_program_path,
+};
 
 /// Languages the interface is available in. The wire format is the language tag.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -176,6 +178,7 @@ impl AppState {
     ) -> Result<(), DomainError> {
         if let Some(path) = &path {
             check_program_path(path, windows)?;
+            check_program_name(agent, path, windows)?;
         }
         if self.ai.paths.get(agent) != path.as_deref() {
             self.advance()?;

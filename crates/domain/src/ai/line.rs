@@ -64,9 +64,7 @@ pub fn start_line(
     match agent {
         AiAgent::Claude => claude_start(call, paths, shell),
         AiAgent::Codex => codex_start(call, paths, shell),
-        // It reads `opencode.json` in the folder. Its shared background server
-        // did not always load the file of a new folder; its own server does.
-        AiAgent::Opencode => Ok(format!("{call} --standalone")),
+        AiAgent::Opencode => opencode_start(call, paths, shell),
     }
 }
 
@@ -138,6 +136,18 @@ fn codex_start(call: String, paths: &McpPaths, shell: Shell) -> Result<String, D
         line.push_str(&quote(&setting, shell)?);
     }
     Ok(line)
+}
+
+/// OpenCode reads `opencode.json` from the folder it starts in, so the line
+/// goes back to the session folder first (the user may have left it with `cd`).
+/// Its shared background server did not always load the file of a new folder;
+/// its own server (`--standalone`) does.
+fn opencode_start(call: String, paths: &McpPaths, shell: Shell) -> Result<String, DomainError> {
+    let folder = quote(paths.session, shell)?;
+    Ok(match shell {
+        Shell::PowerShell => format!("Set-Location -LiteralPath {folder}; {call} --standalone"),
+        Shell::Posix => format!("cd {folder} && {call} --standalone"),
+    })
 }
 
 /// A TOML string that keeps every backslash. With an apostrophe it takes the
