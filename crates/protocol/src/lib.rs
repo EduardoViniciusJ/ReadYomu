@@ -21,7 +21,7 @@ pub use message::{FromApp, ToApp, Tool, check_hello, same_token};
 pub use text::{Piece, piece};
 
 /// Bumped on any breaking change to the app ↔ sidecar messages.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 /// Longest line the sidecar may send, without the `\n`.
 pub const MAX_REQUEST_BYTES: usize = 64 * 1024;
 /// Longest line the app may send. 20,000 characters fit even with JSON escapes.

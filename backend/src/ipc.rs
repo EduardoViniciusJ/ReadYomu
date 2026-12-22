@@ -9,7 +9,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::book_files::{self, BookFile};
 use crate::bookmarks::{self, BookmarkInput, BookmarkSummary};
-use crate::current_book::CurrentBook;
+use crate::current_book::{CurrentBook, Span};
 use crate::import::{self, Importer, library_dir};
 use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
 use crate::links;
@@ -339,18 +339,22 @@ pub fn get_reading_position<R: Runtime>(
 }
 
 #[tauri::command(async)]
+/// Also tells the AI tools what the reader shows now.
 pub fn save_reading_position<R: Runtime>(
     window: WebviewWindow<R>,
     database: State<'_, Database>,
+    current: State<'_, CurrentBook>,
     book_id: String,
     position: ReadingStep,
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
-    Ok(library::save_position(
-        store(&database)?,
-        &book_id,
-        position,
-    )?)
+    let shown = library::save_position(store(&database)?, &book_id, position)?;
+    let span = Span {
+        start: shown.start,
+        end: shown.end,
+    };
+    current.show(&book_id, span);
+    Ok(())
 }
 
 /// The user says everything up to the saved position was read.

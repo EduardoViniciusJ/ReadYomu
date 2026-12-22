@@ -156,7 +156,8 @@ fn version_1_rows(path: &Path) -> Vec<String> {
     ] {
         let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
         let names = statement.column_names().enumerate();
-        let first = names.filter(|(_, name)| *name != "counted_progress");
+        let later = ["counted_progress", "no_spoiler"];
+        let first = names.filter(|(_, name)| !later.contains(name));
         let columns: Vec<_> = first.map(|(i, _)| i).collect();
         let mut found = statement.query([]).unwrap();
         while let Some(row) = found.next().unwrap() {

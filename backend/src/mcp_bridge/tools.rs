@@ -1,20 +1,29 @@
-//! What each tool reads. Only ReadYomu data, through the same rules as the window.
+//! What each tool reads. Only ReadYomu data of the open book, through the same
+//! rules as the window, and with the no-spoiler mode applied here.
 
 use readyomu_protocol::Tool;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::context::{NO_BOOK_OPEN, Reading};
+use super::{lists, reading};
 use crate::current_book::CurrentBook;
 use crate::library;
 use crate::store::{Book, Store};
 
-/// No book is open in the reader.
-const NO_BOOK_OPEN: &str = "no_book_open";
-
 pub fn answer(store: &Store, current: &CurrentBook, tool: Tool) -> Result<Value, &'static str> {
+    if tool == Tool::GetCurrentBook {
+        return to_value(&current_book(store, current)?);
+    }
+    let reading = Reading::new(store, current)?;
     match tool {
-        Tool::GetCurrentBook => to_value(&current_book(store, current)?),
-        _ => Err("not_implemented"),
+        Tool::GetCurrentBook | Tool::GetCurrentPosition => reading::position(&reading),
+        Tool::ReadCurrentPage { cursor } => reading::page(&reading, cursor),
+        Tool::GetSelection => reading::selection(&reading),
+        Tool::SearchBook { query, cursor } => lists::search(&reading, &query, cursor.as_deref()),
+        Tool::ReadChapter { chapter, cursor } => reading::chapter(&reading, chapter, cursor),
+        Tool::ListHighlights { cursor } => lists::highlights(&reading, cursor),
+        Tool::ListNotes { cursor } => lists::notes(&reading, cursor),
     }
 }
 

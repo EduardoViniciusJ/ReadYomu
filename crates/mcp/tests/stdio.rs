@@ -116,23 +116,25 @@ fn text(result: &Value) -> &str {
 fn the_tools_are_listed_even_with_the_app_closed() {
     let mut sidecar = Sidecar::start(&data_dir("list"));
     let list = sidecar.request(2, "tools/list", json!({}));
-    let names: Vec<&str> = list["result"]["tools"]
+    let mut names: Vec<&str> = list["result"]["tools"]
         .as_array()
         .expect("a list of tools")
         .iter()
         .filter_map(|tool| tool["name"].as_str())
         .collect();
+    // The order of the list means nothing: the same tools, no more, no fewer.
+    names.sort_unstable();
     assert_eq!(
         names,
         [
             "get_current_book",
             "get_current_position",
-            "read_current_page",
             "get_selection",
-            "search_book",
-            "read_chapter",
             "list_highlights",
             "list_notes",
+            "read_chapter",
+            "read_current_page",
+            "search_book",
         ]
     );
 }

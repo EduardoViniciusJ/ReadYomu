@@ -31,6 +31,8 @@ pub struct BookSummary {
     last_opened_at: Option<i64>,
     imported_at: i64,
     page_count: Option<u32>,
+    /// The AI tools show nothing after how far the user has read.
+    no_spoiler: bool,
 }
 
 impl From<Book> for BookSummary {
@@ -46,6 +48,7 @@ impl From<Book> for BookSummary {
             last_opened_at: book.last_opened_at,
             imported_at: book.created_at,
             page_count: book.page_count,
+            no_spoiler: book.no_spoiler,
         }
     }
 }
@@ -149,7 +152,8 @@ pub fn position(store: &Store, id: &str) -> Result<Option<ReadingPosition>> {
     }))
 }
 
-pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<()> {
+/// Returns what the reader shows now, for the AI tools.
+pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<Visible> {
     let book = find(store, id)?;
     let (position, now) = checked(step, book.format).ok_or(StoreError::InvalidValue.code())?;
     let before = store.library.position(id).map_err(code)?;
@@ -161,7 +165,14 @@ pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<()> {
     let saved = store
         .library
         .save_position(id, &position, reached, now.arrival);
-    saved.map_err(code)
+    saved.map_err(code)?;
+    Ok(now)
+}
+
+/// Turns the no-spoiler mode of the book on or off.
+pub fn set_no_spoiler(store: &Store, id: &str, on: bool) -> Result<()> {
+    find(store, id)?;
+    store.library.set_no_spoiler(id, on).map_err(code)
 }
 
 /// The user says everything up to the saved position was read.

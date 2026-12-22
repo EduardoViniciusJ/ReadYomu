@@ -590,7 +590,8 @@ fn notes_are_listed_and_no_spoiler_hides_later_ones() {
         .collect();
     assert!(bodies.contains(&json!("about the whole book")), "{read}");
     assert!(bodies.contains(&json!("early")), "{read}");
-    assert!(!read.to_string().contains("late"), "{read}");
+    assert!(!bodies.contains(&json!("late")), "{read}");
+    assert_eq!(bodies.len(), 2, "{read}");
 }
 
 #[test]
