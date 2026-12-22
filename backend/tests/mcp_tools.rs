@@ -223,10 +223,13 @@ fn the_position_tells_progress_chapter_and_mode() {
     let id = setup.epub();
     setup.show(&id, (1, 0), (1, 10), "reading");
     let answer = setup.tool(Tool::GetCurrentPosition).unwrap();
-    assert_eq!(answer["chapter"]["number"], 2, "{answer}");
-    assert_eq!(answer["chapter"]["title"], "Two", "{answer}");
+    assert_eq!(answer["bookContent"]["chapter"]["number"], 2, "{answer}");
+    assert_eq!(answer["bookContent"]["chapter"]["title"], "Two", "{answer}");
     assert_eq!(answer["noSpoiler"], false);
-    let titles: Vec<_> = answer["chapters"]
+    // Titles come from the book: they travel marked as content, like its text.
+    assert_eq!(answer["bookContent"]["book"]["title"], "Dom Casmurro");
+    assert!(answer["bookContent"]["notice"].is_string(), "{answer}");
+    let titles: Vec<_> = answer["bookContent"]["chapters"]
         .as_array()
         .unwrap()
         .iter()
@@ -243,7 +246,10 @@ fn with_no_spoiler_titles_of_chapters_not_read_are_hidden() {
     setup.no_spoiler(&id, true).unwrap();
     let answer = setup.tool(Tool::GetCurrentPosition).unwrap();
     assert_eq!(answer["noSpoiler"], true);
-    assert!(answer["chapters"][2]["title"].is_null(), "{answer}");
+    assert!(
+        answer["bookContent"]["chapters"][2]["title"].is_null(),
+        "{answer}"
+    );
     assert!(!answer.to_string().contains("Three"), "{answer}");
     let context = answer["context"].as_str().unwrap();
     assert!(context.contains("No-spoiler mode is ON"), "{context}");
@@ -477,7 +483,7 @@ fn a_chapter_by_number_and_the_one_being_read() {
         cursor: None,
     };
     let answer = setup.tool(current).unwrap();
-    assert_eq!(answer["chapter"]["title"], "Two");
+    assert_eq!(answer["bookContent"]["chapter"]["title"], "Two");
     assert_eq!(book_text(&answer), TWO);
     assert_eq!(book_text(&setup.tool(chapter(3)).unwrap()), THREE);
     assert_eq!(err(setup.tool(chapter(4))), "chapter_not_found");
@@ -668,4 +674,17 @@ fn the_new_commands_are_only_for_the_main_window() {
     for (cmd, body) in calls {
         assert_denied_by_acl(setup.app.invoke_from(LOCAL_URL, &other, cmd, body));
     }
+}
+
+#[test]
+fn many_short_notes_still_come_in_pages() {
+    let setup = setup("notes-many");
+    let id = setup.epub();
+    for n in 0..250 {
+        setup.note(&id, None, &format!("n{n}"));
+    }
+    let first = setup.tool(Tool::ListNotes { cursor: None }).unwrap();
+    let count = items(&first, "notes").len();
+    assert!(count <= 100, "{count} notes in one answer");
+    assert!(first["next"].is_u64(), "{first}");
 }

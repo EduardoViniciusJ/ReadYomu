@@ -4,9 +4,14 @@ use readyomu_domain::{Chapter, highlight_end};
 use readyomu_protocol::{MAX_RESPONSE_CHARS, piece};
 use serde_json::{Value, json};
 
-use super::context::{Answer, Reading, content};
+use super::context::{Answer, MAX_TITLE_CHARS, Reading, content};
 use crate::search;
 use crate::store::{Highlight, Note};
+
+/// What an item costs beyond its text: its chapter title and the other fields.
+const ITEM_OVERHEAD: usize = MAX_TITLE_CHARS + 100;
+/// Most items in one answer, however short.
+const MAX_ITEMS: usize = 100;
 
 pub fn search(reading: &Reading, query: &str, cursor: Option<&str>) -> Answer<Value> {
     let found = search::search_within(reading.store, &reading.book, query, cursor, reading.reach)?;
@@ -24,7 +29,7 @@ pub fn search(reading: &Reading, query: &str, cursor: Option<&str>) -> Answer<Va
         .collect();
     Ok(json!({
         "context": reading.context(),
-        "bookContent": content("hits", hits.into()),
+        "bookContent": content(json!({ "hits": hits })),
         "next": found.next_cursor,
     }))
 }
@@ -102,8 +107,9 @@ fn paged<T>(
     let start = cursor.unwrap_or(0) as usize;
     let (mut page, mut used, mut next) = (Vec::new(), 0, None);
     for (index, value) in items.iter().enumerate().skip(start) {
-        let cost = size(value);
-        if !page.is_empty() && used + cost > MAX_RESPONSE_CHARS {
+        let cost = size(value) + ITEM_OVERHEAD;
+        let full = used + cost > MAX_RESPONSE_CHARS || page.len() == MAX_ITEMS;
+        if !page.is_empty() && full {
             next = Some(index);
             break;
         }
@@ -112,7 +118,7 @@ fn paged<T>(
     }
     Ok(json!({
         "context": reading.context(),
-        "bookContent": content(field, page.into()),
+        "bookContent": content(json!({ field: page })),
         "next": next,
     }))
 }
