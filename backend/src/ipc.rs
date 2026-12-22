@@ -501,7 +501,7 @@ mod tests {
     }
 }
 
-/// Whether the app asks for a new version when it opens.
+/// Turns the check for a new version on or off when the app opens.
 #[tauri::command(async)]
 pub fn set_check_updates<R: Runtime>(
     window: WebviewWindow<R>,

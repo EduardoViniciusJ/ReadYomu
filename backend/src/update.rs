@@ -71,8 +71,8 @@ pub(crate) async fn check<R: Runtime>(app: &AppHandle<R>) -> Result<Option<Updat
 }
 
 /// Updates are on only with the author's public key.
-pub fn is_on<R: Runtime>(_app: &AppHandle<R>) -> bool {
-    false
+pub fn is_on<R: Runtime>(app: &AppHandle<R>) -> bool {
+    !settings(app).0.is_empty()
 }
 
 /// The public key and the endpoints of `tauri.conf.json`. An endpoint that is

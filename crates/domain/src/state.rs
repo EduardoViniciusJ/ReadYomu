@@ -109,7 +109,8 @@ impl AppState {
     }
 
     /// The same state, remembering whether the app asks for updates when it opens.
-    pub fn with_check_updates(self, _enabled: bool) -> Self {
+    pub fn with_check_updates(mut self, enabled: bool) -> Self {
+        self.check_updates = enabled;
         self
     }
 
@@ -170,7 +171,11 @@ impl AppState {
         Ok(())
     }
 
-    pub fn set_check_updates(&mut self, _enabled: bool) -> Result<(), DomainError> {
+    pub fn set_check_updates(&mut self, enabled: bool) -> Result<(), DomainError> {
+        if enabled != self.check_updates {
+            self.advance()?;
+            self.check_updates = enabled;
+        }
         Ok(())
     }
 
