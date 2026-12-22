@@ -6,6 +6,7 @@ mod error;
 mod format;
 mod reading;
 mod search;
+mod spoiler;
 mod state;
 pub mod stats;
 mod terminal;
@@ -27,6 +28,10 @@ pub use reading::{
 pub use search::{
     BookSearch, MAX_QUERY_CHARS, PAGE_SIZE, SearchCursor, SearchHit, SearchPage, SearchQuery,
     Snippet,
+};
+pub use spoiler::{
+    Chapter, PDF_PAGE_END, PDF_PAGES_PER_CHAPTER, Reach, chapter_of, chapters, context_line,
+    highlight_end, read_fraction, slice_units, units,
 };
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
 pub use terminal::{MAX_TERMINAL_INPUT, TerminalSize, terminal_input};
