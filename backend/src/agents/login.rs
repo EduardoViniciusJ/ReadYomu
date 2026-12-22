@@ -10,6 +10,8 @@ use std::{
 
 /// A check that takes longer is ended, and the state stays unknown.
 pub const LOGIN_TIMEOUT: Duration = Duration::from_secs(10);
+/// The exit code of `claude auth status` and `codex login status` when signed out.
+const SIGNED_OUT: i32 = 1;
 /// Between two looks at the check.
 const POLL: Duration = Duration::from_millis(50);
 
@@ -47,16 +49,52 @@ fn wait(mut child: Child, timeout: Duration) -> Login {
     let start = Instant::now();
     loop {
         match child.try_wait() {
-            Ok(Some(status)) if status.success() => return Login::Ready,
-            Ok(Some(_)) => return Login::NeedsLogin,
+            Ok(Some(status)) => return from_code(status.code()),
             Ok(None) if start.elapsed() < timeout => thread::sleep(POLL),
             _ => {
-                let _ = child.kill();
-                let _ = child.wait();
+                end_tree(&mut child);
                 return Login::Unknown;
             }
         }
     }
+}
+
+/// 0 is signed in; 1 is what both checks give when signed out (measured with
+/// empty settings folders). Anything else says nothing about the login.
+fn from_code(code: Option<i32>) -> Login {
+    match code {
+        Some(0) => Login::Ready,
+        Some(SIGNED_OUT) => Login::NeedsLogin,
+        _ => Login::Unknown,
+    }
+}
+
+/// Ends the check and every program it started: a script (`.cmd`) runs the
+/// real program as its child, which killing the script alone leaves running.
+#[cfg(windows)]
+fn end_tree(child: &mut Child) {
+    let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
+    let mut taskkill = Command::new(Path::new(&root).join(r"System32\taskkill.exe"));
+    taskkill
+        .args(["/T", "/F", "/PID", &child.id().to_string()])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    hide_window(&mut taskkill);
+    let ended = taskkill.status().is_ok_and(|status| status.success());
+    if !ended {
+        let _ = child.kill();
+    }
+    let _ = child.wait();
+}
+
+/// The check runs in a process group of its own (`hide_window`), ended whole.
+#[cfg(unix)]
+fn end_tree(child: &mut Child) {
+    let group = format!("-{}", child.id());
+    let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 /// A console program started by the app would open a window of its own. And a
@@ -70,5 +108,9 @@ fn hide_window(command: &mut Command) {
     command.env("NoDefaultCurrentDirectoryInExePath", "1");
 }
 
+/// Its own process group, so a check that takes too long is ended whole.
 #[cfg(unix)]
-fn hide_window(_command: &mut Command) {}
+fn hide_window(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    command.process_group(0);
+}

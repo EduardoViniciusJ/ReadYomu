@@ -79,27 +79,32 @@ pub struct Located {
     pub given: bool,
 }
 
-/// The program of `agent`: at the path the user gave, or else on the PATH.
+/// The program of `agent`: at the path the user gave, or else on the PATH of
+/// the app.
 pub fn locate(agent: AiAgent, given: Option<&str>) -> Option<Located> {
+    locate_in(agent, given, &ProgramSearch::from_env().get())
+}
+
+/// The same, on `search`.
+pub fn locate_in(agent: AiAgent, given: Option<&str>, search: &SearchPath) -> Option<Located> {
     match given {
         Some(path) => {
             let path = PathBuf::from(path);
             path.is_file().then_some(Located { path, given: true })
         }
         None => {
-            let path = env::var_os("PATH");
-            let pathext = env::var_os("PATHEXT");
-            let path = find_on_path(agent.program(), path.as_deref(), pathext.as_deref())?;
+            let (path, pathext) = (search.path.as_deref(), search.pathext.as_deref());
+            let path = find_on_path(agent.program(), path, pathext)?;
             Some(Located { path, given: false })
         }
     }
 }
 
 /// The state of every program, checked at the same time.
-pub fn statuses(settings: &AiSettings) -> Vec<AgentStatus> {
+pub fn statuses(settings: &AiSettings, search: &SearchPath) -> Vec<AgentStatus> {
     thread::scope(|scope| {
         let checks: Vec<_> = AiAgent::ALL
-            .map(|agent| scope.spawn(move || status(agent, settings.paths.get(agent))))
+            .map(|agent| scope.spawn(move || status(agent, settings.paths.get(agent), search)))
             .into_iter()
             .collect();
         AiAgent::ALL
@@ -110,8 +115,8 @@ pub fn statuses(settings: &AiSettings) -> Vec<AgentStatus> {
     })
 }
 
-fn status(agent: AiAgent, given: Option<&str>) -> AgentStatus {
-    let Some(located) = locate(agent, given) else {
+fn status(agent: AiAgent, given: Option<&str>, search: &SearchPath) -> AgentStatus {
+    let Some(located) = locate_in(agent, given, search) else {
         return not_installed(agent);
     };
     let state = match agent.login_status_args() {

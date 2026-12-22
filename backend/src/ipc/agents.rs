@@ -12,7 +12,7 @@ use tauri::{Runtime, State, WebviewWindow};
 
 use super::terminal::session_dir;
 use super::{CommandError, Controller, authorize, emit_state};
-use crate::agents::{self, AgentStatus, McpSidecar};
+use crate::agents::{self, AgentStatus, McpSidecar, ProgramSearch};
 use crate::store::Database;
 
 /// The program is neither at the path the user gave nor on the PATH.
@@ -34,10 +34,11 @@ const SHELL: Shell = if cfg!(windows) {
 pub fn ai_agents_status<R: Runtime>(
     window: WebviewWindow<R>,
     controller: State<'_, Controller>,
+    search: State<'_, ProgramSearch>,
 ) -> Result<Vec<AgentStatus>, CommandError> {
     authorize(window.label())?;
     let settings = controller.snapshot()?.ai;
-    Ok(agents::statuses(&settings))
+    Ok(agents::statuses(&settings, &search.get()))
 }
 
 /// The line that runs the program's login (`action` "login") or starts it with
@@ -50,6 +51,7 @@ pub fn ai_agent_command<R: Runtime>(
     controller: State<'_, Controller>,
     database: State<'_, Database>,
     sidecar: State<'_, McpSidecar>,
+    search: State<'_, ProgramSearch>,
     book_id: String,
     agent: String,
     action: String,
@@ -59,22 +61,30 @@ pub fn ai_agent_command<R: Runtime>(
     let action = AiAction::from_tag(&action)?;
     let dir = session_dir(&database, &book_id)?;
     let ai = controller.snapshot()?.ai;
-    let given = ai.paths.get(agent);
-    let located = agents::locate(agent, given).ok_or(AI_NOT_INSTALLED)?;
-    let program = match given {
-        Some(path) if located.given => ProgramRef::At(path),
-        _ => ProgramRef::OnPath,
-    };
+    let located = agents::locate_in(agent, ai.paths.get(agent), &search.get());
+    let located = located.ok_or(AI_NOT_INSTALLED)?;
+    // Always the path that was found and checked: by name, PowerShell would
+    // take an npm `codex.ps1` before `codex.cmd`, and its default policy blocks it.
+    let program = ProgramRef::At(text(&located.path)?);
     if action == AiAction::Login {
         return Ok(login_line(agent, program, SHELL)?);
     }
     let sidecar = sidecar.get().ok_or(AI_SIDECAR_MISSING)?;
     let line = start(agent, program, &dir, &sidecar, database.dir())?;
-    controller.update(
-        |state| state.set_last_ai(agent),
-        |snapshot| emit_state(&window, snapshot),
-    )?;
+    remember(&window, &controller, agent);
     Ok(line)
+}
+
+/// Remembering the last program is a nicety: when the preferences cannot be
+/// saved, the start goes on and the choice lasts until the app closes.
+fn remember<R: Runtime>(window: &WebviewWindow<R>, controller: &Controller, agent: AiAgent) {
+    let remembered = controller.update(
+        |state| state.set_last_ai(agent),
+        |snapshot| emit_state(window, snapshot),
+    );
+    if remembered.is_err() {
+        eprintln!("ReadYomu: could not save the last AI program used.");
+    }
 }
 
 /// The line, then the settings file it names.
