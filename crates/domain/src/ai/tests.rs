@@ -328,7 +328,7 @@ fn codex_on_posix_quotes_for_the_posix_shell() {
 }
 
 #[test]
-fn opencode_starts_plain_and_reads_its_file_in_the_folder() {
+fn opencode_starts_on_its_own_server_to_read_the_file_in_the_folder() {
     assert_eq!(
         start_line(
             AiAgent::Opencode,
@@ -336,7 +336,7 @@ fn opencode_starts_plain_and_reads_its_file_in_the_folder() {
             &windows_paths(),
             Shell::PowerShell
         ),
-        Ok("opencode".into())
+        Ok("opencode --standalone".into())
     );
     assert_eq!(
         start_line(
@@ -345,7 +345,7 @@ fn opencode_starts_plain_and_reads_its_file_in_the_folder() {
             &windows_paths(),
             Shell::PowerShell
         ),
-        Ok(r"& 'C:\npm\opencode.cmd'".into())
+        Ok(r"& 'C:\npm\opencode.cmd' --standalone".into())
     );
 }
 

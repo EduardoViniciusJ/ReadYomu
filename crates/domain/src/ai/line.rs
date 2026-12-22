@@ -62,8 +62,9 @@ pub fn start_line(
     match agent {
         AiAgent::Claude => claude_start(call, paths, shell),
         AiAgent::Codex => codex_start(call, paths, shell),
-        // It reads `opencode.json` in the folder.
-        AiAgent::Opencode => Ok(call),
+        // It reads `opencode.json` in the folder. Its shared background server
+        // did not always load the file of a new folder; its own server does.
+        AiAgent::Opencode => Ok(format!("{call} --standalone")),
     }
 }
 
