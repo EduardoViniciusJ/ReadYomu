@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AiReading, BookLocator, BookSummary, HighlightPlace, ReaderSelection } from "../contracts";
+import type { AiReading, BookFormat, BookLocator, BookSummary, HighlightPlace, ReaderSelection } from "../contracts";
 import type { BookSelection } from "./types";
 
 /** The bottom of a PDF page, as Rust counts it. */
@@ -23,24 +23,24 @@ export function selectionSpan(place: HighlightPlace): { start: BookLocator; end:
 }
 
 /** What the AI tools get of a selection on screen; null when there is none or no place. */
-export function readerSelection(selection: BookSelection | null): ReaderSelection | null {
+export function readerSelection(selection: BookSelection | null, _format: BookFormat): ReaderSelection | null {
   if (!selection?.place) return null;
   return { ...selectionSpan(selection.place), text: selection.place.quote };
 }
 
 /** Tells the app, a moment after it settles, what the user selected. Best effort: a failure is quiet. */
-export function useAiSelection(backend: AiReading, bookId: string) {
+export function useAiSelection(backend: AiReading, bookId: string, format: BookFormat) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   return useCallback(
     (selection: BookSelection | null) => {
       clearTimeout(timer.current);
-      const sent = readerSelection(selection);
+      const sent = readerSelection(selection, format);
       timer.current = setTimeout(() => {
         backend.setReaderSelection(bookId, sent).catch(() => {});
       }, SELECTION_DELAY_MS);
     },
-    [backend, bookId],
+    [backend, bookId, format],
   );
 }
 

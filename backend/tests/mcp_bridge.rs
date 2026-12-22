@@ -156,18 +156,30 @@ fn get_current_book_answers_the_book_open_in_the_reader() {
     let id = setup.add_book("O Farol");
     setup.open_book(&id);
     let book = setup.current_book().expect("the open book");
+    // Title and author come from the book file: marked as content, cut short.
+    let notice = book["bookContent"]["notice"].clone();
+    assert!(notice.is_string(), "{book}");
     assert_eq!(
         book,
         json!({
             "id": id,
-            "title": "O Farol",
-            "author": "Autora",
             "language": "pt-BR",
             "format": "epub",
             "pageCount": null,
-            "progress": 0.0
+            "progress": 0.0,
+            "bookContent": { "title": "O Farol", "author": "Autora", "notice": notice }
         })
     );
+}
+
+#[test]
+fn a_long_title_is_cut_short() {
+    let setup = setup("current-long");
+    let id = setup.add_book(&"T".repeat(300));
+    setup.open_book(&id);
+    let book = setup.current_book().unwrap();
+    let title = book["bookContent"]["title"].as_str().unwrap_or_default();
+    assert_eq!(title.chars().count(), 100, "{book}");
 }
 
 #[test]
@@ -189,7 +201,10 @@ fn closing_another_book_keeps_the_open_one() {
     setup.open_book(&first);
     setup.open_book(&second);
     setup.close_book(&first).unwrap();
-    assert_eq!(setup.current_book().unwrap()["title"], "Segundo");
+    assert_eq!(
+        setup.current_book().unwrap()["bookContent"]["title"],
+        "Segundo"
+    );
 }
 
 #[test]
@@ -427,7 +442,7 @@ fn the_sidecar_tool_reads_the_open_book_from_the_app() {
     let text = result["content"][0]["text"].as_str().unwrap();
     let book: Value = serde_json::from_str(text).unwrap();
     assert_eq!(book["id"], id);
-    assert_eq!(book["title"], "O Farol");
+    assert_eq!(book["bookContent"]["title"], "O Farol");
 }
 
 #[test]

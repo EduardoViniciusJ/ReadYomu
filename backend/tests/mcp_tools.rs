@@ -390,6 +390,19 @@ fn a_bad_selection_is_refused() {
 }
 
 #[test]
+fn a_refused_selection_does_not_leave_the_old_one() {
+    let setup = setup("selection-refused");
+    let id = setup.epub();
+    setup.select(&id, selection((0, 18), (0, 24), "")).unwrap();
+    let long = "x".repeat(MAX_RESPONSE_CHARS + 1);
+    assert!(setup.select(&id, selection((0, 1), (0, 2), &long)).is_err());
+    assert_eq!(err(setup.tool(Tool::GetSelection)), "no_selection");
+    setup.select(&id, selection((0, 18), (0, 24), "")).unwrap();
+    assert!(setup.select(&id, selection((0, 9), (0, 2), "")).is_err());
+    assert_eq!(err(setup.tool(Tool::GetSelection)), "no_selection");
+}
+
+#[test]
 fn a_selection_in_another_book_is_ignored() {
     let setup = setup("selection-other");
     let other = setup.epub();
@@ -573,6 +586,34 @@ fn a_highlight_that_goes_past_what_was_read_is_hidden() {
     let id = setup.epub();
     setup.highlight(&id, at(0, 18), "Capitu");
     setup.show(&id, (0, 0), (0, 20), "reading");
+    setup.no_spoiler(&id, true).unwrap();
+    let answer = setup.tool(Tool::ListHighlights { cursor: None }).unwrap();
+    assert!(items(&answer, "highlights").is_empty(), "{answer}");
+}
+
+#[test]
+fn a_highlight_whose_quote_has_collapsed_spaces_is_hidden_past_the_reading() {
+    let setup = setup("highlights-spaces");
+    // The quote has one break where the book has a break and six spaces: its
+    // size says it ends at 18, but it really ends at 24, after what was read.
+    let raw = "First para.\n      Second para goes on.";
+    let id = setup.book(BookFormat::Epub, &[raw], &[("One", 0)]);
+    setup.highlight(&id, at(0, 6), "para.\nSecond");
+    setup.show(&id, (0, 0), (0, 20), "reading");
+    setup.no_spoiler(&id, true).unwrap();
+    let answer = setup.tool(Tool::ListHighlights { cursor: None }).unwrap();
+    assert!(items(&answer, "highlights").is_empty(), "{answer}");
+    setup.no_spoiler(&id, false).unwrap();
+    let answer = setup.tool(Tool::ListHighlights { cursor: None }).unwrap();
+    assert_eq!(items(&answer, "highlights").len(), 1, "{answer}");
+}
+
+#[test]
+fn a_highlight_whose_quote_is_not_in_the_text_is_hidden_with_no_spoiler() {
+    let setup = setup("highlights-lost");
+    let id = setup.epub();
+    setup.highlight(&id, at(0, 0), "words that are not there");
+    setup.show(&id, (0, 0), (0, 33), "reading");
     setup.no_spoiler(&id, true).unwrap();
     let answer = setup.tool(Tool::ListHighlights { cursor: None }).unwrap();
     assert!(items(&answer, "highlights").is_empty(), "{answer}");

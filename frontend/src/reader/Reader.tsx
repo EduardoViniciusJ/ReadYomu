@@ -88,7 +88,7 @@ export function Reader({
   );
   const { bookmarks, add, remove } = useBookmarks(backend, book.id, failed);
   const noSpoiler = useNoSpoiler(backend, book, failed);
-  const tellAi = useAiSelection(backend, book.id);
+  const tellAi = useAiSelection(backend, book.id, book.format);
   const [focusMode, setFocusMode] = useState(false);
   const [fullScreen, setFullScreen] = useFullScreen(backend, failed);
   const [goToOpen, setGoToOpen] = useState(false);

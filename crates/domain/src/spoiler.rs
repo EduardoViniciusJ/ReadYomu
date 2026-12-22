@@ -91,14 +91,16 @@ pub fn slice_units(text: &str, from: usize, to: usize) -> &str {
     if begin >= end { "" } else { &text[begin..end] }
 }
 
-/// Where a highlight ends, for the no-spoiler check.
+/// Where a highlight ends, for the no-spoiler check. `text` is the raw text of
+/// its segment, needed for an EPUB. `None`: the end is not known.
 pub fn highlight_end(
     format: BookFormat,
     start: Location,
     anchor: &HighlightAnchor,
     quote: &str,
-) -> Location {
-    match (format, anchor) {
+    _text: Option<&str>,
+) -> Option<Location> {
+    Some(match (format, anchor) {
         (BookFormat::Pdf, HighlightAnchor::Pdf { parts }) => match parts.last() {
             Some(last) => Location {
                 segment: last.page,
@@ -110,7 +112,7 @@ pub fn highlight_end(
             segment: start.segment,
             offset: start.offset.saturating_add(units(quote) as u32),
         },
-    }
+    })
 }
 
 /// The lowest edge of the rectangles, rounded down the page; the whole page if none.

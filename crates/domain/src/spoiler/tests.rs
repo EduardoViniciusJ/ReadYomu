@@ -145,16 +145,59 @@ fn slice_units_takes_a_range_without_splitting_characters() {
 #[test]
 fn a_text_highlight_ends_after_its_quote() {
     let epub = HighlightAnchor::Epub { cfi: "/6/4".into() };
-    let end = highlight_end(BookFormat::Epub, at(2, 10), &epub, "a 😀");
-    assert_eq!(end, at(2, 14));
+    let text = "0123456789a 😀 and more";
+    let end = highlight_end(BookFormat::Epub, at(2, 10), &epub, "a 😀", Some(text));
+    assert_eq!(end, Some(at(2, 14)));
+}
+
+#[test]
+fn a_txt_highlight_ends_where_its_anchor_says() {
+    // The quote is the text with its spaces collapsed: its size is not the end.
     let txt = HighlightAnchor::Txt {
         cfi: "/6/4".into(),
         start: 10,
-        end: 13,
+        end: 30,
     };
+    let end = highlight_end(BookFormat::Txt, at(0, 10), &txt, "abc", None);
+    assert_eq!(end, Some(at(0, 30)));
+}
+
+#[test]
+fn an_epub_highlight_ends_where_its_quote_ends_in_the_raw_text() {
+    let epub = HighlightAnchor::Epub { cfi: "/6/4".into() };
+    // Between paragraphs the book has a line break and spaces; the quote, one break.
+    let raw = "First para.\n      Second para goes on.";
+    let end = highlight_end(
+        BookFormat::Epub,
+        at(0, 6),
+        &epub,
+        "para.\nSecond",
+        Some(raw),
+    );
+    assert_eq!(end, Some(at(0, 24)));
+    // Between block elements the book may have no space at all.
+    let raw = "aberto”.O mar não respondeu";
+    let quote = "aberto”.\nO mar não";
+    let end = highlight_end(BookFormat::Epub, at(3, 0), &epub, quote, Some(raw));
+    assert_eq!(end, Some(at(3, 17)));
+}
+
+#[test]
+fn an_epub_highlight_not_found_in_the_text_has_no_end() {
+    let epub = HighlightAnchor::Epub { cfi: "/6/4".into() };
+    let other = Some("something else entirely");
     assert_eq!(
-        highlight_end(BookFormat::Txt, at(0, 10), &txt, "abc"),
-        at(0, 13)
+        highlight_end(BookFormat::Epub, at(0, 0), &epub, "Capitu", other),
+        None
+    );
+    assert_eq!(
+        highlight_end(BookFormat::Epub, at(0, 0), &epub, "Capitu", None),
+        None
+    );
+    let short = Some("Capi");
+    assert_eq!(
+        highlight_end(BookFormat::Epub, at(0, 0), &epub, "Capitu", short),
+        None
     );
 }
 
@@ -174,8 +217,8 @@ fn a_pdf_highlight_ends_at_the_bottom_of_its_last_rectangle() {
     let anchor = HighlightAnchor::Pdf {
         parts: vec![part(3, 0.9, 0.05), part(4, 0.10, 0.02)],
     };
-    let end = highlight_end(BookFormat::Pdf, at(3, 900), &anchor, "quote");
-    assert_eq!(end, at(4, 120));
+    let end = highlight_end(BookFormat::Pdf, at(3, 900), &anchor, "quote", None);
+    assert_eq!(end, Some(at(4, 120)));
 }
 
 #[test]
@@ -188,8 +231,8 @@ fn a_pdf_highlight_without_rectangles_counts_as_its_whole_page() {
             rects: vec![],
         }],
     };
-    let end = highlight_end(BookFormat::Pdf, at(7, 0), &anchor, "quote");
-    assert_eq!(end, at(7, PDF_PAGE_END));
+    let end = highlight_end(BookFormat::Pdf, at(7, 0), &anchor, "quote", None);
+    assert_eq!(end, Some(at(7, PDF_PAGE_END)));
 }
 
 // --- read_fraction ---

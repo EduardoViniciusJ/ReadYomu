@@ -12,16 +12,14 @@ function backend(overrides: Partial<AiReading> = {}): AiReading {
 
 afterEach(() => vi.useRealTimers());
 
+const pdfPlace: HighlightPlace = {
+  ...epub,
+  segment: 3,
+  offset: 900,
+  anchor: { parts: [{ page: 3, start: 0, end: 4, rects: [{ x: 0.1, y: 0.9, w: 0.2, h: 0.05 }] }] },
+};
+
 describe("selectionSpan", () => {
-  it("ends an EPUB selection after its text, in UTF-16 units", () => {
-    expect(selectionSpan(epub)).toEqual({ start: { segment: 2, offset: 10 }, end: { segment: 2, offset: 14 } });
-  });
-
-  it("uses the units of a TXT anchor", () => {
-    const txt = { ...epub, segment: 0, offset: 5, anchor: { cfi: "x", start: 5, end: 9 } };
-    expect(selectionSpan(txt)).toEqual({ start: { segment: 0, offset: 5 }, end: { segment: 0, offset: 9 } });
-  });
-
   it("ends a PDF selection at the bottom of its last rectangle, on its last page", () => {
     const rect = (y: number, h: number) => ({ x: 0.1, y, w: 0.2, h });
     const parts = [
@@ -40,14 +38,27 @@ describe("selectionSpan", () => {
 
 describe("readerSelection", () => {
   it("is null without a selection or without a place", () => {
-    expect(readerSelection(null)).toBeNull();
+    expect(readerSelection(null, "epub")).toBeNull();
     const placeless = { place: null, text: "x", rect: new DOMRect() } as BookSelection;
-    expect(readerSelection(placeless)).toBeNull();
+    expect(readerSelection(placeless, "pdf")).toBeNull();
   });
 
-  it("sends the places and the text the window saw", () => {
+  it("sends the real end of an EPUB or TXT selection and no text: Rust reads it from the book", () => {
+    // The quote has collapsed spaces: its size (4) would end the selection too early.
+    const selection = { place: epub, end: { segment: 2, offset: 21 }, text: "a 😀", rect: new DOMRect() } as BookSelection;
+    const sent = { start: { segment: 2, offset: 10 }, end: { segment: 2, offset: 21 }, text: "" };
+    expect(readerSelection(selection, "epub")).toEqual(sent);
+    expect(readerSelection(selection, "txt")).toEqual(sent);
+  });
+
+  it("sends nothing for an EPUB selection whose end is not known", () => {
     const selection = { place: epub, text: "a 😀", rect: new DOMRect() } as BookSelection;
-    expect(readerSelection(selection)).toEqual({ ...selectionSpan(epub), text: "a 😀" });
+    expect(readerSelection(selection, "epub")).toBeNull();
+  });
+
+  it("sends the text the window saw only for a PDF", () => {
+    const selection = { place: pdfPlace, text: "a 😀", rect: new DOMRect() } as BookSelection;
+    expect(readerSelection(selection, "pdf")).toEqual({ ...selectionSpan(pdfPlace), text: "a 😀" });
   });
 });
 
@@ -55,8 +66,8 @@ describe("useAiSelection", () => {
   it("sends only the last selection, once it settles", () => {
     vi.useFakeTimers();
     const ai = backend();
-    const { result } = renderHook(() => useAiSelection(ai, "b1"));
-    const selection = { place: epub, text: "", rect: new DOMRect() } as BookSelection;
+    const { result } = renderHook(() => useAiSelection(ai, "b1", "pdf"));
+    const selection = { place: pdfPlace, text: "", rect: new DOMRect() } as BookSelection;
     act(() => {
       result.current(selection);
       result.current(null);
@@ -65,13 +76,13 @@ describe("useAiSelection", () => {
     expect(ai.setReaderSelection).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
     expect(ai.setReaderSelection).toHaveBeenCalledTimes(1);
-    expect(ai.setReaderSelection).toHaveBeenCalledWith("b1", readerSelection(selection));
+    expect(ai.setReaderSelection).toHaveBeenCalledWith("b1", readerSelection(selection, "pdf"));
   });
 
   it("tells when the selection is gone", () => {
     vi.useFakeTimers();
     const ai = backend();
-    const { result } = renderHook(() => useAiSelection(ai, "b1"));
+    const { result } = renderHook(() => useAiSelection(ai, "b1", "epub"));
     act(() => result.current(null));
     act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
     expect(ai.setReaderSelection).toHaveBeenCalledWith("b1", null);
@@ -80,7 +91,7 @@ describe("useAiSelection", () => {
   it("is quiet when the app refuses", async () => {
     vi.useFakeTimers();
     const ai = backend({ setReaderSelection: vi.fn(() => Promise.reject({ code: "invalid_value" })) });
-    const { result } = renderHook(() => useAiSelection(ai, "b1"));
+    const { result } = renderHook(() => useAiSelection(ai, "b1", "epub"));
     act(() => result.current(null));
     await act(async () => vi.advanceTimersByTime(SELECTION_DELAY_MS));
     expect(ai.setReaderSelection).toHaveBeenCalledTimes(1);

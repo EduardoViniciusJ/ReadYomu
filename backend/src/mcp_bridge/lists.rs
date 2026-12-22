@@ -40,8 +40,14 @@ pub fn highlights(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let format = reading.format();
     let seen = all.into_iter().filter(|highlight| {
         let passage = &highlight.passage;
-        let end = highlight_end(format, passage.location, &passage.anchor, &passage.quote);
-        reading.reach.allows(passage.location) && reading.reach.allows(end)
+        let end = highlight_end(
+            format,
+            passage.location,
+            &passage.anchor,
+            &passage.quote,
+            None,
+        );
+        reading.reach.allows(passage.location) && end.is_some_and(|end| reading.reach.allows(end))
     });
     let chapters = reading.chapters()?;
     let item =
