@@ -138,6 +138,7 @@ export const en: Messages = {
   aiOptional: "optional",
   aiChecking: "Checking…",
   aiRecheck: "Check again",
+  aiCheckFailed: "Could not check",
   aiStateNotInstalled: "Not installed",
   aiStateNeedsLogin: "Needs sign-in",
   aiStateReady: "Ready",

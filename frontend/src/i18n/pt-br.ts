@@ -137,6 +137,7 @@ export const ptBR = {
   aiOptional: "opcional",
   aiChecking: "Verificando…",
   aiRecheck: "Verificar de novo",
+  aiCheckFailed: "Não foi possível verificar",
   aiStateNotInstalled: "Não instalada",
   aiStateNeedsLogin: "Precisa entrar",
   aiStateReady: "Pronta",

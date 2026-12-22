@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentState, AgentStatus, AiAction, AiAgent, AiAgents, AiSettings } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey, Messages } from "../../i18n";
@@ -25,6 +25,12 @@ const STATE_TEXT: Record<AgentState, MessageKey> = {
   installed: "aiStateInstalled",
 };
 
+/** The last check: still running, its answer, or its failure. */
+type Check = { kind: "checking" } | { kind: "done"; statuses: AgentStatus[] } | { kind: "failed" };
+
+/** What one row knows of its program. */
+type RowState = AgentState | "checking" | "failed";
+
 interface ConnectAiProps {
   backend: AiAgents & { openExternalLink(url: string): Promise<void> };
   bookId: string;
@@ -42,18 +48,33 @@ interface ConnectAiProps {
  * the program's own; the app never asks for nor sees a credential.
  */
 export function ConnectAi({ backend, bookId, ai, ready, onType, t }: ConnectAiProps) {
-  const [statuses, setStatuses] = useState<AgentStatus[] | null>(null);
+  const [check, setCheck] = useState<Check>({ kind: "checking" });
   const [error, setError] = useState<MessageKey | null>(null);
   const fail = (reason: unknown) => setError(errorKey(reason));
+  /** Only the answer of the latest check counts; none after the list closed. */
+  const latest = useRef(0);
 
-  const check = useCallback(() => {
-    setStatuses(null);
-    backend.aiAgentsStatus().then(setStatuses, (reason: unknown) => {
-      setStatuses([]);
-      setError(errorKey(reason));
-    });
+  const recheck = useCallback(() => {
+    const asked = ++latest.current;
+    setCheck({ kind: "checking" });
+    backend.aiAgentsStatus().then(
+      (statuses) => asked === latest.current && setCheck({ kind: "done", statuses }),
+      (reason: unknown) => {
+        if (asked !== latest.current) return;
+        setCheck({ kind: "failed" });
+        setError(errorKey(reason));
+      },
+    );
   }, [backend]);
-  useEffect(check, [check]);
+  useEffect(() => {
+    recheck();
+    return () => void latest.current++;
+  }, [recheck]);
+  const checking = check.kind === "checking";
+  const rowState = (agent: AiAgent): RowState => {
+    if (check.kind !== "done") return check.kind;
+    return check.statuses.find((status) => status.agent === agent)?.state ?? "failed";
+  };
 
   const run = (agent: AiAgent, action: AiAction) => {
     setError(null);
@@ -61,15 +82,15 @@ export function ConnectAi({ backend, bookId, ai, ready, onType, t }: ConnectAiPr
   };
   const savePath = (agent: AiAgent, path: string | null) => {
     setError(null);
-    backend.setAiAgentPath(agent, path).then(check, fail);
+    backend.setAiAgentPath(agent, path).then(recheck, fail);
   };
 
   return (
     <section aria-label={t.connectAi} className="flex flex-col gap-1 rounded-box border border-base-300 p-2 text-sm">
       <header className="flex items-center justify-between gap-2">
         <h3 className="font-semibold">{t.connectAi}</h3>
-        <button type="button" className="btn btn-ghost btn-xs" disabled={statuses === null} onClick={check}>
-          {statuses === null ? t.aiChecking : t.aiRecheck}
+        <button type="button" className="btn btn-ghost btn-xs" disabled={checking} onClick={recheck}>
+          {checking ? t.aiChecking : t.aiRecheck}
         </button>
       </header>
       <ul className="flex flex-col divide-y divide-base-300">
@@ -77,7 +98,7 @@ export function ConnectAi({ backend, bookId, ai, ready, onType, t }: ConnectAiPr
           <AgentRow
             key={info.agent}
             info={info}
-            status={statuses?.find(({ agent }) => agent === info.agent)}
+            state={rowState(info.agent)}
             last={ai.last === info.agent}
             given={ai.paths[info.agent]}
             ready={ready}
@@ -99,8 +120,7 @@ export function ConnectAi({ backend, bookId, ai, ready, onType, t }: ConnectAiPr
 
 interface AgentRowProps {
   info: AgentInfo;
-  /** `undefined` while it is checked. */
-  status: AgentStatus | undefined;
+  state: RowState;
   last: boolean;
   given: string | null;
   ready: boolean;
@@ -110,9 +130,9 @@ interface AgentRowProps {
   t: Messages;
 }
 
-function AgentRow({ info, status, last, given, ready, onRun, onInstall, onPath, t }: AgentRowProps) {
-  const state = status?.state;
-  const installed = state !== undefined && state !== "notInstalled";
+function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t }: AgentRowProps) {
+  const installed = state === "needsLogin" || state === "ready" || state === "installed";
+  const stateText = state === "checking" ? t.aiChecking : state === "failed" ? t.aiCheckFailed : t[STATE_TEXT[state]];
   const primary = (yes: boolean) => `btn btn-xs${yes ? " btn-primary" : ""}`;
   return (
     <li aria-label={info.name} className="flex flex-col gap-1 py-2">
@@ -120,10 +140,10 @@ function AgentRow({ info, status, last, given, ready, onRun, onInstall, onPath, 
         <span className="font-medium">{info.name}</span>
         {info.optional && <span className="badge badge-ghost badge-sm">{t.aiOptional}</span>}
         {last && <span className="badge badge-outline badge-sm">{t.aiLastUsed}</span>}
-        <span className="text-base-content/70">{state ? t[STATE_TEXT[state]] : t.aiChecking}</span>
+        <span className="text-base-content/70">{stateText}</span>
       </div>
       <div className="flex flex-wrap gap-1">
-        {state === "notInstalled" && (
+        {(state === "notInstalled" || state === "failed") && (
           <button type="button" className="btn btn-xs" aria-label={`${t.aiInstall} ${info.name}`} onClick={onInstall}>
             {t.aiInstall}
           </button>
