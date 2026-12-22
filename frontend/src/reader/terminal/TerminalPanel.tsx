@@ -24,15 +24,13 @@ export function useTerminalSession(backend: Terminals, bookId: string): Terminal
 
 interface TerminalPanelProps {
   session: TerminalSession | null;
-  /** Shows the no-spoiler badge on top. */
-  noSpoiler: boolean;
   noticeSeen: boolean;
   onDismissNotice: () => void;
   t: Messages;
 }
 
 /** The AI tab: the user's own shell, with buttons that type a program's name. */
-export function TerminalPanel({ session, noSpoiler, noticeSeen, onDismissNotice, t }: TerminalPanelProps) {
+export function TerminalPanel({ session, noticeSeen, onDismissNotice, t }: TerminalPanelProps) {
   const place = useRef<HTMLDivElement>(null);
   const status = useSyncExternalStore(session?.subscribe ?? noSubscription, session?.getStatus ?? idle);
   useEffect(() => {
@@ -52,11 +50,6 @@ export function TerminalPanel({ session, noSpoiler, noticeSeen, onDismissNotice,
   const running = status.kind === "running";
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
-      {noSpoiler && (
-        <p role="status" className="badge badge-sm badge-primary self-start" title={t.noSpoilerHint}>
-          {t.noSpoiler}
-        </p>
-      )}
       {!noticeSeen && (
         <div role="note" className="flex flex-col gap-2 rounded-box border border-base-300 p-3 text-sm">
           <p>{t.terminalNotice}</p>

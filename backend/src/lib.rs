@@ -55,7 +55,6 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::get_reading_position,
             ipc::save_reading_position,
             ipc::mark_read_until_here,
-            ipc::reader::set_no_spoiler,
             ipc::reader::set_reader_selection,
             ipc::list_bookmarks,
             ipc::add_bookmark,

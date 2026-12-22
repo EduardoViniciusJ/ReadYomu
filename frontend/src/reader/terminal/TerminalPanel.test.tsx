@@ -102,7 +102,7 @@ function View({ onReady }: BookViewProps) {
   );
 }
 
-function show(options: { open?: Backend["openTerminal"]; noticeSeen?: boolean; noSpoiler?: boolean } = {}) {
+function show(options: { open?: Backend["openTerminal"]; noticeSeen?: boolean } = {}) {
   let listener: TerminalListener | null = null;
   const backend = sampleBackend(0);
   const calls = {
@@ -117,7 +117,6 @@ function show(options: { open?: Backend["openTerminal"]; noticeSeen?: boolean; n
     resize: vi.fn(async () => {}),
     close: vi.fn(async () => {}),
     dismiss: vi.fn(),
-    noSpoiler: vi.fn(async () => {}),
   };
   const terminalBackend: Backend = {
     ...backend,
@@ -125,14 +124,13 @@ function show(options: { open?: Backend["openTerminal"]; noticeSeen?: boolean; n
     writeTerminal: calls.write,
     resizeTerminal: calls.resize,
     closeTerminal: calls.close,
-    setNoSpoiler: calls.noSpoiler,
   };
   const views = { epub: View, txt: View, pdf: View };
   const rendered = render(
     <StrictMode>
       <Reader
         backend={terminalBackend}
-        book={{ ...book, noSpoiler: options.noSpoiler ?? false }}
+        book={book}
         language="pt-BR"
         t={messages("pt-BR")}
         settings={DEFAULT_READING_SETTINGS}
@@ -282,32 +280,5 @@ describe("terminal in the AI tab", () => {
     await openAiTab();
     expect(screen.getByRole("alert").textContent).toContain("não consegue mostrar o terminal");
     expect(calls.open).not.toHaveBeenCalled();
-  });
-});
-
-describe("no-spoiler badge", () => {
-  it("shows on top of the AI tab only when the mode is on", async () => {
-    show({ noSpoiler: true });
-    await openAiTab();
-    const badge = screen.getByText("Sem spoiler", { selector: "p" });
-    expect(badge.getAttribute("role")).toBe("status");
-    cleanup();
-    show();
-    await openAiTab();
-    expect(screen.queryByText("Sem spoiler")).toBeNull();
-  });
-
-  it("is turned on and off for the book from the top bar", async () => {
-    const { calls } = show();
-    await openAiTab();
-    const button = screen.getByRole("button", { name: "Sem spoiler" });
-    expect(button.getAttribute("aria-pressed")).toBe("false");
-    await act(async () => fireEvent.click(button));
-    expect(calls.noSpoiler).toHaveBeenCalledWith("b1", true);
-    expect(button.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("Sem spoiler", { selector: "p" })).toBeTruthy();
-    await act(async () => fireEvent.click(button));
-    expect(calls.noSpoiler).toHaveBeenLastCalledWith("b1", false);
-    expect(screen.queryByText("Sem spoiler", { selector: "p" })).toBeNull();
   });
 });

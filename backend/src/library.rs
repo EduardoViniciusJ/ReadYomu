@@ -31,8 +31,6 @@ pub struct BookSummary {
     last_opened_at: Option<i64>,
     imported_at: i64,
     page_count: Option<u32>,
-    /// The AI tools show nothing after how far the user has read.
-    no_spoiler: bool,
 }
 
 impl From<Book> for BookSummary {
@@ -48,7 +46,6 @@ impl From<Book> for BookSummary {
             last_opened_at: book.last_opened_at,
             imported_at: book.created_at,
             page_count: book.page_count,
-            no_spoiler: book.no_spoiler,
         }
     }
 }
@@ -167,12 +164,6 @@ pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<Visib
         .save_position(id, &position, reached, now.arrival);
     saved.map_err(code)?;
     Ok(now)
-}
-
-/// Turns the no-spoiler mode of the book on or off.
-pub fn set_no_spoiler(store: &Store, id: &str, on: bool) -> Result<()> {
-    find(store, id)?;
-    store.library.set_no_spoiler(id, on).map_err(code)
 }
 
 /// The user says everything up to the saved position was read.

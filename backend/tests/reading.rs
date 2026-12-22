@@ -393,7 +393,7 @@ fn updated(dir: &Path) -> Store {
     let store = Store::open(dir).unwrap();
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
     let version = conn.query_row("PRAGMA user_version", [], |row| row.get::<_, u32>(0));
-    assert_eq!(version.unwrap(), 4);
+    assert_eq!(version.unwrap(), 5);
     let book = store.library.book("book").unwrap();
     assert_eq!((book.title.as_str(), book.progress), ("Antigo", 0.5));
     assert_eq!(book.status, BookStatus::Unread);

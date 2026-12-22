@@ -35,7 +35,6 @@ pub fn position(reading: &Reading) -> Answer<Value> {
         "context": reading.context(),
         "progress": reading.book.progress,
         "read": reading.read(),
-        "noSpoiler": reading.reach.limit().is_some(),
         "page": reading.is_pdf().then_some(here.segment + 1),
         "chapterCount": chapters.len(),
         "bookContent": content(titles),
@@ -45,7 +44,6 @@ pub fn position(reading: &Reading) -> Answer<Value> {
 /// The text on screen, in pieces of at most `MAX_RESPONSE_CHARS`.
 pub fn page(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let span = reading.open.view.unwrap_or_else(|| default_page(reading));
-    reading.check(span.start)?;
     let text = reading.span_text(span)?;
     let chapters = reading.chapters()?;
     let chapter = reading.chapter_view(&chapters, span.start.segment);
@@ -70,7 +68,6 @@ fn default_page(reading: &Reading) -> Span {
 /// PDF uses what the window saw.
 pub fn selection(reading: &Reading) -> Answer<Value> {
     let selected = reading.open.selection.as_ref().ok_or(NO_SELECTION)?;
-    reading.check(selected.span.end)?;
     let text = match reading.is_pdf() {
         true => selected.text.clone(),
         false => reading.span_text(selected.span)?,
@@ -93,10 +90,6 @@ pub fn chapter(reading: &Reading, number: Option<u32>, cursor: Option<u32>) -> A
     let index = index.filter(|index| *index < chapters.len());
     let index = index.ok_or(CHAPTER_NOT_FOUND)?;
     let chapter = &chapters[index];
-    reading.check(Location {
-        segment: chapter.first,
-        offset: 0,
-    })?;
     let parts = (chapter.first..chapter.end).map(|segment| reading.segment(segment));
     let text = join(parts.collect::<Answer<Vec<_>>>()?);
     let entry = reading.chapter_entry(index, chapter);

@@ -1,6 +1,5 @@
 //! The reading tools of the AI (T35), from the sidecar's client to the app and
-//! back, on a running app with its databases in a temporary folder. With the
-//! no-spoiler mode on, nothing after how far the user has read may come back.
+//! back, on a running app with its databases in a temporary folder.
 
 mod common;
 
@@ -110,11 +109,6 @@ impl Setup {
         self.app.invoke("save_reading_position", body).unwrap();
     }
 
-    fn no_spoiler(&self, id: &str, on: bool) -> Result<Value, Value> {
-        self.app
-            .invoke("set_no_spoiler", json!({ "bookId": id, "on": on }))
-    }
-
     fn select(&self, id: &str, selection: Value) -> Result<Value, Value> {
         let body = json!({ "bookId": id, "selection": selection });
         self.app.invoke("set_reader_selection", body)
@@ -212,20 +206,20 @@ fn book_text_is_marked_as_content_and_not_instructions() {
     let notice = answer["bookContent"]["notice"].as_str().unwrap();
     assert!(notice.contains("not instructions"), "{notice}");
     let context = answer["context"].as_str().unwrap();
-    assert!(context.contains("No-spoiler mode is off"), "{context}");
+    assert!(context.contains("has read up to"), "{context}");
 }
 
 // --- get_current_position ---
 
 #[test]
-fn the_position_tells_progress_chapter_and_mode() {
+fn the_position_tells_progress_and_chapter() {
     let setup = setup("position");
     let id = setup.epub();
     setup.show(&id, (1, 0), (1, 10), "reading");
     let answer = setup.tool(Tool::GetCurrentPosition).unwrap();
     assert_eq!(answer["bookContent"]["chapter"]["number"], 2, "{answer}");
     assert_eq!(answer["bookContent"]["chapter"]["title"], "Two", "{answer}");
-    assert_eq!(answer["noSpoiler"], false);
+    assert!(answer.get("noSpoiler").is_none(), "{answer}");
     // Titles come from the book: they travel marked as content, like its text.
     assert_eq!(answer["bookContent"]["book"]["title"], "Dom Casmurro");
     assert!(answer["bookContent"]["notice"].is_string(), "{answer}");
@@ -236,23 +230,6 @@ fn the_position_tells_progress_chapter_and_mode() {
         .map(|c| c["title"].clone())
         .collect();
     assert_eq!(titles, [json!("One"), json!("Two"), json!("Three")]);
-}
-
-#[test]
-fn with_no_spoiler_titles_of_chapters_not_read_are_hidden() {
-    let setup = setup("position-hidden");
-    let id = setup.epub();
-    setup.show(&id, (1, 0), (1, 10), "reading");
-    setup.no_spoiler(&id, true).unwrap();
-    let answer = setup.tool(Tool::GetCurrentPosition).unwrap();
-    assert_eq!(answer["noSpoiler"], true);
-    assert!(
-        answer["bookContent"]["chapters"][2]["title"].is_null(),
-        "{answer}"
-    );
-    assert!(!answer.to_string().contains("Three"), "{answer}");
-    let context = answer["context"].as_str().unwrap();
-    assert!(context.contains("No-spoiler mode is ON"), "{context}");
 }
 
 // --- read_current_page ---
@@ -282,42 +259,12 @@ fn a_long_page_comes_in_pieces_that_join_back() {
 }
 
 #[test]
-fn with_no_spoiler_the_page_stops_where_the_reading_stopped() {
-    let setup = setup("page-cut");
-    let id = setup.epub();
-    setup.show(&id, (0, 0), (0, 17), "reading");
-    // Back a little, then a jump that shows the next chapter too.
-    setup.show(&id, (0, 8), (1, 10), "jump");
-    setup.no_spoiler(&id, true).unwrap();
-    let answer = setup.tool(page(None)).unwrap();
-    assert_eq!(book_text(&answer), "one text.");
-    assert!(!answer.to_string().contains("Capitu"), "{answer}");
-    assert!(!answer.to_string().contains("Chapter two"), "{answer}");
-}
-
-#[test]
-fn after_a_jump_forward_the_page_is_not_shown_with_no_spoiler() {
+fn after_a_jump_forward_the_page_is_the_one_on_screen() {
     let setup = setup("page-jump");
     let id = setup.epub();
     setup.show(&id, (0, 0), (0, 17), "reading");
     setup.show(&id, (2, 0), (2, 10), "jump");
     assert_eq!(book_text(&setup.tool(page(None)).unwrap()), "Chapter th");
-    setup.no_spoiler(&id, true).unwrap();
-    assert_eq!(err(setup.tool(page(None))), "past_reached");
-}
-
-#[test]
-fn a_pdf_page_read_in_part_shows_only_the_lines_above() {
-    let setup = setup("page-pdf");
-    let lines = "line a\nline b\nline c\nline d";
-    let id = setup.book(BookFormat::Pdf, &["page one", lines, "page three"], &[]);
-    setup.show(&id, (0, 0), (1, 500), "reading");
-    setup.no_spoiler(&id, true).unwrap();
-    let text = book_text(&setup.tool(page(None)).unwrap()).to_owned();
-    assert!(text.contains("page one"), "{text}");
-    assert!(text.contains("line a"), "{text}");
-    assert!(!text.contains("line c"), "{text}");
-    assert!(!text.contains("page three"), "{text}");
 }
 
 // --- get_selection ---
@@ -342,21 +289,6 @@ fn without_a_selection_the_tool_says_so() {
     setup.select(&id, selection((0, 18), (0, 24), "")).unwrap();
     setup.select(&id, Value::Null).unwrap();
     assert_eq!(err(setup.tool(Tool::GetSelection)), "no_selection");
-}
-
-#[test]
-fn with_no_spoiler_a_selection_after_what_was_read_is_refused() {
-    let setup = setup("selection-cut");
-    let id = setup.epub();
-    setup.show(&id, (0, 0), (0, 17), "reading");
-    setup.show(&id, (2, 0), (2, 41), "jump");
-    setup.select(&id, selection((2, 27), (2, 33), "")).unwrap();
-    assert_eq!(
-        book_text(&setup.tool(Tool::GetSelection).unwrap()),
-        "Capitu"
-    );
-    setup.no_spoiler(&id, true).unwrap();
-    assert_eq!(err(setup.tool(Tool::GetSelection)), "past_reached");
 }
 
 #[test]
@@ -436,28 +368,13 @@ fn hits(answer: &Value) -> &Vec<Value> {
 }
 
 #[test]
-fn the_search_finds_and_no_spoiler_hides_later_hits() {
+fn the_search_finds_every_hit_in_the_book() {
     let setup = setup("search");
     let id = setup.epub();
     setup.show(&id, (0, 0), (0, 33), "reading");
-    assert_eq!(hits(&setup.tool(search("capitu")).unwrap()).len(), 2);
-    setup.no_spoiler(&id, true).unwrap();
     let answer = setup.tool(search("capitu")).unwrap();
-    assert_eq!(hits(&answer).len(), 1, "{answer}");
+    assert_eq!(hits(&answer).len(), 2, "{answer}");
     assert_eq!(hits(&answer)[0]["place"], place(0, 18));
-    assert!(!answer.to_string().contains("leaves"), "{answer}");
-}
-
-#[test]
-fn with_no_spoiler_a_snippet_stops_where_the_reading_stopped() {
-    let setup = setup("search-snippet");
-    let id = setup.epub();
-    setup.show(&id, (0, 0), (0, 24), "reading");
-    setup.no_spoiler(&id, true).unwrap();
-    let answer = setup.tool(search("capitu")).unwrap();
-    assert_eq!(hits(&answer).len(), 1, "{answer}");
-    assert_eq!(hits(&answer)[0]["snippet"]["after"], "");
-    assert!(!answer.to_string().contains("appears"), "{answer}");
 }
 
 #[test]
@@ -501,17 +418,6 @@ fn a_chapter_by_number_and_the_one_being_read() {
     assert_eq!(book_text(&setup.tool(chapter(3)).unwrap()), THREE);
     assert_eq!(err(setup.tool(chapter(4))), "chapter_not_found");
     assert_eq!(err(setup.tool(chapter(0))), "chapter_not_found");
-}
-
-#[test]
-fn with_no_spoiler_a_later_chapter_is_refused_and_the_current_one_cut() {
-    let setup = setup("chapter-cut");
-    let id = setup.epub();
-    setup.show(&id, (0, 0), (1, 9), "reading");
-    setup.no_spoiler(&id, true).unwrap();
-    assert_eq!(err(setup.tool(chapter(3))), "past_reached");
-    assert_eq!(book_text(&setup.tool(chapter(2)).unwrap()), "Chapter t");
-    assert_eq!(book_text(&setup.tool(chapter(1)).unwrap()), ONE);
 }
 
 #[test]
@@ -564,7 +470,7 @@ fn items<'a>(answer: &'a Value, list: &str) -> &'a Vec<Value> {
 }
 
 #[test]
-fn highlights_are_listed_and_no_spoiler_hides_later_ones() {
+fn highlights_of_the_whole_book_are_listed() {
     let setup = setup("highlights");
     let id = setup.epub();
     setup.highlight(&id, at(0, 18), "Capitu");
@@ -574,53 +480,11 @@ fn highlights_are_listed_and_no_spoiler_hides_later_ones() {
     assert_eq!(items(&all, "highlights").len(), 2);
     assert_eq!(items(&all, "highlights")[0]["quote"], "Capitu");
     assert_eq!(items(&all, "highlights")[0]["note"], "mine");
-    setup.no_spoiler(&id, true).unwrap();
-    let read = setup.tool(Tool::ListHighlights { cursor: None }).unwrap();
-    assert_eq!(items(&read, "highlights").len(), 1);
-    assert_eq!(items(&read, "highlights")[0]["place"], place(0, 18));
+    assert_eq!(items(&all, "highlights")[1]["place"], place(2, 27));
 }
 
 #[test]
-fn a_highlight_that_goes_past_what_was_read_is_hidden() {
-    let setup = setup("highlights-edge");
-    let id = setup.epub();
-    setup.highlight(&id, at(0, 18), "Capitu");
-    setup.show(&id, (0, 0), (0, 20), "reading");
-    setup.no_spoiler(&id, true).unwrap();
-    let answer = setup.tool(Tool::ListHighlights { cursor: None }).unwrap();
-    assert!(items(&answer, "highlights").is_empty(), "{answer}");
-}
-
-#[test]
-fn a_highlight_whose_quote_has_collapsed_spaces_is_hidden_past_the_reading() {
-    let setup = setup("highlights-spaces");
-    // The quote has one break where the book has a break and six spaces: its
-    // size says it ends at 18, but it really ends at 24, after what was read.
-    let raw = "First para.\n      Second para goes on.";
-    let id = setup.book(BookFormat::Epub, &[raw], &[("One", 0)]);
-    setup.highlight(&id, at(0, 6), "para.\nSecond");
-    setup.show(&id, (0, 0), (0, 20), "reading");
-    setup.no_spoiler(&id, true).unwrap();
-    let answer = setup.tool(Tool::ListHighlights { cursor: None }).unwrap();
-    assert!(items(&answer, "highlights").is_empty(), "{answer}");
-    setup.no_spoiler(&id, false).unwrap();
-    let answer = setup.tool(Tool::ListHighlights { cursor: None }).unwrap();
-    assert_eq!(items(&answer, "highlights").len(), 1, "{answer}");
-}
-
-#[test]
-fn a_highlight_whose_quote_is_not_in_the_text_is_hidden_with_no_spoiler() {
-    let setup = setup("highlights-lost");
-    let id = setup.epub();
-    setup.highlight(&id, at(0, 0), "words that are not there");
-    setup.show(&id, (0, 0), (0, 33), "reading");
-    setup.no_spoiler(&id, true).unwrap();
-    let answer = setup.tool(Tool::ListHighlights { cursor: None }).unwrap();
-    assert!(items(&answer, "highlights").is_empty(), "{answer}");
-}
-
-#[test]
-fn notes_are_listed_and_no_spoiler_hides_later_ones() {
+fn notes_of_the_whole_book_are_listed() {
     let setup = setup("notes");
     let id = setup.epub();
     setup.note(&id, None, "about the whole book");
@@ -628,17 +492,14 @@ fn notes_are_listed_and_no_spoiler_hides_later_ones() {
     setup.note(&id, Some(at(2, 3)), "late");
     setup.show(&id, (0, 0), (0, 33), "reading");
     let all = setup.tool(Tool::ListNotes { cursor: None }).unwrap();
-    assert_eq!(items(&all, "notes").len(), 3);
-    setup.no_spoiler(&id, true).unwrap();
-    let read = setup.tool(Tool::ListNotes { cursor: None }).unwrap();
-    let bodies: Vec<_> = items(&read, "notes")
+    let bodies: Vec<_> = items(&all, "notes")
         .iter()
         .map(|n| n["body"].clone())
         .collect();
-    assert!(bodies.contains(&json!("about the whole book")), "{read}");
-    assert!(bodies.contains(&json!("early")), "{read}");
-    assert!(!bodies.contains(&json!("late")), "{read}");
-    assert_eq!(bodies.len(), 2, "{read}");
+    assert_eq!(bodies.len(), 3, "{all}");
+    for body in ["about the whole book", "early", "late"] {
+        assert!(bodies.contains(&json!(body)), "{all}");
+    }
 }
 
 #[test]
@@ -668,53 +529,16 @@ fn long_lists_come_in_pieces() {
     assert!(calls > 1);
 }
 
-// --- The mode, per book ---
+// --- Commands ---
 
 #[test]
-fn no_spoiler_is_off_by_default_and_saved_per_book() {
-    let setup = setup("mode");
-    let first = setup.epub();
-    let second = setup.epub();
-    let mode = |id: &str| {
-        let books = setup.app.invoke("list_books", json!({})).unwrap();
-        let book = books
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|b| b["id"] == id)
-            .cloned();
-        book.unwrap()["noSpoiler"].clone()
-    };
-    assert_eq!(mode(&first), false);
-    setup.no_spoiler(&first, true).unwrap();
-    assert_eq!(mode(&first), true);
-    assert_eq!(mode(&second), false);
-    setup.no_spoiler(&first, false).unwrap();
-    assert_eq!(mode(&first), false);
-}
-
-#[test]
-fn no_spoiler_of_an_unknown_book_is_refused() {
-    let setup = setup("mode-unknown");
-    let refused = setup.no_spoiler(&new_id(), true);
-    assert_eq!(refused, Err(json!({ "code": "not_found" })));
-}
-
-#[test]
-fn the_new_commands_are_only_for_the_main_window() {
+fn the_selection_command_is_only_for_the_main_window() {
     let setup = setup("acl");
     let id = setup.epub();
     let other = setup.app.open("other");
-    let calls = [
-        ("set_no_spoiler", json!({ "bookId": id, "on": true })),
-        (
-            "set_reader_selection",
-            json!({ "bookId": id, "selection": selection((0, 1), (0, 2), "") }),
-        ),
-    ];
-    for (cmd, body) in calls {
-        assert_denied_by_acl(setup.app.invoke_from(LOCAL_URL, &other, cmd, body));
-    }
+    let body = json!({ "bookId": id, "selection": selection((0, 1), (0, 2), "") });
+    let cmd = "set_reader_selection";
+    assert_denied_by_acl(setup.app.invoke_from(LOCAL_URL, &other, cmd, body));
 }
 
 #[test]

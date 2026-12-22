@@ -229,7 +229,7 @@ fn list_books_sends_what_the_library_shows() {
     let expected = json!({
         "id": first, "title": "Água", "author": "Autora", "language": "pt-BR",
         "format": "pdf", "status": "unread", "progress": 0.0, "lastOpenedAt": null,
-        "importedAt": imported_at, "pageCount": 7, "noSpoiler": false,
+        "importedAt": imported_at, "pageCount": 7,
     });
     assert_eq!(books[0], expected);
     assert_eq!(books[1]["id"], second.as_str());

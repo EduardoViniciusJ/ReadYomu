@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { AiReading, BookFormat, BookLocator, BookSummary, HighlightPlace, ReaderSelection } from "../contracts";
+import { useCallback, useEffect, useRef } from "react";
+import type { AiReading, BookFormat, BookLocator, HighlightPlace, ReaderSelection } from "../contracts";
 import type { BookSelection } from "./types";
 
 /** The bottom of a PDF page, as Rust counts it. */
@@ -45,14 +45,4 @@ export function useAiSelection(backend: AiReading, bookId: string, format: BookF
     },
     [backend, bookId, format],
   );
-}
-
-/** The no-spoiler mode of the book: off unless the user turned it on. */
-export function useNoSpoiler(backend: AiReading, book: BookSummary, failed: (reason: unknown) => void) {
-  const [on, setOn] = useState(book.noSpoiler ?? false);
-  const toggle = useCallback(() => {
-    const next = !on;
-    backend.setNoSpoiler(book.id, next).then(() => setOn(next), failed);
-  }, [backend, book.id, on, failed]);
-  return { on, toggle };
 }

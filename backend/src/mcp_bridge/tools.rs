@@ -1,5 +1,5 @@
 //! What each tool reads. Only ReadYomu data of the open book, through the same
-//! rules as the window, and with the no-spoiler mode applied here.
+//! rules as the window.
 
 use readyomu_protocol::Tool;
 use serde_json::{Value, json};

@@ -1,13 +1,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AiReading, BookSummary, HighlightPlace } from "../contracts";
-import { SELECTION_DELAY_MS, readerSelection, selectionSpan, useAiSelection, useNoSpoiler } from "./aiReading";
+import type { AiReading, HighlightPlace } from "../contracts";
+import { SELECTION_DELAY_MS, readerSelection, selectionSpan, useAiSelection } from "./aiReading";
 import type { BookSelection } from "./types";
 
 const epub: HighlightPlace = { segment: 2, offset: 10, anchor: { cfi: "epubcfi(/6/4)" }, quote: "a 😀", prefix: "", suffix: "" };
 
 function backend(overrides: Partial<AiReading> = {}): AiReading {
-  return { setNoSpoiler: vi.fn(async () => {}), setReaderSelection: vi.fn(async () => {}), ...overrides };
+  return { setReaderSelection: vi.fn(async () => {}), ...overrides };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -95,29 +95,5 @@ describe("useAiSelection", () => {
     act(() => result.current(null));
     await act(async () => vi.advanceTimersByTime(SELECTION_DELAY_MS));
     expect(ai.setReaderSelection).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("useNoSpoiler", () => {
-  const book = { id: "b1", noSpoiler: false } as BookSummary;
-
-  it("starts as the book says and switches only after the app saved it", async () => {
-    const ai = backend();
-    const { result } = renderHook(() => useNoSpoiler(ai, book, vi.fn()));
-    expect(result.current.on).toBe(false);
-    await act(async () => result.current.toggle());
-    expect(ai.setNoSpoiler).toHaveBeenCalledWith("b1", true);
-    expect(result.current.on).toBe(true);
-    const on = renderHook(() => useNoSpoiler(ai, { ...book, noSpoiler: true }, vi.fn()));
-    expect(on.result.current.on).toBe(true);
-  });
-
-  it("stays as it was and reports when saving fails", async () => {
-    const failed = vi.fn();
-    const ai = backend({ setNoSpoiler: vi.fn(() => Promise.reject({ code: "not_found" })) });
-    const { result } = renderHook(() => useNoSpoiler(ai, book, failed));
-    await act(async () => result.current.toggle());
-    expect(result.current.on).toBe(false);
-    expect(failed).toHaveBeenCalledWith({ code: "not_found" });
   });
 });

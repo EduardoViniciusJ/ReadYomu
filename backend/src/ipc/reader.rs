@@ -1,5 +1,5 @@
-//! What the reader tells the app for the AI tools (T35): the no-spoiler mode of a
-//! book and the text the user selected. The mode is saved; the selection is not.
+//! What the reader tells the app for the AI tools (T35): the text the user
+//! selected. It is kept in memory only, never saved.
 
 use readyomu_protocol::MAX_RESPONSE_CHARS;
 use serde::Deserialize;
@@ -18,18 +18,6 @@ pub struct SelectionInput {
     pub end: LocationInput,
     /// Used only for a PDF, whose text on screen is not the one Rust extracted.
     pub text: String,
-}
-
-/// Turns the no-spoiler mode of a book on or off.
-#[tauri::command(async)]
-pub fn set_no_spoiler<R: Runtime>(
-    window: WebviewWindow<R>,
-    database: State<'_, Database>,
-    book_id: String,
-    on: bool,
-) -> Result<(), CommandError> {
-    authorize(window.label())?;
-    Ok(library::set_no_spoiler(store(&database)?, &book_id, on)?)
 }
 
 /// What the user selected in the open book now; `None` when nothing is. A

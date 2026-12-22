@@ -206,9 +206,6 @@ fn messages_are_clear_and_end_with_the_code() {
 
 #[test]
 fn messages_of_the_reading_tools_tell_the_ai_what_to_do() {
-    let past = message("past_reached");
-    assert!(past.contains("after what the reader has read"), "{past}");
-    assert!(past.ends_with("(past_reached)"), "{past}");
     let none = message("no_selection");
     assert!(none.starts_with("Nothing is selected"), "{none}");
     let chapter = message("chapter_not_found");

@@ -25,7 +25,7 @@ import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { type SideTab, SidePanel } from "./SidePanel";
-import { useAiSelection, useNoSpoiler } from "./aiReading";
+import { useAiSelection } from "./aiReading";
 import { TerminalPanel, useTerminalSession } from "./terminal/TerminalPanel";
 import { TopBar } from "./TopBar";
 import type {
@@ -87,7 +87,6 @@ export function Reader({
     [],
   );
   const { bookmarks, add, remove } = useBookmarks(backend, book.id, failed);
-  const noSpoiler = useNoSpoiler(backend, book, failed);
   const tellAi = useAiSelection(backend, book.id, book.format);
   const [focusMode, setFocusMode] = useState(false);
   const [fullScreen, setFullScreen] = useFullScreen(backend, failed);
@@ -230,8 +229,6 @@ export function Reader({
           onToggleSettings={toggleSettings}
           bookmarked={marked.length > 0}
           onToggleBookmark={toggleBookmark}
-          noSpoiler={noSpoiler.on}
-          onToggleNoSpoiler={noSpoiler.toggle}
           onAddNote={addNote}
           focusMode={focusMode}
           onToggleFocusMode={toggleFocusMode}
@@ -331,7 +328,6 @@ export function Reader({
             ai={
               <TerminalPanel
                 session={terminal}
-                noSpoiler={noSpoiler.on}
                 noticeSeen={terminalNoticeSeen}
                 onDismissNotice={onDismissTerminalNotice}
                 t={t}

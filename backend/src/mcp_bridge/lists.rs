@@ -1,8 +1,6 @@
-//! Search, highlights and notes of the open book, without what the mode hides.
+//! Search, highlights and notes of the open book.
 
-use std::collections::{HashMap, hash_map::Entry};
-
-use readyomu_domain::{Chapter, highlight_end};
+use readyomu_domain::Chapter;
 use readyomu_protocol::{MAX_RESPONSE_CHARS, piece};
 use serde_json::{Value, json};
 
@@ -16,7 +14,7 @@ const ITEM_OVERHEAD: usize = MAX_TITLE_CHARS + 100;
 const MAX_ITEMS: usize = 100;
 
 pub fn search(reading: &Reading, query: &str, cursor: Option<&str>) -> Answer<Value> {
-    let found = search::search_within(reading.store, &reading.book, query, cursor, reading.reach)?;
+    let found = search::search_within(reading.store, &reading.book, query, cursor)?;
     let chapters = reading.chapters()?;
     let hits: Vec<Value> = found
         .hits
@@ -39,50 +37,13 @@ pub fn search(reading: &Reading, query: &str, cursor: Option<&str>) -> Answer<Va
 pub fn highlights(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let all = reading.store.library.highlights(&reading.book.id);
     let all = all.map_err(|error| error.code())?;
-    let mut texts = HashMap::new();
-    let mut seen = Vec::new();
-    for highlight in all {
-        if is_read(reading, &highlight, &mut texts)? {
-            seen.push(highlight);
-        }
-    }
     let chapters = reading.chapters()?;
     let item =
         |highlight: &Highlight, room: usize| highlight_item(reading, &chapters, highlight, room);
     let size = |highlight: &Highlight| {
         chars(&highlight.passage.quote) + highlight.note.as_deref().map_or(0, chars)
     };
-    paged(reading, "highlights", seen, cursor, size, item)
-}
-
-/// With the mode on, whether the whole highlight lies in what was read. Its end
-/// is found in the raw text of its chapter; an end not found counts as after.
-fn is_read(
-    reading: &Reading,
-    highlight: &Highlight,
-    texts: &mut HashMap<u32, String>,
-) -> Answer<bool> {
-    let passage = &highlight.passage;
-    if reading.reach.limit().is_none() {
-        return Ok(true);
-    }
-    if !reading.reach.allows(passage.location) {
-        return Ok(false);
-    }
-    let segment = passage.location.segment;
-    if let Entry::Vacant(entry) = texts.entry(segment) {
-        entry.insert(reading.raw_segment(segment)?);
-    }
-    let text = texts.get(&segment).map(String::as_str);
-    let format = reading.format();
-    let end = highlight_end(
-        format,
-        passage.location,
-        &passage.anchor,
-        &passage.quote,
-        text,
-    );
-    Ok(end.is_some_and(|end| reading.reach.allows(end)))
+    paged(reading, "highlights", all, cursor, size, item)
 }
 
 fn highlight_item(
@@ -105,14 +66,9 @@ fn highlight_item(
     })
 }
 
-/// Notes of the whole book always pass: the user wrote them, they are not the book.
 pub fn notes(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let all = reading.store.library.notes(&reading.book.id);
     let all = all.map_err(|error| error.code())?;
-    let seen = all.into_iter().filter(|note| {
-        let place = note.point.as_ref().map(|point| point.location);
-        place.is_none_or(|at| reading.reach.allows(at))
-    });
     let chapters = reading.chapters()?;
     let item = |note: &Note, room: usize| {
         let place = note.point.as_ref().map(|point| point.location);
@@ -124,7 +80,7 @@ pub fn notes(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
         })
     };
     let size = |note: &Note| chars(&note.body);
-    paged(reading, "notes", seen.collect(), cursor, size, item)
+    paged(reading, "notes", all, cursor, size, item)
 }
 
 /// From the item `cursor` on, as many as fit in `MAX_RESPONSE_CHARS` of text.

@@ -115,8 +115,6 @@ export const en: Messages = {
   highlightLost: "A highlight of this book was not found in the text. The passage and the note are still saved.",
   fixedLayoutNoHighlight: "This book has fixed pages, like a picture: it cannot be highlighted yet.",
   focusMode: "Focus mode",
-  noSpoiler: "No spoilers",
-  noSpoilerHint: "The AI sees nothing after what you have read in this book",
   goTo: "Go to",
   go: "Go",
   approximatePage: "Approximate page",
