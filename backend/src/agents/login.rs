@@ -31,6 +31,11 @@ pub fn login_status(program: &Path, args: &[&str], timeout: Duration) -> Login {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    // In its own folder, not where the app started: what it calls by name is
+    // never taken from a folder nobody chose.
+    if let Some(dir) = program.parent().filter(|dir| dir.is_dir()) {
+        command.current_dir(dir);
+    }
     hide_window(&mut command);
     match command.spawn() {
         Ok(child) => wait(child, timeout),
@@ -54,12 +59,15 @@ fn wait(mut child: Child, timeout: Duration) -> Login {
     }
 }
 
-/// A console program started by the app would open a window of its own.
+/// A console program started by the app would open a window of its own. And a
+/// script (`.cmd`) would look for the programs it calls in the current folder
+/// before the PATH, unless told not to.
 #[cfg(windows)]
 fn hide_window(command: &mut Command) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     command.creation_flags(CREATE_NO_WINDOW);
+    command.env("NoDefaultCurrentDirectoryInExePath", "1");
 }
 
 #[cfg(unix)]

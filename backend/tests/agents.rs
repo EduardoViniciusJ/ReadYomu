@@ -187,6 +187,31 @@ fn the_login_comes_from_the_exit_code() {
     );
 }
 
+/// The check runs in the program's own folder, never where the app started:
+/// a script there could stand in for what the program calls (such as `node`).
+#[test]
+fn the_check_runs_in_the_folder_of_the_program() {
+    let root = folder("cwd");
+    #[cfg(windows)]
+    let program = {
+        let path = root.join("where.cmd");
+        let script = "@if /i \"%CD%\\\"==\"%~dp0\" (exit /b 0) else (exit /b 5)\r\n";
+        fs::write(&path, script).unwrap();
+        path
+    };
+    #[cfg(unix)]
+    let program = {
+        use std::os::unix::fs::PermissionsExt;
+        let path = root.join("where");
+        let script = "#!/bin/sh\n[ \"$(pwd -P)\" = \"$(cd \"$(dirname \"$0\")\" && pwd -P)\" ]\n";
+        fs::write(&path, script).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    };
+    let login = login_status(&program, &[], Duration::from_secs(20));
+    assert_eq!(login, Login::Ready);
+}
+
 #[test]
 fn a_check_that_takes_too_long_is_ended() {
     let root = folder("slow");
