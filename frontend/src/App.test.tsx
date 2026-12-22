@@ -11,6 +11,7 @@ const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: U
   readingSettings: DEFAULT_READING_SETTINGS,
   dailyGoalMinutes: null,
   terminalNoticeSeen: false,
+  checkUpdates: true,
 });
 
 function fakeBackend(overrides: Partial<Backend> = {}) {

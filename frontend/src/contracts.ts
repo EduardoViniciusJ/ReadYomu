@@ -36,6 +36,8 @@ export interface AppSnapshot {
   dailyGoalMinutes: number | null;
   /** The short notice of the terminal was read once. */
   terminalNoticeSeen: boolean;
+  /** Ask for a new version when the app opens. */
+  checkUpdates: boolean;
 }
 
 export type BookFormat = "epub" | "pdf" | "txt";
@@ -297,6 +299,8 @@ export interface UpdateInfo {
 
 /** Signed updates. The window only asks; Rust checks and installs. */
 export interface Updates {
+  /** `false`: this build has no public key, so it never updates. */
+  updatesEnabled(): Promise<boolean>;
   /** `null`: no new version, or updates are off. Only reads the release manifest. */
   checkUpdate(): Promise<UpdateInfo | null>;
   /** Downloads, checks the signature, installs and restarts. Refused with
@@ -336,6 +340,7 @@ export interface Backend extends ReadingTime, AnnotationStore, Collections, Upda
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
+  setCheckUpdates(enabled: boolean): Promise<AppSnapshot>;
   setReadingSettings(settings: ReadingSettings): Promise<AppSnapshot>;
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */
