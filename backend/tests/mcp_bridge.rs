@@ -156,18 +156,22 @@ fn get_current_book_answers_the_book_open_in_the_reader() {
     let id = setup.add_book("O Farol");
     setup.open_book(&id);
     let book = setup.current_book().expect("the open book");
-    // Title and author come from the book file: marked as content, cut short.
+    // Title, author and language come from the book file: marked as content, cut short.
     let notice = book["bookContent"]["notice"].clone();
     assert!(notice.is_string(), "{book}");
     assert_eq!(
         book,
         json!({
             "id": id,
-            "language": "pt-BR",
             "format": "epub",
             "pageCount": null,
             "progress": 0.0,
-            "bookContent": { "title": "O Farol", "author": "Autora", "notice": notice }
+            "bookContent": {
+                "title": "O Farol",
+                "author": "Autora",
+                "language": "pt-BR",
+                "notice": notice
+            }
         })
     );
 }
