@@ -729,3 +729,57 @@ describe("search in the book", () => {
     expect(controls.clearMark).toHaveBeenCalled();
   });
 });
+
+describe("Side panel width", () => {
+  const edge = () => screen.getByRole("separator", { name: "Largura do painel lateral" });
+  const width = () => panel()?.style.width;
+
+  it("opens at the saved width, and at 360 for the default settings", () => {
+    show("pt-BR", sampleBackend(0), book, { ...DEFAULT_READING_SETTINGS, sidePanelWidth: 500 });
+    expect(width()).toBe("500px");
+    cleanup();
+    show();
+    expect(width()).toBe("360px");
+  });
+
+  it("follows the edge while it is dragged and saves the width once, when it is released", async () => {
+    const backend = sampleBackend(0);
+    const save = vi.spyOn(backend, "setReadingSettings");
+    show("pt-BR", backend);
+    fireEvent.pointerDown(edge(), { clientX: 600, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(edge(), { clientX: 560, pointerId: 1 });
+    fireEvent.pointerMove(edge(), { clientX: 540, pointerId: 1 });
+    expect(width()).toBe("420px");
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.pointerUp(edge(), { pointerId: 1 });
+    await vi.waitFor(() => expect(save).toHaveBeenCalledExactlyOnceWith({ ...DEFAULT_READING_SETTINGS, sidePanelWidth: 420 }));
+  });
+
+  it("does not save when the width did not change", () => {
+    const backend = sampleBackend(0);
+    const save = vi.spyOn(backend, "setReadingSettings");
+    show("pt-BR", backend);
+    fireEvent.doubleClick(edge());
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("is kept inside what the window allows without changing what was chosen", () => {
+    const backend = sampleBackend(0);
+    const save = vi.spyOn(backend, "setReadingSettings");
+    show("pt-BR", backend, book, { ...DEFAULT_READING_SETTINGS, sidePanelWidth: 900 });
+    // jsdom windows are 1024 wide: 60% is 614.
+    expect(width()).toBe("614px");
+    expect(edge().getAttribute("aria-valuemax")).toBe("614");
+    act(() => {
+      window.innerWidth = 700;
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(width()).toBe("300px");
+    expect(save).not.toHaveBeenCalled();
+    act(() => {
+      window.innerWidth = 1024;
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(width()).toBe("614px");
+  });
+});

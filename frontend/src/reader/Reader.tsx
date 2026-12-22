@@ -20,6 +20,7 @@ import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
 import { NotesPanel } from "./annotations/NotesPanel";
 import { useAnnotations } from "./annotations/useAnnotations";
 import { LinkDialog, webLink } from "./LinkDialog";
+import { clampPanelWidth } from "./panelWidth";
 import { inOrder } from "./position";
 import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
@@ -78,6 +79,13 @@ export function Reader({
   const { settings, changeSettings, settingsError } = useSettings(
     backend,
     saved,
+  );
+  const windowWidth = useWindowWidth();
+  // While the edge of the panel is dragged; saved only when it stops.
+  const [liveWidth, setLiveWidth] = useState<number | null>(null);
+  const panelWidth = clampPanelWidth(
+    liveWidth ?? settings.sidePanelWidth,
+    windowWidth,
   );
   // The last action that failed; the book stays open.
   const [actionError, setActionError] = useState<MessageKey | null>(null);
@@ -346,6 +354,14 @@ export function Reader({
             bookmarks={bookmarks}
             onBookmark={(bookmark) => controls.current?.goToPlace(bookmark)}
             onRemoveBookmark={(id) => void remove(id)}
+            width={panelWidth}
+            windowWidth={windowWidth}
+            onWidth={setLiveWidth}
+            onWidthSaved={(width) => {
+              setLiveWidth(width);
+              if (width !== settings.sidePanelWidth)
+                changeSettings({ ...settings, sidePanelWidth: width });
+            }}
             t={t}
           />
         )}
@@ -364,6 +380,16 @@ export function Reader({
 }
 
 /** The page changes at once; the disk follows. Only the last failure matters, so a new change clears it. */
+function useWindowWidth() {
+  const [width, setWidth] = useState(window.innerWidth);
+  useEffect(() => {
+    const update = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return width;
+}
+
 function useSettings(backend: Backend, saved: ReadingSettings) {
   const [settings, setSettings] = useState(saved);
   const [settingsError, setSettingsError] = useState<MessageKey | null>(null);

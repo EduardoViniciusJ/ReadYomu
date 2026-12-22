@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
 import { CloseIcon } from "./icons";
+import { PanelEdge } from "./PanelEdge";
 import type { TocItem } from "./types";
 
 export type SideTab = "ai" | "notes" | "toc";
@@ -23,6 +24,13 @@ interface SidePanelProps {
   bookmarks: Bookmark[];
   onBookmark: (bookmark: Bookmark) => void;
   onRemoveBookmark: (id: string) => void;
+  /** The width the user chose, in CSS pixels; the panel may be narrower in a small window. */
+  width: number;
+  windowWidth: number;
+  /** While the edge moves. */
+  onWidth: (width: number) => void;
+  /** When it stops: save it. */
+  onWidthSaved: (width: number) => void;
   t: Messages;
 }
 
@@ -40,6 +48,10 @@ export function SidePanel({
   bookmarks,
   onBookmark,
   onRemoveBookmark,
+  width,
+  windowWidth,
+  onWidth,
+  onWidthSaved,
   t,
 }: SidePanelProps) {
   const paged = toc?.some(function hasPage(item): boolean {
@@ -62,8 +74,16 @@ export function SidePanel({
     <aside
       id="reader-panel"
       aria-label={t.sidePanel}
-      className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200"
+      className="relative flex shrink-0 flex-col border-l border-base-300 bg-base-200"
+      style={{ width }}
     >
+      <PanelEdge
+        width={width}
+        windowWidth={windowWidth}
+        onChange={onWidth}
+        onCommit={onWidthSaved}
+        t={t}
+      />
       <div
         role="tablist"
         aria-label={t.sidePanel}

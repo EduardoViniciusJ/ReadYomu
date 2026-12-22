@@ -99,6 +99,9 @@ impl Serialize for Color {
 /// A soft blue: the first custom color, before the user picks one.
 const DEFAULT_CUSTOM_COLOR: Color = Color([0xdb, 0xe7, 0xf0]);
 
+/// CSS pixels.
+const DEFAULT_SIDE_PANEL_WIDTH: u16 = 360;
+
 /// The settings as the interface or the preferences file gives them, not checked.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -114,6 +117,9 @@ pub struct ReadingSettingsInput {
     /// Missing in settings saved before it existed.
     #[serde(default)]
     pub columns: Option<String>,
+    /// Missing in settings saved before it existed.
+    #[serde(default)]
+    pub side_panel_width: Option<i64>,
     pub pdf_zoom: i64,
 }
 
@@ -133,6 +139,8 @@ pub struct ReadingSettings {
     /// Kept while another theme is chosen.
     custom_color: Color,
     columns: Columns,
+    /// CSS pixels, of the panel beside the book.
+    side_panel_width: u16,
     /// Percent.
     pdf_zoom: u16,
 }
@@ -147,6 +155,7 @@ impl Default for ReadingSettings {
             page_theme: PageTheme::Light,
             custom_color: DEFAULT_CUSTOM_COLOR,
             columns: Columns::One,
+            side_panel_width: DEFAULT_SIDE_PANEL_WIDTH,
             pdf_zoom: 100,
         }
     }
@@ -169,6 +178,10 @@ impl TryFrom<ReadingSettingsInput> for ReadingSettings {
             columns: match input.columns {
                 Some(tag) => Columns::from_tag(&tag)?,
                 None => Columns::One,
+            },
+            side_panel_width: match input.side_panel_width {
+                Some(width) => within(width, 280, 2000)?,
+                None => DEFAULT_SIDE_PANEL_WIDTH,
             },
             pdf_zoom: within(input.pdf_zoom, 50, 400)?,
         })

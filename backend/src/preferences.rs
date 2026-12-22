@@ -144,6 +144,7 @@ mod tests {
                     "pageTheme": "light",
                     "customColor": "#dbe7f0",
                     "columns": "one",
+                    "sidePanelWidth": 360,
                     "pdfZoom": 100
                 }
             })
@@ -178,6 +179,7 @@ mod tests {
         assert_eq!(settings["pageTheme"], "dark");
         assert_eq!(settings["customColor"], "#dbe7f0");
         assert_eq!(settings["columns"], "one");
+        assert_eq!(settings["sidePanelWidth"], 360);
     }
 
     #[test]
@@ -192,6 +194,7 @@ mod tests {
             r#"{ "ui_language": "en", "reading_settings": { "fontSize": 900 } }"#,
             r##"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "custom", "customColor": "#zzzzzz", "pdfZoom": 100 } }"##,
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "columns": "three", "pdfZoom": 100 } }"#,
+            r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "sidePanelWidth": 100, "pdfZoom": 100 } }"#,
             r#"{ "ui_language": "en", "ui_theme": "light", "extra": true }"#,
         ];
         for text in invalid {
