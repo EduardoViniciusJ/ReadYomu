@@ -155,8 +155,13 @@ describe("connect your AI", () => {
     });
     await act(async () => fireEvent.click(within(row("Claude Code")).getByRole("button", { name: "Salvar" })));
     expect(answers).toHaveLength(2);
-    await act(async () => answers[1]([{ agent: "claude", state: "ready", path: "C:\\x\\claude.exe" }]));
-    await act(async () => answers[0]([{ agent: "claude", state: "notInstalled", path: null }]));
+    const answer = (index: number, statuses: AgentStatus[]) => {
+      const resolve = answers[index];
+      if (!resolve) throw new Error(`no check ${index}`);
+      resolve(statuses);
+    };
+    await act(async () => answer(1, [{ agent: "claude", state: "ready", path: "C:\\x\\claude.exe" }]));
+    await act(async () => answer(0, [{ agent: "claude", state: "notInstalled", path: null }]));
     expect(within(row("Claude Code")).getByText("Pronta")).toBeTruthy();
   });
 });
