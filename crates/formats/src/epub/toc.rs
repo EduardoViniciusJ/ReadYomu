@@ -106,11 +106,11 @@ fn links_of_ncx(ncx: &str, point: &str) -> Vec<Link> {
                 }
                 "navLabel" => in_label = points > 0,
                 "text" => in_text = in_label,
-                "content" => content(&element, points, &label, &mut links),
+                "content" => content(&element, points, &mut label, &mut links),
                 _ => {}
             },
             Ok(Event::Empty(element)) if element.local_name().as_ref() == "content" => {
-                content(&element, points, &label, &mut links);
+                content(&element, points, &mut label, &mut links);
             }
             Ok(Event::End(element)) => match element.local_name().as_ref() {
                 name if name == point => points = points.saturating_sub(1),
@@ -127,17 +127,22 @@ fn links_of_ncx(ncx: &str, point: &str) -> Vec<Link> {
     links
 }
 
-fn content(element: &BytesStart, points: u32, label: &str, links: &mut Vec<Link>) {
+/// A label belongs to the first `content` after it: the next one has no title.
+fn content(element: &BytesStart, points: u32, label: &mut String, links: &mut Vec<Link>) {
     if points == 0 {
         return;
     }
     let href = attribute(element, "src").unwrap_or_default();
-    push(links, points - 1, label, href);
+    push(links, points - 1, &std::mem::take(label), href);
 }
+
+/// Longest title kept: a real one is a line; a longer one is a file trying to cost memory.
+const MAX_TITLE_CHARS: usize = 1000;
 
 /// Titles keep single spaces; a link without a title is skipped.
 fn push(links: &mut Vec<Link>, depth: u32, title: &str, href: String) {
-    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let words = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let title: String = words.chars().take(MAX_TITLE_CHARS).collect();
     if !title.is_empty() && links.len() < MAX_LINKS {
         links.push(Link { depth, title, href });
     }

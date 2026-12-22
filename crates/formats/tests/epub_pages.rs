@@ -94,3 +94,33 @@ fn the_page_list_is_not_the_table_of_contents() {
     );
     assert_eq!(marks(&with_page_list(&list)).len(), 3);
 }
+
+#[test]
+fn a_hostile_label_or_a_run_of_spaces_stays_cheap() {
+    let long = "9".repeat(5000);
+    let list = format!(
+        r##"<nav epub:type="page-list"><ol><li><a href="Text/ch2.xhtml">{long}</a></li></ol></nav>"##
+    );
+    let spaces = " ".repeat(100_000);
+    let body = format!(r#"<span id="p10"/>{spaces}x"#);
+    let epub = with_page_list(&list).file("OEBPS/Text/ch2.xhtml", chapter(&body));
+    let found = marks(&epub);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].label.len(), 1000);
+    assert!(found[0].at.offset <= 1024);
+
+    let ncx_label = r#"<pageTarget><navLabel><text>7</text></navLabel><content src="Text/ch2.xhtml"/><content src="Text/ch2.xhtml"/></pageTarget>"#;
+    let opf = OPF
+        .replace(r#" properties="nav""#, "")
+        .replace(
+            "</manifest>",
+            r#"<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/></manifest>"#,
+        )
+        .replace("<spine>", r#"<spine toc="ncx">"#);
+    let ncx = format!("<ncx><pageList>{ncx_label}</pageList></ncx>");
+    let epub = with_page_list("")
+        .file("OEBPS/content.opf", opf)
+        .file("OEBPS/toc.ncx", ncx);
+    // The label belongs to the first target of its point only.
+    assert_eq!(marks(&epub), [mark("7", 1, 0)]);
+}

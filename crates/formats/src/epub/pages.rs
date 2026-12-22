@@ -20,6 +20,10 @@ const MAX_READ_TOTAL: u64 = 256 * 1024 * 1024;
 /// One entry of the book, or `None` if it has no such entry.
 pub type ReadEntry<'a> = dyn FnMut(&str) -> Result<Option<Vec<u8>>, FormatError> + 'a;
 
+/// Spaces skipped after a page mark: enough for any real page break, and it keeps a file
+/// made only of spaces and thousands of marks from costing a scan of the file for each.
+const MAX_SPACES: usize = 1024;
+
 /// A page of the list that points into a chapter of the book.
 struct Target {
     label: String,
@@ -113,7 +117,7 @@ fn mark(target: &Target, starts: &Starts) -> PageMark {
     let spaces = found.map_or(0, |(text, _)| {
         let rest = text.get(start.byte..).unwrap_or_default();
         let spaces = rest.chars().take_while(|c| c.is_whitespace());
-        spaces.map(char::len_utf16).sum()
+        spaces.take(MAX_SPACES).map(char::len_utf16).sum()
     });
     PageMark {
         label: target.label.clone(),
