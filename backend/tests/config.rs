@@ -97,6 +97,8 @@ fn main_capability_is_local_and_minimal() {
         "allow-record-reading",
         "allow-get-reading-stats",
         "allow-set-daily-goal",
+        "allow-set-check-updates",
+        "allow-updates-enabled",
         "allow-check-update",
         "allow-install-update",
         "allow-terminal-open",

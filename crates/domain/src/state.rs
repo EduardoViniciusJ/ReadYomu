@@ -56,12 +56,14 @@ pub struct AppSnapshot {
     pub daily_goal_minutes: Option<u16>,
     /// The short notice of the terminal was read once.
     pub terminal_notice_seen: bool,
+    /// Ask for a new version when the app opens.
+    pub check_updates: bool,
     /// The AI programs: paths the user gave and the last one started.
     pub ai: AiSettings,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct AppState {
     revision: u32,
     ui_language: UiLanguage,
@@ -70,6 +72,13 @@ pub struct AppState {
     daily_goal_minutes: Option<u16>,
     terminal_notice_seen: bool,
     ai: AiSettings,
+    check_updates: bool,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new(UiLanguage::default(), UiTheme::default())
+    }
 }
 
 impl AppState {
@@ -82,6 +91,7 @@ impl AppState {
             reading_settings: ReadingSettings::default(),
             daily_goal_minutes: None,
             terminal_notice_seen: false,
+            check_updates: true,
             ai: AiSettings::default(),
         }
     }
@@ -104,6 +114,12 @@ impl AppState {
         self
     }
 
+    /// The same state, remembering whether the app asks for updates when it opens.
+    pub fn with_check_updates(mut self, enabled: bool) -> Self {
+        self.check_updates = enabled;
+        self
+    }
+
     /// The same state with the saved AI settings, without the paths that are no
     /// longer valid.
     pub fn with_ai(mut self, saved: AiSettings, windows: bool) -> Self {
@@ -123,6 +139,7 @@ impl AppState {
             reading_settings: self.reading_settings,
             daily_goal_minutes: self.daily_goal_minutes,
             terminal_notice_seen: self.terminal_notice_seen,
+            check_updates: self.check_updates,
             ai: self.ai.clone(),
         }
     }
@@ -164,6 +181,14 @@ impl AppState {
         if !self.terminal_notice_seen {
             self.advance()?;
             self.terminal_notice_seen = true;
+        }
+        Ok(())
+    }
+
+    pub fn set_check_updates(&mut self, enabled: bool) -> Result<(), DomainError> {
+        if enabled != self.check_updates {
+            self.advance()?;
+            self.check_updates = enabled;
         }
         Ok(())
     }
@@ -302,6 +327,30 @@ mod tests {
         assert_eq!(snapshot.revision, 0);
     }
 
+    #[test]
+    fn updates_are_checked_by_default() {
+        let state = AppState::default();
+        assert!(state.snapshot().check_updates);
+        assert_eq!(state.revision(), 0);
+    }
+
+    #[test]
+    fn the_check_can_be_turned_off_and_on() {
+        let mut state = AppState::default();
+        for enabled in [false, false, true, true] {
+            state.set_check_updates(enabled).unwrap();
+            assert_eq!(state.snapshot().check_updates, enabled);
+        }
+        assert_eq!(state.revision(), 2, "only real changes count");
+    }
+
+    #[test]
+    fn a_restored_choice_starts_at_revision_zero() {
+        let snapshot = AppState::default().with_check_updates(false).snapshot();
+        assert!(!snapshot.check_updates);
+        assert_eq!(snapshot.revision, 0);
+    }
+
     fn larger_text() -> ReadingSettings {
         let settings = serde_json::json!({
             "font": "serif", "fontSize": 24, "lineSpacing": 160,
@@ -369,6 +418,7 @@ mod tests {
                 "uiTheme": "dark",
                 "dailyGoalMinutes": null,
                 "terminalNoticeSeen": false,
+                "checkUpdates": true,
                 "ai": {
                     "last": null,
                     "paths": { "claude": null, "codex": null, "opencode": null }
@@ -381,6 +431,7 @@ mod tests {
                     "pageTheme": "light",
                     "customColor": "#dbe7f0",
                     "columns": "one",
+                    "sidePanelWidth": 360,
                     "pdfZoom": 100
                 }
             })

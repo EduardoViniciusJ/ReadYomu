@@ -77,6 +77,7 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
         "uiTheme": theme,
         "dailyGoalMinutes": null,
         "terminalNoticeSeen": false,
+        "checkUpdates": true,
         "ai": {
             "last": null,
             "paths": { "claude": null, "codex": null, "opencode": null }
@@ -89,6 +90,7 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
             "pageTheme": "light",
             "customColor": "#dbe7f0",
             "columns": "one",
+            "sidePanelWidth": 360,
             "pdfZoom": 100
         }
     })

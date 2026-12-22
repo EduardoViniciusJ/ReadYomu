@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 /// paths of the AI programs); anything larger is not ours.
 const MAX_BYTES: u64 = 16 * 1024;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Preferences {
     pub ui_language: UiLanguage,
@@ -25,6 +25,22 @@ pub struct Preferences {
     pub terminal_notice_seen: bool,
     /// Paths of the AI programs the user gave, and the last one started.
     pub ai: AiSettings,
+    /// Ask for a new version when the app opens; on unless the user turned it off.
+    pub check_updates: bool,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            ui_language: UiLanguage::default(),
+            ui_theme: UiTheme::default(),
+            reading_settings: ReadingSettings::default(),
+            daily_goal_minutes: None,
+            terminal_notice_seen: false,
+            check_updates: true,
+            ai: AiSettings::default(),
+        }
+    }
 }
 
 impl From<&AppSnapshot> for Preferences {
@@ -35,6 +51,7 @@ impl From<&AppSnapshot> for Preferences {
             reading_settings: snapshot.reading_settings,
             daily_goal_minutes: snapshot.daily_goal_minutes,
             terminal_notice_seen: snapshot.terminal_notice_seen,
+            check_updates: snapshot.check_updates,
             ai: snapshot.ai.clone(),
         }
     }
@@ -108,6 +125,7 @@ mod tests {
             reading_settings: ReadingSettings::default(),
             daily_goal_minutes: Some(20),
             terminal_notice_seen: true,
+            check_updates: false,
             ai: AiSettings {
                 last: Some(AiAgent::Codex),
                 paths: AiPaths {
@@ -148,6 +166,7 @@ mod tests {
                 "ui_theme": "light",
                 "daily_goal_minutes": 20,
                 "terminal_notice_seen": true,
+                "check_updates": false,
                 "ai": {
                     "last": "codex",
                     "paths": { "claude": "/opt/claude", "codex": null, "opencode": null }
@@ -160,10 +179,19 @@ mod tests {
                     "pageTheme": "light",
                     "customColor": "#dbe7f0",
                     "columns": "one",
+                    "sidePanelWidth": 360,
                     "pdfZoom": 100
                 }
             })
         );
+    }
+
+    #[test]
+    fn a_file_without_the_choice_keeps_checking_for_updates() {
+        let dir = TempDir::new("old-file");
+        let loaded = load_text(&dir, r#"{ "ui_language": "en", "ui_theme": "light" }"#);
+        assert!(loaded.check_updates);
+        assert!(Preferences::default().check_updates);
     }
 
     #[test]
@@ -194,6 +222,7 @@ mod tests {
         assert_eq!(settings["pageTheme"], "dark");
         assert_eq!(settings["customColor"], "#dbe7f0");
         assert_eq!(settings["columns"], "one");
+        assert_eq!(settings["sidePanelWidth"], 360);
     }
 
     #[test]
@@ -208,6 +237,7 @@ mod tests {
             r#"{ "ui_language": "en", "reading_settings": { "fontSize": 900 } }"#,
             r##"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "custom", "customColor": "#zzzzzz", "pdfZoom": 100 } }"##,
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "columns": "three", "pdfZoom": 100 } }"#,
+            r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "sidePanelWidth": 100, "pdfZoom": 100 } }"#,
             r#"{ "ui_language": "en", "ui_theme": "light", "extra": true }"#,
         ];
         for text in invalid {
@@ -218,7 +248,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } } }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } } }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(

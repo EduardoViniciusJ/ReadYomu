@@ -64,6 +64,7 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   pageTheme: "light",
   customColor: "#dbe7f0",
   columns: "one",
+  sidePanelWidth: 360,
   pdfZoom: 100,
 };
 
@@ -94,6 +95,7 @@ export function sampleBackend(count: number): Backend {
     readingSettings: DEFAULT_READING_SETTINGS,
     dailyGoalMinutes: null,
     terminalNoticeSeen: false,
+    checkUpdates: true,
     ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
   };
   const change = (next: Partial<AppSnapshot>) => {
@@ -136,11 +138,13 @@ export function sampleBackend(count: number): Backend {
       positions.set(bookId, { cfi, progress, segment, offset });
     },
     markReadUntilHere: async () => {},
+    updatesEnabled: async () => false,
     checkUpdate: async () => null,
     installUpdate: () => Promise.reject({ code: "update_unavailable" }),
     subscribeUpdateProgress: async () => () => {},
     closeBook: async () => {},
     ...sampleTerminal(),
+    setCheckUpdates: async (checkUpdates) => change({ checkUpdates }),
     dismissTerminalNotice: async () => change({ terminalNoticeSeen: true }),
     aiAgentsStatus: async () => [
       { agent: "claude", state: "ready", path: "C:\\Users\\you\\.local\\bin\\claude.exe" },

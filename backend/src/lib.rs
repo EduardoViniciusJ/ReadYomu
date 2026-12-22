@@ -75,6 +75,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::record_reading,
             ipc::get_reading_stats,
             ipc::set_daily_goal,
+            ipc::set_check_updates,
+            ipc::updates_enabled,
             ipc::check_update,
             ipc::install_update,
             ipc::terminal::terminal_open,

@@ -23,6 +23,8 @@ export interface ReadingSettings {
   customColor: string;
   /** Missing in settings saved before it existed: Rust reads them as `one`. */
   columns: Columns;
+  /** CSS pixels of the side panel, 280 to 2000. Missing in settings saved before it existed: Rust reads them as 360. */
+  sidePanelWidth: number;
   /** Percent, 50 to 400. */
   pdfZoom: number;
 }
@@ -36,6 +38,8 @@ export interface AppSnapshot {
   dailyGoalMinutes: number | null;
   /** The short notice of the terminal was read once. */
   terminalNoticeSeen: boolean;
+  /** Ask for a new version when the app opens. */
+  checkUpdates: boolean;
   /** The AI programs: paths the user gave and the last one started. */
   ai: AiSettings;
 }
@@ -173,6 +177,8 @@ export interface Highlight extends HighlightPlace {
   chapter: string | null;
   /** Exact in a PDF; estimated by the size of the text in an EPUB or a TXT. Null while the app does not know. */
   page: number | null;
+  /** The page the publisher printed ("49", "xiv"), when the EPUB lists them; then `page` is only an estimate. */
+  publisherPage?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -195,6 +201,8 @@ export interface BookNote {
   /** As in a highlight; null in a note of the whole book. */
   chapter: string | null;
   page: number | null;
+  /** As in a highlight. */
+  publisherPage?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -320,6 +328,8 @@ export interface UpdateInfo {
 
 /** Signed updates. The window only asks; Rust checks and installs. */
 export interface Updates {
+  /** `false`: this build has no public key, so it never updates. */
+  updatesEnabled(): Promise<boolean>;
   /** `null`: no new version, or updates are off. Only reads the release manifest. */
   checkUpdate(): Promise<UpdateInfo | null>;
   /** Downloads, checks the signature, installs and restarts. Refused with
@@ -368,6 +378,7 @@ export interface Backend extends ReadingTime, AnnotationStore, Collections, Upda
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
+  setCheckUpdates(enabled: boolean): Promise<AppSnapshot>;
   setReadingSettings(settings: ReadingSettings): Promise<AppSnapshot>;
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */

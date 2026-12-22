@@ -26,7 +26,7 @@ Leitor de estudo para desktop: importe seus livros (PDF, EPUB, TXT), traduza pas
 - **IA:** xterm.js + portable-pty, MCP com rmcp.
 - **Canvas:** React Flow.
 - **Site:** Astro.
-- **CI:** GitHub Actions em Windows e Linux (macOS pausado).
+- **CI:** checagem local antes de cada PR; GitHub Actions (Windows e Linux) só por disparo manual.
 
 ## Pré-requisitos
 - Rust 1.98.1 (instalado sozinho pelo `rustup` a partir do `rust-toolchain.toml`).
@@ -52,8 +52,17 @@ npm --prefix frontend run tauri -- build --config tauri.sidecar.conf.json
 
 O sidecar acha o app pela pasta de dados (ou por `--data-dir <pasta>`) e fala com ele por um named pipe (Windows) ou socket Unix, com um token novo a cada abertura do app. Não abre porta de rede.
 
+## Checagem antes do PR
+Um comando roda tudo no Windows e para no primeiro erro:
+```bash
+npm --prefix frontend run check
+```
+Ele baixa o PDFium se faltar, roda os passos de Rust e do frontend em paralelo (formatação, lint, testes, licenças, `npm ci`, tipos, testes, `npm audit` com as dependências de desenvolvimento) e termina com o build do app sem instalador. O `npm ci` apaga e reinstala o `frontend/node_modules`: feche o app em desenvolvimento antes.
+
+O CI do GitHub (`.github/workflows/ci.yml`) só roda quando disparado à mão.
+
 ## Testes e checagens
-Os mesmos comandos rodam no CI (GitHub Actions, Windows e Linux; macOS pausado) a cada PR.
+Cada passo também pode ser rodado sozinho.
 
 | Ação | Comando |
 |---|---|
@@ -62,7 +71,7 @@ Os mesmos comandos rodam no CI (GitHub Actions, Windows e Linux; macOS pausado) 
 | Tipos | `npm --prefix frontend run typecheck` |
 | Formatação | `cargo fmt --all --check` |
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
-| Licenças e vulnerabilidades | `cargo deny check` e `npm audit --prefix frontend --omit=dev` |
+| Licenças e vulnerabilidades | `cargo deny check` e `npm audit --prefix frontend` |
 
 ## Estrutura
 ```

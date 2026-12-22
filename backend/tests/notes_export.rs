@@ -1,10 +1,14 @@
 //! The highlights and notes of a book as a Markdown file.
 
+#[path = "../../crates/formats/tests/common/mod.rs"]
+mod fixtures;
+
 use std::{fs, path::Path};
 
 use readyomu_domain::{
     BookFormat, HighlightAnchor, HighlightColor, Location, NoteAnchor, PagePart, Rect, UiLanguage,
 };
+use readyomu_lib::import::{library_dir, original_path};
 use readyomu_lib::notes_export::export;
 use readyomu_lib::store::{
     Added, Annotations, NewBook, NotePoint, Passage, Segment, Store, TocEntry, new_id,
@@ -291,4 +295,80 @@ fn the_file_name_comes_from_the_title() {
     let long = add_book(&store, BookFormat::Epub, &"é".repeat(300), None);
     let name = export(&store, &long, UiLanguage::En).unwrap().file_name;
     assert_eq!(name, format!("{} - notes.md", "é".repeat(100)));
+}
+
+/// The data folder `store(test)` opens.
+fn data_dir(test: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("notes-export-{test}"))
+}
+
+/// A book of two chapters, `abcd😀 ef` and `Do livro.`, whose file is in the library of
+/// `test`. `page_list` is added to its navigation document.
+fn book_with_file(store: &Store, test: &str, page_list: &str) -> String {
+    let body = r#"<p>ab<span id="p10"/>cd😀<span id="p11"/> ef</p>"#;
+    let nav = fixtures::NAV.replace("</body>", &format!("{page_list}</body>"));
+    let epub = fixtures::Epub::valid()
+        .file("OEBPS/nav.xhtml", nav)
+        .file("OEBPS/Text/chapter 1.xhtml", fixtures::chapter(body));
+    let book = add_book(store, BookFormat::Epub, "Com páginas", None);
+    save_text(
+        store,
+        &book,
+        &[9, 9],
+        &[(0, "Capítulo 1"), (1, "Capítulo 2")],
+    );
+    let path = original_path(&library_dir(&data_dir(test)), &book, BookFormat::Epub);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, epub.bytes()).unwrap();
+    book
+}
+
+const PAGE_LIST: &str = r##"<nav epub:type="page-list"><ol>
+    <li><a href="Text/chapter%201.xhtml#p10">10</a></li>
+    <li><a href="Text/chapter%201.xhtml#p11">11</a></li>
+    <li><a href="Text/ch2.xhtml">xii</a></li>
+  </ol></nav>"##;
+
+#[test]
+fn the_pages_of_the_publisher_replace_the_estimate_when_the_book_has_them() {
+    let store = store("publisher");
+    let book = book_with_file(&store, "publisher", PAGE_LIST);
+    let yellow = HighlightColor::Yellow;
+    highlight(
+        &store,
+        &book,
+        (at(0, 1), text_anchor(), "antes"),
+        yellow,
+        None,
+    );
+    highlight(
+        &store,
+        &book,
+        (at(0, 8), text_anchor(), "no meio"),
+        yellow,
+        None,
+    );
+    note(&store, &book, Some(at(1, 3)), "Fim");
+
+    let markdown = export(&store, &book, UiLanguage::PtBr).unwrap().markdown;
+    // Before the first printed page the book says nothing: the estimate stays.
+    assert!(
+        markdown.contains("*Capítulo 1 · ≈ p. 1 · amarelo*"),
+        "{markdown}"
+    );
+    assert!(
+        markdown.contains("*Capítulo 1 · p. 11 · amarelo*"),
+        "{markdown}"
+    );
+    assert!(markdown.contains("*Capítulo 2 · p. xii*"), "{markdown}");
+}
+
+#[test]
+fn a_book_file_without_pages_keeps_the_estimate() {
+    let store = store("no-list");
+    let book = book_with_file(&store, "no-list", "");
+    note(&store, &book, Some(at(1, 3)), "Fim");
+
+    let markdown = export(&store, &book, UiLanguage::En).unwrap().markdown;
+    assert!(markdown.ends_with("*Capítulo 2 · ≈ p. 1*\n"), "{markdown}");
 }
