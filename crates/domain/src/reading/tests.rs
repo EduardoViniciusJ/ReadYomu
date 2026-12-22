@@ -173,12 +173,17 @@ fn settings_saved_before_the_panel_width_still_open_at_the_default_width() {
 
 #[test]
 fn the_panel_width_must_be_a_whole_number_in_range() {
-    for value in [json!(1.5), json!("360"), json!(null), json!(true)] {
+    for value in [json!(1.5), json!("360"), json!(true)] {
         let mut changed = settings();
         changed["sidePanelWidth"] = value.clone();
         let refused = serde_json::from_value::<ReadingSettings>(changed);
         assert!(refused.is_err(), "{value}");
     }
+    // `null` is the same as missing, like the other optional fields.
+    let mut changed = settings();
+    changed["sidePanelWidth"] = json!(null);
+    let opened = serde_json::from_value::<ReadingSettings>(changed).unwrap();
+    assert_eq!(serde_json::to_value(opened).unwrap()["sidePanelWidth"], 360);
 }
 
 #[test]
