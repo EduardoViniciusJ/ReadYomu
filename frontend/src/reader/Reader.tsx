@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import type {
+  AiSettings,
   Backend,
   BookSummary,
   HighlightPlace,
@@ -41,6 +42,8 @@ import { BOOK_VIEWS } from "./views";
 /** What shows in the place of the side panel. */
 type Panel = "toc" | "search" | "settings";
 
+const NO_AI: AiSettings = { last: null, paths: { claude: null, codex: null, opencode: null } };
+
 interface ReaderProps {
   backend: Backend;
   book: BookSummary;
@@ -54,6 +57,8 @@ interface ReaderProps {
   /** The short notice of the terminal was read once. */
   terminalNoticeSeen?: boolean;
   onDismissTerminalNotice?: () => void;
+  /** The AI programs: paths the user gave and the last one started. */
+  ai?: AiSettings;
 }
 
 /** The reader frame: the same bar, panel and keys for every format; the view comes from BOOK_VIEWS. */
@@ -67,6 +72,7 @@ export function Reader({
   views = BOOK_VIEWS,
   terminalNoticeSeen = false,
   onDismissTerminalNotice = () => {},
+  ai = NO_AI,
 }: ReaderProps) {
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
@@ -323,6 +329,9 @@ export function Reader({
             ai={
               <TerminalPanel
                 session={terminal}
+                backend={backend}
+                bookId={book.id}
+                ai={ai}
                 noticeSeen={terminalNoticeSeen}
                 onDismissNotice={onDismissTerminalNotice}
                 t={t}

@@ -36,7 +36,30 @@ export interface AppSnapshot {
   dailyGoalMinutes: number | null;
   /** The short notice of the terminal was read once. */
   terminalNoticeSeen: boolean;
+  /** The AI programs: paths the user gave and the last one started. */
+  ai: AiSettings;
 }
+
+/** The AI programs the app connects: the user's own, with their own login. */
+export type AiAgent = "claude" | "codex" | "opencode";
+
+export interface AiSettings {
+  last: AiAgent | null;
+  /** Paths the user gave, for programs outside the PATH. */
+  paths: Record<AiAgent, string | null>;
+}
+
+/** `installed`: it cannot tell whether it has a login without reading credentials. */
+export type AgentState = "notInstalled" | "needsLogin" | "ready" | "installed";
+
+export interface AgentStatus {
+  agent: AiAgent;
+  state: AgentState;
+  /** Where the program was found. */
+  path: string | null;
+}
+
+export type AiAction = "login" | "start";
 
 export type BookFormat = "epub" | "pdf" | "txt";
 export type BookStatus = "unread" | "reading" | "finished";
@@ -332,7 +355,16 @@ export interface Terminals {
   dismissTerminalNotice(): Promise<AppSnapshot>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, Collections, Updates, Terminals {
+export interface AiAgents {
+  /** Where each program is and whether it has a login; takes up to a few seconds. */
+  aiAgentsStatus(): Promise<AgentStatus[]>;
+  /** The line to type in the terminal: the program's own login, or the program with the ReadYomu server. */
+  aiAgentCommand(bookId: string, agent: AiAgent, action: AiAction): Promise<string>;
+  /** `null` goes back to the PATH. */
+  setAiAgentPath(agent: AiAgent, path: string | null): Promise<AppSnapshot>;
+}
+
+export interface Backend extends ReadingTime, AnnotationStore, Collections, Updates, Terminals, AiAgents {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

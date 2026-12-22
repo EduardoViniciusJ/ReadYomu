@@ -47,6 +47,7 @@ export function App({ backend, startBook }: AppProps) {
           setReading(null);
         }}
         terminalNoticeSeen={snapshot.terminalNoticeSeen}
+        ai={snapshot.ai}
         onDismissTerminalNotice={() =>
           void run(() => backend.dismissTerminalNotice())
         }

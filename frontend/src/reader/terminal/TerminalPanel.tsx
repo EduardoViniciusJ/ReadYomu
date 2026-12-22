@@ -1,14 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Terminals } from "../../contracts";
+import type { AiSettings, Terminals } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { canAdoptStyles } from "./adoptedStyle";
-import { type Program, TerminalSession } from "./session";
-
-const BUTTONS: { program: Program; label: "startClaudeCode" | "startCodex" | "startGemini" }[] = [
-  { program: "claude", label: "startClaudeCode" },
-  { program: "codex", label: "startCodex" },
-  { program: "gemini", label: "startGemini" },
-];
+import { ConnectAi } from "./ConnectAi";
+import { TerminalSession } from "./session";
 
 /** The terminal of the open book, alive until the reader closes. Null until it can exist. */
 export function useTerminalSession(backend: Terminals, bookId: string): TerminalSession | null {
@@ -24,13 +19,16 @@ export function useTerminalSession(backend: Terminals, bookId: string): Terminal
 
 interface TerminalPanelProps {
   session: TerminalSession | null;
+  backend: Parameters<typeof ConnectAi>[0]["backend"];
+  bookId: string;
+  ai: AiSettings;
   noticeSeen: boolean;
   onDismissNotice: () => void;
   t: Messages;
 }
 
-/** The AI tab: the user's own shell, with buttons that type a program's name. */
-export function TerminalPanel({ session, noticeSeen, onDismissNotice, t }: TerminalPanelProps) {
+/** The AI tab: the user's own shell, with the list that connects their AI programs. */
+export function TerminalPanel({ session, backend, bookId, ai, noticeSeen, onDismissNotice, t }: TerminalPanelProps) {
   const place = useRef<HTMLDivElement>(null);
   const status = useSyncExternalStore(session?.subscribe ?? noSubscription, session?.getStatus ?? idle);
   useEffect(() => {
@@ -58,13 +56,7 @@ export function TerminalPanel({ session, noticeSeen, onDismissNotice, t }: Termi
           </button>
         </div>
       )}
-      <div className="flex flex-wrap gap-1">
-        {BUTTONS.map(({ program, label }) => (
-          <button key={program} type="button" className="btn btn-xs" disabled={!running} onClick={() => session?.run(program)}>
-            {t[label]}
-          </button>
-        ))}
-      </div>
+      <ConnectAi backend={backend} bookId={bookId} ai={ai} ready={running} onType={(line) => session?.type(line)} t={t} />
       {status.kind === "failed" && (
         <p role="alert" className="text-sm text-error">
           {t[status.error]}

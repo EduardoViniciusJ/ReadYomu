@@ -166,19 +166,19 @@ describe("terminal in the AI tab", () => {
     expect(screen.getByRole("group", { name: "Terminal" })).toBeTruthy();
   });
 
-  it("types nothing by itself; each button types its program and Enter", async () => {
+  it("types nothing by itself; a click types the line Rust made and Enter", async () => {
     const { calls } = show();
     await openAiTab();
     expect(calls.write).not.toHaveBeenCalled();
     for (const [name, typed] of [
       ["Iniciar Claude Code", "claude\r"],
-      ["Iniciar Codex", "codex\r"],
-      ["Iniciar Gemini CLI", "gemini\r"],
+      ["Entrar Codex", "codex login\r"],
     ]) {
-      fireEvent.click(screen.getByRole("button", { name }));
+      await act(async () => fireEvent.click(await screen.findByRole("button", { name })));
       expect(calls.write).toHaveBeenLastCalledWith(1, typed);
     }
-    expect(calls.write).toHaveBeenCalledTimes(3);
+    expect(calls.write).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/gemini/i)).toBeNull();
   });
 
   it("sends what the user types and shows what the shell prints", async () => {
