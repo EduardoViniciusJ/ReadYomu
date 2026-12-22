@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check": "node scripts/check.mjs",
     "tauri": "node scripts/tauri.mjs"
   },
   "dependencies": {
