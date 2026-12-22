@@ -26,18 +26,18 @@ pub fn answer(store: &Store, current: &CurrentBook, tool: Tool) -> Result<Value,
     }
 }
 
-/// What the AI learns about the open book. No file path, no hash. Title and
-/// author come from the book file, so they travel marked as content, cut short.
+/// What the AI learns about the open book. No file path, no hash. Title, author
+/// and language come from the book file, so they travel marked as content, cut short.
 fn current_book(store: &Store, current: &CurrentBook) -> Result<Value, &'static str> {
     let id = current.get().ok_or(NO_BOOK_OPEN)?;
     let book = library::find(store, &id)?;
     let from_file = json!({
         "title": short(&book.title),
         "author": book.author.as_deref().map(short),
+        "language": book.language.as_deref().map(short),
     });
     Ok(json!({
         "id": book.id,
-        "language": book.language,
         "format": book.format.tag(),
         "pageCount": book.page_count,
         "progress": book.progress,
