@@ -86,6 +86,7 @@ export const ptBR = {
   bookmark: "Marcador",
   canvas: "Canvas",
   sidePanel: "Painel lateral",
+  resizeSidePanel: "Largura do painel lateral",
   fullScreen: "Tela cheia",
   approximatePagesHint: "Páginas aproximadas, calculadas pelo tamanho do texto.",
   bookmarks: "Marcadores",

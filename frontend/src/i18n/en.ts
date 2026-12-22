@@ -87,6 +87,7 @@ export const en: Messages = {
   bookmark: "Bookmark",
   canvas: "Canvas",
   sidePanel: "Side panel",
+  resizeSidePanel: "Side panel width",
   fullScreen: "Full screen",
   approximatePagesHint: "Approximate pages, worked out from the length of the text.",
   bookmarks: "Bookmarks",

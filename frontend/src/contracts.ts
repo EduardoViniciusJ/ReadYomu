@@ -23,6 +23,8 @@ export interface ReadingSettings {
   customColor: string;
   /** Missing in settings saved before it existed: Rust reads them as `one`. */
   columns: Columns;
+  /** CSS pixels of the side panel, 280 to 2000. Missing in settings saved before it existed: Rust reads them as 360. */
+  sidePanelWidth: number;
   /** Percent, 50 to 400. */
   pdfZoom: number;
 }
