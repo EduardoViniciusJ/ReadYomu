@@ -231,7 +231,7 @@ describe("terminal in the AI tab", () => {
     act(() => listen().exit(0));
     expect(screen.getByText("O terminal foi encerrado.")).toBeTruthy();
     expect(calls.close).toHaveBeenCalledWith(1);
-    expect(screen.getByRole("button", { name: "Iniciar Codex" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Entrar Codex" }).hasAttribute("disabled")).toBe(true);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Abrir de novo" })));
     expect(calls.open).toHaveBeenCalledTimes(2);
   });

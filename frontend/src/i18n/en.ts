@@ -148,6 +148,7 @@ export const en: Messages = {
   aiInstall: "Install",
   aiLogin: "Sign in",
   aiStart: "Start",
+  aiMore: "More options",
   aiPath: "Program path",
   aiPathHint: "Only if it is not on the PATH.",
   aiPathSave: "Save",

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentState, AgentStatus, AiAction, AiAgent, AiAgents, AiSettings } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey, Messages } from "../../i18n";
+import { MenuButton, MenuItem } from "../../library/Menu";
+import { AgentMark } from "./AgentMark";
 
 interface AgentInfo {
   agent: AiAgent;
@@ -86,14 +88,14 @@ export function ConnectAi({ backend, bookId, ai, ready, onType, t }: ConnectAiPr
   };
 
   return (
-    <section aria-label={t.connectAi} className="flex flex-col gap-1 rounded-box border border-base-300 p-2 text-sm">
+    <section aria-label={t.connectAi} className="flex flex-col gap-2 text-sm">
       <header className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold">{t.connectAi}</h3>
+        <h3 className="font-medium">{t.connectAi}</h3>
         <button type="button" className="btn btn-ghost btn-xs" disabled={checking} onClick={recheck}>
           {checking ? t.aiChecking : t.aiRecheck}
         </button>
       </header>
-      <ul className="flex flex-col divide-y divide-base-300">
+      <ul className="flex flex-col gap-2">
         {AGENTS.map((info) => (
           <AgentRow
             key={info.agent}
@@ -130,48 +132,95 @@ interface AgentRowProps {
   t: Messages;
 }
 
+const STATE_COLOR: Record<RowState, string> = {
+  ready: "text-success",
+  installed: "text-success",
+  needsLogin: "text-warning",
+  notInstalled: "text-muted",
+  checking: "text-muted",
+  failed: "text-error",
+};
+
+/** One main button, for the next step; the rest is in the menu. */
 function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t }: AgentRowProps) {
-  const installed = state === "needsLogin" || state === "ready" || state === "installed";
+  const [editingPath, setEditingPath] = useState(false);
+  const { agent, name } = info;
   const stateText = state === "checking" ? t.aiChecking : state === "failed" ? t.aiCheckFailed : t[STATE_TEXT[state]];
-  const primary = (yes: boolean) => `btn btn-xs${yes ? " btn-primary" : ""}`;
+  const runButton = (action: AiAction, main: boolean) => {
+    const text = action === "login" ? t.aiLogin : t.aiStart;
+    return (
+      <button
+        type="button"
+        className={`btn btn-sm ${main ? "btn-primary" : ""}`}
+        aria-label={`${text} ${name}`}
+        disabled={!ready}
+        onClick={() => onRun(action)}
+      >
+        {text}
+      </button>
+    );
+  };
   return (
-    <li aria-label={info.name} className="flex flex-col gap-1 py-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{info.name}</span>
-        {info.optional && <span className="badge badge-ghost badge-sm">{t.aiOptional}</span>}
-        {last && <span className="badge badge-outline badge-sm">{t.aiLastUsed}</span>}
-        <span className="text-base-content/70">{stateText}</span>
-      </div>
-      <div className="flex flex-wrap gap-1">
-        {(state === "notInstalled" || state === "failed") && (
-          <button type="button" className="btn btn-xs" aria-label={`${t.aiInstall} ${info.name}`} onClick={onInstall}>
-            {t.aiInstall}
-          </button>
-        )}
-        {installed && (
-          <>
-            <button
-              type="button"
-              className={primary(state === "needsLogin")}
-              aria-label={`${t.aiLogin} ${info.name}`}
-              disabled={!ready}
-              onClick={() => onRun("login")}
-            >
-              {t.aiLogin}
+    <li aria-label={name} className="slip animate-born flex flex-col gap-3 p-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <AgentMark agent={agent} />
+        <div className="min-w-24 flex-1">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="font-medium">{name}</span>
+            {info.optional && <span className="text-xs text-muted">{t.aiOptional}</span>}
+            {last && <span className="badge badge-sm">{t.aiLastUsed}</span>}
+          </p>
+          <p className={`flex items-center gap-1.5 text-xs ${STATE_COLOR[state]}`}>
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+            <span>{stateText}</span>
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          {(state === "notInstalled" || state === "failed") && (
+            <button type="button" className="btn btn-sm" aria-label={`${t.aiInstall} ${name}`} onClick={onInstall}>
+              {t.aiInstall}
             </button>
-            <button
-              type="button"
-              className={primary(state !== "needsLogin" && last)}
-              aria-label={`${t.aiStart} ${info.name}`}
-              disabled={!ready}
-              onClick={() => onRun("start")}
-            >
-              {t.aiStart}
-            </button>
-          </>
-        )}
+          )}
+          {/* Whether it has a login is not known: both steps show. */}
+          {state === "installed" && runButton("login", false)}
+          {(state === "ready" || state === "installed") && runButton("start", true)}
+          {state === "needsLogin" && runButton("login", true)}
+          <MenuButton
+            label={`${t.aiMore} ${name}`}
+            title={t.aiMore}
+            className="btn-ghost"
+            items={({ menu, afterClose }) => (
+              <>
+                {state === "ready" && (
+                  <MenuItem menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("login"))}>
+                    {t.aiLogin}
+                  </MenuItem>
+                )}
+                {state === "needsLogin" && (
+                  <MenuItem menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("start"))}>
+                    {t.aiStart}
+                  </MenuItem>
+                )}
+                <MenuItem menu={menu} onSelect={() => afterClose(() => setEditingPath(true))}>
+                  {t.aiPath}…
+                </MenuItem>
+              </>
+            )}
+          />
+        </div>
       </div>
-      <PathField name={info.name} given={given} onSave={onPath} t={t} />
+      {(editingPath || given !== null) && (
+        <PathField
+          name={name}
+          given={given}
+          focus={editingPath}
+          onSave={(path) => {
+            if (path === null) setEditingPath(false);
+            onPath(path);
+          }}
+          t={t}
+        />
+      )}
     </li>
   );
 }
@@ -179,43 +228,46 @@ function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t
 interface PathFieldProps {
   name: string;
   given: string | null;
+  /** The user just asked for it. */
+  focus: boolean;
   onSave: (path: string | null) => void;
   t: Messages;
 }
 
 /** Where the program is, for one outside the PATH. Rust checks the path. */
-function PathField({ name, given, onSave, t }: PathFieldProps) {
+function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
   const [text, setText] = useState(given ?? "");
   useEffect(() => setText(given ?? ""), [given]);
   const path = text.trim();
   return (
-    <details open={given !== null}>
-      <summary className="cursor-pointer text-xs text-base-content/70">{t.aiPath}</summary>
-      <form
-        className="flex flex-wrap items-center gap-1 pt-1"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (path) onSave(path);
-        }}
-      >
+    <form
+      className="flex animate-born flex-col gap-1.5 border-t border-base-300 pt-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (path) onSave(path);
+      }}
+    >
+      <span className="text-xs font-medium">{t.aiPath}</span>
+      <div className="flex flex-wrap items-center gap-1">
         <input
-          className="input input-xs min-w-0 flex-1"
+          className="input input-sm min-w-0 flex-1"
           aria-label={`${t.aiPath} ${name}`}
           value={text}
+          autoFocus={focus}
           spellCheck={false}
           autoComplete="off"
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit" className="btn btn-xs" disabled={!path || path === given}>
+        <button type="submit" className="btn btn-sm" disabled={!path || path === given}>
           {t.aiPathSave}
         </button>
         {given !== null && (
-          <button type="button" className="btn btn-ghost btn-xs" onClick={() => onSave(null)}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onSave(null)}>
             {t.aiPathClear}
           </button>
         )}
-      </form>
-      <p className="text-xs text-base-content/60">{t.aiPathHint}</p>
-    </details>
+      </div>
+      <p className="text-xs text-muted">{t.aiPathHint}</p>
+    </form>
   );
 }

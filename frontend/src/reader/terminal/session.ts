@@ -48,7 +48,8 @@ export class TerminalSession {
     place.append(this.host);
     if (this.term) return this.show(place, this.term);
     // Loaded on demand: most readings never open the terminal.
-    Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]).then(
+    // The font comes first: the library measures it once, to size the columns.
+    Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit"), loadFont()]).then(
       ([xterm, addon]) => {
         // The panel may have hidden, or the book closed, while it loaded.
         if (this.disposed || !this.place) return;
@@ -97,7 +98,7 @@ export class TerminalSession {
   }
 
   private create(XTerm: typeof Terminal, Fit: typeof FitAddon): Terminal {
-    const term = new XTerm({ cursorBlink: true, fontFamily: "monospace", fontSize: 13, theme: themeFrom(document.documentElement) });
+    const term = new XTerm({ cursorBlink: true, fontFamily: FONT, fontSize: 13, theme: themeFrom(document.documentElement) });
     this.fit = new Fit();
     term.loadAddon(this.fit);
     term.open(this.host);
@@ -179,11 +180,18 @@ function clipboardKeys(term: Terminal, event: KeyboardEvent): boolean {
   return event.code !== "KeyV";
 }
 
+const FONT = '"JetBrains Mono", Consolas, monospace';
+
+/** Without it, the terminal still opens, with the next font. */
+async function loadFont(): Promise<void> {
+  await document.fonts?.load('13px "JetBrains Mono"').catch(() => {});
+}
+
 /** The app's colors, from the theme on the page. */
 function themeFrom(root: HTMLElement): ITheme {
   const style = getComputedStyle(root);
   const color = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
-  const background = color("--color-base-200", "#18181b");
+  const background = color("--color-base-100", "#050507");
   const foreground = color("--color-base-content", "#ffffff");
-  return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: color("--color-primary", "#1845f5") };
+  return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: color("--color-primary", "#1a5bfa") };
 }

@@ -147,6 +147,7 @@ export const ptBR = {
   aiInstall: "Instalar",
   aiLogin: "Entrar",
   aiStart: "Iniciar",
+  aiMore: "Mais opções",
   aiPath: "Caminho do programa",
   aiPathHint: "Só se ele não estiver no PATH.",
   aiPathSave: "Salvar",

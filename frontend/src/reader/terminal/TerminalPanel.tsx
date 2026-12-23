@@ -47,9 +47,9 @@ export function TerminalPanel({ session, backend, bookId, ai, noticeSeen, onDism
   }
   const running = status.kind === "running";
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
       {!noticeSeen && (
-        <div role="note" className="flex flex-col gap-2 rounded-box border border-base-300 p-3 text-sm">
+        <div role="note" className="flex flex-col gap-2 slip animate-born p-3 text-sm">
           <p>{t.terminalNotice}</p>
           <button type="button" className="btn btn-sm self-end" onClick={onDismissNotice}>
             {t.terminalNoticeOk}
@@ -70,7 +70,7 @@ export function TerminalPanel({ session, backend, bookId, ai, noticeSeen, onDism
           </button>
         </p>
       )}
-      <div ref={place} role="group" aria-label={t.terminal} className="min-h-0 flex-1 overflow-hidden rounded-box bg-base-200" />
+      <div ref={place} role="group" aria-label={t.terminal} className="min-h-0 flex-1 overflow-hidden rounded-xl border border-base-300 bg-base-100" />
     </div>
   );
 }
