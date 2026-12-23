@@ -38,6 +38,7 @@
     "targets": "all",
     "resources": {
       "../target/pdfium/": "pdfium/",
+      "licenses/fonts-ofl.txt": "licenses/fonts-ofl.txt",
       "licenses/webpki-root-certs.txt": "licenses/webpki-root-certs.txt"
     },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]

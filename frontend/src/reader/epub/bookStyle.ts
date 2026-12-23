@@ -1,10 +1,10 @@
 import type { ReadingFont, ReadingSettings } from "../../contracts";
+import { bookFonts, SANS, SERIF } from "./bookFonts";
 import { pageColors } from "./pageColors";
 
-// TODO: Literata and Inter (DESIGN-GUIDELINES), once they ship with the app.
 const FONTS: Record<ReadingFont, string> = {
-  serif: 'Georgia, "Times New Roman", serif',
-  sans: 'system-ui, "Segoe UI", sans-serif',
+  serif: `"${SERIF}", Georgia, "Times New Roman", serif`,
+  sans: `"${SANS}", system-ui, "Segoe UI", sans-serif`,
 };
 
 const CODE = "pre, code, kbd, samp, tt, pre *, code *";
@@ -17,6 +17,7 @@ export function bookStyle(settings: ReadingSettings): string {
   const { font, fontSize, lineSpacing, pageTheme } = settings;
   const { background, text, link, dark } = pageColors(settings);
   return `
+${bookFonts()}
 html {
   background: ${background} !important;
   color: ${text};

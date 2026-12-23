@@ -1,0 +1,203 @@
+/* daisyUI's parts, with the look of the app. daisyUI writes them inside the utilities
+   layer; this layer comes after its own there, and still before the utility classes. */
+@layer utilities.app {
+  .btn {
+    font-weight: 500;
+    white-space: nowrap;
+    transition: translate 0.2s, background-color 0.2s, border-color 0.2s;
+  }
+  .btn:not(.btn-primary, .btn-ghost, .btn-error, :disabled) {
+    border-color: var(--control-line);
+    background-color: var(--color-base-100);
+  }
+  .btn:not(.btn-primary, .btn-error, :disabled):is(:hover, [data-state="open"]),
+  .btn.btn-chosen:not(:disabled) {
+    border-color: transparent;
+    background-color: var(--selected);
+    color: var(--selected-text);
+  }
+  .btn-primary:not(:disabled):hover {
+    border-color: transparent;
+    background-color: color-mix(in srgb, var(--color-primary) 85%, black);
+  }
+  .btn:active:not(:disabled) {
+    translate: 0 1px;
+  }
+  .input,
+  .select,
+  .textarea {
+    border-color: var(--control-line);
+    background-color: var(--color-base-100);
+  }
+  .badge {
+    border: 0;
+    border-radius: 9999px;
+    background-color: var(--selected);
+    color: var(--selected-text);
+  }
+  .progress::-webkit-progress-value {
+    transition: width 0.4s;
+  }
+  .tabs-border > .tab {
+    transition: color 0.2s;
+  }
+  .tabs-border > .tab-active::before {
+    border-color: var(--color-primary);
+  }
+}
+
+@layer components {
+  /* The title of a screen, under a soft sky. */
+  .sky {
+    background: linear-gradient(var(--sky), transparent);
+  }
+
+  /* A block of a screen: filled, without a border. */
+  .tile {
+    border-radius: var(--radius-box);
+    background: var(--color-base-200);
+    padding: 1.25rem;
+  }
+
+  /* Something to act on: white, with a border, and it lifts under the mouse. */
+  .slip {
+    border: 1px solid var(--control-line);
+    border-radius: 0.75rem;
+    background: var(--color-base-100);
+    transition: box-shadow 0.2s, border-color 0.2s;
+  }
+  .slip:hover {
+    box-shadow: var(--shadow-lift);
+  }
+}
+
+/* Drawn book covers: cloth, a darker spine, the edge of the pages behind and a title
+   set like a paperback. */
+@layer components {
+  .cover {
+    --cloth: #1A5BFA;
+    overflow: hidden;
+    aspect-ratio: 2 / 3;
+    container-type: inline-size;
+    border-radius: 3px 8px 8px 3px;
+    padding: 14% 10% 10% 18%;
+    display: flex;
+    flex-direction: column;
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.34) 0 8%, rgb(255 255 255 / 0.34) 8% 9.2%, transparent 9.2%)
+      var(--cloth);
+    box-shadow:
+      4px 4px 0 -1px var(--page-edge),
+      5px 5px 0 -1px var(--page-edge-line);
+    color: #FFFFFF;
+    font-family: var(--font-serif);
+    transition: translate 0.25s, box-shadow 0.25s;
+  }
+  .group\/book:hover .cover {
+    translate: 0 -5px;
+    box-shadow:
+      4px 4px 0 -1px var(--page-edge),
+      5px 5px 0 -1px var(--page-edge-line),
+      0 18px 30px var(--shade);
+  }
+  .cover[data-tone="1"] { --cloth: #0D348F; }
+  .cover[data-tone="2"] { --cloth: #0F5B66; }
+  .cover[data-tone="3"] { --cloth: #4338CA; }
+  .cover[data-tone="4"] { --cloth: #33415F; }
+  .cover[data-tone="5"] { --cloth: #071A52; }
+  .cover[data-tone="6"] { --cloth: #2F66D0; }
+  .cover[data-tone="7"] { --cloth: #6B2F7F; }
+  .cover[data-pattern="1"] { text-align: center; padding-top: 34%; }
+  .cover[data-pattern="2"]::before {
+    content: "";
+    order: 1;
+    margin-top: 8%;
+    width: 30%;
+    border-top: 2px solid currentColor;
+  }
+  .cover-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    overflow: hidden;
+    flex-shrink: 0;
+    font-size: clamp(0.8rem, 11cqi, 1.5rem);
+    font-weight: 500;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .cover-author {
+    order: 2;
+    margin-top: auto;
+    font-size: clamp(0.65rem, 7cqi, 0.9rem);
+    line-height: 1.2;
+  }
+
+  /* A day of the reading board: the more reading, the stronger. */
+  .board-day {
+    flex-shrink: 0;
+    width: 0.8125rem;
+    height: 0.8125rem;
+    border-radius: 4px;
+    background: var(--day-0);
+  }
+  .board-day[data-level="1"] { background: var(--day-1); }
+  .board-day[data-level="2"] { background: var(--day-2); }
+  .board-day[data-level="3"] { background: var(--day-3); }
+  .board-day[data-level="4"] { background: var(--day-4); }
+  /* The days in a row up to now. */
+  .board-day[data-streak] {
+    box-shadow:
+      0 0 0 1px var(--color-base-200),
+      0 0 0 2.5px var(--color-base-content);
+  }
+
+  /* A highlight color in the menu over the book. */
+  .swatch {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--color-base-content) 25%, transparent);
+    background: var(--swatch);
+    cursor: pointer;
+    transition: scale 0.2s;
+  }
+  .swatch:hover { scale: 1.15; }
+  .swatch[aria-pressed="true"] {
+    box-shadow:
+      0 0 0 2px var(--color-base-200),
+      0 0 0 4px var(--color-base-content);
+  }
+  .swatch[data-color="yellow"],
+  .note-color[data-color="yellow"] { --swatch: var(--highlight-yellow); }
+  .swatch[data-color="green"],
+  .note-color[data-color="green"] { --swatch: var(--highlight-green); }
+  .swatch[data-color="blue"],
+  .note-color[data-color="blue"] { --swatch: var(--highlight-blue); }
+  .swatch[data-color="pink"],
+  .note-color[data-color="pink"] { --swatch: var(--highlight-pink); }
+  .swatch[data-color="orange"],
+  .note-color[data-color="orange"] { --swatch: var(--highlight-orange); }
+
+  /* A highlight in the notes panel: a bar of its color. */
+  .note-color {
+    border-left: 5px solid var(--swatch);
+  }
+
+  /* Three books on an empty shelf. */
+  .empty-shelf {
+    width: 8rem;
+    height: 5rem;
+    border-bottom: 6px solid var(--control-line);
+    background:
+      linear-gradient(#0D348F 0 0) 2.1rem 100% / 1.1rem 4.2rem no-repeat,
+      linear-gradient(#1A5BFA 0 0) 3.4rem 100% / 1.4rem 3.5rem no-repeat,
+      linear-gradient(#071A52 0 0) 5rem 100% / 0.9rem 4.6rem no-repeat;
+  }
+
+  /* The terminal fills the AI tab; the library measures it to count rows and columns. */
+  .terminal-host {
+    height: 100%;
+    padding: 0.75rem;
+  }
+}

@@ -13,6 +13,15 @@ describe("bookStyle", () => {
     expect(css).toContain("system-ui");
   });
 
+  it("brings the app's fonts by a whole address, which a blob: page needs", () => {
+    const css = bookStyle(DEFAULT_READING_SETTINGS);
+    const files = [...css.matchAll(/src: url\("([^"]+)"\)/g)].map(([, url = ""]) => url);
+    expect(files).toHaveLength(6);
+    for (const url of files) expect(url.startsWith(`${location.origin}/`), url).toBe(true);
+    expect(css).toContain('font-family: "ReadYomu Serif", Georgia');
+    expect(bookStyle({ ...DEFAULT_READING_SETTINGS, font: "sans" })).toContain('font-family: "ReadYomu Sans", system-ui');
+  });
+
   it("keeps the book's own colors only on white paper", () => {
     const recolored = (pageTheme: PageTheme) => /body \* \{ color/.test(bookStyle({ ...DEFAULT_READING_SETTINGS, pageTheme }));
     expect(["light", "sepia", "dark", "custom"].map((theme) => recolored(theme as PageTheme))).toEqual([false, true, true, true]);

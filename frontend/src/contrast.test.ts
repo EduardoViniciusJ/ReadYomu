@@ -4,7 +4,7 @@ import { DEFAULT_READING_SETTINGS } from "./dev/sampleBackend";
 import { pageColors } from "./reader/epub/pageColors";
 
 // Vitest runs from frontend/.
-const css = readFileSync("src/styles.css", "utf8");
+const css = ["styles", "components"].map((name) => readFileSync(`src/${name}.css`, "utf8")).join("\n");
 
 function tokens(theme: string): Map<string, string> {
   const block = css.split('@plugin "daisyui/theme"').find((part) => part.includes(`"${theme}"`));
@@ -32,7 +32,8 @@ const fills = ["primary", "secondary", "accent", "neutral", "info", "success", "
 
 const pairs = [
   ...texts.flatMap((text) => surfaces.map((surface) => [text, surface] as const)),
-  ["text-secondary", "color-secondary"] as const,
+  ...["text-secondary", "color-info", "color-success", "color-warning", "color-error"].map((text) => [text, "color-secondary"] as const),
+  ...["text-secondary", "color-base-content", "selected-text"].map((text) => [text, "selected"] as const),
   ...fills.map((fill) => [`color-${fill}-content`, `color-${fill}`] as const),
 ];
 
@@ -45,13 +46,27 @@ describe.each(["readyomu-dark", "readyomu-light"])("%s contrast (WCAG AA)", (the
   });
 });
 
-it.each(["readyomu-dark", "readyomu-light"])("%s: the weakest mark of the reading board stands out at 3:1", (theme) => {
-  const strength = Number(/data-level="1"\][^}]*--strength: (\d+)%/.exec(css)?.[1]) / 100;
+describe.each(["readyomu-dark", "readyomu-light"])("%s reading board", (theme) => {
   const colors = tokens(theme);
-  const part = (name: string, start: number) => Number.parseInt((colors.get(name) ?? "").slice(start, start + 2), 16);
-  const mixed = [1, 3, 5].map((start) => Math.round(part("color-info", start) * strength + part("color-base-100", start) * (1 - strength)));
-  const mark = `#${mixed.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
-  expect(contrast(mark, colors.get("color-base-100") ?? "")).toBeGreaterThanOrEqual(3);
+  const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
+  /** The tile the board is on. */
+  const tile = color("color-base-200");
+
+  it("shows the weakest mark at 3:1 or more", () => {
+    expect(contrast(color("day-1"), tile)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("makes each level stand out more than the one before", () => {
+    const strengths = [0, 1, 2, 3, 4].map((level) => contrast(color(`day-${level}`), tile));
+    expect(strengths).toEqual([...strengths].sort((a, b) => a - b));
+    expect(strengths[0]).toBeGreaterThan(1.1);
+  });
+});
+
+it("reads the title on every drawn cover at 4.5:1 or more", () => {
+  const cloths = [...css.matchAll(/--cloth: (#[0-9A-F]{6});/gi)].map(([, hex = ""]) => hex);
+  expect(cloths).toHaveLength(8);
+  for (const cloth of cloths) expect(contrast("#FFFFFF", cloth), cloth).toBeGreaterThanOrEqual(4.5);
 });
 
 describe.each(["light", "sepia", "dark"] as const)("highlights on the %s page", (theme) => {

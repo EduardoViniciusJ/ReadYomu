@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./fonts.css";
+@import "./components.css";
 
 /* No theme is the default: App sets `data-theme` from the state, and until then
    the page stays transparent over the window color chosen by Rust. */
@@ -6,39 +8,53 @@
   themes: false;
 }
 
-/* Tokens from DESIGN-GUIDELINES. contrast.test.ts measures both themes, and
-   backend/src/window.rs repeats --color-base-100. */
+/* The tokens. contrast.test.ts measures both themes, and backend/src/window.rs
+   repeats --color-base-100. The last ones are the app's own: the chosen item, the
+   border of controls, the sky behind the titles, shadows, the pages of the drawn
+   books and the days of the reading board. */
 @plugin "daisyui/theme" {
   name: "readyomu-dark";
   default: false;
   prefersdark: false;
   color-scheme: dark;
-  --color-base-100: #020205;
-  --color-base-200: #18181B;
+  --color-base-100: #050507;
+  --color-base-200: #101116;
   --color-base-300: #27272A;
   --color-base-content: #FFFFFF;
-  --color-primary: #1845F5;
+  --color-primary: #1A5BFA;
   --color-primary-content: #FFFFFF;
-  --color-secondary: #000000;
+  --color-secondary: #0B0C10;
   --color-secondary-content: #FFFFFF;
-  --color-accent: #2B52FF;
-  --color-accent-content: #FFFFFF;
-  --color-neutral: #18181B;
+  --color-accent: #8DB2FF;
+  --color-accent-content: #050507;
+  --color-neutral: #1C1D25;
   --color-neutral-content: #FFFFFF;
-  --color-info: #7B93FF;
-  --color-info-content: #020205;
+  --color-info: #8DB2FF;
+  --color-info-content: #050507;
   --color-success: #22C55E;
-  --color-success-content: #020205;
+  --color-success-content: #050507;
   --color-warning: #F5B700;
-  --color-warning-content: #020205;
-  --color-error: #EF4444;
-  --color-error-content: #020205;
+  --color-warning-content: #050507;
+  --color-error: #F87171;
+  --color-error-content: #050507;
   --text-secondary: #A1A1AA;
-  --radius-selector: 0.5rem;
-  --radius-field: 0.5rem;
-  --radius-box: 0.5rem;
+  --selected: #1C2540;
+  --selected-text: #BFDBFE;
+  --control-line: #3A3B46;
+  --sky: #0E1838;
+  --shade: rgb(0 0 0 / 0.55);
+  --page-edge: #D4D4DA;
+  --page-edge-line: #3A3B46;
+  --day-0: #23252F;
+  --day-1: #2F66F0;
+  --day-2: #6E9BFF;
+  --day-3: #A3C1FF;
+  --day-4: #E5EEFF;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1rem;
   --size-selector: 0.25rem;
-  --size-field: 0.25rem;
+  --size-field: 0.28125rem;
   --border: 1px;
   --depth: 0;
   --noise: 0;
@@ -49,32 +65,44 @@
   default: false;
   prefersdark: false;
   color-scheme: light;
-  --color-base-100: #F7F7F8;
-  --color-base-200: #FFFFFF;
-  --color-base-300: #E4E4E7;
-  --color-base-content: #09090B;
-  --color-primary: #1845F5;
+  --color-base-100: #FFFFFF;
+  --color-base-200: #F0F5FF;
+  --color-base-300: #DBE6FA;
+  --color-base-content: #0A1838;
+  --color-primary: #1A5BFA;
   --color-primary-content: #FFFFFF;
-  --color-secondary: #E4E4E7;
-  --color-secondary-content: #09090B;
-  --color-accent: #2B52FF;
+  --color-secondary: #F7FAFF;
+  --color-secondary-content: #0A1838;
+  --color-accent: #0D44D6;
   --color-accent-content: #FFFFFF;
-  --color-neutral: #18181B;
+  --color-neutral: #0A1838;
   --color-neutral-content: #FFFFFF;
-  --color-info: #1845F5;
+  --color-info: #1A5BFA;
   --color-info-content: #FFFFFF;
   --color-success: #15803D;
   --color-success-content: #FFFFFF;
-  --color-warning: #A16207;
+  --color-warning: #8A5200;
   --color-warning-content: #FFFFFF;
   --color-error: #B91C1C;
   --color-error-content: #FFFFFF;
-  --text-secondary: #52525B;
-  --radius-selector: 0.5rem;
-  --radius-field: 0.5rem;
-  --radius-box: 0.5rem;
+  --text-secondary: #55617D;
+  --selected: #DCE8FF;
+  --selected-text: #0D348F;
+  --control-line: #B7C8EA;
+  --sky: #E3EDFF;
+  --shade: rgb(26 91 250 / 0.16);
+  --page-edge: #FFFFFF;
+  --page-edge-line: #B4CDFF;
+  --day-0: #D9E5FB;
+  --day-1: #5385FF;
+  --day-2: #1A5BFA;
+  --day-3: #0D44D6;
+  --day-4: #0A2A7A;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1rem;
   --size-selector: 0.25rem;
-  --size-field: 0.25rem;
+  --size-field: 0.28125rem;
   --border: 1px;
   --depth: 0;
   --noise: 0;
@@ -82,6 +110,33 @@
 
 @theme inline {
   --color-muted: var(--text-secondary);
+  --color-selected: var(--selected);
+  --color-selected-text: var(--selected-text);
+  --color-control: var(--control-line);
+  --font-sans: Inter, "Segoe UI", system-ui, sans-serif;
+  --font-serif: Literata, Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+  --shadow-lift: 0 6px 18px var(--shade);
+  --shadow-float: 0 14px 40px var(--shade);
+  --animate-born: born 0.3s ease-out backwards;
+}
+
+/* Something that has just come: a menu, a dialog, a card. */
+@keyframes born {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+/* The reading board, uncovered from the first week to today. */
+@keyframes uncover {
+  from {
+    clip-path: inset(-4px 100% -4px -4px);
+  }
+  to {
+    clip-path: inset(-4px);
+  }
 }
 
 /* daisyUI's texture is a `data:` image, which the CSP blocks. No theme uses it. */
@@ -160,125 +215,4 @@
 /* The search result marked in the text layer of a PDF; an EPUB has its own (bookStyle.ts). */
 ::highlight(search) {
   background-color: rgb(245 217 10 / 0.5);
-}
-
-/* Drawn book covers: cloth, a darker spine and a title set like a paperback. */
-@layer components {
-  .cover {
-    --cloth: #1E3A8A;
-    overflow: hidden;
-    aspect-ratio: 2 / 3;
-    container-type: inline-size;
-    border-radius: 2px 6px 6px 2px;
-    padding: 14% 10% 10% 16%;
-    display: flex;
-    flex-direction: column;
-    background:
-      linear-gradient(90deg, rgb(0 0 0 / 0.35) 0 5%, rgb(255 255 255 / 0.12) 5% 6.5%, transparent 6.5%)
-      var(--cloth);
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
-    color: #FFFFFF;
-    font-family: Georgia, "Times New Roman", serif;
-  }
-  .cover[data-tone="1"] { --cloth: #7C2D12; }
-  .cover[data-tone="2"] { --cloth: #14532D; }
-  .cover[data-tone="3"] { --cloth: #581C87; }
-  .cover[data-tone="4"] { --cloth: #3F3F46; }
-  .cover[data-tone="5"] { --cloth: #881337; }
-  .cover[data-tone="6"] { --cloth: #164E63; }
-  .cover[data-tone="7"] { --cloth: #713F12; }
-  .cover[data-pattern="1"] { text-align: center; padding-top: 34%; }
-  .cover[data-pattern="2"]::before {
-    content: "";
-    order: 1;
-    margin-top: 8%;
-    width: 30%;
-    border-top: 2px solid currentColor;
-  }
-  .cover-title {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 5;
-    overflow: hidden;
-    flex-shrink: 0;
-    font-size: clamp(0.8rem, 11cqi, 1.5rem);
-    line-height: 1.15;
-    overflow-wrap: anywhere;
-  }
-  .cover-author {
-    order: 2;
-    margin-top: auto;
-    font-size: clamp(0.65rem, 7cqi, 0.9rem);
-    line-height: 1.2;
-  }
-
-  /* A day of the reading board. The mark grows and gets stronger with the level. */
-  .board-day {
-    display: grid;
-    flex-shrink: 0;
-    place-items: center;
-    width: 0.75rem;
-    height: 0.75rem;
-    border-radius: 2px;
-    box-shadow: inset 0 0 0 1px var(--color-base-300);
-  }
-  .board-day::before {
-    content: "";
-    width: var(--size, 0);
-    height: var(--size, 0);
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--color-info) var(--strength, 100%), var(--color-base-100));
-  }
-  .board-day[data-level="1"] { --size: 50%; --strength: 70%; }
-  .board-day[data-level="2"] { --size: 70%; --strength: 80%; }
-  .board-day[data-level="3"] { --size: 85%; --strength: 90%; }
-  .board-day[data-level="4"] { --size: 100%; }
-
-  /* A highlight color in the menu over the book. */
-  .swatch {
-    width: 1.5rem;
-    height: 1.5rem;
-    border-radius: 9999px;
-    border: 1px solid color-mix(in srgb, var(--color-base-content) 25%, transparent);
-    background: var(--swatch);
-    cursor: pointer;
-  }
-  .swatch:hover { filter: brightness(1.1); }
-  .swatch[aria-pressed="true"] {
-    box-shadow:
-      0 0 0 2px var(--color-base-200),
-      0 0 0 4px var(--color-base-content);
-  }
-  .swatch[data-color="yellow"],
-  .note-color[data-color="yellow"] { --swatch: var(--highlight-yellow); }
-  .swatch[data-color="green"],
-  .note-color[data-color="green"] { --swatch: var(--highlight-green); }
-  .swatch[data-color="blue"],
-  .note-color[data-color="blue"] { --swatch: var(--highlight-blue); }
-  .swatch[data-color="pink"],
-  .note-color[data-color="pink"] { --swatch: var(--highlight-pink); }
-  .swatch[data-color="orange"],
-  .note-color[data-color="orange"] { --swatch: var(--highlight-orange); }
-
-  /* A highlight in the notes panel: a bar of its color. */
-  .note-color {
-    border-left: 4px solid var(--swatch);
-  }
-
-  /* Three books on an empty shelf. */
-  .empty-shelf {
-    width: 8rem;
-    height: 5rem;
-    border-bottom: 3px solid var(--color-base-300);
-    background:
-      linear-gradient(#1E3A8A 0 0) 2.1rem 100% / 1.1rem 4.2rem no-repeat,
-      linear-gradient(#7C2D12 0 0) 3.4rem 100% / 1.4rem 3.5rem no-repeat,
-      linear-gradient(#14532D 0 0) 5rem 100% / 0.9rem 4.6rem no-repeat;
-  }
-
-  /* The terminal fills the AI tab; the library measures it to count rows and columns. */
-  .terminal-host {
-    height: 100%;
-    padding: 0.25rem;
-  }
 }
