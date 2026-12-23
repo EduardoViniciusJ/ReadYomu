@@ -98,7 +98,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: A
           side="bottom"
           sideOffset={8}
           collisionPadding={8}
-          className="z-20 max-w-[28rem] animate-born rounded-box border border-control bg-base-100 p-1.5 text-sm text-base-content shadow-float"
+          className="z-20 max-w-[28rem] animate-born rounded-box border border-control bg-base-100 p-1.5 text-sm text-base-content"
           // The selection stays in the book, ready for Ctrl+C or to be extended.
           onOpenAutoFocus={(event) => target.kind === "selection" && event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}

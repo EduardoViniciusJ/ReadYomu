@@ -1,4 +1,5 @@
 import type { Messages } from "../../i18n";
+import { MinusIcon, PlusIcon } from "../../library/icons";
 import { MAX_ZOOM, MIN_ZOOM } from "./layout";
 
 interface PdfControlsProps {
@@ -19,7 +20,7 @@ export function PdfControls({ scale, onZoom, t }: PdfControlsProps) {
         disabled={scale <= MIN_ZOOM}
         onClick={() => onZoom(-1)}
       >
-        −
+        <MinusIcon />
       </button>
       <button
         type="button"
@@ -38,7 +39,7 @@ export function PdfControls({ scale, onZoom, t }: PdfControlsProps) {
         disabled={scale >= MAX_ZOOM}
         onClick={() => onZoom(1)}
       >
-        +
+        <PlusIcon />
       </button>
     </div>
   );

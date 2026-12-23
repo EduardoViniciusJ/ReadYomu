@@ -1,5 +1,6 @@
 import type { Collection, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
+import { EditIcon, FolderIcon, PlusIcon, TrashIcon } from "./icons";
 import { MenuButton, MenuItem, type MenuItems, RightClickMenu } from "./Menu";
 import { NavButton, Section } from "./Nav";
 
@@ -25,10 +26,10 @@ export function CollectionList({ collections, shownId, actions, language, t }: C
     (collection: Collection): MenuItems =>
     ({ menu, afterClose }) => (
       <>
-        <MenuItem menu={menu} onSelect={() => afterClose(() => actions.onRename(collection))}>
+        <MenuItem Icon={EditIcon} menu={menu} onSelect={() => afterClose(() => actions.onRename(collection))}>
           {t.rename}…
         </MenuItem>
-        <MenuItem menu={menu} onSelect={() => afterClose(() => actions.onDelete(collection))}>
+        <MenuItem Icon={TrashIcon} menu={menu} onSelect={() => afterClose(() => actions.onDelete(collection))}>
           {t.deleteCollection}…
         </MenuItem>
       </>
@@ -38,11 +39,11 @@ export function CollectionList({ collections, shownId, actions, language, t }: C
       {collections.map((collection) => (
         <RightClickMenu key={collection.id} items={itemsOf(collection)}>
           <li className="flex items-center gap-1">
-            <NavButton current={collection.id === shownId} onClick={() => actions.onShow(collection)}>
+            <NavButton Icon={FolderIcon} current={collection.id === shownId} onClick={() => actions.onShow(collection)}>
               <span className="truncate" title={collection.name}>
                 {collection.name}
               </span>{" "}
-              <span className="pl-2 text-xs">{collection.bookIds.length.toLocaleString(language)}</span>
+              <span className="ml-auto pl-2 text-xs text-muted">{collection.bookIds.length.toLocaleString(language)}</span>
             </NavButton>
             <MenuButton
               items={itemsOf(collection)}
@@ -54,8 +55,8 @@ export function CollectionList({ collections, shownId, actions, language, t }: C
         </RightClickMenu>
       ))}
       <li>
-        <NavButton current={false} onClick={actions.onCreate}>
-          + {t.newCollection}
+        <NavButton Icon={PlusIcon} current={false} onClick={actions.onCreate}>
+          {t.newCollection}
         </NavButton>
       </li>
     </Section>

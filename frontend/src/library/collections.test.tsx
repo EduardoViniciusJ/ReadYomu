@@ -118,7 +118,7 @@ describe("sidebar", () => {
 describe("creating, renaming and deleting", () => {
   it("creates a collection", async () => {
     await show();
-    await click(inSidebar("+ Nova coleção"));
+    await click(inSidebar("Nova coleção"));
     expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Criar" }).disabled).toBe(true);
     type("   ");
     expect(dialog().getByRole<HTMLButtonElement>("button", { name: "Criar" }).disabled).toBe(true);
@@ -131,7 +131,7 @@ describe("creating, renaming and deleting", () => {
 
   it("creates nothing when cancelled", async () => {
     const { backend } = await show();
-    await click(inSidebar("+ Nova coleção"));
+    await click(inSidebar("Nova coleção"));
     type("Contos");
     await click(dialog().getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -140,7 +140,7 @@ describe("creating, renaming and deleting", () => {
 
   it("keeps what was typed when the name is taken", async () => {
     await show();
-    await click(inSidebar("+ Nova coleção"));
+    await click(inSidebar("Nova coleção"));
     type("Estudo");
     await click(dialog().getByRole("button", { name: "Criar" }));
     expect(dialog().getByRole("alert").textContent).toBe("Já existe uma coleção com este nome.");

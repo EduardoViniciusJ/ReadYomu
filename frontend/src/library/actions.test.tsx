@@ -163,7 +163,7 @@ describe("details and menu", () => {
       ["Abrir", null],
       ["Abrir canvas", "true"],
       ["Exportar notas…", null],
-      ["Adicionar à coleção›", null],
+      ["Adicionar à coleção", null],
       ["Remover…", null],
     ]);
   };

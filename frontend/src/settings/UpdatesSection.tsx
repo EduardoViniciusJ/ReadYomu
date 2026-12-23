@@ -3,6 +3,7 @@ import { version } from "../../package.json";
 import type { UpdateInfo, Updates } from "../contracts";
 import { errorKey } from "../errors";
 import type { Messages } from "../i18n";
+import { RefreshIcon, SearchIcon } from "../library/icons";
 
 interface UpdatesSectionProps {
   backend: Pick<Updates, "updatesEnabled">;
@@ -51,7 +52,8 @@ export function UpdatesSection({ backend, checkOnOpen, onCheckOnOpen, checkNow, 
 
   return (
     <section aria-labelledby="settings-updates" className="tile flex flex-col gap-4">
-      <h2 id="settings-updates" className="text-lg font-medium tracking-tight">
+      <h2 id="settings-updates" className="flex items-center gap-2.5 text-base font-medium">
+        <RefreshIcon />
         {t.updates}
       </h2>
       <label className="flex items-center justify-between gap-4 text-sm">
@@ -64,6 +66,7 @@ export function UpdatesSection({ backend, checkOnOpen, onCheckOnOpen, checkNow, 
       {enabled === false && <p className="text-sm text-muted">{t.updatesOff}</p>}
       <div className="flex items-center gap-3">
         <button type="button" className="btn btn-sm" disabled={!enabled || checking} onClick={() => void search()}>
+          <SearchIcon />
           {t.checkNow}
         </button>
         <Outcome result={result} checking={checking} t={t} />

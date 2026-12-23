@@ -3,7 +3,8 @@ import type { Messages } from "../i18n";
 import { BookTimeLeft } from "../stats/TimeLeft";
 import { BookCover } from "./BookCover";
 import { BookProgress, BookTags, dateOf, lastRead } from "./BookMeta";
-import { CloseIcon } from "./icons";
+import { CanvasIcon } from "../reader/icons";
+import { CloseIcon, ExportIcon, ReadingIcon, TrashIcon } from "./icons";
 
 interface BookDetailProps {
   backend: Pick<Backend, "getReadingStats">;
@@ -56,16 +57,20 @@ export function BookDetail({ backend, book, language, t, onOpen, onRemove, onExp
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        <button type="button" className="btn btn-primary text-sm" onClick={() => onOpen(book)}>
+        <button type="button" className="btn btn-neutral text-sm" onClick={() => onOpen(book)}>
+          <ReadingIcon />
           {t.openInReader}
         </button>
         <button type="button" disabled title={t.comingSoon} className="btn btn-sm">
+          <CanvasIcon />
           {t.openCanvas}
         </button>
         <button type="button" className="btn btn-sm" onClick={() => onExportNotes(book)}>
+          <ExportIcon />
           {t.exportNotes}…
         </button>
         <button type="button" className="btn btn-ghost btn-sm text-error" onClick={() => onRemove(book)}>
+          <TrashIcon />
           {t.removeBook}…
         </button>
       </div>

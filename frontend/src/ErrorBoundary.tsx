@@ -32,9 +32,9 @@ function ErrorScreen({ reload }: { reload: () => void }) {
   return (
     <main className="grid min-h-screen place-content-center bg-base-100 p-6 text-base-content">
       <div role="alert" className="flex max-w-md flex-col items-center gap-4 text-center">
-        <h1 className="text-3xl font-medium tracking-[-0.035em]">{t.crashTitle}</h1>
+        <h1 className="text-3xl font-medium tracking-tight">{t.crashTitle}</h1>
         <p className="text-muted">{t.crashText}</p>
-        <button type="button" autoFocus className="btn btn-primary" onClick={reload}>
+        <button type="button" autoFocus className="btn btn-neutral" onClick={reload}>
           {t.reload}
         </button>
       </div>

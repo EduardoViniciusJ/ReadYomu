@@ -21,7 +21,7 @@ const GAP = 24;
 const LIST_ROW_HEIGHT = 88;
 const PADDING = 24;
 
-const SELECTED = "outline-2 outline-offset-6 outline-primary";
+const SELECTED = "outline-2 outline-offset-6 outline-base-content";
 
 interface BookShelfProps {
   books: BookSummary[];

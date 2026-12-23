@@ -18,7 +18,7 @@ export function LinkDialog({ url, onOpen, onClose, t }: LinkDialogProps) {
   }, []);
   return (
     <dialog ref={dialog} className="modal" aria-labelledby="link-title" aria-describedby="link-text" onClose={onClose}>
-      <div className="modal-box border border-control shadow-float flex flex-col gap-4">
+      <div className="modal-box border border-control flex flex-col gap-4">
         <h2 id="link-title" className="text-xl font-medium tracking-tight">
           {t.openLinkTitle}
         </h2>
@@ -32,7 +32,7 @@ export function LinkDialog({ url, onOpen, onClose, t }: LinkDialogProps) {
           <button type="button" autoFocus className="btn btn-ghost btn-sm" onClick={onClose}>
             {t.cancel}
           </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={onOpen}>
+          <button type="button" className="btn btn-neutral btn-sm" onClick={onOpen}>
             {t.openLink}
           </button>
         </div>

@@ -1,6 +1,7 @@
 import { Choice } from "../Choice";
 import type { UiLanguage, UiTheme } from "../contracts";
 import { LANGUAGE_NAMES, type Messages } from "../i18n";
+import { GlobeIcon, ThemeIcon } from "../library/icons";
 
 interface AppearanceProps {
   language: UiLanguage;
@@ -14,8 +15,8 @@ interface AppearanceProps {
 export function Appearance({ language, theme, onLanguage, onTheme, t }: AppearanceProps) {
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <Choice label={t.language} value={language} options={LANGUAGE_NAMES} onChoose={onLanguage} />
-      <Choice label={t.theme} value={theme} options={{ dark: t.themeDark, light: t.themeLight }} onChoose={onTheme} />
+      <Choice Icon={GlobeIcon} label={t.language} value={language} options={LANGUAGE_NAMES} onChoose={onLanguage} />
+      <Choice Icon={ThemeIcon} label={t.theme} value={theme} options={{ dark: t.themeDark, light: t.themeLight }} onChoose={onTheme} />
     </div>
   );
 }

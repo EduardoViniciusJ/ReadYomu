@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
-import { CloseIcon } from "./icons";
+import { type IconType, ListIcon, SparkIcon } from "../library/icons";
+import { BookmarkIcon, CloseIcon, NoteIcon } from "./icons";
 import { PanelEdge } from "./PanelEdge";
 import type { TocItem } from "./types";
 
@@ -57,16 +58,17 @@ export function SidePanel({
   const paged = toc?.some(function hasPage(item): boolean {
     return Boolean(item.page) || (item.subitems ?? []).some(hasPage);
   });
-  const tabButton = (name: SideTab, label: ReactNode) => (
+  const tabButton = (name: SideTab, Icon: IconType, label: ReactNode) => (
     <button
       type="button"
       role="tab"
       id={`tab-${name}`}
       aria-selected={tab === name}
       aria-controls={`panel-${name}`}
-      className={`tab ${tab === name ? "tab-active" : ""}`}
+      className={`tab gap-2 px-3 ${tab === name ? "tab-active" : ""}`}
       onClick={() => onTab(name)}
     >
+      <Icon />
       {label}
     </button>
   );
@@ -89,9 +91,10 @@ export function SidePanel({
         aria-label={t.sidePanel}
         className="tabs tabs-border shrink-0 border-b border-base-300 px-2 pt-1"
       >
-        {tabButton("ai", t.tabAi)}
+        {tabButton("ai", SparkIcon, t.tabAi)}
         {tabButton(
           "notes",
+          NoteIcon,
           <>
             {t.tabNotes}
             {noteCount > 0 && (
@@ -104,7 +107,7 @@ export function SidePanel({
             )}
           </>,
         )}
-        {tabButton("toc", t.tabToc)}
+        {tabButton("toc", ListIcon, t.tabToc)}
       </div>
       {tab === "ai" && (
         <div
@@ -176,7 +179,8 @@ function BookmarkList({
       aria-labelledby="bookmarks-title"
       className="mt-4 border-t border-base-300 pt-3"
     >
-      <h2 id="bookmarks-title" className="px-2 pb-1 text-sm font-medium">
+      <h2 id="bookmarks-title" className="flex items-center gap-2 px-2 pb-1 text-sm font-medium">
+        <BookmarkIcon />
         {t.bookmarks}
       </h2>
       {bookmarks.length === 0 && (

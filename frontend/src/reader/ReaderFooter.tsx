@@ -1,6 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { UiLanguage } from "../contracts";
+import { FinishedIcon } from "../library/icons";
 import type { Messages } from "../i18n";
 import type { BookLocation, BookPage } from "./types";
 import { useCloseOnBlur } from "./useCloseOnBlur";
@@ -57,7 +58,7 @@ export function ReaderFooter(props: ReaderFooterProps) {
             aria-label={t.goTo}
             side="top"
             sideOffset={4}
-            className="z-10 animate-born rounded-box border border-control bg-base-100 p-3 text-sm text-base-content shadow-float"
+            className="z-10 animate-born rounded-box border border-control bg-base-100 p-3 text-sm text-base-content"
           >
             <GoToForm
               page={page}
@@ -79,6 +80,7 @@ export function ReaderFooter(props: ReaderFooterProps) {
         disabled={marked}
         onClick={() => void mark()}
       >
+        <FinishedIcon />
         {marked ? t.readUntilHereDone : t.readUntilHere}
       </button>
     </footer>
@@ -166,7 +168,7 @@ function GoToForm({ page, progress, onGoToPage, onGoToProgress, onDone, t }: GoT
           }}
         />
         <span className="text-muted tabular-nums">{unit === "page" ? `${t.pageOf} ${page?.last ?? ""}` : "%"}</span>
-        <button type="submit" className="btn btn-primary btn-sm">
+        <button type="submit" className="btn btn-neutral btn-sm">
           {t.go}
         </button>
       </div>
