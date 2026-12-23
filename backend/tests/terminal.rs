@@ -264,22 +264,82 @@ fn quitting_the_app_ends_the_shell_before_it_returns() {
     assert_eq!(terminals.write(id, b"x"), Err(TerminalError::NotFound));
 }
 
+/// The most chats a book may have open at once.
+const LIMIT: usize = 6;
+
+fn open_quietly(terminals: &Terminals, dir: &Path) -> Result<u64, TerminalError> {
+    terminals.open(dir, size(80, 24), Screen::default())
+}
+
 #[test]
-fn a_new_terminal_replaces_the_old_one() {
-    let dir = folder("replace");
+fn a_book_has_several_terminals_and_each_is_on_its_own() {
+    let dir = folder("several");
     let terminals = Terminals::default();
-    let first = terminals
-        .open(&dir, size(80, 24), Screen::default())
-        .unwrap();
-    let old_shell = terminals.shell_pid(first).unwrap();
-    let second = terminals
-        .open(&dir, size(80, 24), Screen::default())
-        .unwrap();
+    let (one, two) = (Screen::default(), Screen::default());
+    let first = open(&terminals, &dir, size(200, 30), &one);
+    let second = open(&terminals, &dir, size(200, 30), &two);
     assert_ne!(first, second);
-    wait_gone(old_shell, "old shell");
+    let first_shell = terminals.shell_pid(first).expect("the first shell goes on");
+    terminals
+        .write(first, &typed(lines::MARK_AND_FOLDER))
+        .unwrap();
+    one.wait_text("marked");
+    assert!(!two.text().contains("marked"), "{}", two.text());
+
+    terminals.close(first).unwrap();
+    wait_gone(first_shell, "first shell");
     assert_eq!(terminals.write(first, b"x"), Err(TerminalError::NotFound));
-    assert!(terminals.shell_pid(second).is_some_and(alive));
+    terminals
+        .write(second, &typed(lines::MARK_AND_FOLDER))
+        .unwrap();
+    two.wait_text("marked");
     terminals.close(second).unwrap();
+}
+
+#[test]
+fn a_book_has_a_limit_of_terminals_and_closing_one_gives_its_place() {
+    let dir = folder("limit");
+    let terminals = Terminals::default();
+    let ids: Vec<u64> = (0..LIMIT)
+        .map(|_| open_quietly(&terminals, &dir).expect("shell opens"))
+        .collect();
+    let refused = open_quietly(&terminals, &dir).map_err(TerminalError::code);
+    assert_eq!(refused, Err("terminal_limit"));
+    let open = ids.iter().filter_map(|id| terminals.shell_pid(*id));
+    assert_eq!(open.count(), LIMIT, "the refused one closed none");
+
+    terminals.close(ids[0]).unwrap();
+    assert!(open_quietly(&terminals, &dir).is_ok());
+}
+
+/// The reader shows one book at a time: nothing of the last one stays behind.
+#[test]
+fn a_terminal_of_another_book_closes_those_of_the_last_one() {
+    let (last, next) = (folder("last-book"), folder("next-book"));
+    let terminals = Terminals::default();
+    let old = [&last, &last].map(|dir| {
+        let id = open_quietly(&terminals, dir).unwrap();
+        (id, terminals.shell_pid(id))
+    });
+    let new = open_quietly(&terminals, &next).unwrap();
+    for (id, shell) in old {
+        wait_gone(shell.expect("both were open"), "shell of the last book");
+        assert_eq!(terminals.write(id, b"x"), Err(TerminalError::NotFound));
+    }
+    assert!(terminals.shell_pid(new).is_some_and(alive));
+}
+
+#[test]
+fn quitting_the_app_ends_every_shell() {
+    let dir = folder("quit-all");
+    let terminals = Terminals::default();
+    let shells = [(); 3].map(|()| {
+        let id = open(&terminals, &dir, size(80, 24), &Screen::default());
+        terminals.shell_pid(id).expect("the shell has a process")
+    });
+    assert!(shells.into_iter().all(alive), "all open at once");
+    terminals.close_all();
+    assert!(!shells.into_iter().any(alive), "all gone before it returns");
 }
 
 #[test]
@@ -484,6 +544,16 @@ fn sizes_and_writes_out_of_the_limits_are_refused() {
     let body = json!({ "id": id, "cols": 80, "rows": 999 });
     assert_eq!(setup.call("terminal_resize", body), code("invalid_value"));
     setup.call("terminal_close", json!({ "id": id })).unwrap();
+}
+
+#[test]
+fn the_window_is_told_when_the_book_has_too_many_terminals() {
+    let setup = setup("too-many");
+    let book = setup.add_book();
+    for _ in 0..LIMIT {
+        setup.open(&book, 80, 24).expect("terminal opens");
+    }
+    assert_eq!(setup.open(&book, 80, 24), code("terminal_limit"));
 }
 
 #[test]
