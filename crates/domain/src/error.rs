@@ -16,6 +16,12 @@ pub enum DomainError {
     /// A number out of its limits.
     InvalidValue,
     InvalidDailyGoal,
+    /// No AI program has this name.
+    UnsupportedAiAgent,
+    /// Not a path to a program the user can pick.
+    InvalidProgramPath,
+    /// A path the terminal line cannot carry.
+    UnsupportedPath,
 }
 
 impl std::fmt::Display for DomainError {
@@ -42,6 +48,9 @@ impl DomainError {
             Self::InvalidReadingSettings => "invalid_reading_settings",
             Self::InvalidValue => "invalid_value",
             Self::InvalidDailyGoal => "invalid_daily_goal",
+            Self::UnsupportedAiAgent => "unsupported_ai_agent",
+            Self::InvalidProgramPath => "invalid_program_path",
+            Self::UnsupportedPath => "unsupported_path",
         }
     }
 }

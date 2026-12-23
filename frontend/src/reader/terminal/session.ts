@@ -7,10 +7,6 @@ import type { MessageKey } from "../../i18n";
 
 export type TerminalStatus = { kind: "idle" | "running" | "ended" } | { kind: "failed"; error: MessageKey };
 
-/** The command line programs the buttons start. Only these, and only with a click. */
-export const PROGRAMS = { claude: "claude", codex: "codex", gemini: "gemini" } as const;
-export type Program = keyof typeof PROGRAMS;
-
 /**
  * The terminal of an open book. It belongs to the reader, not to the panel: the
  * panel lends it a place on screen, and hiding the panel keeps the shell running.
@@ -70,9 +66,9 @@ export class TerminalSession {
     this.host.remove();
   }
 
-  /** Types the program's name and Enter, after the user clicked its button. */
-  run(program: Program): void {
-    this.send(`${PROGRAMS[program]}\r`);
+  /** Types a line Rust made and Enter, after the user clicked its button. */
+  type(line: string): void {
+    this.send(`${line}\r`);
     this.term?.focus();
   }
 

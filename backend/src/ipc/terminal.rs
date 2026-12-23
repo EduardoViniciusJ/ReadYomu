@@ -1,7 +1,7 @@
 //! The embedded terminal in the reader: commands of the main window only. The
 //! app never types anything: every byte written here comes from the user.
 
-use std::fs;
+use std::{fs, path::PathBuf};
 
 use readyomu_domain::{AppSnapshot, TerminalSize, terminal_input};
 use tauri::{
@@ -53,11 +53,19 @@ pub fn terminal_open<R: Runtime>(
 ) -> Result<u64, CommandError> {
     authorize(window.label())?;
     let size = TerminalSize::new(cols, rows)?;
-    let book = library::find(store(&database)?, &book_id)?;
-    // The id came from the database: it is safe in a path.
-    let dir = database.dir().join("sessions").join(&book.id);
+    let dir = session_dir(&database, &book_id)?;
     fs::create_dir_all(&dir).map_err(|_| TerminalError::Unavailable)?;
     Ok(terminals.open(&dir, size, WindowSink { output, exit })?)
+}
+
+/// The folder of a book in the library where its terminal and its AI work.
+pub(super) fn session_dir(
+    database: &State<'_, Database>,
+    book_id: &str,
+) -> Result<PathBuf, CommandError> {
+    let book = library::find(store(database)?, book_id)?;
+    // The id came from the database: it is safe in a path.
+    Ok(database.dir().join("sessions").join(&book.id))
 }
 
 /// What the user typed or pasted.

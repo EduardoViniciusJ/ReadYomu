@@ -78,6 +78,10 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
         "dailyGoalMinutes": null,
         "terminalNoticeSeen": false,
         "checkUpdates": true,
+        "ai": {
+            "last": null,
+            "paths": { "claude": null, "codex": null, "opencode": null }
+        },
         "readingSettings": {
             "font": "serif",
             "fontSize": 18,
