@@ -83,11 +83,13 @@ export function BookShelf({ books, query, view, selectedId, actions, language, t
         count={Math.ceil(books.length / columns)}
         rowHeight={grid ? cover * 1.5 + CAPTION_HEIGHT : LIST_ROW_HEIGHT}
       >
+        {/* Centered: what the covers do not fill is the same on both sides, also when the
+            books are fewer than the columns that fit. */}
         {(row) => (
           <div
             role="presentation"
-            className={grid ? "grid gap-6" : undefined}
-            style={grid ? { gridTemplateColumns: `repeat(${columns}, ${cover}px)` } : undefined}
+            className={grid ? "grid justify-center-safe gap-6" : undefined}
+            style={grid ? { gridTemplateColumns: `repeat(${Math.min(columns, books.length)}, ${cover}px)` } : undefined}
           >
             {Array.from({ length: columns }, (_, column) => item(row * columns + column))}
           </div>

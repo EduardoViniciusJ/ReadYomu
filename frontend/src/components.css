@@ -73,6 +73,8 @@
     overflow: hidden;
     aspect-ratio: 2 / 3;
     container-type: inline-size;
+    /* The same for all: without it, a dark cover on the dark theme looks smaller. */
+    border: 1px solid var(--cover-line);
     border-radius: 6px;
     padding: 9%;
     background: var(--paper);

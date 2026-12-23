@@ -95,6 +95,27 @@ describe.each(["light", "sepia", "dark"] as const)("highlights on the %s page", 
   });
 });
 
+describe("the border of the covers", () => {
+  const papers = [...css.matchAll(/--paper: (#[0-9A-F]{6});/gi)].map(([, hex = ""]) => hex);
+
+  it("is one thin line, the same for every cover, with no shadow", () => {
+    const rules = [...css.matchAll(/^ *\.cover(?:\[[^\]]*\])? \{([^}]*)\}/gm)].map(([, body = ""]) => body);
+    expect(rules).toHaveLength(papers.length + 1);
+    expect(rules.filter((body) => /border:|box-shadow/.test(body))).toHaveLength(1);
+    expect(rules[0]).toContain("border: 1px solid var(--cover-line);");
+    expect(rules[0]).not.toContain("box-shadow");
+  });
+
+  it.each(["readyomu-dark", "readyomu-light"])("shows the edge of every cover in %s", (theme) => {
+    const colors = tokens(theme);
+    const line = colors.get("cover-line") ?? expect.fail("cover-line is missing");
+    const shelf = colors.get("color-base-100") ?? expect.fail("color-base-100 is missing");
+    expect(line.slice(1, 3) === line.slice(3, 5) && line.slice(3, 5) === line.slice(5)).toBe(true);
+    // The line or the paper itself stands out from the shelf.
+    for (const paper of papers) expect(Math.max(contrast(line, shelf), contrast(paper, shelf))).toBeGreaterThanOrEqual(1.8);
+  });
+});
+
 it("measures the WCAG reference values", () => {
   expect(contrast("#000000", "#FFFFFF")).toBeCloseTo(21, 5);
   expect(contrast("#777777", "#FFFFFF")).toBeCloseTo(4.48, 2);
