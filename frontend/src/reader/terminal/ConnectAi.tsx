@@ -166,23 +166,17 @@ function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t
   return (
     <li aria-label={name} className="slip animate-born flex flex-col gap-3 p-2.5">
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
-        <AgentMark agent={agent} />
-        <div className="min-w-24 flex-1">
-          <p className="flex flex-wrap items-baseline gap-x-1.5">
-            <span className="font-medium">{name}</span>
-            {info.optional && <span className="text-xs text-muted">{t.aiOptional}</span>}
+        <div className="flex-1">
+          <p className="flex h-10 items-center">
+            <AgentMark agent={agent} name={name} />
           </p>
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
             <span className={`flex items-center gap-1.5 ${STATE_COLOR[state]}`}>
               <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
               <span>{stateText}</span>
             </span>
-            {last && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{t.aiLastUsed}</span>
-              </>
-            )}
+            {info.optional && <Extra text={t.aiOptional} />}
+            {last && <Extra text={t.aiLastUsed} />}
           </p>
         </div>
         <div className="flex items-center gap-1">
@@ -233,6 +227,15 @@ function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t
         />
       )}
     </li>
+  );
+}
+
+function Extra({ text }: { text: string }) {
+  return (
+    <>
+      <span aria-hidden="true">·</span>
+      <span>{text}</span>
+    </>
   );
 }
 

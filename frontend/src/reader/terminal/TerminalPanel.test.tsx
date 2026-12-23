@@ -224,7 +224,7 @@ describe("terminal in the AI tab", () => {
       await click(name);
       await click("Novo chat");
     }
-    expect(openChats().map((chat) => chat.textContent)).toEqual(["CCClaude Code", "CxCodex", "CCClaude Code 2"]);
+    expect(openChats().map((chat) => chat.textContent)).toEqual(["Claude Code", "Codex", "Claude Code 2"]);
     expect(calls.open).toHaveBeenCalledTimes(3);
     await click("Codex");
     act(() => fake.terminals[1]?.type("oi"));
@@ -232,6 +232,22 @@ describe("terminal in the AI tab", () => {
     expect(openChats().map((chat) => chat.getAttribute("aria-current"))).toEqual([null, "true", null]);
     expect(calls.close).not.toHaveBeenCalled();
     expect(calls.open).toHaveBeenCalledTimes(3);
+  });
+
+  it("brings the chosen tab into view when the strip is full", async () => {
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    try {
+      show();
+      await openShell();
+      await click("Novo chat");
+      await click("Abrir só o terminal");
+      into.mockClear();
+      await click("Terminal");
+      expect(into.mock.contexts.map((tab) => (tab as Element).textContent)).toEqual(["Terminal"]);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
   });
 
   it("closes one chat and leaves the others; after the last, the list comes back", async () => {

@@ -69,3 +69,20 @@ The text ships with the app, in licenses/fonts-ofl.txt
   https://github.com/ateliertriay/bricolage
 - Fira Code, Copyright 2014-2020 The Fira Code Project Authors
   https://github.com/tonsky/FiraCode
+
+------------------------------------------------------------------------
+Logos of the AI programs, in frontend/src/reader/terminal/logos. Not covered
+by the license of ReadYomu: each one is a trademark of its owner, shown only
+to tell which program a button or a chat opens. ReadYomu is not made,
+sponsored or endorsed by any of them. The files are the official ones,
+unchanged, downloaded on 2026-12-22.
+
+- Claude Code logo, trademark of Anthropic, PBC
+  "Claude Code logo - Slate.svg" and "- Ivory.svg", from the media kit
+  https://www.anthropic.com/press-kit
+- Codex logo, trademark of OpenAI
+  "OAI_Codex_Lockup_Black.svg" and "_White.svg", from Codex-logos.zip
+  https://openai.com/brand/
+- OpenCode wordmark, trademark of Anomaly
+  "opencode-wordmark-transparent-light.svg" and "-dark.svg"
+  https://opencode.ai/brand

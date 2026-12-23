@@ -4,10 +4,18 @@ import { AgentMark } from "./AgentMark";
 import { AGENTS } from "./ConnectAi";
 import { type Chat, type ChatList, type Chats, MAX_CHATS } from "./chats";
 
+function programOf({ agent }: Chat, t: Messages): string {
+  return AGENTS.find((info) => info.agent === agent)?.name ?? t.terminal;
+}
+
 /** "Claude Code", then "Claude Code 2". */
-function nameOf({ agent, number }: Chat, t: Messages): string {
-  const name = AGENTS.find((info) => info.agent === agent)?.name ?? t.terminal;
-  return number === 1 ? name : `${name} ${number}`;
+function nameOf(chat: Chat, t: Messages): string {
+  return chat.number === 1 ? programOf(chat, t) : `${programOf(chat, t)} ${chat.number}`;
+}
+
+/** The chosen tab may be past the end of the strip. */
+function keepInView(tab: HTMLLIElement | null): void {
+  tab?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
 }
 
 /** One line above the terminal: the open chats, and "+" for another. */
@@ -23,6 +31,7 @@ export function ChatTabs({ chats, list, t }: { chats: Chats; list: ChatList; t: 
           return (
             <li
               key={chat.key}
+              ref={shown ? keepInView : undefined}
               className={`flex shrink-0 items-center rounded-field ${shown ? "bg-selected text-selected-text" : "text-muted hover:bg-selected/60"}`}
             >
               <button
@@ -31,8 +40,15 @@ export function ChatTabs({ chats, list, t }: { chats: Chats; list: ChatList; t: 
                 className="flex h-8 cursor-pointer items-center gap-2 pl-2 text-xs font-medium"
                 onClick={() => chats.show(chat)}
               >
-                {chat.agent ? <AgentMark agent={chat.agent} small /> : <TerminalIcon />}
-                {name}
+                {chat.agent ? (
+                  <AgentMark agent={chat.agent} name={programOf(chat, t)} small />
+                ) : (
+                  <>
+                    <TerminalIcon />
+                    {programOf(chat, t)}
+                  </>
+                )}
+                {chat.number > 1 && <span> {chat.number}</span>}
               </button>
               <button
                 type="button"
