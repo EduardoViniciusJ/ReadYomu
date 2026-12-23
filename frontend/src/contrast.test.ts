@@ -64,9 +64,9 @@ describe.each(["readyomu-dark", "readyomu-light"])("%s reading board", (theme) =
 });
 
 it("reads the title on every drawn cover at 4.5:1 or more", () => {
-  const cloths = [...css.matchAll(/--cloth: (#[0-9A-F]{6});/gi)].map(([, hex = ""]) => hex);
-  expect(cloths).toHaveLength(8);
-  for (const cloth of cloths) expect(contrast("#FFFFFF", cloth), cloth).toBeGreaterThanOrEqual(4.5);
+  const covers = [...css.matchAll(/--paper: (#[0-9A-F]{6}); --ink: (#[0-9A-F]{6});/gi)];
+  expect(covers).toHaveLength(10);
+  for (const [, paper = "", ink = ""] of covers) expect(contrast(ink, paper), paper).toBeGreaterThanOrEqual(4.5);
 });
 
 describe.each(["light", "sepia", "dark"] as const)("highlights on the %s page", (theme) => {

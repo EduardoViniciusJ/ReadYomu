@@ -4,24 +4,24 @@
   .btn {
     font-weight: 500;
     white-space: nowrap;
-    transition: translate 0.2s, background-color 0.2s, border-color 0.2s;
+    transition: background-color 0.2s, border-color 0.2s;
   }
-  .btn:not(.btn-primary, .btn-ghost, .btn-error, :disabled) {
+  .btn:not(.btn-neutral, .btn-ghost, .btn-error, :disabled) {
     border-color: var(--control-line);
     background-color: var(--color-base-100);
   }
-  .btn:not(.btn-primary, .btn-error, :disabled):is(:hover, [data-state="open"]),
+  .btn:not(.btn-neutral, .btn-error, :disabled):is(:hover, [data-state="open"]),
   .btn.btn-chosen:not(:disabled) {
     border-color: transparent;
     background-color: var(--selected);
     color: var(--selected-text);
   }
-  .btn-primary:not(:disabled):hover {
+  .btn-neutral:not(:disabled):hover {
     border-color: transparent;
-    background-color: color-mix(in srgb, var(--color-primary) 85%, black);
+    background-color: color-mix(in srgb, var(--color-neutral) 82%, var(--color-base-100));
   }
   .btn:active:not(:disabled) {
-    translate: 0 1px;
+    translate: none;
   }
   .input,
   .select,
@@ -47,11 +47,6 @@
 }
 
 @layer components {
-  /* The title of a screen, under a soft sky. */
-  .sky {
-    background: linear-gradient(var(--sky), transparent);
-  }
-
   /* A block of a screen: filled, without a border. */
   .tile {
     border-radius: var(--radius-box);
@@ -59,78 +54,74 @@
     padding: 1.25rem;
   }
 
-  /* Something to act on: white, with a border, and it lifts under the mouse. */
+  /* Something to act on: a thin border, and a light background under the mouse. */
   .slip {
-    border: 1px solid var(--control-line);
-    border-radius: 0.75rem;
+    border: 1px solid var(--color-base-300);
+    border-radius: 0.625rem;
     background: var(--color-base-100);
-    transition: box-shadow 0.2s, border-color 0.2s;
+    transition: background-color 0.15s;
   }
   .slip:hover {
-    box-shadow: var(--shadow-lift);
+    background: var(--color-base-200);
   }
-}
 
-/* Drawn book covers: cloth, a darker spine, the edge of the pages behind and a title
-   set like a paperback. */
-@layer components {
+  /* Drawn book covers: author and title above, a simple geometric drawing below
+     (BookCover.tsx), each book in one of ten sober palettes. The ink reads on the
+     paper; the two arts only draw. */
   .cover {
-    --cloth: #1A5BFA;
+    position: relative;
     overflow: hidden;
     aspect-ratio: 2 / 3;
     container-type: inline-size;
-    border-radius: 3px 8px 8px 3px;
-    padding: 14% 10% 10% 18%;
-    display: flex;
-    flex-direction: column;
-    background:
-      linear-gradient(90deg, rgb(0 0 0 / 0.34) 0 8%, rgb(255 255 255 / 0.34) 8% 9.2%, transparent 9.2%)
-      var(--cloth);
-    box-shadow:
-      4px 4px 0 -1px var(--page-edge),
-      5px 5px 0 -1px var(--page-edge-line);
-    color: #FFFFFF;
-    font-family: var(--font-serif);
-    transition: translate 0.25s, box-shadow 0.25s;
+    border-radius: 6px;
+    padding: 9%;
+    background: var(--paper);
+    color: var(--ink);
   }
-  .group\/book:hover .cover {
-    translate: 0 -5px;
-    box-shadow:
-      4px 4px 0 -1px var(--page-edge),
-      5px 5px 0 -1px var(--page-edge-line),
-      0 18px 30px var(--shade);
+  .cover[data-tone="0"] { --paper: #EFE6D8; --ink: #2B221C; --art-a: #B4533A; --art-b: #D9A54A; }
+  .cover[data-tone="1"] { --paper: #20372D; --ink: #F3EDDF; --art-a: #5F8069; --art-b: #CDA75E; }
+  .cover[data-tone="2"] { --paper: #1E2940; --ink: #F1ECE1; --art-a: #4D648F; --art-b: #D98F61; }
+  .cover[data-tone="3"] { --paper: #7E3728; --ink: #FCF0E4; --art-a: #B5644A; --art-b: #EBBC8E; }
+  .cover[data-tone="4"] { --paper: #D8C6A6; --ink: #2A251E; --art-a: #7B6B50; --art-b: #A3422D; }
+  .cover[data-tone="5"] { --paper: #29292B; --ink: #F2F1ED; --art-a: #5A5A60; --art-b: #CBB57F; }
+  .cover[data-tone="6"] { --paper: #C5D0BF; --ink: #1D2A20; --art-a: #6E8A6F; --art-b: #2E4A39; }
+  .cover[data-tone="7"] { --paper: #3C2939; --ink: #F6EAEE; --art-a: #7B5571; --art-b: #D89D8D; }
+  .cover[data-tone="8"] { --paper: #D4DCE2; --ink: #1B2631; --art-a: #8097AC; --art-b: #33506F; }
+  .cover[data-tone="9"] { --paper: #D3A548; --ink: #231A09; --art-a: #8C6519; --art-b: #F4E4B8; }
+  .cover-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
-  .cover[data-tone="1"] { --cloth: #0D348F; }
-  .cover[data-tone="2"] { --cloth: #0F5B66; }
-  .cover[data-tone="3"] { --cloth: #4338CA; }
-  .cover[data-tone="4"] { --cloth: #33415F; }
-  .cover[data-tone="5"] { --cloth: #071A52; }
-  .cover[data-tone="6"] { --cloth: #2F66D0; }
-  .cover[data-tone="7"] { --cloth: #6B2F7F; }
-  .cover[data-pattern="1"] { text-align: center; padding-top: 34%; }
-  .cover[data-pattern="2"]::before {
-    content: "";
-    order: 1;
-    margin-top: 8%;
-    width: 30%;
-    border-top: 2px solid currentColor;
-  }
+  .cover-art .a { fill: var(--art-a); }
+  .cover-art .b { fill: var(--art-b); }
+  .cover-author,
   .cover-title {
+    position: relative;
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 5;
     overflow: hidden;
-    flex-shrink: 0;
-    font-size: clamp(0.8rem, 11cqi, 1.5rem);
-    font-weight: 500;
-    line-height: 1.2;
     overflow-wrap: anywhere;
   }
   .cover-author {
-    order: 2;
-    margin-top: auto;
-    font-size: clamp(0.65rem, 7cqi, 0.9rem);
-    line-height: 1.2;
+    -webkit-line-clamp: 1;
+    margin-bottom: 3cqi;
+    font-size: clamp(0.625rem, 6cqi, 0.875rem);
+    line-height: 1.3;
+  }
+  .cover-title {
+    -webkit-line-clamp: 4;
+    font-size: clamp(0.8125rem, 10.5cqi, 1.625rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+  /* A serif for one book in two, as on a real shelf. */
+  .cover[data-type="1"] .cover-title {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   /* A day of the reading board: the more reading, the stronger. */
@@ -160,9 +151,7 @@
     border: 1px solid color-mix(in srgb, var(--color-base-content) 25%, transparent);
     background: var(--swatch);
     cursor: pointer;
-    transition: scale 0.2s;
   }
-  .swatch:hover { scale: 1.15; }
   .swatch[aria-pressed="true"] {
     box-shadow:
       0 0 0 2px var(--color-base-200),
@@ -181,18 +170,7 @@
 
   /* A highlight in the notes panel: a bar of its color. */
   .note-color {
-    border-left: 5px solid var(--swatch);
-  }
-
-  /* Three books on an empty shelf. */
-  .empty-shelf {
-    width: 8rem;
-    height: 5rem;
-    border-bottom: 6px solid var(--control-line);
-    background:
-      linear-gradient(#0D348F 0 0) 2.1rem 100% / 1.1rem 4.2rem no-repeat,
-      linear-gradient(#1A5BFA 0 0) 3.4rem 100% / 1.4rem 3.5rem no-repeat,
-      linear-gradient(#071A52 0 0) 5rem 100% / 0.9rem 4.6rem no-repeat;
+    border-left: 4px solid var(--swatch);
   }
 
   /* The terminal fills the AI tab; the library measures it to count rows and columns. */
