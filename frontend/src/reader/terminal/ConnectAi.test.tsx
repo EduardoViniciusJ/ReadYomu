@@ -23,11 +23,11 @@ function setup(options: { statuses?: AgentStatus[]; ai?: AiSettings; ready?: boo
     openExternalLink: vi.fn(async () => {}),
     ...options.backend,
   };
-  const onType = vi.fn();
+  const onStart = vi.fn();
   render(
-    <ConnectAi backend={backend} bookId="b1" ai={options.ai ?? NO_AI} ready={options.ready ?? true} onType={onType} t={t} />,
+    <ConnectAi backend={backend} bookId="b1" ai={options.ai ?? NO_AI} ready={options.ready ?? true} onStart={onStart} t={t} />,
   );
-  return { backend, onType };
+  return { backend, onStart };
 }
 
 const row = (name: string) => screen.getByRole("listitem", { name });
@@ -56,17 +56,17 @@ describe("connect your AI", () => {
     expect(screen.queryByText(/gemini/i)).toBeNull();
   });
 
-  it("types nothing by itself; Start and Sign in type the line Rust made", async () => {
-    const { backend, onType } = setup();
+  it("starts nothing by itself; Start and Sign in open a chat with the line Rust made", async () => {
+    const { backend, onStart } = setup();
     await settle();
-    expect(onType).not.toHaveBeenCalled();
+    expect(onStart).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Iniciar Claude Code" })));
     expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "claude", "start");
-    expect(onType).toHaveBeenLastCalledWith("claude start line");
+    expect(onStart).toHaveBeenLastCalledWith("claude", "claude start line");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Entrar Codex" })));
     expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "codex", "login");
-    expect(onType).toHaveBeenLastCalledWith("codex login line");
-    expect(onType).toHaveBeenCalledTimes(2);
+    expect(onStart).toHaveBeenLastCalledWith("codex", "codex login line");
+    expect(onStart).toHaveBeenCalledTimes(2);
   });
 
   it("a program not installed offers only its official install page", async () => {
@@ -141,7 +141,7 @@ describe("connect your AI", () => {
   });
 
   it("translates what Rust refused, and types nothing then", async () => {
-    const { onType } = setup({
+    const { onStart } = setup({
       backend: {
         aiAgentCommand: () => Promise.reject({ code: "ai_sidecar_missing" }),
         setAiAgentPath: () => Promise.reject({ code: "invalid_program_path" }),
@@ -150,7 +150,7 @@ describe("connect your AI", () => {
     await settle();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Iniciar Claude Code" })));
     expect(screen.getByRole("alert").textContent).toBe(t.errorAiSidecarMissing);
-    expect(onType).not.toHaveBeenCalled();
+    expect(onStart).not.toHaveBeenCalled();
     fireEvent.change(await pathField("Codex"), { target: { value: "codex" } });
     await act(async () => fireEvent.click(within(row("Codex")).getByRole("button", { name: "Salvar" })));
     expect(screen.getByRole("alert").textContent).toBe(t.errorInvalidProgramPath);

@@ -28,7 +28,7 @@ import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { type SideTab, SidePanel } from "./SidePanel";
 import { useAiSelection } from "./aiReading";
-import { TerminalPanel, useTerminalSession } from "./terminal/TerminalPanel";
+import { TerminalPanel, useChats } from "./terminal/TerminalPanel";
 import { TopBar } from "./TopBar";
 import type {
   BookLocation,
@@ -82,7 +82,7 @@ export function Reader({
   const [panel, setPanel] = useState<Panel | null>("toc");
   const [sideTab, setSideTab] = useState<SideTab>("toc");
   // Here, not in the panel: hiding the panel keeps the shell; closing the book ends it.
-  const terminal = useTerminalSession(backend, book.id);
+  const chats = useChats(backend, book.id);
   const { settings, changeSettings, settingsError } = useSettings(
     backend,
     saved,
@@ -341,7 +341,7 @@ export function Reader({
             onTab={setSideTab}
             ai={
               <TerminalPanel
-                session={terminal}
+                chats={chats}
                 backend={backend}
                 bookId={book.id}
                 ai={ai}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentState, AgentStatus, AiAction, AiAgent, AiAgents, AiSettings } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey, Messages } from "../../i18n";
+import { FolderIcon, ImportIcon, PlayIcon, RefreshIcon, SignInIcon } from "../../library/icons";
 import { MenuButton, MenuItem } from "../../library/Menu";
 import { AgentMark } from "./AgentMark";
 
@@ -37,10 +38,10 @@ interface ConnectAiProps {
   backend: AiAgents & { openExternalLink(url: string): Promise<void> };
   bookId: string;
   ai: AiSettings;
-  /** Lines can be typed: the shell is running. */
+  /** There is room for one more chat. */
   ready: boolean;
-  /** Types the line in the terminal. Only ever called from a click. */
-  onType: (line: string) => void;
+  /** Opens a chat that types the line. Only ever called from a click. */
+  onStart: (agent: AiAgent, line: string) => void;
   t: Messages;
 }
 
@@ -49,7 +50,7 @@ interface ConnectAiProps {
  * type its own login or start it with the ReadYomu server. The login is always
  * the program's own; the app never asks for nor sees a credential.
  */
-export function ConnectAi({ backend, bookId, ai, ready, onType, t }: ConnectAiProps) {
+export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiProps) {
   const [check, setCheck] = useState<Check>({ kind: "checking" });
   const [error, setError] = useState<MessageKey | null>(null);
   const fail = (reason: unknown) => setError(errorKey(reason));
@@ -80,7 +81,7 @@ export function ConnectAi({ backend, bookId, ai, ready, onType, t }: ConnectAiPr
 
   const run = (agent: AiAgent, action: AiAction) => {
     setError(null);
-    backend.aiAgentCommand(bookId, agent, action).then(onType, fail);
+    backend.aiAgentCommand(bookId, agent, action).then((line) => onStart(agent, line), fail);
   };
   const savePath = (agent: AiAgent, path: string | null) => {
     setError(null);
@@ -92,6 +93,7 @@ export function ConnectAi({ backend, bookId, ai, ready, onType, t }: ConnectAiPr
       <header className="flex items-center justify-between gap-2">
         <h3 className="font-medium">{t.connectAi}</h3>
         <button type="button" className="btn btn-ghost btn-xs" disabled={checking} onClick={recheck}>
+          <RefreshIcon />
           {checking ? t.aiChecking : t.aiRecheck}
         </button>
       </header>
@@ -151,33 +153,42 @@ function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t
     return (
       <button
         type="button"
-        className={`btn btn-sm ${main ? "btn-primary" : ""}`}
+        className={`btn btn-sm ${main ? "btn-neutral" : ""}`}
         aria-label={`${text} ${name}`}
         disabled={!ready}
         onClick={() => onRun(action)}
       >
+        {action === "login" ? <SignInIcon /> : <PlayIcon />}
         {text}
       </button>
     );
   };
   return (
-    <li aria-label={name} className="slip animate-born flex flex-col gap-3 p-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <li aria-label={name} className="slip animate-born flex flex-col gap-3 p-2.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
         <AgentMark agent={agent} />
         <div className="min-w-24 flex-1">
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <p className="flex flex-wrap items-baseline gap-x-1.5">
             <span className="font-medium">{name}</span>
             {info.optional && <span className="text-xs text-muted">{t.aiOptional}</span>}
-            {last && <span className="badge badge-sm">{t.aiLastUsed}</span>}
           </p>
-          <p className={`flex items-center gap-1.5 text-xs ${STATE_COLOR[state]}`}>
-            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
-            <span>{stateText}</span>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+            <span className={`flex items-center gap-1.5 ${STATE_COLOR[state]}`}>
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+              <span>{stateText}</span>
+            </span>
+            {last && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{t.aiLastUsed}</span>
+              </>
+            )}
           </p>
         </div>
         <div className="flex items-center gap-1">
           {(state === "notInstalled" || state === "failed") && (
             <button type="button" className="btn btn-sm" aria-label={`${t.aiInstall} ${name}`} onClick={onInstall}>
+              <ImportIcon />
               {t.aiInstall}
             </button>
           )}
@@ -192,16 +203,16 @@ function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t
             items={({ menu, afterClose }) => (
               <>
                 {state === "ready" && (
-                  <MenuItem menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("login"))}>
+                  <MenuItem Icon={SignInIcon} menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("login"))}>
                     {t.aiLogin}
                   </MenuItem>
                 )}
                 {state === "needsLogin" && (
-                  <MenuItem menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("start"))}>
+                  <MenuItem Icon={PlayIcon} menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("start"))}>
                     {t.aiStart}
                   </MenuItem>
                 )}
-                <MenuItem menu={menu} onSelect={() => afterClose(() => setEditingPath(true))}>
+                <MenuItem Icon={FolderIcon} menu={menu} onSelect={() => afterClose(() => setEditingPath(true))}>
                   {t.aiPath}…
                 </MenuItem>
               </>

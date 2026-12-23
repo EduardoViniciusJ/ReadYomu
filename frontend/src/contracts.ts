@@ -355,7 +355,10 @@ export interface TerminalListener {
 
 /** The user's own shell in the reader, in the session folder of the book. */
 export interface Terminals {
-  /** Returns the id of the terminal; at most one is open, so a new one closes the old. */
+  /**
+   * Returns the id of the terminal. A book has up to six; opening one of another
+   * book closes them.
+   */
   openTerminal(bookId: string, cols: number, rows: number, listener: TerminalListener): Promise<number>;
   /** Only what the user typed, pasted or chose with a click. */
   writeTerminal(id: number, data: string): Promise<void>;

@@ -8,7 +8,7 @@ import type { MessageKey } from "../../i18n";
 export type TerminalStatus = { kind: "idle" | "running" | "ended" } | { kind: "failed"; error: MessageKey };
 
 /**
- * The terminal of an open book. It belongs to the reader, not to the panel: the
+ * One terminal of an open book. It belongs to the reader, not to the panel: the
  * panel lends it a place on screen, and hiding the panel keeps the shell running.
  * The shell starts the first time the terminal shows and ends with `dispose`.
  */
@@ -26,10 +26,14 @@ export class TerminalSession {
   private status: TerminalStatus = { kind: "idle" };
   private readonly listeners = new Set<() => void>();
   private disposed = false;
+  /** Waits for the prompt to type the line; null when there is nothing to type. */
+  private waiting: { decoder: TextDecoder; seen: string; timer: ReturnType<typeof setTimeout> } | null = null;
 
   constructor(
     private readonly backend: Terminals,
     private readonly bookId: string,
+    /** Made by Rust, for the program the user chose: typed with Enter once the shell is ready. */
+    private readonly line?: string,
   ) {
     this.host = document.createElement("div");
     this.host.className = "terminal-host";
@@ -67,13 +71,7 @@ export class TerminalSession {
     this.host.remove();
   }
 
-  /** Types a line Rust made and Enter, after the user clicked its button. */
-  type(line: string): void {
-    this.send(`${line}\r`);
-    this.term?.focus();
-  }
-
-  /** Starts a new shell after the old one ended. */
+  /** Starts a new shell after the old one ended, with the same program. */
   restart(): void {
     this.term?.reset();
     this.start();
@@ -115,13 +113,17 @@ export class TerminalSession {
     this.pending = [];
     this.setStatus({ kind: "running" });
     const listener = {
-      output: (bytes: Uint8Array) => term.write(bytes),
+      output: (bytes: Uint8Array) => {
+        term.write(bytes);
+        this.lookForPrompt(bytes);
+      },
       exit: () => {
         // Rust keeps the ended terminal until it is closed.
         this.closeShell();
         this.setStatus({ kind: "ended" });
       },
     };
+    this.waitForPrompt();
     const { cols, rows } = this.size;
     this.backend.openTerminal(this.bookId, cols || 80, rows || 24, listener).then(
       (id) => {
@@ -132,8 +134,31 @@ export class TerminalSession {
         if (typed) this.send(typed);
         term.focus();
       },
-      (reason: unknown) => this.setStatus({ kind: "failed", error: errorKey(reason) }),
+      (reason: unknown) => this.fail(reason),
     );
+  }
+
+  private waitForPrompt(): void {
+    this.stopWaiting();
+    if (!this.line) return;
+    // Some shells have a prompt of their own: there the line goes after a while.
+    this.waiting = { decoder: new TextDecoder(), seen: "", timer: setTimeout(() => this.typeLine(), PROMPT_PATIENCE) };
+  }
+
+  private lookForPrompt(bytes: Uint8Array): void {
+    if (!this.waiting) return;
+    this.waiting.seen += this.waiting.decoder.decode(bytes, { stream: true });
+    if (this.waiting.seen.includes(PROMPT)) this.typeLine();
+  }
+
+  private typeLine(): void {
+    this.stopWaiting();
+    this.send(`${this.line}\r`);
+  }
+
+  private stopWaiting(): void {
+    if (this.waiting) clearTimeout(this.waiting.timer);
+    this.waiting = null;
   }
 
   private send(data: string): void {
@@ -153,6 +178,7 @@ export class TerminalSession {
   }
 
   private closeShell(): void {
+    this.stopWaiting();
     if (this.id !== null) void this.backend.closeTerminal(this.id).catch(() => {});
     this.id = null;
   }
@@ -180,18 +206,22 @@ function clipboardKeys(term: Terminal, event: KeyboardEvent): boolean {
   return event.code !== "KeyV";
 }
 
-const FONT = '"JetBrains Mono", Consolas, monospace';
+/** What the shell shows when it waits for a line (backend/src/pty/shell.rs). */
+const PROMPT = "ReadYomu \u203a";
+const PROMPT_PATIENCE = 4000;
+
+const FONT = '"Fira Code", Consolas, monospace';
 
 /** Without it, the terminal still opens, with the next font. */
 async function loadFont(): Promise<void> {
-  await document.fonts?.load('13px "JetBrains Mono"').catch(() => {});
+  await document.fonts?.load('13px "Fira Code"').catch(() => {});
 }
 
 /** The app's colors, from the theme on the page. */
 function themeFrom(root: HTMLElement): ITheme {
   const style = getComputedStyle(root);
   const color = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
-  const background = color("--color-base-100", "#050507");
+  const background = color("--color-secondary", "#181818");
   const foreground = color("--color-base-content", "#ffffff");
-  return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: color("--color-primary", "#1a5bfa") };
+  return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: color("--control-line", "#3a3a3a") };
 }
