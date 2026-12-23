@@ -16,7 +16,7 @@ interface DailyGoalProps {
 /** Optional, off by default. It never changes the streak. */
 export function DailyGoal({ goal, secondsToday, onGoal, t }: DailyGoalProps) {
   return (
-    <section aria-label={t.dailyGoal} className="flex min-h-9 flex-wrap items-center gap-x-6 gap-y-3">
+    <section aria-label={t.dailyGoal} className="tile flex min-h-14 flex-wrap items-center gap-x-6 gap-y-3 py-3">
       <label className="flex min-h-8 cursor-pointer items-center gap-2">
         <input
           type="checkbox"

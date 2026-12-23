@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { firstDay, lastDays, levelOf, nextDay } from "./board";
+import { firstDay, lastDays, levelOf, nextDay, streakDays } from "./board";
 import { duration, formatDay, utcOffsetMinutes, weekdayOf } from "./days";
 
 /** 2026-12-15, a Tuesday. */
@@ -59,5 +59,30 @@ describe("board", () => {
   it("fills the days without reading", () => {
     const read = { day: TODAY - 1, seconds: 600, pages: 2 };
     expect(lastDays([read], TODAY, 3)).toEqual([{ day: TODAY - 2, seconds: 0, pages: 0 }, read, { day: TODAY, seconds: 0, pages: 0 }]);
+  });
+});
+
+describe("days of the current streak", () => {
+  const read = (...days: number[]) => days.map((day) => ({ day, seconds: 60, pages: 1 }));
+  const marked = (days: number[], streak: number) => {
+    const inStreak = streakDays(read(...days), TODAY, streak);
+    return [-4, -3, -2, -1, 0, 1].filter((offset) => inStreak(TODAY + offset));
+  };
+
+  it("end today when today has reading", () => {
+    expect(marked([TODAY - 3, TODAY - 1, TODAY], 2)).toEqual([-1, 0]);
+  });
+
+  it("end yesterday while today has none", () => {
+    expect(marked([TODAY - 2, TODAY - 1], 2)).toEqual([-2, -1]);
+  });
+
+  it("are none without a streak", () => {
+    expect(marked([TODAY - 3], 0)).toEqual([]);
+  });
+
+  it("do not count less than a minute today", () => {
+    const inStreak = streakDays([...read(TODAY - 1), { day: TODAY, seconds: 40, pages: 0 }], TODAY, 1);
+    expect([inStreak(TODAY - 1), inStreak(TODAY)]).toEqual([true, false]);
   });
 });

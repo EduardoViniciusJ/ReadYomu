@@ -29,10 +29,10 @@ export function Statistics({ backend, goal, onGoal, error, language, t, menu }: 
   const { loaded, error: loadError } = useStatistics(backend);
   const problem = error ?? loadError;
   return (
-    <main className="flex min-h-0 min-w-0 flex-1 flex-col gap-8 overflow-y-auto p-6">
+    <main className="flex min-h-0 min-w-0 sky flex-1 flex-col gap-6 overflow-y-auto bg-size-[100%_5.25rem] bg-no-repeat px-6 pt-6 pb-8">
       <div className="flex items-center gap-3">
         {menu}
-        <h1 className="text-2xl font-semibold tracking-tight">{t.statistics}</h1>
+        <h1 className="text-3xl font-medium tracking-[-0.035em]">{t.statistics}</h1>
       </div>
       {problem && (
         <p role="alert" className="text-error">
@@ -78,7 +78,7 @@ function Loaded({ stats, books, goal, onGoal, language, t }: LoadedProps) {
   const inDays = (count: number) => `${count.toLocaleString(language)} ${count === 1 ? t.dayOne : t.dayMany}`;
   return (
     <>
-      <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <Figure name={t.currentStreak} value={inDays(stats.currentStreak)} />
         <Figure name={t.longestStreak} value={inDays(stats.longestStreak)} />
         <Figure name={t.readToday} value={duration(secondsToday)} />
@@ -87,7 +87,7 @@ function Loaded({ stats, books, goal, onGoal, language, t }: LoadedProps) {
       <DailyGoal goal={goal} secondsToday={secondsToday} onGoal={onGoal} t={t} />
       <Section title={t.readingBoard}>
         {stats.longestStreak === 0 && <p className="mb-3 text-muted">{t.noStats}</p>}
-        <HabitBoard days={days} today={today} language={language} t={t} />
+        <HabitBoard days={days} streak={stats.currentStreak} today={today} language={language} t={t} />
       </Section>
       <Section title={t.lastDays}>
         <DailyBars days={days} today={today} language={language} t={t} />
@@ -99,17 +99,17 @@ function Loaded({ stats, books, goal, onGoal, language, t }: LoadedProps) {
 
 function Figure({ name, value }: { name: string; value: string }) {
   return (
-    <div className="flex flex-col-reverse rounded-box border border-base-300 bg-base-200 p-4">
+    <div className="tile flex flex-col-reverse gap-1">
       <dt className="text-sm text-muted">{name}</dt>
-      <dd className="text-2xl font-semibold">{value}</dd>
+      <dd className="text-3xl font-medium tracking-[-0.035em]">{value}</dd>
     </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title}>
-      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+    <section aria-label={title} className="tile">
+      <h2 className="mb-4 text-lg font-medium tracking-tight">{title}</h2>
       {children}
     </section>
   );
