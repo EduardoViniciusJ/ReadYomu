@@ -23,6 +23,8 @@ export interface ReadingSettings {
   customColor: string;
   /** Missing in settings saved before it existed: Rust reads them as `one`. */
   columns: Columns;
+  /** CSS pixels of the side panel, 280 to 2000. Missing in settings saved before it existed: Rust reads them as 360. */
+  sidePanelWidth: number;
   /** Percent, 50 to 400. */
   pdfZoom: number;
 }
@@ -36,7 +38,32 @@ export interface AppSnapshot {
   dailyGoalMinutes: number | null;
   /** The short notice of the terminal was read once. */
   terminalNoticeSeen: boolean;
+  /** Ask for a new version when the app opens. */
+  checkUpdates: boolean;
+  /** The AI programs: paths the user gave and the last one started. */
+  ai: AiSettings;
 }
+
+/** The AI programs the app connects: the user's own, with their own login. */
+export type AiAgent = "claude" | "codex" | "opencode";
+
+export interface AiSettings {
+  last: AiAgent | null;
+  /** Paths the user gave, for programs outside the PATH. */
+  paths: Record<AiAgent, string | null>;
+}
+
+/** `installed`: it cannot tell whether it has a login without reading credentials. */
+export type AgentState = "notInstalled" | "needsLogin" | "ready" | "installed";
+
+export interface AgentStatus {
+  agent: AiAgent;
+  state: AgentState;
+  /** Where the program was found. */
+  path: string | null;
+}
+
+export type AiAction = "login" | "start";
 
 export type BookFormat = "epub" | "pdf" | "txt";
 export type BookStatus = "unread" | "reading" | "finished";
@@ -150,6 +177,8 @@ export interface Highlight extends HighlightPlace {
   chapter: string | null;
   /** Exact in a PDF; estimated by the size of the text in an EPUB or a TXT. Null while the app does not know. */
   page: number | null;
+  /** The page the publisher printed ("49", "xiv"), when the EPUB lists them; then `page` is only an estimate. */
+  publisherPage?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -172,6 +201,8 @@ export interface BookNote {
   /** As in a highlight; null in a note of the whole book. */
   chapter: string | null;
   page: number | null;
+  /** As in a highlight. */
+  publisherPage?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -297,6 +328,8 @@ export interface UpdateInfo {
 
 /** Signed updates. The window only asks; Rust checks and installs. */
 export interface Updates {
+  /** `false`: this build has no public key, so it never updates. */
+  updatesEnabled(): Promise<boolean>;
   /** `null`: no new version, or updates are off. Only reads the release manifest. */
   checkUpdate(): Promise<UpdateInfo | null>;
   /** Downloads, checks the signature, installs and restarts. Refused with
@@ -332,6 +365,15 @@ export interface Terminals {
   dismissTerminalNotice(): Promise<AppSnapshot>;
 }
 
+export interface AiAgents {
+  /** Where each program is and whether it has a login; takes up to a few seconds. */
+  aiAgentsStatus(): Promise<AgentStatus[]>;
+  /** The line to type in the terminal: the program's own login, or the program with the ReadYomu server. */
+  aiAgentCommand(bookId: string, agent: AiAgent, action: AiAction): Promise<string>;
+  /** `null` goes back to the PATH. */
+  setAiAgentPath(agent: AiAgent, path: string | null): Promise<AppSnapshot>;
+}
+
 /** What the user selected, for the AI tools. Rust takes the text of an EPUB or TXT from the book. */
 export interface ReaderSelection {
   start: BookLocator;
@@ -346,10 +388,11 @@ export interface AiReading {
   setReaderSelection(bookId: string, selection: ReaderSelection | null): Promise<void>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, Collections, Updates, Terminals, AiReading {
+export interface Backend extends ReadingTime, AnnotationStore, Collections, Updates, Terminals, AiAgents, AiReading {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
+  setCheckUpdates(enabled: boolean): Promise<AppSnapshot>;
   setReadingSettings(settings: ReadingSettings): Promise<AppSnapshot>;
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */

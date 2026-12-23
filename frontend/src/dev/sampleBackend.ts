@@ -64,6 +64,7 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   pageTheme: "light",
   customColor: "#dbe7f0",
   columns: "one",
+  sidePanelWidth: 360,
   pdfZoom: 100,
 };
 
@@ -94,6 +95,8 @@ export function sampleBackend(count: number): Backend {
     readingSettings: DEFAULT_READING_SETTINGS,
     dailyGoalMinutes: null,
     terminalNoticeSeen: false,
+    checkUpdates: true,
+    ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
   };
   const change = (next: Partial<AppSnapshot>) => {
     state = { ...state, ...next, revision: state.revision + 1 };
@@ -135,13 +138,25 @@ export function sampleBackend(count: number): Backend {
       positions.set(bookId, { cfi, progress, segment, offset });
     },
     markReadUntilHere: async () => {},
+    updatesEnabled: async () => false,
     setReaderSelection: async () => {},
     checkUpdate: async () => null,
     installUpdate: () => Promise.reject({ code: "update_unavailable" }),
     subscribeUpdateProgress: async () => () => {},
     closeBook: async () => {},
     ...sampleTerminal(),
+    setCheckUpdates: async (checkUpdates) => change({ checkUpdates }),
     dismissTerminalNotice: async () => change({ terminalNoticeSeen: true }),
+    aiAgentsStatus: async () => [
+      { agent: "claude", state: "ready", path: "C:\\Users\\you\\.local\\bin\\claude.exe" },
+      { agent: "codex", state: "needsLogin", path: "C:\\Users\\you\\bin\\codex.exe" },
+      { agent: "opencode", state: state.ai.paths.opencode ? "installed" : "notInstalled", path: state.ai.paths.opencode },
+    ],
+    aiAgentCommand: async (_bookId, agent, action) => {
+      if (action === "start") change({ ai: { ...state.ai, last: agent } });
+      return action === "login" ? `${agent} login` : agent;
+    },
+    setAiAgentPath: async (agent, path) => change({ ai: { ...state.ai, paths: { ...state.ai.paths, [agent]: path } } }),
     listBookmarks: async (bookId) => bookmarks.get(bookId) ?? [],
     addBookmark: async (bookId, bookmark) => {
       const added = { ...bookmark, id: crypto.randomUUID(), createdAt: Date.now() };

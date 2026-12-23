@@ -11,6 +11,8 @@ const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: U
   readingSettings: DEFAULT_READING_SETTINGS,
   dailyGoalMinutes: null,
   terminalNoticeSeen: false,
+  checkUpdates: true,
+  ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
 });
 
 function fakeBackend(overrides: Partial<Backend> = {}) {

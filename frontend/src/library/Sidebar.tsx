@@ -20,6 +20,9 @@ interface SidebarProps {
   /** The statistics are on the screen, not a shelf. */
   inStatistics: boolean;
   onStatistics: () => void;
+  /** The settings are on the screen, not a shelf. */
+  inSettings: boolean;
+  onSettings: () => void;
   /** Only matters in a narrow window; a wide one always shows the sidebar. */
   open: boolean;
   onOpen: (book: BookSummary) => void;
@@ -37,6 +40,8 @@ export function Sidebar({
   collections,
   inStatistics,
   onStatistics,
+  inSettings,
+  onSettings,
   open,
   onOpen,
   language,
@@ -71,7 +76,7 @@ export function Sidebar({
       <nav className="min-h-0 flex-1 overflow-y-auto px-4 pt-1" aria-label={t.library}>
         <Shelves
           books={books}
-          shown={inStatistics || inCollection ? null : query.status}
+          shown={inStatistics || inSettings || inCollection ? null : query.status}
           onQuery={onQuery}
           language={language}
           t={t}
@@ -93,6 +98,9 @@ export function Sidebar({
 
       <div className="flex flex-col gap-3 border-t border-base-300 p-4">
         <ContinueReading book={bookToContinue(books)} onOpen={onOpen} language={language} t={t} />
+        <NavButton current={inSettings} onClick={onSettings}>
+          {t.settings}
+        </NavButton>
         {children}
       </div>
     </aside>

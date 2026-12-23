@@ -1,5 +1,6 @@
 //! The only door between the interface and the app state.
 
+pub mod agents;
 pub mod annotations;
 pub mod collections;
 pub mod reader;
@@ -74,7 +75,9 @@ impl Controller {
                 AppState::new(saved.ui_language, saved.ui_theme)
                     .with_reading_settings(saved.reading_settings)
                     .with_daily_goal(goal)
-                    .with_terminal_notice_seen(saved.terminal_notice_seen),
+                    .with_terminal_notice_seen(saved.terminal_notice_seen)
+                    .with_check_updates(saved.check_updates)
+                    .with_ai(saved.ai.clone(), cfg!(windows)),
             ),
             preferences,
         }
@@ -503,6 +506,30 @@ mod tests {
             code("revision_exhausted")
         );
     }
+}
+
+/// Turns the check for a new version on or off when the app opens.
+#[tauri::command(async)]
+pub fn set_check_updates<R: Runtime>(
+    window: WebviewWindow<R>,
+    controller: State<'_, Controller>,
+    enabled: bool,
+) -> Result<AppSnapshot, CommandError> {
+    authorize(window.label())?;
+    controller.update(
+        |state| state.set_check_updates(enabled),
+        |snapshot| emit_state(&window, snapshot),
+    )
+}
+
+/// Whether this build can update at all: it carries the author's public key.
+#[tauri::command]
+pub fn updates_enabled<R: Runtime>(
+    window: WebviewWindow<R>,
+    app: AppHandle<R>,
+) -> Result<bool, CommandError> {
+    authorize(window.label())?;
+    Ok(update::is_on(&app))
 }
 
 /// The new version, or `null`: none, or updates are off. Only reads `latest.json`.

@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import type {
+  AiSettings,
   Backend,
   BookSummary,
   HighlightPlace,
@@ -20,6 +21,7 @@ import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
 import { NotesPanel } from "./annotations/NotesPanel";
 import { useAnnotations } from "./annotations/useAnnotations";
 import { LinkDialog, webLink } from "./LinkDialog";
+import { clampPanelWidth } from "./panelWidth";
 import { inOrder } from "./position";
 import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
@@ -42,6 +44,8 @@ import { BOOK_VIEWS } from "./views";
 /** What shows in the place of the side panel. */
 type Panel = "toc" | "search" | "settings";
 
+const NO_AI: AiSettings = { last: null, paths: { claude: null, codex: null, opencode: null } };
+
 interface ReaderProps {
   backend: Backend;
   book: BookSummary;
@@ -55,6 +59,8 @@ interface ReaderProps {
   /** The short notice of the terminal was read once. */
   terminalNoticeSeen?: boolean;
   onDismissTerminalNotice?: () => void;
+  /** The AI programs: paths the user gave and the last one started. */
+  ai?: AiSettings;
 }
 
 /** The reader frame: the same bar, panel and keys for every format; the view comes from BOOK_VIEWS. */
@@ -68,6 +74,7 @@ export function Reader({
   views = BOOK_VIEWS,
   terminalNoticeSeen = false,
   onDismissTerminalNotice = () => {},
+  ai = NO_AI,
 }: ReaderProps) {
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
@@ -79,6 +86,13 @@ export function Reader({
   const { settings, changeSettings, settingsError } = useSettings(
     backend,
     saved,
+  );
+  const windowWidth = useWindowWidth();
+  // While the edge of the panel is dragged; saved only when it stops.
+  const [liveWidth, setLiveWidth] = useState<number | null>(null);
+  const panelWidth = clampPanelWidth(
+    liveWidth ?? settings.sidePanelWidth,
+    windowWidth,
   );
   // The last action that failed; the book stays open.
   const [actionError, setActionError] = useState<MessageKey | null>(null);
@@ -328,6 +342,9 @@ export function Reader({
             ai={
               <TerminalPanel
                 session={terminal}
+                backend={backend}
+                bookId={book.id}
+                ai={ai}
                 noticeSeen={terminalNoticeSeen}
                 onDismissNotice={onDismissTerminalNotice}
                 t={t}
@@ -351,6 +368,14 @@ export function Reader({
             bookmarks={bookmarks}
             onBookmark={(bookmark) => controls.current?.goToPlace(bookmark)}
             onRemoveBookmark={(id) => void remove(id)}
+            width={panelWidth}
+            windowWidth={windowWidth}
+            onWidth={setLiveWidth}
+            onWidthSaved={(width) => {
+              setLiveWidth(width);
+              if (width !== settings.sidePanelWidth)
+                changeSettings({ ...settings, sidePanelWidth: width });
+            }}
             t={t}
           />
         )}
@@ -369,6 +394,16 @@ export function Reader({
 }
 
 /** The page changes at once; the disk follows. Only the last failure matters, so a new change clears it. */
+function useWindowWidth() {
+  const [width, setWidth] = useState(window.innerWidth);
+  useEffect(() => {
+    const update = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return width;
+}
+
 function useSettings(backend: Backend, saved: ReadingSettings) {
   const [settings, setSettings] = useState(saved);
   const [settingsError, setSettingsError] = useState<MessageKey | null>(null);

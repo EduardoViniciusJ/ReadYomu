@@ -43,6 +43,11 @@ const KEYS = new Map<string, MessageKey>([
   ["update_failed", "errorUpdateFailed"],
   ["terminal_unavailable", "errorTerminalUnavailable"],
   ["terminal_not_found", "errorTerminalNotFound"],
+  ["ai_not_installed", "errorAiNotInstalled"],
+  ["ai_sidecar_missing", "errorAiSidecarMissing"],
+  ["ai_config_not_saved", "errorAiConfigNotSaved"],
+  ["invalid_program_path", "errorInvalidProgramPath"],
+  ["unsupported_path", "errorUnsupportedPath"],
 ]);
 
 function isCommandError(error: unknown): error is CommandError {

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{DomainError, ReadingSettings};
+use crate::{
+    AiAgent, AiSettings, DomainError, ReadingSettings, check_program_name, check_program_path,
+};
 
 /// Languages the interface is available in. The wire format is the language tag.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,10 +56,14 @@ pub struct AppSnapshot {
     pub daily_goal_minutes: Option<u16>,
     /// The short notice of the terminal was read once.
     pub terminal_notice_seen: bool,
+    /// Ask for a new version when the app opens.
+    pub check_updates: bool,
+    /// The AI programs: paths the user gave and the last one started.
+    pub ai: AiSettings,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct AppState {
     revision: u32,
     ui_language: UiLanguage,
@@ -65,6 +71,14 @@ pub struct AppState {
     reading_settings: ReadingSettings,
     daily_goal_minutes: Option<u16>,
     terminal_notice_seen: bool,
+    ai: AiSettings,
+    check_updates: bool,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new(UiLanguage::default(), UiTheme::default())
+    }
 }
 
 impl AppState {
@@ -77,6 +91,8 @@ impl AppState {
             reading_settings: ReadingSettings::default(),
             daily_goal_minutes: None,
             terminal_notice_seen: false,
+            check_updates: true,
+            ai: AiSettings::default(),
         }
     }
 
@@ -98,6 +114,19 @@ impl AppState {
         self
     }
 
+    /// The same state, remembering whether the app asks for updates when it opens.
+    pub fn with_check_updates(mut self, enabled: bool) -> Self {
+        self.check_updates = enabled;
+        self
+    }
+
+    /// The same state with the saved AI settings, without the paths that are no
+    /// longer valid.
+    pub fn with_ai(mut self, saved: AiSettings, windows: bool) -> Self {
+        self.ai = saved.checked(windows);
+        self
+    }
+
     pub fn revision(&self) -> u32 {
         self.revision
     }
@@ -110,6 +139,8 @@ impl AppState {
             reading_settings: self.reading_settings,
             daily_goal_minutes: self.daily_goal_minutes,
             terminal_notice_seen: self.terminal_notice_seen,
+            check_updates: self.check_updates,
+            ai: self.ai.clone(),
         }
     }
 
@@ -150,6 +181,42 @@ impl AppState {
         if !self.terminal_notice_seen {
             self.advance()?;
             self.terminal_notice_seen = true;
+        }
+        Ok(())
+    }
+
+    pub fn set_check_updates(&mut self, enabled: bool) -> Result<(), DomainError> {
+        if enabled != self.check_updates {
+            self.advance()?;
+            self.check_updates = enabled;
+        }
+        Ok(())
+    }
+
+    /// Where the program of `agent` is, when it is not on the PATH. `None` goes
+    /// back to the PATH.
+    pub fn set_ai_path(
+        &mut self,
+        agent: AiAgent,
+        path: Option<String>,
+        windows: bool,
+    ) -> Result<(), DomainError> {
+        if let Some(path) = &path {
+            check_program_path(path, windows)?;
+            check_program_name(agent, path, windows)?;
+        }
+        if self.ai.paths.get(agent) != path.as_deref() {
+            self.advance()?;
+            self.ai.paths.set(agent, path);
+        }
+        Ok(())
+    }
+
+    /// The program the user started last, shown first next time.
+    pub fn set_last_ai(&mut self, agent: AiAgent) -> Result<(), DomainError> {
+        if self.ai.last != Some(agent) {
+            self.advance()?;
+            self.ai.last = Some(agent);
         }
         Ok(())
     }
@@ -260,6 +327,30 @@ mod tests {
         assert_eq!(snapshot.revision, 0);
     }
 
+    #[test]
+    fn updates_are_checked_by_default() {
+        let state = AppState::default();
+        assert!(state.snapshot().check_updates);
+        assert_eq!(state.revision(), 0);
+    }
+
+    #[test]
+    fn the_check_can_be_turned_off_and_on() {
+        let mut state = AppState::default();
+        for enabled in [false, false, true, true] {
+            state.set_check_updates(enabled).unwrap();
+            assert_eq!(state.snapshot().check_updates, enabled);
+        }
+        assert_eq!(state.revision(), 2, "only real changes count");
+    }
+
+    #[test]
+    fn a_restored_choice_starts_at_revision_zero() {
+        let snapshot = AppState::default().with_check_updates(false).snapshot();
+        assert!(!snapshot.check_updates);
+        assert_eq!(snapshot.revision, 0);
+    }
+
     fn larger_text() -> ReadingSettings {
         let settings = serde_json::json!({
             "font": "serif", "fontSize": 24, "lineSpacing": 160,
@@ -327,6 +418,11 @@ mod tests {
                 "uiTheme": "dark",
                 "dailyGoalMinutes": null,
                 "terminalNoticeSeen": false,
+                "checkUpdates": true,
+                "ai": {
+                    "last": null,
+                    "paths": { "claude": null, "codex": null, "opencode": null }
+                },
                 "readingSettings": {
                     "font": "serif",
                     "fontSize": 18,
@@ -335,6 +431,7 @@ mod tests {
                     "pageTheme": "light",
                     "customColor": "#dbe7f0",
                     "columns": "one",
+                    "sidePanelWidth": 360,
                     "pdfZoom": 100
                 }
             })

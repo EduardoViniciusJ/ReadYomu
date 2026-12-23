@@ -77,6 +77,17 @@ describe("the notes panel", () => {
     expect(items()).toEqual(["Trecho h1p. 3"]);
   });
 
+  it("shows the page the publisher printed, without the sign of an estimate", () => {
+    const printed = [highlight("h1", 1, 10, { publisherPage: "49" }), highlight("h2", 4, 0, { publisherPage: "xiv" })];
+    show("epub", { highlights: printed, notes: [{ ...note("n1", { segment: 4, offset: 0 }, "Solta"), publisherPage: "50" }] });
+    expect(items()).toEqual(["Trecho h1Capítulo 1 · p. 49", "Trecho h2Capítulo 1 · p. xiv", "SoltaCapítulo 2 · p. 50"]);
+  });
+
+  it("keeps the estimate on a passage before the first printed page", () => {
+    show("epub", { highlights: [highlight("h1", 1, 0, { publisherPage: undefined })], notes: [] });
+    expect(items()).toEqual(["Trecho h1Capítulo 1 · p. ≈3"]);
+  });
+
   it("takes the reader to the passage, but a note of the whole book has no place", () => {
     const { onGoTo } = show();
     fireEvent.click(screen.getByRole("button", { name: /Trecho h2/ }));

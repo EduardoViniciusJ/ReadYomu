@@ -1,15 +1,11 @@
-import { FitAddon } from "@xterm/addon-fit";
-import { type ITheme, Terminal } from "@xterm/xterm";
+import type { FitAddon } from "@xterm/addon-fit";
+import type { ITheme, Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import type { Terminals } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey } from "../../i18n";
 
 export type TerminalStatus = { kind: "idle" | "running" | "ended" } | { kind: "failed"; error: MessageKey };
-
-/** The command line programs the buttons start. Only these, and only with a click. */
-export const PROGRAMS = { claude: "claude", codex: "codex", gemini: "gemini" } as const;
-export type Program = keyof typeof PROGRAMS;
 
 /**
  * The terminal of an open book. It belongs to the reader, not to the panel: the
@@ -19,7 +15,9 @@ export type Program = keyof typeof PROGRAMS;
 export class TerminalSession {
   private readonly host: HTMLDivElement;
   private term: Terminal | null = null;
-  private readonly fit = new FitAddon();
+  private fit: FitAddon | null = null;
+  /** Where the terminal shows now; null while the panel is hidden. */
+  private place: HTMLElement | null = null;
   private id: number | null = null;
   /** What the user typed before Rust gave the id, such as the reply to the first cursor query. */
   private pending: string[] = [];
@@ -44,27 +42,33 @@ export class TerminalSession {
 
   readonly getStatus = () => this.status;
 
-  /** Shows the terminal in `place`; the first time, the shell starts. */
+  /** Shows the terminal in `place`; the first time, the library loads and the shell starts. */
   attach(place: HTMLElement): void {
+    this.place = place;
     place.append(this.host);
-    const term = this.term ?? this.create();
-    this.observer = new ResizeObserver(() => this.fitToPlace());
-    this.observer.observe(place);
-    this.fitToPlace();
-    if (this.status.kind === "idle") this.start();
-    else term.focus();
+    if (this.term) return this.show(place, this.term);
+    // Loaded on demand: most readings never open the terminal.
+    Promise.all([import("@xterm/xterm"), import("@xterm/addon-fit")]).then(
+      ([xterm, addon]) => {
+        // The panel may have hidden, or the book closed, while it loaded.
+        if (this.disposed || !this.place) return;
+        this.show(this.place, this.term ?? this.create(xterm.Terminal, addon.FitAddon));
+      },
+      () => this.setStatus({ kind: "failed", error: errorKey({ code: "terminal_unavailable" }) }),
+    );
   }
 
   /** Takes the terminal off the screen; the shell goes on. */
   detach(): void {
+    this.place = null;
     this.observer?.disconnect();
     this.observer = null;
     this.host.remove();
   }
 
-  /** Types the program's name and Enter, after the user clicked its button. */
-  run(program: Program): void {
-    this.send(`${PROGRAMS[program]}\r`);
+  /** Types a line Rust made and Enter, after the user clicked its button. */
+  type(line: string): void {
+    this.send(`${line}\r`);
     this.term?.focus();
   }
 
@@ -83,8 +87,18 @@ export class TerminalSession {
     this.listeners.clear();
   }
 
-  private create(): Terminal {
-    const term = new Terminal({ cursorBlink: true, fontFamily: "monospace", fontSize: 13, theme: themeFrom(document.documentElement) });
+  private show(place: HTMLElement, term: Terminal): void {
+    this.observer?.disconnect();
+    this.observer = new ResizeObserver(() => this.fitToPlace());
+    this.observer.observe(place);
+    this.fitToPlace();
+    if (this.status.kind === "idle") this.start();
+    else term.focus();
+  }
+
+  private create(XTerm: typeof Terminal, Fit: typeof FitAddon): Terminal {
+    const term = new XTerm({ cursorBlink: true, fontFamily: "monospace", fontSize: 13, theme: themeFrom(document.documentElement) });
+    this.fit = new Fit();
     term.loadAddon(this.fit);
     term.open(this.host);
     term.onData((data) => this.send(data));
@@ -128,7 +142,7 @@ export class TerminalSession {
   }
 
   private fitToPlace(): void {
-    if (!this.term || !this.host.isConnected) return;
+    if (!this.term || !this.fit || !this.host.isConnected) return;
     const next = this.fit.proposeDimensions();
     if (!next || !Number.isFinite(next.cols) || next.cols < 2 || next.rows < 1) return;
     if (next.cols === this.size.cols && next.rows === this.size.rows) return;

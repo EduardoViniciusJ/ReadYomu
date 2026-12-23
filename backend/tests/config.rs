@@ -98,6 +98,8 @@ fn main_capability_is_local_and_minimal() {
         "allow-record-reading",
         "allow-get-reading-stats",
         "allow-set-daily-goal",
+        "allow-set-check-updates",
+        "allow-updates-enabled",
         "allow-check-update",
         "allow-install-update",
         "allow-terminal-open",
@@ -105,6 +107,9 @@ fn main_capability_is_local_and_minimal() {
         "allow-terminal-resize",
         "allow-terminal-close",
         "allow-dismiss-terminal-notice",
+        "allow-ai-agents-status",
+        "allow-ai-agent-command",
+        "allow-set-ai-agent-path",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);

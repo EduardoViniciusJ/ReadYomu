@@ -151,10 +151,14 @@ fn place_words(place: &Place, format: BookFormat) -> Vec<String> {
         .chapter
         .as_deref()
         .map(|title| escape_line(&one_line(title)));
-    let page = place.page.map(|page| match format {
+    let printed = place.publisher_page.as_ref();
+    let estimate = place.page.map(|page| match format {
         BookFormat::Pdf => format!("p. {page}"),
         _ => format!("≈ p. {page}"),
     });
+    let page = printed
+        .map(|label| format!("p. {}", escape_line(&one_line(label))))
+        .or(estimate);
     chapter.into_iter().chain(page).collect()
 }
 

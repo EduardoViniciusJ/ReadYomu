@@ -1,8 +1,12 @@
 //! The highlight and note commands, called the way the window calls them.
 
+#[path = "../../crates/formats/tests/common/mod.rs"]
+mod fixtures;
+
 use std::{fs, path::Path};
 
 use readyomu_domain::BookFormat;
+use readyomu_lib::import::{library_dir, original_path};
 use readyomu_lib::store::{Added, Database, NewBook, Segment, Store, TocEntry, new_id};
 use serde_json::{Value, json};
 use tauri::{
@@ -651,4 +655,44 @@ fn the_chapter_is_the_first_one_of_the_nearest_segment_before() {
     ];
     assert_eq!(chapters[..4], expected);
     assert_eq!(chapters[4..], [json!("Capítulo 2"), json!("Capítulo 2")]);
+}
+
+/// An EPUB of two chapters, `abcd😀 ef` and `Do livro.`, with printed pages 10, 11 and xii.
+fn epub_with_pages() -> Vec<u8> {
+    let list = r##"<nav epub:type="page-list"><ol>
+        <li><a href="Text/chapter%201.xhtml#p10">10</a></li>
+        <li><a href="Text/chapter%201.xhtml#p11">11</a></li>
+        <li><a href="Text/ch2.xhtml">xii</a></li>
+      </ol></nav>"##;
+    let body = r#"<p>ab<span id="p10"/>cd😀<span id="p11"/> ef</p>"#;
+    let nav = fixtures::NAV.replace("</body>", &format!("{list}</body>"));
+    fixtures::Epub::valid()
+        .file("OEBPS/nav.xhtml", nav)
+        .file("OEBPS/Text/chapter 1.xhtml", fixtures::chapter(body))
+        .bytes()
+}
+
+#[test]
+fn the_printed_page_comes_with_a_highlight_and_a_note_of_a_book_that_has_them() {
+    let setup = setup("printed-page");
+    let book = setup.add(BookFormat::Epub, "Com páginas");
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("annotations-printed-page");
+    let file = original_path(&library_dir(&dir), &book, BookFormat::Epub);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, epub_with_pages()).unwrap();
+
+    let created = setup.highlight(&book, place(0, 8, "meio")).unwrap();
+    let note = setup.note(&book, note_place(1, 3), "Fim").unwrap();
+    assert_eq!(created["publisherPage"], "11");
+    assert_eq!(note["publisherPage"], "xii");
+    // Listing gives the same answer, and a point before the first page has none.
+    let before = setup.highlight(&book, place(0, 1, "antes")).unwrap();
+    assert!(before.get("publisherPage").is_none(), "{before}");
+    let pages: Vec<_> = setup.list("list_highlights", &book);
+    let pages: Vec<_> = pages
+        .iter()
+        .map(|one| one["publisherPage"].clone())
+        .collect();
+    assert_eq!(pages, [Value::Null, json!("11")]);
+    assert_eq!(setup.list("list_notes", &book)[0]["publisherPage"], "xii");
 }

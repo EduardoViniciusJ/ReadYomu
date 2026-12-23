@@ -2,6 +2,7 @@ mod archive;
 mod drm;
 mod files;
 mod package;
+mod pages;
 mod paths;
 mod text;
 mod toc;
@@ -148,17 +149,7 @@ fn read_toc(
         }
     }
     let nav = package.item_with_property("nav");
-    let ncx = package
-        .ncx
-        .as_deref()
-        .and_then(|id| package.item(id))
-        .or_else(|| {
-            let ncx_type = "application/x-dtbncx+xml";
-            package
-                .manifest
-                .iter()
-                .find(|item| item.media_type == ncx_type)
-        });
+    let ncx = ncx_item(package);
     for (item, parse) in [
         (nav, toc::nav_links as fn(&str) -> _),
         (ncx, toc::ncx_links),
@@ -175,6 +166,16 @@ fn read_toc(
         }
     }
     Ok(Vec::new())
+}
+
+/// The NCX of the package: the one the spine names, else the first of its type.
+fn ncx_item(package: &Package) -> Option<&Item> {
+    let ncx_type = "application/x-dtbncx+xml";
+    let named = package.ncx.as_deref().and_then(|id| package.item(id));
+    named.or_else(|| {
+        let mut items = package.manifest.iter();
+        items.find(|item| item.media_type == ncx_type)
+    })
 }
 
 fn read_toc_file(archive: &mut Archive, path: &str) -> Result<Option<String>, FormatError> {

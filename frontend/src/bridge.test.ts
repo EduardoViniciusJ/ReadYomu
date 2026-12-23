@@ -29,7 +29,7 @@ describe("bridge", () => {
   });
 
   it("sends every reading setting", async () => {
-    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", customColor: "#203a4c", columns: "two", pdfZoom: 150 } as const;
+    const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", customColor: "#203a4c", columns: "two", sidePanelWidth: 480, pdfZoom: 150 } as const;
     await bridge.setReadingSettings(settings);
     expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
   });
@@ -88,6 +88,14 @@ describe("bridge", () => {
     await emit("update-progress", 40);
     await emit("update-progress", null);
     expect(listener.mock.calls).toEqual([[40], [null]]);
+  });
+
+  it("sends the choice to ask for updates, and asks whether updates are on", async () => {
+    await bridge.setCheckUpdates(false);
+    expect(command).toHaveBeenLastCalledWith("set_check_updates", { enabled: false });
+    command.mockReturnValueOnce(true);
+    expect(await bridge.updatesEnabled()).toBe(true);
+    expect(command).toHaveBeenLastCalledWith("updates_enabled", {});
   });
 
   it("tells when files are dragged over the window and dropped", async () => {

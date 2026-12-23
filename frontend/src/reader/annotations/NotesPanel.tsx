@@ -110,11 +110,16 @@ function Entry({ entry, format, onGoTo, t }: { entry: Item; format: BookFormat; 
   );
 }
 
+/** The page the publisher printed, else the exact one of a PDF, else the estimate. */
+function pageName(item: Highlight | BookNote, format: BookFormat, t: Messages): string | null {
+  if (item.publisherPage) return `${t.pageShort} ${item.publisherPage}`;
+  return item.page === null ? null : `${t.pageShort} ${format === "pdf" ? "" : "≈"}${item.page}`;
+}
+
 /** The chapter and the page; a note of the whole book says so. */
 function where(item: Highlight | BookNote, format: BookFormat, t: Messages): string {
   if (item.segment === null) return t.wholeBook;
-  const page = item.page === null ? null : `${t.pageShort} ${format === "pdf" ? "" : "≈"}${item.page}`;
-  return [item.chapter, page].filter(Boolean).join(" · ");
+  return [item.chapter, pageName(item, format, t)].filter(Boolean).join(" · ");
 }
 
 /** Where a click takes the reader; null for a note of the whole book. */

@@ -51,7 +51,7 @@ async function show(listBooks: () => Promise<BookSummary[]>, language: UiLanguag
   const backend = { ...sampleBackend(0), listBooks };
   const t = messages(language);
   await act(async () => {
-    render(<Library backend={backend} imports={noImports} language={language} t={t} error={null} goal={null} onGoal={() => {}} settings={null} onRead={() => {}} />);
+    render(<Library backend={backend} imports={noImports} language={language} t={t} error={null} goal={null} onGoal={() => {}} settings={null} settingsPage={() => null} onRead={() => {}} />);
   });
 }
 
