@@ -45,7 +45,7 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, t }: N
         )}
       </div>
       <div role="group" aria-label={t.filterByColor} className="flex flex-wrap items-center gap-1.5 px-2">
-        <button type="button" aria-pressed={color === null} className="btn btn-ghost btn-xs aria-pressed:btn-active" onClick={() => setColor(null)}>
+        <button type="button" aria-pressed={color === null} className={`btn btn-ghost btn-xs ${color === null ? "btn-chosen" : ""}`} onClick={() => setColor(null)}>
           {t.allColors}
         </button>
         {COLORS.map(({ color: each, name }) => (
@@ -67,7 +67,7 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, t }: N
       </label>
       {all.length === 0 && <p className="p-2 text-sm text-muted">{t.noAnnotations}</p>}
       {all.length > 0 && shown.length === 0 && <p className="p-2 text-sm text-muted">{t.noAnnotationsFiltered}</p>}
-      <ul className="flex flex-col gap-1">
+      <ul className="flex flex-col gap-2">
         {shown.map((entry) => (
           <li key={`${entry.kind}-${entry.item.id}`}>
             <Entry entry={entry} format={format} onGoTo={onGoTo} t={t} />
@@ -84,7 +84,7 @@ function Entry({ entry, format, onGoTo, t }: { entry: Item; format: BookFormat; 
   const note = highlight ? highlight.note : (entry.item as BookNote).body;
   const content = (
     <>
-      {highlight && <span className="line-clamp-3 block">{highlight.quote}</span>}
+      {highlight && <span className="line-clamp-3 block font-serif">{highlight.quote}</span>}
       {note && <span className={`line-clamp-4 block whitespace-pre-line ${highlight ? "mt-1 text-muted" : ""}`}>{note}</span>}
       <span className="mt-1 block text-xs text-muted">{where(entry.item, format, t)}</span>
       {highlight?.orphan && (
@@ -94,7 +94,7 @@ function Entry({ entry, format, onGoTo, t }: { entry: Item; format: BookFormat; 
       )}
     </>
   );
-  const look = "block w-full rounded-field py-1.5 pr-2 pl-3 text-left text-sm";
+  const look = "slip block w-full px-3 py-2.5 text-left text-sm leading-normal";
   const color = highlight ? { "data-color": highlight.color } : {};
   if (!target) {
     return (
@@ -104,7 +104,7 @@ function Entry({ entry, format, onGoTo, t }: { entry: Item; format: BookFormat; 
     );
   }
   return (
-    <button type="button" className={`${look} hover:bg-base-300 ${highlight ? "note-color" : ""}`} {...color} onClick={() => onGoTo(target)}>
+    <button type="button" className={`${look} cursor-pointer ${highlight ? "note-color" : ""}`} {...color} onClick={() => onGoTo(target)}>
       {content}
     </button>
   );

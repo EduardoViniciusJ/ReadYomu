@@ -194,10 +194,10 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         <Statistics backend={backend} goal={goal} onGoal={onGoal} error={problem} language={language} t={t} menu={menu} />
       ) : (
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex flex-col gap-4 border-b border-base-300 px-6 py-4">
+          <header className="sky flex flex-col gap-5 px-6 pt-6 pb-4">
             <div className="flex items-center gap-3">
               {menu}
-              <h1 className="line-clamp-2 min-w-0 text-2xl font-semibold tracking-tight break-words">
+              <h1 className="line-clamp-2 min-w-0 text-3xl font-medium tracking-[-0.035em] break-words">
                 {collection?.name ?? t[SHELVES[query.status]]}
               </h1>
               <p role="status" className="shrink-0 text-sm text-muted">
@@ -317,7 +317,7 @@ function bookCount(count: number, language: UiLanguage, t: Messages): string {
 
 function ImportButton({ onClick, t }: { onClick: () => void; t: Messages }) {
   return (
-    <button type="button" className="btn btn-primary btn-sm" onClick={onClick}>
+    <button type="button" className="btn btn-primary text-sm" onClick={onClick}>
       {t.importBooks}
     </button>
   );
@@ -326,8 +326,8 @@ function ImportButton({ onClick, t }: { onClick: () => void; t: Messages }) {
 /** Covers the window while files are over it. The drop itself comes from the system, with the paths. */
 function DropOverlay({ t }: { t: Messages }) {
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 grid place-content-center border-4 border-dashed border-accent bg-base-100/90 text-center">
-      <p className="text-2xl font-semibold">{t.dropTitle}</p>
+    <div className="pointer-events-none fixed inset-0 z-50 grid place-content-center m-4 animate-born rounded-box border-2 border-dashed border-primary bg-selected/95 text-center">
+      <p className="text-3xl font-medium tracking-[-0.035em]">{t.dropTitle}</p>
       <p className="mt-2 text-muted">{t.dropText}</p>
     </div>
   );
@@ -337,7 +337,7 @@ function Message({ title, text, children }: { title: string; text: string; child
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       {children}
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <h2 className="text-2xl font-medium tracking-tight">{title}</h2>
       <p className="text-muted">{text}</p>
     </div>
   );

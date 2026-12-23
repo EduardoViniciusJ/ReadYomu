@@ -39,12 +39,12 @@ export function ConfirmDialog({ title, name, text, action, t, onConfirm, onClose
     <AlertDialog.Root open onOpenChange={(open) => !open && !busy && onClose()}>
       <AlertDialog.Portal>
         {/* Not AlertDialog.Overlay: it locks the scroll with an injected <style>, which the CSP blocks. */}
-        <div className="fixed inset-0 z-50 bg-black/60" />
+        <div className="fixed inset-0 z-50 bg-[#0A1838]/50" />
         <AlertDialog.Content
           onCloseAutoFocus={() => opener instanceof HTMLElement && opener.focus()}
-          className="fixed inset-0 z-50 m-auto flex h-fit w-[calc(100%-2rem)] max-w-md flex-col gap-4 rounded-box border border-base-300 bg-base-200 p-6 text-base-content shadow-lg"
+          className="fixed inset-0 z-50 m-auto flex h-fit w-[calc(100%-2rem)] max-w-md flex-col gap-4 rounded-box border border-control bg-base-100 p-6 text-base-content shadow-float animate-born"
         >
-          <AlertDialog.Title className="text-lg font-semibold">{title}</AlertDialog.Title>
+          <AlertDialog.Title className="text-xl font-medium tracking-tight">{title}</AlertDialog.Title>
           <p className="line-clamp-2 font-medium break-words">{name}</p>
           <AlertDialog.Description className="text-sm">{text}</AlertDialog.Description>
           <fieldset disabled={busy} className="contents">

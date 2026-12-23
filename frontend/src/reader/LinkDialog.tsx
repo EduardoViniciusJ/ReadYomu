@@ -18,8 +18,8 @@ export function LinkDialog({ url, onOpen, onClose, t }: LinkDialogProps) {
   }, []);
   return (
     <dialog ref={dialog} className="modal" aria-labelledby="link-title" aria-describedby="link-text" onClose={onClose}>
-      <div className="modal-box flex flex-col gap-4">
-        <h2 id="link-title" className="text-lg font-semibold">
+      <div className="modal-box border border-control shadow-float flex flex-col gap-4">
+        <h2 id="link-title" className="text-xl font-medium tracking-tight">
           {t.openLinkTitle}
         </h2>
         <p id="link-text" className="text-sm text-muted">

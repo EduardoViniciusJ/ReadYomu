@@ -4,9 +4,9 @@ import { type ReactNode, useRef } from "react";
 import { FinishedIcon, MoreIcon } from "./icons";
 
 const SURFACE =
-  "z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-box border border-base-300 bg-base-200 p-1 text-sm text-base-content shadow-lg";
+  "z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-box border border-control bg-base-100 p-1.5 text-sm text-base-content shadow-float animate-born";
 const ITEM =
-  "flex min-h-8 cursor-pointer items-center gap-2 rounded-field px-3 outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-primary data-highlighted:text-primary-content";
+  "flex min-h-8 cursor-pointer items-center gap-2 rounded-field px-3 outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-selected data-highlighted:text-selected-text";
 
 export interface MenuParts {
   /** The same parts exist in both menus. */
@@ -136,7 +136,7 @@ export function SubMenu({ menu, name, children }: Parts & { name: string; childr
   const { Sub, SubTrigger, SubContent, Portal } = menu;
   return (
     <Sub>
-      <SubTrigger className={`${ITEM} justify-between data-[state=open]:bg-primary data-[state=open]:text-primary-content`}>
+      <SubTrigger className={`${ITEM} justify-between data-[state=open]:bg-selected data-[state=open]:text-selected-text`}>
         {name}
         <span aria-hidden="true">›</span>
       </SubTrigger>

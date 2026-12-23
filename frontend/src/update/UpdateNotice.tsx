@@ -9,7 +9,7 @@ export function UpdateNotice({ update, t }: { update: Update; t: Messages }) {
   return (
     <aside
       aria-label={t.updateAvailable}
-      className="fixed right-4 bottom-4 z-30 flex w-80 flex-col gap-3 rounded-2xl border border-base-300 bg-base-200 p-4 text-sm text-base-content shadow-lg"
+      className="fixed right-4 bottom-4 z-30 flex w-80 flex-col gap-3 animate-born rounded-box border border-control bg-base-100 p-5 text-sm text-base-content shadow-float"
     >
       <p role="status">
         {t.updateAvailable} <strong>{state.info.version}</strong>

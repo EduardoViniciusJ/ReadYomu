@@ -34,7 +34,7 @@ export function Toolbar({ query, onQuery, view, onView, languages, language, t }
         </span>
         <Filter label={t.sortBy} value={query.sort} options={options.sort} onChoose={(sort) => onQuery({ sort })} />
       </div>
-      <div className="ml-auto flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 xl:ml-auto">
         {view.layout === "grid" && (
           <Filter
             label={t.coverSize}
@@ -116,7 +116,7 @@ function LayoutButton({ name, active, onClick, children }: LayoutButtonProps) {
       title={name}
       aria-pressed={active}
       onClick={onClick}
-      className={`btn btn-square btn-sm join-item ${active ? "btn-primary" : ""}`}
+      className={`btn btn-square btn-sm join-item ${active ? "btn-chosen" : ""}`}
     >
       {children}
     </button>

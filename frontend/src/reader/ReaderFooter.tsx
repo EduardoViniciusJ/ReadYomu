@@ -27,7 +27,7 @@ export function ReaderFooter(props: ReaderFooterProps) {
   // Where the mark was made: moving on offers it again.
   const [markedAt, setMarkedAt] = useState<number | null>(null);
   useCloseOnBlur(goToOpen, onGoToOpen);
-  if (!location) return <footer className="h-8 shrink-0" />;
+  if (!location) return <footer className="h-11 shrink-0" />;
   const { progress, page } = location;
   const marked = markedAt === progress;
   const mark = async () => {
@@ -36,14 +36,14 @@ export function ReaderFooter(props: ReaderFooterProps) {
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(progress);
   const pageName = page?.approximate ? t.approximatePage : t.page;
   // In focus mode it covers the book for a moment: taking its space would lay the page out again.
-  const place = focusMode ? "absolute inset-x-0 bottom-0 z-10 bg-base-100" : "shrink-0";
+  const place = focusMode ? "absolute inset-x-0 bottom-0 z-10 bg-secondary" : "shrink-0 bg-secondary";
   return (
-    <footer className={`grid h-8 grid-cols-[1fr_auto_1fr] items-center px-2 text-xs text-muted ${place}`}>
+    <footer className={`flex h-11 items-center gap-3 border-t border-base-300 px-3 text-xs text-muted ${place}`}>
       <Popover.Root open={goToOpen} onOpenChange={onGoToOpen} modal={false}>
         <Popover.Trigger asChild>
           <button
             type="button"
-            className="btn btn-ghost btn-xs col-start-2 font-normal tabular-nums"
+            className="btn btn-ghost btn-xs font-normal tabular-nums"
             title={`${t.goTo} (Ctrl+G)`}
             aria-keyshortcuts="Control+G"
           >
@@ -57,7 +57,7 @@ export function ReaderFooter(props: ReaderFooterProps) {
             aria-label={t.goTo}
             side="top"
             sideOffset={4}
-            className="z-10 rounded-box border border-base-300 bg-base-200 p-3 text-sm text-base-content shadow-lg"
+            className="z-10 animate-born rounded-box border border-control bg-base-100 p-3 text-sm text-base-content shadow-float"
           >
             <GoToForm
               page={page}
@@ -70,9 +70,11 @@ export function ReaderFooter(props: ReaderFooterProps) {
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
+      {/* The button before it says the same in words. */}
+      <progress aria-hidden="true" className="progress progress-primary h-1.5 min-w-0 flex-1" value={progress} max={1} />
       <button
         type="button"
-        className="btn btn-ghost btn-xs justify-self-end font-normal"
+        className="btn btn-ghost btn-xs font-normal"
         title={t.readUntilHereHint}
         disabled={marked}
         onClick={() => void mark()}

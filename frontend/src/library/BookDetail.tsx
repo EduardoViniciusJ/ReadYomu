@@ -21,7 +21,7 @@ export function BookDetail({ backend, book, language, t, onOpen, onRemove, onExp
   return (
     <aside
       aria-label={t.details}
-      className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-l border-base-300 bg-base-200 p-6"
+      className="flex w-76 shrink-0 flex-col gap-4 overflow-y-auto border-l border-base-300 bg-secondary p-6"
     >
       <button
         type="button"
@@ -32,11 +32,11 @@ export function BookDetail({ backend, book, language, t, onOpen, onRemove, onExp
       >
         <CloseIcon />
       </button>
-      <div className="mx-auto w-36 shrink-0">
+      <div className="mx-auto mb-2 w-36 shrink-0">
         <BookCover book={book} />
       </div>
       <div>
-        <h2 className="text-lg leading-tight font-semibold wrap-anywhere">{book.title}</h2>
+        <h2 className="text-xl leading-snug font-medium tracking-tight wrap-anywhere">{book.title}</h2>
         <p className="mt-1 text-sm text-muted wrap-anywhere">{book.author ?? t.unknownAuthor}</p>
       </div>
       <BookTags book={book} language={language} />
@@ -44,7 +44,7 @@ export function BookDetail({ backend, book, language, t, onOpen, onRemove, onExp
         <BookProgress book={book} language={language} t={t} />
         {book.status === "reading" && <BookTimeLeft backend={backend} bookId={book.id} t={t} />}
       </div>
-      <div className="text-xs text-muted">
+      <div className="flex flex-col gap-1 border-t border-base-300 pt-4 text-xs text-muted">
         {book.pageCount !== null && (
           <p>
             {book.pageCount.toLocaleString(language)} {t.pages}
@@ -56,7 +56,7 @@ export function BookDetail({ backend, book, language, t, onOpen, onRemove, onExp
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        <button type="button" className="btn btn-primary btn-sm" onClick={() => onOpen(book)}>
+        <button type="button" className="btn btn-primary text-sm" onClick={() => onOpen(book)}>
           {t.openInReader}
         </button>
         <button type="button" disabled title={t.comingSoon} className="btn btn-sm">

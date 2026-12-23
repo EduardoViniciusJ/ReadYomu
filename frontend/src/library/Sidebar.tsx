@@ -4,7 +4,7 @@ import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import { BookCover } from "./BookCover";
 import { BookProgress } from "./BookMeta";
-import { SearchIcon } from "./icons";
+import { LogoIcon, SearchIcon } from "./icons";
 import { NavButton, Section } from "./Nav";
 import { bookToContinue, countByStatus, type Query } from "./query";
 import { SHELVES } from "./shelves";
@@ -51,16 +51,17 @@ export function Sidebar({
   return (
     <aside
       id="sidebar"
-      className={`${open ? "flex" : "hidden"} max-h-[70vh] shrink-0 flex-col border-base-300 bg-secondary text-secondary-content max-md:border-b md:flex md:max-h-none md:w-60 md:border-r`}
+      className={`${open ? "flex" : "hidden"} max-h-[70vh] shrink-0 flex-col border-base-300 bg-secondary text-secondary-content max-md:border-b md:flex md:max-h-none md:w-64 md:border-r`}
     >
       <div className="p-4">
-        <p className="mb-4 flex items-baseline justify-between text-lg font-semibold tracking-tight">
+        <p className="mb-4 flex items-center gap-2.5 font-medium tracking-tight">
+          <LogoIcon />
           ReadYomu
-          <span className="text-xs font-normal tracking-normal text-muted">
+          <span className="ml-auto text-xs font-normal tracking-normal text-muted">
             {t.appVersion} {version}
           </span>
         </p>
-        <label className="input input-sm w-full">
+        <label className="input input-sm w-full text-muted focus-within:text-base-content">
           <SearchIcon />
           <input
             type="search"
@@ -83,7 +84,7 @@ export function Sidebar({
         />
         <Section title={t.study}>
           <li>
-            <button type="button" disabled title={t.comingSoon} className="min-h-9 w-full px-3 text-left text-sm opacity-40">
+            <button type="button" disabled title={t.comingSoon} className="min-h-9 w-full px-3 text-left text-sm text-muted opacity-50">
               {t.vocabulary}
             </button>
           </li>
@@ -101,7 +102,7 @@ export function Sidebar({
         <NavButton current={inSettings} onClick={onSettings}>
           {t.settings}
         </NavButton>
-        {children}
+        <div className="pl-3">{children}</div>
       </div>
     </aside>
   );
@@ -139,9 +140,9 @@ interface ContinueReadingProps {
 function ContinueReading({ book, onOpen, language, t }: ContinueReadingProps) {
   return (
     <section aria-label={t.continueReading}>
-      <h2 className="mb-2 text-sm font-medium">{t.continueReading}</h2>
+      <h2 className="mb-2 px-3 text-sm font-medium">{t.continueReading}</h2>
       {book ? (
-        <div className="relative flex items-center gap-3">
+        <div className="slip group/book relative flex items-center gap-3 p-3">
           <div className="w-10 shrink-0">
             <BookCover book={book} blank />
           </div>
@@ -150,7 +151,7 @@ function ContinueReading({ book, onOpen, language, t }: ContinueReadingProps) {
               type="button"
               title={book.title}
               onClick={() => onOpen(book)}
-              className="mb-1 line-clamp-2 cursor-pointer text-left text-sm leading-tight after:absolute after:inset-0"
+              className="mb-1.5 line-clamp-2 cursor-pointer text-left text-sm leading-tight font-medium after:absolute after:inset-0"
             >
               {book.title}
             </button>
@@ -158,7 +159,7 @@ function ContinueReading({ book, onOpen, language, t }: ContinueReadingProps) {
           </div>
         </div>
       ) : (
-        <p className="text-sm text-muted">{t.noBookInProgress}</p>
+        <p className="px-3 text-sm text-muted">{t.noBookInProgress}</p>
       )}
     </section>
   );

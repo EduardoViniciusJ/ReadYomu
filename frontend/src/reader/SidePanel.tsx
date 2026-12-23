@@ -74,7 +74,7 @@ export function SidePanel({
     <aside
       id="reader-panel"
       aria-label={t.sidePanel}
-      className="relative flex shrink-0 flex-col border-l border-base-300 bg-base-200"
+      className="relative flex shrink-0 flex-col border-l border-base-300 bg-secondary"
       style={{ width }}
     >
       <PanelEdge
@@ -87,7 +87,7 @@ export function SidePanel({
       <div
         role="tablist"
         aria-label={t.sidePanel}
-        className="tabs tabs-border shrink-0 px-2"
+        className="tabs tabs-border shrink-0 border-b border-base-300 px-2 pt-1"
       >
         {tabButton("ai", t.tabAi)}
         {tabButton(
@@ -121,7 +121,7 @@ export function SidePanel({
           id={`panel-${tab}`}
           role="tabpanel"
           aria-labelledby={`tab-${tab}`}
-          className="min-h-0 flex-1 overflow-y-auto p-2"
+          className="min-h-0 flex-1 overflow-y-auto p-3"
         >
           {tab === "notes" && notes}
           {tab === "toc" && (
@@ -176,7 +176,7 @@ function BookmarkList({
       aria-labelledby="bookmarks-title"
       className="mt-4 border-t border-base-300 pt-3"
     >
-      <h2 id="bookmarks-title" className="px-2 pb-1 text-sm font-semibold">
+      <h2 id="bookmarks-title" className="px-2 pb-1 text-sm font-medium">
         {t.bookmarks}
       </h2>
       {bookmarks.length === 0 && (
@@ -187,7 +187,7 @@ function BookmarkList({
           <li key={bookmark.id} className="flex items-center gap-1">
             <button
               type="button"
-              className="min-w-0 flex-1 rounded-field px-2 py-1.5 text-left text-sm hover:bg-base-300"
+              className="min-w-0 flex-1 rounded-field px-2 py-1.5 text-left text-sm hover:bg-selected/60"
               onClick={() => onBookmark(bookmark)}
             >
               {/* Only a PDF has no text: there the place is the page. */}
@@ -232,7 +232,7 @@ function TocList({ items, currentHref, onGoTo, t }: TocListProps) {
           <button
             type="button"
             aria-current={item.href === currentHref ? "location" : undefined}
-            className="flex w-full items-baseline gap-3 rounded-field px-2 py-1.5 text-left text-sm hover:bg-base-300 aria-[current]:bg-primary aria-[current]:font-semibold aria-[current]:text-primary-content"
+            className="flex w-full items-baseline gap-3 rounded-field px-2 py-1.5 text-left text-sm hover:bg-selected/60 aria-[current]:bg-selected aria-[current]:font-medium aria-[current]:text-selected-text"
             onClick={() => onGoTo(item.href)}
           >
             <span className="min-w-0 flex-1">{item.label.trim() || "…"}</span>

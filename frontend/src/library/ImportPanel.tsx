@@ -31,9 +31,9 @@ export function ImportPanel({ imports, language, t }: ImportPanelProps) {
   const done = files.filter(isDone).length;
   const count = (value: number) => value.toLocaleString(language);
   return (
-    <section aria-label={t.importing} className="mx-6 mt-4 rounded-box border border-base-300 bg-base-200 p-4">
+    <section aria-label={t.importing} className="tile mx-6 mt-4 animate-born">
       <div className="flex items-center gap-3">
-        <h2 className="text-sm font-semibold">{t.importing}</h2>
+        <h2 className="text-sm font-medium">{t.importing}</h2>
         <p className="text-sm text-muted">
           {count(done)} {t.pageOf} {count(files.length)} {t.importDone}
         </p>

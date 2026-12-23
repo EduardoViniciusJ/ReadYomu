@@ -50,13 +50,13 @@ export function UpdatesSection({ backend, checkOnOpen, onCheckOnOpen, checkNow, 
   };
 
   return (
-    <section aria-labelledby="settings-updates" className="flex flex-col gap-3">
-      <h2 id="settings-updates" className="text-lg font-semibold">
+    <section aria-labelledby="settings-updates" className="tile flex flex-col gap-4">
+      <h2 id="settings-updates" className="text-lg font-medium tracking-tight">
         {t.updates}
       </h2>
       <label className="flex items-center justify-between gap-4 text-sm">
         {t.checkOnOpen}
-        <input type="checkbox" className="toggle toggle-sm" checked={checkOnOpen} onChange={(event) => onCheckOnOpen(event.target.checked)} />
+        <input type="checkbox" className="toggle toggle-primary toggle-sm" checked={checkOnOpen} onChange={(event) => onCheckOnOpen(event.target.checked)} />
       </label>
       <p className="text-sm">
         {t.currentVersion} <strong>{version}</strong>
