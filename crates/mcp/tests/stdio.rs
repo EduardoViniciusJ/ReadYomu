@@ -12,6 +12,7 @@ use std::{
 };
 
 use readyomu_mcp::message;
+use readyomu_protocol::PROTOCOL_VERSION;
 use serde_json::{Value, json};
 
 /// Empty data folder of one test, inside `target/`. Never the user's folder.
@@ -83,7 +84,11 @@ impl Sidecar {
     }
 
     fn call_tool(&mut self, id: u64, name: &str) -> Value {
-        let params = json!({ "name": name, "arguments": {} });
+        self.call_with(id, name, json!({}))
+    }
+
+    fn call_with(&mut self, id: u64, name: &str, arguments: Value) -> Value {
+        let params = json!({ "name": name, "arguments": arguments });
         self.request(id, "tools/call", params)["result"].clone()
     }
 }
@@ -111,13 +116,27 @@ fn text(result: &Value) -> &str {
 fn the_tools_are_listed_even_with_the_app_closed() {
     let mut sidecar = Sidecar::start(&data_dir("list"));
     let list = sidecar.request(2, "tools/list", json!({}));
-    let names: Vec<&str> = list["result"]["tools"]
+    let mut names: Vec<&str> = list["result"]["tools"]
         .as_array()
         .expect("a list of tools")
         .iter()
         .filter_map(|tool| tool["name"].as_str())
         .collect();
-    assert_eq!(names, ["get_current_book"]);
+    // The order of the list means nothing: the same tools, no more, no fewer.
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            "get_current_book",
+            "get_current_position",
+            "get_selection",
+            "list_highlights",
+            "list_notes",
+            "read_chapter",
+            "read_current_page",
+            "search_book",
+        ]
+    );
 }
 
 #[test]
@@ -140,7 +159,7 @@ fn a_connection_file_left_by_a_closed_app_still_says_to_open_it() {
     } else {
         dir.join("mcp").join("readyomu.sock").display().to_string()
     };
-    let file = json!({ "protocol": 1, "address": address, "token": "ab" });
+    let file = json!({ "protocol": PROTOCOL_VERSION, "address": address, "token": "ab" });
     fs::write(dir.join("mcp").join("connection.json"), file.to_string()).unwrap();
     let mut sidecar = Sidecar::start(&dir);
     let result = sidecar.call_tool(2, "get_current_book");
@@ -157,7 +176,7 @@ fn a_connection_file_pointing_elsewhere_is_not_trusted() {
     } else {
         "/tmp/other.sock"
     };
-    let file = json!({ "protocol": 1, "address": address, "token": "ab" });
+    let file = json!({ "protocol": PROTOCOL_VERSION, "address": address, "token": "ab" });
     fs::write(dir.join("mcp").join("connection.json"), file.to_string()).unwrap();
     let mut sidecar = Sidecar::start(&dir);
     let result = sidecar.call_tool(2, "get_current_book");
@@ -183,4 +202,158 @@ fn messages_are_clear_and_end_with_the_code() {
         message("unauthorized"),
         "ReadYomu could not answer. (unauthorized)"
     );
+}
+
+#[test]
+fn messages_of_the_reading_tools_tell_the_ai_what_to_do() {
+    let none = message("no_selection");
+    assert!(none.starts_with("Nothing is selected"), "{none}");
+    let chapter = message("chapter_not_found");
+    assert!(chapter.contains("get_current_position"), "{chapter}");
+}
+
+#[test]
+fn the_arguments_of_each_tool_are_described() {
+    let mut sidecar = Sidecar::start(&data_dir("schemas"));
+    let list = sidecar.request(2, "tools/list", json!({}));
+    let tools = list["result"]["tools"].as_array().expect("a list of tools");
+    let schema = |name: &str| {
+        let tool = tools.iter().find(|tool| tool["name"] == name);
+        tool.unwrap_or_else(|| panic!("{name} is listed"))["inputSchema"].clone()
+    };
+    let chapter = schema("read_chapter");
+    assert!(chapter["properties"]["chapter"].is_object(), "{chapter}");
+    assert!(chapter["properties"]["cursor"].is_object(), "{chapter}");
+    let search = schema("search_book");
+    assert_eq!(search["required"], json!(["query"]), "{search}");
+}
+
+#[test]
+fn a_wrong_argument_is_refused_before_asking_the_app() {
+    let mut sidecar = Sidecar::start(&data_dir("wrong-argument"));
+    let params = json!({ "name": "read_chapter", "arguments": { "chapter": "two" } });
+    let answer = sidecar.request(2, "tools/call", params);
+    let refused = answer.get("error").is_some() || answer["result"]["isError"] == true;
+    assert!(refused, "{answer}");
+}
+
+/// A stand-in for the app on a real pipe: it answers every call with the tool
+/// it got, so the test sees what the sidecar sent.
+#[cfg(windows)]
+mod fake_app {
+    use std::{fs, path::Path, thread};
+
+    use readyomu_protocol::{
+        Connection, FromApp, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES, PROTOCOL_VERSION, ToApp,
+        connection_file, decode, encode, pipe_name, read_line,
+    };
+    use serde_json::json;
+    use tokio::{
+        io::{AsyncWriteExt, BufReader},
+        net::windows::named_pipe::ServerOptions,
+    };
+
+    const TOKEN: &str = "0123456789abcdef";
+
+    pub fn start(dir: &Path, random: &str) {
+        let address = pipe_name(random);
+        let connection = Connection {
+            protocol: PROTOCOL_VERSION,
+            address: address.clone(),
+            token: TOKEN.into(),
+        };
+        let file = connection_file(dir);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, serde_json::to_vec(&connection).unwrap()).unwrap();
+        let (ready, wait) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap();
+            runtime.block_on(serve(address, ready));
+        });
+        wait.recv().unwrap();
+    }
+
+    async fn serve(address: String, ready: std::sync::mpsc::Sender<()>) {
+        let mut server = ServerOptions::new()
+            .first_pipe_instance(true)
+            .create(&address)
+            .unwrap();
+        ready.send(()).unwrap();
+        loop {
+            server.connect().await.unwrap();
+            let next = ServerOptions::new().create(&address).unwrap();
+            let stream = std::mem::replace(&mut server, next);
+            tokio::spawn(answer(stream));
+        }
+    }
+
+    async fn answer(stream: tokio::net::windows::named_pipe::NamedPipeServer) {
+        let (read, mut write) = tokio::io::split(stream);
+        let mut read = BufReader::new(read);
+        let hello = read_line(&mut read, MAX_REQUEST_BYTES)
+            .await
+            .unwrap()
+            .unwrap();
+        let hello: ToApp = decode(&hello).unwrap();
+        assert!(matches!(hello, ToApp::Hello { ref token, .. } if token == TOKEN));
+        let welcome = encode(&FromApp::Welcome, MAX_RESPONSE_BYTES).unwrap();
+        write.write_all(&welcome).await.unwrap();
+        let call = read_line(&mut read, MAX_REQUEST_BYTES)
+            .await
+            .unwrap()
+            .unwrap();
+        let ToApp::Call { id, tool } = decode(&call).unwrap() else {
+            panic!("a call");
+        };
+        let value = json!({ "got": tool, "bookContent": { "text": "Capitu" } });
+        let result = encode(&FromApp::Result { id, value }, MAX_RESPONSE_BYTES).unwrap();
+        write.write_all(&result).await.unwrap();
+        write.flush().await.unwrap();
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn the_arguments_reach_the_app_and_its_answer_comes_back() {
+    let dir = data_dir("fake-app");
+    let random = format!("{:032x}", u128::from(std::process::id()) << 64 | 0x7e35);
+    fake_app::start(&dir, &random);
+    let mut sidecar = Sidecar::start(&dir);
+    let calls = [
+        (
+            "get_current_position",
+            json!({}),
+            json!({ "name": "get_current_position" }),
+        ),
+        (
+            "read_chapter",
+            json!({ "chapter": 2, "cursor": 40 }),
+            json!({ "name": "read_chapter", "args": { "chapter": 2, "cursor": 40 } }),
+        ),
+        (
+            "read_current_page",
+            json!({}),
+            json!({ "name": "read_current_page", "args": { "cursor": null } }),
+        ),
+        (
+            "search_book",
+            json!({ "query": "capitu" }),
+            json!({ "name": "search_book", "args": { "query": "capitu", "cursor": null } }),
+        ),
+        (
+            "list_notes",
+            json!({ "cursor": 3 }),
+            json!({ "name": "list_notes", "args": { "cursor": 3 } }),
+        ),
+    ];
+    for (id, (name, arguments, expected)) in (10..).zip(calls) {
+        let result = sidecar.call_with(id, name, arguments);
+        assert_ne!(result["isError"], true, "{name}: {result}");
+        let answer: Value = serde_json::from_str(text(&result)).expect("JSON from the app");
+        assert_eq!(answer["got"], expected, "{name}");
+        assert_eq!(answer["bookContent"]["text"], "Capitu");
+    }
 }

@@ -45,6 +45,8 @@ export interface BookPlace extends BookLocator {
 export interface BookSelection {
   /** Null when the book cannot keep a highlight there. */
   place: HighlightPlace | null;
+  /** EPUB and TXT: where it ends in the text Rust extracted. */
+  end?: BookLocator;
   /** Why there is no place. */
   whyNot?: MessageKey;
   /** Empty when it is too long to copy. */

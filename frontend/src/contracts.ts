@@ -374,7 +374,21 @@ export interface AiAgents {
   setAiAgentPath(agent: AiAgent, path: string | null): Promise<AppSnapshot>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, Collections, Updates, Terminals, AiAgents {
+/** What the user selected, for the AI tools. Rust takes the text of an EPUB or TXT from the book. */
+export interface ReaderSelection {
+  start: BookLocator;
+  end: BookLocator;
+  /** What the window saw: only a PDF uses it. Up to 20,000 characters. */
+  text: string;
+}
+
+/** What the reader tells the app for the AI tools. */
+export interface AiReading {
+  /** Null when nothing is selected. Refused with `invalid_value` for a place out of the book. */
+  setReaderSelection(bookId: string, selection: ReaderSelection | null): Promise<void>;
+}
+
+export interface Backend extends ReadingTime, AnnotationStore, Collections, Updates, Terminals, AiAgents, AiReading {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

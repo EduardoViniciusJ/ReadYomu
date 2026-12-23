@@ -193,6 +193,64 @@ fn version_1_library_gets_highlights_and_notes_without_losing_anything() {
     assert_eq!(version_1_rows(&backup), before);
 }
 
+/// The no-spoiler mode was dropped: version 5 takes its column out, after a
+/// backup of version 4, and keeps the books.
+#[test]
+fn version_4_library_drops_the_no_spoiler_column_with_a_backup() {
+    let dir = data_dir("version-4");
+    let path = dir.join("readyomu.db");
+    let versions = [
+        include_str!("../src/store/library_v1.sql"),
+        include_str!("../src/store/library_v2.sql"),
+        include_str!("../src/store/library_v3.sql"),
+        include_str!("../src/store/library_v4.sql"),
+    ];
+    let conn = migrations::open(&path, &dir.join("backups"), &versions).expect("version 4");
+    conn.execute(
+        "INSERT INTO books (id, file_hash, format, title, title_sort, created_at, updated_at,
+            no_spoiler) VALUES ('book', 'h1', 'epub', 'Dom Casmurro', 'dom casmurro', 1, 2, 1)",
+        [],
+    )
+    .unwrap();
+    drop(conn);
+
+    let store = Store::open(&dir).unwrap();
+    assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    assert_eq!(user_version(&conn), 5);
+    assert!(!has_column(&conn, "books", "no_spoiler"));
+    let backup = Connection::open(dir.join("backups/readyomu-v4.db")).unwrap();
+    let kept: (String, bool) = backup
+        .query_row("SELECT title, no_spoiler FROM books", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .unwrap();
+    assert_eq!(kept, ("Dom Casmurro".to_owned(), true));
+}
+
+#[test]
+fn a_new_library_has_no_no_spoiler_column() {
+    let dir = data_dir("new-v5");
+    drop(Store::open(&dir).unwrap());
+    let conn = Connection::open(dir.join("readyomu.db")).unwrap();
+    assert_eq!(user_version(&conn), 5);
+    assert!(!has_column(&conn, "books", "no_spoiler"));
+}
+
+fn user_version(conn: &Connection) -> u32 {
+    conn.query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap()
+}
+
+fn has_column(conn: &Connection, table: &str, column: &str) -> bool {
+    let sql = "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = ?2";
+    let count: u32 = conn
+        .query_row(sql, [table, column], |row| row.get(0))
+        .unwrap();
+    count > 0
+}
+
 // --- Books ---
 
 #[test]

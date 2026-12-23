@@ -110,6 +110,15 @@ describe("EpubAnnotations", () => {
     });
   });
 
+  it("tells where a selection ends in the raw text, not by the size of its readable text", async () => {
+    const book = open([ONE, TWO]);
+    expect((await book.select("coração 👩‍👩‍👧 aberto")).end).toEqual({ segment: 0, offset: 39 });
+    // The quote has a line break between the paragraphs; the raw text has none.
+    const across = await book.select("aberto", "O mar não");
+    expect(across.place?.quote.length).toBe(18);
+    expect(across.end).toEqual({ segment: 0, offset: 50 });
+  });
+
   it("paints a highlight again when the book reopens, across paragraphs too", async () => {
     const { place } = await open([ONE, TWO]).select("aberto", "O mar não");
     expect(place?.quote).toBe("aberto”.\nO mar não");

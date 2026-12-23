@@ -29,6 +29,7 @@
     "allow-get-reading-position",
     "allow-save-reading-position",
     "allow-mark-read-until-here",
+    "allow-set-reader-selection",
     "allow-list-bookmarks",
     "allow-add-bookmark",
     "allow-delete-bookmark",

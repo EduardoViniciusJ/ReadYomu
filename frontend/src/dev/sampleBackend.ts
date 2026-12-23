@@ -139,6 +139,7 @@ export function sampleBackend(count: number): Backend {
     },
     markReadUntilHere: async () => {},
     updatesEnabled: async () => false,
+    setReaderSelection: async () => {},
     checkUpdate: async () => null,
     installUpdate: () => Promise.reject({ code: "update_unavailable" }),
     subscribeUpdateProgress: async () => () => {},

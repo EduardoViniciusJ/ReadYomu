@@ -63,8 +63,8 @@ pub struct ReadingPosition {
 /// A `Location` not checked: signed, so that a negative number gets a stable code.
 #[derive(Debug, Deserialize)]
 pub struct LocationInput {
-    segment: i64,
-    offset: i64,
+    pub segment: i64,
+    pub offset: i64,
 }
 
 /// What the reader shows now and how it got there.
@@ -149,7 +149,8 @@ pub fn position(store: &Store, id: &str) -> Result<Option<ReadingPosition>> {
     }))
 }
 
-pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<()> {
+/// Returns what the reader shows now, for the AI tools.
+pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<Visible> {
     let book = find(store, id)?;
     let (position, now) = checked(step, book.format).ok_or(StoreError::InvalidValue.code())?;
     let before = store.library.position(id).map_err(code)?;
@@ -161,7 +162,8 @@ pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<()> {
     let saved = store
         .library
         .save_position(id, &position, reached, now.arrival);
-    saved.map_err(code)
+    saved.map_err(code)?;
+    Ok(now)
 }
 
 /// The user says everything up to the saved position was read.

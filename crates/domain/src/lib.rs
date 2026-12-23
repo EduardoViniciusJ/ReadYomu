@@ -3,6 +3,7 @@
 mod ai;
 mod annotation;
 mod book;
+mod book_parts;
 mod error;
 mod format;
 mod pages;
@@ -22,6 +23,10 @@ pub use annotation::{
     NoteAnchor, NoteSource, PagePart, Rect, check_note, check_quote,
 };
 pub use book::{BookFormat, BookStatus, Location, sort_key};
+pub use book_parts::{
+    Chapter, PDF_PAGE_END, PDF_PAGES_PER_CHAPTER, chapter_of, chapters, context_line,
+    read_fraction, slice_units,
+};
 pub use error::DomainError;
 pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
