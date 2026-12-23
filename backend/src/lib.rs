@@ -23,7 +23,7 @@ mod window;
 
 use std::{path::Path, sync::Arc, thread};
 
-use tauri::{AppHandle, Manager, RunEvent, Runtime};
+use tauri::{AppHandle, Manager, RunEvent, Runtime, webview::PageLoadEvent};
 
 use current_book::CurrentBook;
 use mcp_bridge::{Handler, McpBridge};
@@ -150,6 +150,14 @@ pub fn run() -> tauri::Result<()> {
         .plugin(single_instance)
         .plugin(tauri_plugin_dialog::init());
     builder(plugins)
+        .on_page_load(|webview, page| {
+            // A page that starts again knows no terminal of the one before.
+            if page.event() == PageLoadEvent::Started
+                && let Some(terminals) = webview.try_state::<pty::Terminals>()
+            {
+                terminals.forget_all();
+            }
+        })
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             Ok(start(app.handle(), &data_dir)?)
@@ -157,7 +165,7 @@ pub fn run() -> tauri::Result<()> {
         .build(tauri::generate_context!())?
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                // The shell of the terminal and its programs end with the app.
+                // The shells of the terminals and their programs end with the app.
                 if let Some(terminals) = app.try_state::<pty::Terminals>() {
                     terminals.close_all();
                 }

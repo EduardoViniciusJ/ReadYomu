@@ -343,6 +343,21 @@ fn quitting_the_app_ends_every_shell() {
 }
 
 #[test]
+fn a_window_that_loads_again_leaves_no_shell_behind() {
+    let dir = folder("reload");
+    let terminals = Terminals::default();
+    let shells = [(); 2].map(|()| {
+        let id = open_quietly(&terminals, &dir).unwrap();
+        terminals.shell_pid(id).unwrap()
+    });
+    terminals.forget_all();
+    for shell in shells {
+        wait_gone(shell, "shell of the page before");
+    }
+    assert!(open_quietly(&terminals, &dir).is_ok());
+}
+
+#[test]
 fn a_shell_that_exits_tells_the_window() {
     let dir = folder("exit");
     let terminals = Terminals::default();

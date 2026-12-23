@@ -5,11 +5,13 @@ mod session;
 mod shell;
 
 use std::{
+    mem,
     path::Path,
     sync::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicU64, Ordering},
     },
+    thread,
 };
 
 use readyomu_domain::TerminalSize;
@@ -22,6 +24,8 @@ pub enum TerminalError {
     Unavailable,
     /// No open terminal has this id.
     NotFound,
+    /// The book already has `MAX_TERMINALS` open.
+    Limit,
 }
 
 impl TerminalError {
@@ -30,6 +34,7 @@ impl TerminalError {
         match self {
             Self::Unavailable => "terminal_unavailable",
             Self::NotFound => "terminal_not_found",
+            Self::Limit => "terminal_limit",
         }
     }
 }
@@ -41,36 +46,37 @@ pub trait TerminalSink: Send + Sync + 'static {
     fn exit(&self, code: Option<u32>);
 }
 
-/// The open terminal. There is at most one: opening another closes it, so a
-/// reloaded window never leaves a shell behind.
+/// Each terminal is a shell with its programs: enough for a few chats, not for
+/// a window gone wrong to fill the computer.
+const MAX_TERMINALS: usize = 6;
+
+/// The open terminals, all of the book on the screen.
 #[derive(Default)]
 pub struct Terminals {
-    current: Mutex<Option<Session>>,
+    open: Mutex<Vec<Session>>,
     last_id: AtomicU64,
 }
 
 impl Terminals {
-    /// Starts the user's shell in `dir` and returns the id of the terminal.
+    /// Starts the user's shell in `dir`, the folder of a book, and returns the id
+    /// of the terminal. The reader shows one book at a time, so the terminals of
+    /// any other folder close.
     pub fn open(
         &self,
         dir: &Path,
         size: TerminalSize,
         sink: impl TerminalSink,
     ) -> Result<u64, TerminalError> {
-        let id = self.last_id.fetch_add(1, Ordering::Relaxed) + 1;
-        let session = Session::start(id, dir, size, Arc::new(sink))?;
-        let mut current = match self.lock() {
-            Ok(current) => current,
-            Err(error) => {
-                session.close();
-                return Err(error);
-            }
-        };
-        let old = current.replace(session);
-        drop(current);
-        if let Some(old) = old {
-            old.close();
+        // Locked until the shell starts: two calls at once cannot pass the limit.
+        let mut open = self.lock()?;
+        for other in open.extract_if(.., |session| session.dir() != dir) {
+            other.close();
         }
+        if open.len() >= MAX_TERMINALS {
+            return Err(TerminalError::Limit);
+        }
+        let id = self.last_id.fetch_add(1, Ordering::Relaxed) + 1;
+        open.push(Session::start(id, dir, size, Arc::new(sink))?);
         Ok(id)
     }
 
@@ -84,23 +90,33 @@ impl Terminals {
 
     /// Ends the shell and every program running in it.
     pub fn close(&self, id: u64) -> Result<(), TerminalError> {
-        let mut current = self.lock()?;
-        match current.take_if(|session| session.id() == id) {
-            Some(session) => {
-                drop(current);
-                session.close();
-                Ok(())
-            }
-            None => Err(TerminalError::NotFound),
-        }
+        let mut open = self.lock()?;
+        let at = open.iter().position(|session| session.id() == id);
+        let session = open.remove(at.ok_or(TerminalError::NotFound)?);
+        drop(open);
+        session.close();
+        Ok(())
     }
 
-    /// The app is quitting: ends the shell now, not in the background.
+    /// The window loads again and forgot its terminals: none stays behind.
+    pub fn forget_all(&self) {
+        self.take_all().into_iter().for_each(Session::close);
+    }
+
+    /// The app is quitting: ends every shell now, not in the background. All at
+    /// once, so quitting waits only for the slowest.
     pub fn close_all(&self) {
-        let session = self.lock().ok().and_then(|mut current| current.take());
-        if let Some(session) = session {
-            session.close_now();
-        }
+        thread::scope(|scope| {
+            for session in self.take_all() {
+                scope.spawn(move || session.close_now());
+            }
+        });
+    }
+
+    fn take_all(&self) -> Vec<Session> {
+        self.lock()
+            .map(|mut open| mem::take(&mut *open))
+            .unwrap_or_default()
     }
 
     /// Process id of the shell, for the tests.
@@ -113,23 +129,20 @@ impl Terminals {
         id: u64,
         action: impl FnOnce(&mut Session) -> Result<T, TerminalError>,
     ) -> Result<T, TerminalError> {
-        let mut current = self.lock()?;
-        match current.as_mut().filter(|session| session.id() == id) {
+        let mut open = self.lock()?;
+        match open.iter_mut().find(|session| session.id() == id) {
             Some(session) => action(session),
             None => Err(TerminalError::NotFound),
         }
     }
 
-    fn lock(&self) -> Result<MutexGuard<'_, Option<Session>>, TerminalError> {
-        self.current.lock().map_err(|_| TerminalError::Unavailable)
+    fn lock(&self) -> Result<MutexGuard<'_, Vec<Session>>, TerminalError> {
+        self.open.lock().map_err(|_| TerminalError::Unavailable)
     }
 }
 
 impl Drop for Terminals {
     fn drop(&mut self) {
-        let session = self.current.get_mut().ok().and_then(Option::take);
-        if let Some(session) = session {
-            session.close();
-        }
+        self.forget_all();
     }
 }

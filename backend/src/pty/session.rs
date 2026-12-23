@@ -3,7 +3,7 @@
 
 use std::{
     io::{Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -24,6 +24,7 @@ const QUIT_WAIT: Duration = Duration::from_secs(3);
 
 pub(super) struct Session {
     id: u64,
+    dir: PathBuf,
     pid: Option<u32>,
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
@@ -65,6 +66,7 @@ impl Session {
             .map_err(unavailable)?;
         Ok(Self {
             id,
+            dir: dir.to_path_buf(),
             pid,
             master,
             writer,
@@ -75,6 +77,11 @@ impl Session {
 
     pub(super) fn id(&self) -> u64 {
         self.id
+    }
+
+    /// Where the shell started: the folder of its book.
+    pub(super) fn dir(&self) -> &Path {
+        &self.dir
     }
 
     pub(super) fn pid(&self) -> Option<u32> {
