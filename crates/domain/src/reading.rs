@@ -1,5 +1,7 @@
 //! How the reader shows a book, and how far the user has read.
 
+use serde::de::value::{Error as ValueError, StringDeserializer};
+use serde::de::{DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Serialize};
 
 use crate::{BookFormat, DomainError, Location};
@@ -10,6 +12,8 @@ pub enum ReadingFont {
     #[default]
     Serif,
     Sans,
+    /// The one the publisher chose.
+    Book,
 }
 
 impl ReadingFont {
@@ -17,6 +21,7 @@ impl ReadingFont {
         match tag {
             "serif" => Ok(Self::Serif),
             "sans" => Ok(Self::Sans),
+            "book" => Ok(Self::Book),
             _ => Err(DomainError::InvalidReadingSettings),
         }
     }
@@ -29,7 +34,10 @@ pub enum PageTheme {
     #[default]
     Light,
     Sepia,
+    Gray,
     Dark,
+    /// Pure black and white.
+    Contrast,
     /// The color in `custom_color`.
     Custom,
 }
@@ -39,14 +47,17 @@ impl PageTheme {
         match tag {
             "light" => Ok(Self::Light),
             "sepia" => Ok(Self::Sepia),
+            "gray" => Ok(Self::Gray),
             "dark" => Ok(Self::Dark),
+            "contrast" => Ok(Self::Contrast),
             "custom" => Ok(Self::Custom),
             _ => Err(DomainError::InvalidReadingSettings),
         }
     }
 }
 
-/// How many columns of text a page of EPUB or TXT shows.
+/// How many columns of text a page of EPUB or TXT shows, or how many pages of a
+/// PDF go side by side.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Columns {
@@ -66,6 +77,36 @@ impl Columns {
             _ => Err(DomainError::InvalidReadingSettings),
         }
     }
+}
+
+/// How the reader moves through the book.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Flow {
+    /// One screen at a time.
+    Pages,
+    Scroll,
+}
+
+/// What decides the size of the pages of a PDF.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PdfFit {
+    /// The whole page fits the window.
+    #[default]
+    Page,
+    Width,
+    /// The percentage in `pdf_zoom`.
+    Zoom,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PdfTheme {
+    #[default]
+    Light,
+    /// The colors of the page inverted.
+    Dark,
 }
 
 /// A color as `#rrggbb`, always in small letters. It ends up in a style sheet,
@@ -102,6 +143,12 @@ const DEFAULT_CUSTOM_COLOR: Color = Color([0xdb, 0xe7, 0xf0]);
 /// CSS pixels.
 const DEFAULT_SIDE_PANEL_WIDTH: u16 = 360;
 
+const DEFAULT_FONT_WEIGHT: u16 = 400;
+
+/// CSS pixels.
+const DEFAULT_PAGE_MARGIN: u16 = 48;
+const MAX_PAGE_MARGIN: u16 = 120;
+
 /// The settings as the interface or the preferences file gives them, not checked.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -120,11 +167,31 @@ pub struct ReadingSettingsInput {
     /// Missing in settings saved before it existed.
     #[serde(default)]
     pub side_panel_width: Option<i64>,
+    // From here to the zoom, all missing in settings saved before they existed.
+    #[serde(default)]
+    pub font_weight: Option<i64>,
+    #[serde(default)]
+    pub page_margin: Option<i64>,
+    #[serde(default)]
+    pub text_flow: Option<String>,
+    #[serde(default)]
+    pub click_to_turn: Option<bool>,
+    #[serde(default)]
+    pub pdf_fit: Option<String>,
+    #[serde(default)]
+    pub pdf_pages: Option<String>,
+    #[serde(default)]
+    pub pdf_flow: Option<String>,
+    #[serde(default)]
+    pub pdf_theme: Option<String>,
+    #[serde(default)]
+    pub pdf_keep_images: Option<bool>,
     pub pdf_zoom: i64,
 }
 
 /// Always within the limits: the only ways in are `default` and `try_from`.
-/// The zoom is for PDFs; everything else, for EPUB and TXT.
+/// What starts with `pdf` is for PDFs; `click_to_turn` and the side panel, for
+/// every book; everything else, for EPUB and TXT.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", try_from = "ReadingSettingsInput")]
 pub struct ReadingSettings {
@@ -141,6 +208,19 @@ pub struct ReadingSettings {
     columns: Columns,
     /// CSS pixels, of the panel beside the book.
     side_panel_width: u16,
+    /// As CSS counts it: 400 is normal, 700 is bold.
+    font_weight: u16,
+    /// CSS pixels, on each side of the text.
+    page_margin: u16,
+    text_flow: Flow,
+    /// A click near the left or right edge turns the page.
+    click_to_turn: bool,
+    pdf_fit: PdfFit,
+    pdf_pages: Columns,
+    pdf_flow: Flow,
+    pdf_theme: PdfTheme,
+    /// The dark theme leaves the images as they are.
+    pdf_keep_images: bool,
     /// Percent.
     pdf_zoom: u16,
 }
@@ -156,6 +236,15 @@ impl Default for ReadingSettings {
             custom_color: DEFAULT_CUSTOM_COLOR,
             columns: Columns::One,
             side_panel_width: DEFAULT_SIDE_PANEL_WIDTH,
+            font_weight: DEFAULT_FONT_WEIGHT,
+            page_margin: DEFAULT_PAGE_MARGIN,
+            text_flow: Flow::Pages,
+            click_to_turn: true,
+            pdf_fit: PdfFit::Page,
+            pdf_pages: Columns::Auto,
+            pdf_flow: Flow::Scroll,
+            pdf_theme: PdfTheme::Light,
+            pdf_keep_images: true,
             pdf_zoom: 100,
         }
     }
@@ -165,6 +254,7 @@ impl TryFrom<ReadingSettingsInput> for ReadingSettings {
     type Error = DomainError;
 
     fn try_from(input: ReadingSettingsInput) -> Result<Self, DomainError> {
+        let default = Self::default();
         Ok(Self {
             font: ReadingFont::from_tag(&input.font)?,
             font_size: within(input.font_size, 14, 32)?,
@@ -183,9 +273,33 @@ impl TryFrom<ReadingSettingsInput> for ReadingSettings {
                 Some(width) => within(width, 280, 2000)?,
                 None => DEFAULT_SIDE_PANEL_WIDTH,
             },
+            font_weight: match input.font_weight {
+                Some(weight) => within(weight, 400, 700)?,
+                None => default.font_weight,
+            },
+            page_margin: match input.page_margin {
+                Some(margin) => within(margin, 0, MAX_PAGE_MARGIN)?,
+                None => default.page_margin,
+            },
+            text_flow: choice(input.text_flow, default.text_flow)?,
+            click_to_turn: input.click_to_turn.unwrap_or(default.click_to_turn),
+            pdf_fit: choice(input.pdf_fit, default.pdf_fit)?,
+            pdf_pages: choice(input.pdf_pages, default.pdf_pages)?,
+            pdf_flow: choice(input.pdf_flow, default.pdf_flow)?,
+            pdf_theme: choice(input.pdf_theme, default.pdf_theme)?,
+            pdf_keep_images: input.pdf_keep_images.unwrap_or(default.pdf_keep_images),
             pdf_zoom: within(input.pdf_zoom, 50, 400)?,
         })
     }
+}
+
+/// The choice with this name, as serde writes it.
+fn choice<T: DeserializeOwned>(name: Option<String>, default: T) -> Result<T, DomainError> {
+    let Some(name) = name else {
+        return Ok(default);
+    };
+    let name: StringDeserializer<ValueError> = name.into_deserializer();
+    T::deserialize(name).map_err(|_| DomainError::InvalidReadingSettings)
 }
 
 fn within(value: i64, least: u16, most: u16) -> Result<u16, DomainError> {
