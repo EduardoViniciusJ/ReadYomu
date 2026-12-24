@@ -107,7 +107,7 @@
   --color-selected: var(--selected);
   --color-selected-text: var(--selected-text);
   --color-control: var(--control-line);
-  --font-sans: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-sans: Inter, "Segoe UI", system-ui, sans-serif;
   --font-serif: Literata, Georgia, "Times New Roman", serif;
   --font-mono: "Fira Code", Consolas, monospace;
   --animate-born: born 0.15s ease-out backwards;
