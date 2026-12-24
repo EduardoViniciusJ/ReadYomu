@@ -15,6 +15,15 @@ fn settings() -> Value {
         "customColor": "#1e2a3b",
         "columns": "auto",
         "sidePanelWidth": 520,
+        "fontWeight": 500,
+        "pageMargin": 72,
+        "textFlow": "scroll",
+        "clickToTurn": false,
+        "pdfFit": "width",
+        "pdfPages": "two",
+        "pdfFlow": "pages",
+        "pdfTheme": "dark",
+        "pdfKeepImages": false,
         "pdfZoom": 125
     })
 }
@@ -54,6 +63,13 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
         ("sidePanelWidth", json!(2001)),
         ("sidePanelWidth", json!(-360)),
         ("pdfZoom", json!(401)),
+        ("fontWeight", json!(701)),
+        ("pageMargin", json!(-1)),
+        ("textFlow", json!("sideways")),
+        ("pdfFit", json!("height")),
+        ("pdfPages", json!("three")),
+        ("pdfFlow", json!("book")),
+        ("pdfTheme", json!("sepia")),
     ] {
         let mut bad = settings();
         bad[field] = value;
@@ -63,6 +79,13 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
             Err(json!({ "code": "invalid_reading_settings" })),
             "{field}"
         );
+    }
+    // Tauri itself refuses what has the wrong type, with a message of its own.
+    for (field, value) in [("clickToTurn", json!("yes")), ("pdfKeepImages", json!(1))] {
+        let mut bad = settings();
+        bad[field] = value;
+        let refused = app.invoke(COMMAND, json!({ "settings": bad }));
+        assert!(refused.is_err(), "{field}");
     }
     assert_eq!(app.invoke("get_state", json!({})), Ok(before));
 }
