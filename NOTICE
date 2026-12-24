@@ -62,9 +62,9 @@ The text ships with the app, in licenses/fonts-ofl.txt
 
 - Inter, Copyright 2020 The Inter Project Authors
   https://github.com/rsms/inter
-- Literata, Copyright 2017 The Literata Project Authors
-  https://github.com/googlefonts/literata
-  Inter and Literata are the Latin and Latin Extended files of Google Fonts.
+- Source Serif 4, Copyright 2014 The Source Serif 4 Project Authors
+  https://github.com/adobe-fonts/source-serif
+  Inter and Source Serif 4 are the Latin and Latin Extended files of Google Fonts.
 - Fira Code, Copyright 2014-2020 The Fira Code Project Authors
   https://github.com/tonsky/FiraCode
 

@@ -1,9 +1,9 @@
 import interLatin from "../../fonts/inter-latin.woff2?url";
 import interLatinExt from "../../fonts/inter-latin-ext.woff2?url";
-import literataItalicLatin from "../../fonts/literata-italic-latin.woff2?url";
-import literataItalicLatinExt from "../../fonts/literata-italic-latin-ext.woff2?url";
-import literataLatin from "../../fonts/literata-latin.woff2?url";
-import literataLatinExt from "../../fonts/literata-latin-ext.woff2?url";
+import sourceSerifItalicLatin from "../../fonts/source-serif-4-italic-latin.woff2?url";
+import sourceSerifItalicLatinExt from "../../fonts/source-serif-4-italic-latin-ext.woff2?url";
+import sourceSerifLatin from "../../fonts/source-serif-4-latin.woff2?url";
+import sourceSerifLatinExt from "../../fonts/source-serif-4-latin-ext.woff2?url";
 
 const LATIN =
   "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
@@ -23,10 +23,10 @@ function face(family: string, style: "normal" | "italic", file: string, range: s
 /** The reading fonts, for the style sheet of the book. */
 export function bookFonts(): string {
   return [
-    face(SERIF, "normal", literataLatinExt, LATIN_EXT),
-    face(SERIF, "normal", literataLatin, LATIN),
-    face(SERIF, "italic", literataItalicLatinExt, LATIN_EXT),
-    face(SERIF, "italic", literataItalicLatin, LATIN),
+    face(SERIF, "normal", sourceSerifLatinExt, LATIN_EXT),
+    face(SERIF, "normal", sourceSerifLatin, LATIN),
+    face(SERIF, "italic", sourceSerifItalicLatinExt, LATIN_EXT),
+    face(SERIF, "italic", sourceSerifItalicLatin, LATIN),
     face(SANS, "normal", interLatinExt, LATIN_EXT),
     face(SANS, "normal", interLatin, LATIN),
   ].join("\n");

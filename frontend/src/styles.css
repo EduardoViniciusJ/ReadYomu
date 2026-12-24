@@ -108,7 +108,7 @@
   --color-selected-text: var(--selected-text);
   --color-control: var(--control-line);
   --font-sans: Inter, "Segoe UI", system-ui, sans-serif;
-  --font-serif: Literata, Georgia, "Times New Roman", serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
   --font-mono: "Fira Code", Consolas, monospace;
   --animate-born: born 0.15s ease-out backwards;
 }
