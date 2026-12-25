@@ -137,6 +137,20 @@ describe("command palette in the library", () => {
     expect(within(palette()!).getByRole("alert").textContent).toBe(t.errorBookFileMissing);
   });
 
+  it("undoes the opening of a book given up with Esc", async () => {
+    const backend = sampleBackend(8);
+    const [first] = await backend.listBooks();
+    let answer = () => {};
+    const closed = vi.fn(async () => {});
+    await start({ ...backend, closeBook: closed, openBook: () => new Promise((resolve) => (answer = () => resolve(first!))) });
+    await openPalette();
+    await choose(first!.title);
+    await press("Escape", {}, field());
+    await act(async () => answer());
+    expect(closed).toHaveBeenCalledExactlyOnceWith(first!.id);
+    expect(screen.queryByRole("heading", { level: 1, name: first!.title })).toBeNull();
+  });
+
   it("does not cover another dialog", async () => {
     await start();
     const other = document.body.appendChild(document.createElement("dialog"));

@@ -21,9 +21,16 @@ export interface Item {
   action: Mode | (() => void) | Waited;
 }
 
-/** May fail: the palette stays open to say why. Resolves to what to do once it closed. */
+/** May fail: the palette stays open to say why. */
 export interface Waited {
-  wait(): Promise<() => void>;
+  wait(): Promise<Outcome>;
+}
+
+export interface Outcome {
+  /** What to do once the palette closed. Not `then`, which would make this a promise. */
+  done(): void;
+  /** Undoes the wait: the user closed the palette before it ended. */
+  cancel(): void;
 }
 
 export interface Group {
@@ -36,7 +43,7 @@ export interface Sources {
   screen: Screen | null;
   books: BookSummary[];
   theme: UiTheme;
-  openBook(book: BookSummary): Promise<() => void>;
+  openBook(book: BookSummary): Promise<Outcome>;
   toggleTheme(): void;
   openSettings(): void;
   openShortcuts(): void;

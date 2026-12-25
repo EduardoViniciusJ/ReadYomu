@@ -80,9 +80,13 @@ function Palette({ backend, t, theme, onTheme, reading, onRead, onSettings, scre
   }, [backend]);
 
   const openBook = async (book: BookSummary) => {
-    if (book.id === reading) return () => {};
+    if (book.id === reading) return { done: () => {}, cancel: () => {} };
     const opened = await backend.openBook(book.id);
-    return () => onRead(opened);
+    return {
+      done: () => onRead(opened),
+      // Rust now shows the AI tools this book: give them back what is on screen. Best effort.
+      cancel: () => void (reading ? backend.openBook(reading) : backend.closeBook(book.id)).catch(() => {}),
+    };
   };
 
   return (

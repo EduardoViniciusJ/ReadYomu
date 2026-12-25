@@ -63,7 +63,7 @@ export function CommandPalette({ sources, error, onClose }: CommandPaletteProps)
     setFailed(null);
     action.wait().then(
       // Closed with Esc in the meantime: the user gave up.
-      (then) => !gone.current && finish(then),
+      ({ done, cancel }) => (gone.current ? cancel() : finish(done)),
       (reason: unknown) => {
         waiting.current = false;
         setFailed(errorKey(reason));
