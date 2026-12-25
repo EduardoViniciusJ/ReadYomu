@@ -180,4 +180,32 @@
     height: 100%;
     padding: 0.75rem;
   }
+
+  /* What follows the mouse from the notes panel to the board. */
+  .card-ghost {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 100;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    width: 14rem;
+    border: 1px solid var(--color-accent);
+    border-radius: 0.625rem;
+    background: var(--color-base-100);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    pointer-events: none;
+  }
+
+  /* The frame of a book would swallow the mouse in the middle of a drag. */
+  [data-dragging] {
+    cursor: grabbing;
+    user-select: none;
+  }
+  [data-dragging] .reader-view {
+    pointer-events: none;
+  }
 }

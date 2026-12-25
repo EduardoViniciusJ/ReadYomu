@@ -8,6 +8,7 @@ import { MenuButton, MenuCheck, MenuItem, type MenuParts, MenuSeparator, RightCl
 export interface BookActions {
   onSelect(book: BookSummary): void;
   onOpen(book: BookSummary): void;
+  onCanvas(book: BookSummary): void;
   onRemove(book: BookSummary): void;
   /** Asks where to save the highlights and notes, in Markdown. */
   onExportNotes(book: BookSummary): void;
@@ -47,8 +48,7 @@ function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts
       <MenuItem Icon={ReadingIcon} menu={menu} onSelect={() => actions.onOpen(book)}>
         {t.openBook}
       </MenuItem>
-      {/* The canvas does not exist yet. */}
-      <MenuItem Icon={CanvasIcon} menu={menu} disabled>
+      <MenuItem Icon={CanvasIcon} menu={menu} onSelect={() => actions.onCanvas(book)}>
         {t.openCanvas}
       </MenuItem>
       <MenuItem Icon={ExportIcon} menu={menu} onSelect={() => afterClose(() => actions.onExportNotes(book))}>

@@ -3,13 +3,15 @@ import type { Messages } from "../i18n";
 
 interface LinkDialogProps {
   url: string;
+  /** Instead of the text about a link of the book. */
+  text?: string;
   onOpen: () => void;
   onClose: () => void;
   t: Messages;
 }
 
 /** Asks before a web link leaves the app. The address comes from the book, so it is shown whole. */
-export function LinkDialog({ url, onOpen, onClose, t }: LinkDialogProps) {
+export function LinkDialog({ url, text, onOpen, onClose, t }: LinkDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -23,7 +25,7 @@ export function LinkDialog({ url, onOpen, onClose, t }: LinkDialogProps) {
           {t.openLinkTitle}
         </h2>
         <p id="link-text" className="text-sm text-muted">
-          {t.openLinkText}
+          {text ?? t.openLinkText}
         </p>
         <p className="max-h-40 overflow-y-auto rounded-field bg-base-200 p-3 text-sm break-all" dir="ltr">
           {url}

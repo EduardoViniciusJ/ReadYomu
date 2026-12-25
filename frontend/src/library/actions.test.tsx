@@ -150,7 +150,7 @@ describe("details and menu", () => {
     expect(card().getAttribute("aria-pressed")).toBe("true");
     expect(details().textContent).toContain("Nell Ashgrove");
     expect(details().textContent).toContain("1.200 páginas");
-    expect(within(details()).getByRole<HTMLButtonElement>("button", { name: "Abrir canvas" }).disabled).toBe(true);
+    expect(within(details()).getByRole<HTMLButtonElement>("button", { name: "Abrir canvas" }).disabled).toBe(false);
     expect(within(details()).getByRole<HTMLButtonElement>("button", { name: "Exportar notas…" }).disabled).toBe(false);
     await click(within(details()).getByRole("button", { name: "Fechar" }));
     expect(screen.queryByRole("complementary", { name: "Detalhes do livro" })).toBeNull();
@@ -161,7 +161,7 @@ describe("details and menu", () => {
     const names = items.map((item) => [item.textContent, item.getAttribute("aria-disabled")]);
     expect(names).toEqual([
       ["Abrir", null],
-      ["Abrir canvas", "true"],
+      ["Abrir canvas", null],
       ["Exportar notas…", null],
       ["Adicionar à coleção", null],
       ["Remover…", null],

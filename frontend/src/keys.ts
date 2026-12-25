@@ -54,6 +54,16 @@ export const NOTE_KEYS = {
   save: { label: "keySaveNote", keys: ["enter"], ctrl: true, shown: "Ctrl + Enter" },
 } satisfies Record<string, Shortcut>;
 
+/** With the focus on the board. */
+export const CANVAS_KEYS = {
+  undo: { label: "undo", keys: ["z"], ctrl: true, shown: "Ctrl + Z" },
+  redo: { label: "redo", keys: ["z"], ctrl: true, shift: true, shown: "Ctrl + Shift + Z" },
+  remove: { label: "delete", keys: ["delete", "backspace"], shown: "Delete" },
+} satisfies Record<string, Shortcut>;
+
+/** The other way to write `redo`, which the screen does not list. */
+export const REDO_WITH_Y: Shortcut = { label: "redo", keys: ["y"], ctrl: true, shown: "Ctrl + Y" };
+
 /** A line of the screen; these two have no single key to match. */
 export type ShownShortcut = Pick<Shortcut, "label" | "shown">;
 
@@ -76,5 +86,6 @@ export const SHORTCUT_GROUPS: { title: MessageKey; items: ShownShortcut[] }[] = 
   { title: "keysPdf", items: Object.values(PDF_KEYS) },
   { title: "keysHighlight", items: HIGHLIGHT_MENU },
   { title: "keysNote", items: Object.values(NOTE_KEYS) },
+  { title: "canvas", items: Object.values(CANVAS_KEYS) },
   { title: "keysTerminal", items: TERMINAL },
 ];

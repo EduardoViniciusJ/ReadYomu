@@ -6,7 +6,7 @@ import { Library } from "./library/Library";
 import { useLibrarySearch } from "./library/search/useLibrarySearch";
 import { useImports } from "./library/useImports";
 import { Reader } from "./reader/Reader";
-import type { StartAt } from "./reader/types";
+import type { BookPlace, StartAt } from "./reader/types";
 import { Appearance } from "./settings/Appearance";
 import { Settings } from "./settings/Settings";
 import { useReadingTime } from "./stats/useReadingTime";
@@ -28,6 +28,7 @@ export function App({ backend, startBook }: AppProps) {
   const [toSettings, setToSettings] = useState(false);
   const [startAt, setStartAt] = useState<StartAt | null>(null);
   const search = useLibrarySearch(backend);
+  const [startPlace, setStartPlace] = useState<Omit<BookPlace, "quote">>();
   // Here, not in the library, so the progress goes on while a book is open.
   const imports = useImports(backend);
   useReadingTime(backend, reading?.id ?? null);
@@ -44,9 +45,10 @@ export function App({ backend, startBook }: AppProps) {
 
   const changeLanguage = (next: UiLanguage) => void run(() => backend.setUiLanguage(next));
   const changeTheme = (next: UiTheme) => void run(() => backend.setUiTheme(next));
-  const read = (book: BookSummary, at: StartAt | null = null) => {
+  const read = (book: BookSummary, at: StartAt | null = null, place?: Omit<BookPlace, "quote">) => {
     setToSettings(false);
     setStartAt(at);
+    setStartPlace(place);
     setReading(book);
   };
   const closeReader = () => {
@@ -88,6 +90,7 @@ export function App({ backend, startBook }: AppProps) {
         terminalNoticeSeen={snapshot.terminalNoticeSeen}
         ai={snapshot.ai}
         speech={snapshot.speech}
+        startPlace={startPlace}
         onDismissTerminalNotice={() =>
           void run(() => backend.dismissTerminalNotice())
         }

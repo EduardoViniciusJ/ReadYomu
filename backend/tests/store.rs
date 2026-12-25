@@ -238,10 +238,10 @@ fn a_new_library_has_no_no_spoiler_column() {
     assert!(!has_column(&conn, "books", "no_spoiler"));
 }
 
-/// Version 6 adds the canvas and touches nothing else.
+/// Version 8 adds the canvas and touches nothing else.
 #[test]
-fn version_5_library_gets_the_canvas_with_a_backup() {
-    let dir = data_dir("version-5");
+fn version_7_library_gets_the_canvas_with_a_backup() {
+    let dir = data_dir("version-7");
     let path = dir.join("readyomu.db");
     let versions = [
         include_str!("../src/store/library_v1.sql"),
@@ -249,8 +249,10 @@ fn version_5_library_gets_the_canvas_with_a_backup() {
         include_str!("../src/store/library_v3.sql"),
         include_str!("../src/store/library_v4.sql"),
         include_str!("../src/store/library_v5.sql"),
+        include_str!("../src/store/library_v6.sql"),
+        include_str!("../src/store/library_v7.sql"),
     ];
-    let conn = migrations::open(&path, &dir.join("backups"), &versions).expect("version 5");
+    let conn = migrations::open(&path, &dir.join("backups"), &versions).expect("version 7");
     conn.execute_batch(
         "INSERT INTO books (id, file_hash, format, title, title_sort, created_at, updated_at)
             VALUES ('book', 'h1', 'epub', 'Dom Casmurro', 'dom casmurro', 1, 2);
@@ -268,8 +270,8 @@ fn version_5_library_gets_the_canvas_with_a_backup() {
     for table in ["canvas_nodes", "canvas_edges"] {
         assert!(has_column(&conn, table, "book_id"), "{table}");
     }
-    let backup = Connection::open(dir.join("backups/readyomu-v5.db")).unwrap();
-    assert_eq!(user_version(&backup), 5);
+    let backup = Connection::open(dir.join("backups/readyomu-v7.db")).unwrap();
+    assert_eq!(user_version(&backup), 7);
 }
 
 fn user_version(conn: &Connection) -> u32 {

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { version } from "../../package.json";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
+import { CanvasIcon } from "../reader/icons";
 import { GearIcon, LogoIcon, SearchIcon, StatisticsIcon, VocabularyIcon } from "./icons";
 import { NAV_LINE, NavButton, Section } from "./Nav";
 import { countByStatus, type Query } from "./query";
@@ -21,6 +22,9 @@ interface SidebarProps {
   /** The statistics are on the screen, not a shelf. */
   inStatistics: boolean;
   onStatistics: () => void;
+  /** The list of canvases is on the screen, not a shelf. */
+  inCanvases: boolean;
+  onCanvases: () => void;
   /** The settings are on the screen, not a shelf. */
   inSettings: boolean;
   onSettings: () => void;
@@ -42,6 +46,8 @@ export function Sidebar({
   onSearch,
   inStatistics,
   onStatistics,
+  inCanvases,
+  onCanvases,
   inSettings,
   onSettings,
   open,
@@ -83,7 +89,7 @@ export function Sidebar({
         </div>
         <Shelves
           books={books}
-          shown={inStatistics || inSettings || inSearch || inCollection ? null : query.status}
+          shown={inStatistics || inSettings || inSearch || inCanvases || inCollection ? null : query.status}
           onQuery={onQuery}
           language={language}
           t={t}
@@ -94,6 +100,11 @@ export function Sidebar({
               <VocabularyIcon />
               {t.vocabulary}
             </button>
+          </li>
+          <li>
+            <NavButton Icon={CanvasIcon} current={inCanvases} onClick={onCanvases}>
+              {t.canvas}
+            </NavButton>
           </li>
           <li>
             <NavButton Icon={StatisticsIcon} current={inStatistics} onClick={onStatistics}>

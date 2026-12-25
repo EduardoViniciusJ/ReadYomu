@@ -1,0 +1,209 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Backend, BookSummary, Canvas, Highlight } from "../contracts";
+import { sampleAnnotations } from "../dev/sampleAnnotations";
+import { sampleBackend } from "../dev/sampleBackend";
+import { sampleCanvas } from "../dev/sampleCanvas";
+import { messages } from "../i18n";
+import { CanvasScreen } from "./CanvasScreen";
+import { board, fakeLayout, highlight, highlightCard, textCard, wholeBookNote } from "./fixtures";
+
+beforeEach(fakeLayout);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const book: BookSummary = {
+  id: "b1",
+  title: "O Farol",
+  author: null,
+  language: "pt-BR",
+  format: "pdf",
+  status: "reading",
+  progress: 0.1,
+  lastOpenedAt: null,
+  importedAt: 0,
+  pageCount: 90,
+};
+
+async function show(saved: Canvas, highlights: Highlight[] = [highlight("h1")], more: Partial<Backend> = {}) {
+  const backend: Backend = {
+    ...sampleBackend(0),
+    ...sampleAnnotations(highlights, [wholeBookNote("n1", "Uma nota")]),
+    ...sampleCanvas({ b1: saved }),
+    ...more,
+  };
+  const onGoTo = vi.fn();
+  render(<CanvasScreen backend={backend} book={book} onGoTo={onGoTo} onClose={() => {}} t={messages("pt-BR")} />);
+  await screen.findByRole("toolbar");
+  await act(async () => {});
+  return { onGoTo, backend };
+}
+
+const area = () => within(screen.getByRole("region", { name: "Canvas" }));
+const card = (name: string | RegExp) => area().getByRole("group", { name });
+const cards = () => [...document.querySelectorAll(".react-flow__node")].map((node) => node.getAttribute("aria-label"));
+const arrows = () => document.querySelectorAll(".react-flow__edge").length;
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+/** As with the keyboard: Enter on the card. Ctrl adds to the selection. */
+const select = (...names: string[]) => {
+  names.forEach((name, index) => {
+    if (index > 0) fireEvent.keyDown(window, { key: "Control", code: "ControlLeft", ctrlKey: true });
+    fireEvent.keyDown(card(name), { key: "Enter", code: "Enter", ctrlKey: index > 0 });
+    fireEvent.keyUp(card(name), { key: "Enter", code: "Enter", ctrlKey: index > 0 });
+  });
+  fireEvent.keyUp(window, { key: "Control", code: "ControlLeft" });
+};
+const two = board([textCard(1), textCard(2)]);
+
+describe("cards from the notes panel", () => {
+  it("adds one with its button", async () => {
+    await show(board([]));
+    fireEvent.click(button("Adicionar ao canvas: Trecho h1"));
+    fireEvent.click(button("Adicionar ao canvas: Uma nota"));
+    expect(cards()).toEqual(["Destaque: Trecho h1", "Nota: Uma nota"]);
+    expect(area().getByRole("status").textContent).toBe("Adicionado ao canvas");
+    expect(area().getByText("Livro inteiro")).toBeTruthy();
+  });
+
+  it("adds one dragged to the board, and does not go to the passage", async () => {
+    const { onGoTo } = await show(board([]));
+    const entry = screen.getByRole("button", { name: /^Trecho h1/ });
+    fireEvent.pointerDown(entry, { button: 0, clientX: 900, clientY: 50 });
+    fireEvent.pointerMove(window, { clientX: 300, clientY: 200 });
+    expect(document.querySelector(".card-ghost")?.textContent).toBe("Trecho h1");
+    expect(document.documentElement.dataset.dragging).toBe("true");
+    fireEvent.pointerUp(window, { clientX: 300, clientY: 200 });
+    fireEvent.click(entry);
+    expect(cards()).toEqual(["Destaque: Trecho h1"]);
+    expect(document.querySelector(".card-ghost")).toBeNull();
+    expect(document.documentElement.dataset.dragging).toBeUndefined();
+    expect(onGoTo).not.toHaveBeenCalled();
+  });
+
+  it("gives up with Escape, and a click without a drag still goes to the passage", async () => {
+    const { onGoTo } = await show(board([]));
+    const entry = screen.getByRole("button", { name: /^Trecho h1/ });
+    fireEvent.pointerDown(entry, { button: 0, clientX: 900, clientY: 50 });
+    fireEvent.pointerMove(window, { clientX: 300, clientY: 200 });
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.pointerUp(window, { clientX: 300, clientY: 200 });
+    expect(cards()).toEqual([]);
+    fireEvent.pointerDown(entry, { button: 0, clientX: 900, clientY: 50 });
+    fireEvent.pointerUp(window, { clientX: 901, clientY: 50 });
+    fireEvent.click(entry);
+    expect(onGoTo).toHaveBeenCalledOnce();
+  });
+});
+
+describe("going back to the book", () => {
+  it("goes with the line of the place or a double click, never with one click", async () => {
+    const { onGoTo } = await show(board([highlightCard(1, "h1")]));
+    fireEvent.click(card(/Trecho h1/));
+    expect(onGoTo).not.toHaveBeenCalled();
+    fireEvent.click(area().getByRole("button", { name: "Capítulo 3 · p. 41" }));
+    fireEvent.doubleClick(card(/Trecho h1/));
+    expect(onGoTo).toHaveBeenCalledTimes(2);
+    expect(onGoTo).toHaveBeenLastCalledWith(book, { segment: 2, offset: 40, cfi: "epubcfi(/6/6!/4/2)" });
+  });
+
+  it("says when the passage is not in the book anymore", async () => {
+    await show(board([highlightCard(1, "h1")]), [highlight("h1", { orphan: true })]);
+    expect(area().getByText("Trecho não encontrado no livro")).toBeTruthy();
+  });
+});
+
+describe("editing the board", () => {
+  it("writes a text card, as one step to undo", async () => {
+    await show(board([]));
+    fireEvent.click(button("Texto"));
+    const field = area().getByRole("textbox", { name: "Cartão de texto" });
+    fireEvent.change(field, { target: { value: "O" } });
+    fireEvent.change(field, { target: { value: "Oi" } });
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(cards()).toEqual(["Cartão de texto: Oi"]);
+    fireEvent.click(button("Desfazer"));
+    expect(cards()).toEqual(["Cartão de texto"]);
+    fireEvent.click(button("Refazer"));
+    expect(cards()).toEqual(["Cartão de texto: Oi"]);
+  });
+
+  it("connects two cards, names the arrow, and undoes it", async () => {
+    await show(two);
+    select("Cartão de texto: Texto 1", "Cartão de texto: Texto 2");
+    fireEvent.click(button("Ligar com seta"));
+    expect(arrows()).toBe(1);
+    fireEvent.doubleClick(document.querySelector(".react-flow__edge") as Element);
+    fireEvent.change(area().getByRole("textbox", { name: "Texto da seta" }), { target: { value: "causa" } });
+    fireEvent.keyDown(area().getByRole("textbox"), { key: "Enter" });
+    expect(area().getByText("causa")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("region", { name: "Canvas" }), { key: "z", ctrlKey: true });
+    fireEvent.keyDown(screen.getByRole("region", { name: "Canvas" }), { key: "z", ctrlKey: true });
+    expect(arrows()).toBe(0);
+    fireEvent.keyDown(screen.getByRole("region", { name: "Canvas" }), { key: "Z", ctrlKey: true, shiftKey: true });
+    expect(arrows()).toBe(1);
+  });
+
+  it("groups the chosen cards; removing the group leaves them", async () => {
+    await show(two);
+    select("Cartão de texto: Texto 1", "Cartão de texto: Texto 2");
+    fireEvent.click(button("Agrupar"));
+    expect(cards()).toEqual(["Grupo", "Cartão de texto: Texto 1", "Cartão de texto: Texto 2"]);
+    select("Grupo");
+    fireEvent.keyDown(card("Grupo"), { key: "Delete" });
+    expect(cards()).toEqual(["Cartão de texto: Texto 1", "Cartão de texto: Texto 2"]);
+  });
+
+  it("colors a card, and shows the color of the highlight until then", async () => {
+    await show(board([highlightCard(1, "h1")]));
+    select("Destaque: Trecho h1");
+    const colors = within(screen.getByRole("group", { name: "Cor do cartão" }));
+    expect(colors.getByRole("button", { name: "Verde" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(colors.getByRole("button", { name: "Rosa" }));
+    expect(document.querySelector(".canvas-card")?.getAttribute("data-color")).toBe("pink");
+  });
+
+  it("moves with the arrow keys and saves it", async () => {
+    const { backend } = await show(two);
+    const saveCanvas = vi.spyOn(backend, "saveCanvas");
+    select("Cartão de texto: Texto 1");
+    fireEvent.keyDown(card("Cartão de texto: Texto 1"), { key: "ArrowRight" });
+    fireEvent.keyDown(card("Cartão de texto: Texto 1"), { key: "ArrowRight" });
+    await vi.waitFor(() => expect(saveCanvas).toHaveBeenCalledOnce());
+    expect(saveCanvas.mock.lastCall?.[1].nodes).toEqual([textCard(1, { x: 310 })]);
+    // One step for the whole move.
+    fireEvent.click(button("Desfazer"));
+    expect(button("Desfazer").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("removes only with the focus on the board", async () => {
+    await show(two);
+    select("Cartão de texto: Texto 1");
+    fireEvent.keyDown(document.body, { key: "Backspace" });
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(cards()).toHaveLength(2);
+    fireEvent.keyDown(card("Cartão de texto: Texto 1"), { key: "Delete" });
+    expect(cards()).toEqual(["Cartão de texto: Texto 2"]);
+  });
+});
+
+it("asks before opening the site of the library's credit", async () => {
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true;
+  };
+  const openExternalLink = vi.fn(async () => {});
+  await show(two, [], { openExternalLink });
+  fireEvent.click(screen.getByText("React Flow"));
+  expect(openExternalLink).not.toHaveBeenCalled();
+  expect(screen.getByText("É o site da biblioteca que desenha o canvas.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
+  expect(openExternalLink).toHaveBeenCalledOnce();
+});
+
+it("says why the board did not open", async () => {
+  const backend = { ...sampleBackend(0), getCanvas: () => Promise.reject({ code: "database_error" }) };
+  render(<CanvasScreen backend={backend} book={book} onGoTo={() => {}} onClose={() => {}} t={messages("pt-BR")} />);
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByRole("toolbar")).toBeNull();
+});

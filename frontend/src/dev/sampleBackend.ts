@@ -15,6 +15,7 @@ import type {
 } from "../contracts";
 import { sampleAnnotations } from "./sampleAnnotations";
 import { sampleNotebook } from "./sampleNotebook";
+import { sampleCanvas } from "./sampleCanvas";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
 import { sampleTerminal } from "./sampleTerminal";
@@ -181,6 +182,7 @@ export function sampleBackend(count: number): Backend {
     },
     ...sampleAnnotations(),
     ...sampleNotebook(),
+    ...sampleCanvas(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),
     searchBook: async () => ({ hits: [], nextCursor: null }),

@@ -469,7 +469,66 @@ export interface AiReading {
   setReaderSelection(bookId: string, selection: ReaderSelection | null): Promise<void>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Collections, Updates, Terminals, AiAgents, AiReading {
+export type CanvasNodeKind = "highlight" | "note" | "text" | "group";
+
+/** A card, or a group around cards. The place is on the board, not inside the group. */
+export interface CanvasNode {
+  /** UUID, made by the screen. */
+  id: string;
+  kind: CanvasNodeKind;
+  /** What the card shows: set only in a `highlight`. */
+  highlightId: string | null;
+  /** Set only in a `note`. */
+  noteId: string | null;
+  /** The group it is in; a group is in none. */
+  groupId: string | null;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** The text of a `text` or the title of a `group`; empty in the others. */
+  body: string;
+  /** Null: the color of the highlight, or none. */
+  color: HighlightColor | null;
+}
+
+/** An arrow between two nodes. */
+export interface CanvasEdge {
+  id: string;
+  fromId: string;
+  toId: string;
+  label: string;
+}
+
+export interface Canvas {
+  /** In the order they were created. */
+  nodes: CanvasNode[];
+  edges: CanvasEdge[];
+}
+
+/** What to write and what to delete; the rest stays as it is. */
+export interface CanvasChanges extends Canvas {
+  removedNodes: string[];
+  removedEdges: string[];
+}
+
+export interface CanvasSummary {
+  bookId: string;
+  /** Without the groups. */
+  cards: number;
+  updatedAt: number;
+}
+
+/** The board of each book. */
+export interface CanvasStore {
+  /** The books with something on the board, the last changed first. */
+  listCanvases(): Promise<CanvasSummary[]>;
+  getCanvas(bookId: string): Promise<Canvas>;
+  /** All or nothing. Refused with `canvas_full`, `canvas_text_too_long`, `invalid_value`, `invalid_color` or `not_found`. */
+  saveCanvas(bookId: string, changes: CanvasChanges): Promise<void>;
+}
+
+export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Collections, Updates, Terminals, AiAgents, AiReading, CanvasStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

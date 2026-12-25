@@ -1,10 +1,12 @@
 import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { CanvasList } from "../canvas/CanvasList";
+import { CanvasScreen } from "../canvas/CanvasScreen";
 import { useScreenCommands } from "../commands/screen";
 import type { Backend, BookSummary, Collection, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { LIBRARY_KEYS, pressed } from "../keys";
-import type { StartAt } from "../reader/types";
+import type { BookPlace, StartAt } from "../reader/types";
 import { Statistics } from "../stats/Statistics";
 import { BookDetail } from "./BookDetail";
 import type { BookActions } from "./BookMenu";
@@ -43,8 +45,8 @@ interface LibraryProps {
   settingsPage: (menu: ReactNode, onExportNotes: () => void) => ReactNode;
   /** The search in every book. */
   search: Search;
-  /** The book is already marked as opened; show it in the reader, at a search result or where the user stopped. */
-  onRead: (book: BookSummary, at: StartAt | null) => void;
+  /** The book is already marked as opened; show it in the reader: at a search result, at a place or where the user stopped. */
+  onRead: (book: BookSummary, at: StartAt | null, place?: Omit<BookPlace, "quote">) => void;
   /** The command palette asked for the Settings screen from the reader. */
   startInSettings?: boolean;
 }
@@ -60,6 +62,9 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   const [inStatistics, setInStatistics] = useState(false);
   const [inSettings, setInSettings] = useState(startInSettings);
   const { open: inSearch, setOpen: setInSearch } = search;
+  const [inCanvases, setInCanvases] = useState(false);
+  /** The book whose board is on the screen, in the place of the library. */
+  const [board, setBoard] = useState<BookSummary | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<BookSummary | null>(null);
@@ -68,42 +73,47 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   const [deleting, setDeleting] = useState<Collection | null>(null);
   const [actionError, setActionError] = useState<MessageKey | null>(null);
   const [exporting, setExporting] = useState(false);
+  /** One page at a time beside the sidebar. */
+  const goTo = useCallback(
+    (page: "books" | "search" | "statistics" | "canvases" | "settings") => {
+      setInSearch(page === "search");
+      setInStatistics(page === "statistics");
+      setInCanvases(page === "canvases");
+      setInSettings(page === "settings");
+    },
+    [setInSearch],
+  );
   const { start } = imports;
   const importDropped = useCallback(
     (paths: string[]) => {
       // The progress of the import is with the books.
-      setInStatistics(false);
-      setInSettings(false);
-      setInSearch(false);
+      goTo("books");
       start(paths);
     },
-    [start, setInSearch],
+    [start, goTo],
   );
   const dropping = useDrops(backend, importDropped);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (pressed(LIBRARY_KEYS.settings, event)) {
         event.preventDefault();
-        setInSettings(true);
-        setInStatistics(false);
-        setInSearch(false);
+        setBoard(null);
+        goTo("settings");
       } else if (isSearchShortcut(event)) {
         event.preventDefault();
-        setInSearch(true);
-        setInStatistics(false);
-        setInSettings(false);
+        setBoard(null);
+        goTo("search");
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [setInSearch]);
+  }, [goTo]);
 
   useScreenCommands({
     kind: "library",
     openSettings: () => {
-      setInSettings(true);
-      setInStatistics(false);
-      setInSearch(false);
+      setBoard(null);
+      goTo("settings");
     },
   });
 
@@ -120,9 +130,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   const changeQuery = (change: Partial<Query>) => setQuery((current) => ({ ...current, ...change }));
   /** The sidebar chooses a shelf or searches: both show the books. A shelf leaves the collection. */
   const showBooks = (change: Partial<Query>) => {
-    setInStatistics(false);
-    setInSettings(false);
-    setInSearch(false);
+    goTo("books");
     if (change.status) setCollectionId(null);
     changeQuery(change);
   };
@@ -140,8 +148,8 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       setActionError(errorKey(reason));
     }
   };
-  const open = (book: BookSummary, at: StartAt | null = null) =>
-    void attempt(async () => onRead(await backend.openBook(book.id), at));
+  const open = (book: BookSummary, at: StartAt | null = null, place?: Omit<BookPlace, "quote">) =>
+    void attempt(async () => onRead(await backend.openBook(book.id), at, place));
   const exportNotes = (book: BookSummary) => void attempt(async () => void (await backend.exportNotesMarkdown(book.id)));
   const choose = () => void attempt(async () => imports.start(await backend.chooseFiles(t.bookFiles)));
   const collect = (book: BookSummary, { id }: Collection, included: boolean) =>
@@ -160,6 +168,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   };
   const actions: BookActions = {
     onOpen: (book) => open(book),
+    onCanvas: setBoard,
     onRemove: setRemoving,
     onExportNotes: exportNotes,
     onSelect: ({ id }) => setSelectedId(id),
@@ -167,6 +176,14 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
     onCollect: collect,
     onNewCollection: (book) => setNaming({ type: "new", book }),
   };
+
+  if (board) {
+    const openAt = (book: BookSummary, place: Omit<BookPlace, "quote">) => {
+      setBoard(null);
+      open(book, null, place);
+    };
+    return <CanvasScreen backend={backend} book={board} onGoTo={openAt} onClose={() => setBoard(null)} t={t} />;
+  }
 
   const menu = (
     <button
@@ -191,7 +208,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         collections={
           <CollectionList
             collections={collections}
-            shownId={inStatistics || inSettings || inSearch ? null : collectionId}
+            shownId={inStatistics || inSettings || inSearch || inCanvases ? null : collectionId}
             actions={{
               onShow: ({ id }) => {
                 showBooks({ status: "all" });
@@ -207,21 +224,19 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         }
         inSearch={inSearch}
         onSearch={() => {
-          setInSearch(true);
-          setInStatistics(false);
-          setInSettings(false);
+          goTo("search");
         }}
         inStatistics={inStatistics}
         onStatistics={() => {
-          setInStatistics(true);
-          setInSettings(false);
-          setInSearch(false);
+          goTo("statistics");
+        }}
+        inCanvases={inCanvases}
+        onCanvases={() => {
+          goTo("canvases");
         }}
         inSettings={inSettings}
         onSettings={() => {
-          setInSettings(true);
-          setInStatistics(false);
-          setInSearch(false);
+          goTo("settings");
         }}
         open={menuOpen}
         language={language}
@@ -235,6 +250,8 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         <Statistics backend={backend} goal={goal} onGoal={onGoal} error={problem} language={language} t={t} menu={menu} />
       ) : inSearch ? (
         <LibrarySearch search={search} onOpen={open} error={problem} t={t} menu={menu} />
+      ) : inCanvases ? (
+        <CanvasList backend={backend} books={all} error={problem} onOpen={setBoard} language={language} t={t} menu={menu} />
       ) : (
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header className="flex flex-col gap-5 px-6 pt-6 pb-4">
@@ -309,13 +326,14 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           )}
         </main>
       )}
-      {selected && !inStatistics && !inSettings && !inSearch && (
+      {selected && !inStatistics && !inSettings && !inSearch && !inCanvases && (
         <BookDetail
           backend={backend}
           book={selected}
           language={language}
           t={t}
           onOpen={(book) => open(book)}
+          onCanvas={setBoard}
           onRemove={setRemoving}
           onExportNotes={exportNotes}
           onClose={() => setSelectedId(null)}

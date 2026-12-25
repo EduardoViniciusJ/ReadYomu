@@ -12,13 +12,14 @@ interface BookDetailProps {
   language: UiLanguage;
   t: Messages;
   onOpen: (book: BookSummary) => void;
+  onCanvas: (book: BookSummary) => void;
   onRemove: (book: BookSummary) => void;
   onExportNotes: (book: BookSummary) => void;
   onClose: () => void;
 }
 
 /** The chosen book, at the right of the shelf. */
-export function BookDetail({ backend, book, language, t, onOpen, onRemove, onExportNotes, onClose }: BookDetailProps) {
+export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRemove, onExportNotes, onClose }: BookDetailProps) {
   return (
     <aside
       aria-label={t.details}
@@ -61,7 +62,7 @@ export function BookDetail({ backend, book, language, t, onOpen, onRemove, onExp
           <ReadingIcon />
           {t.openInReader}
         </button>
-        <button type="button" disabled title={t.comingSoon} className="btn btn-sm">
+        <button type="button" className="btn btn-sm" onClick={() => onCanvas(book)}>
           <CanvasIcon />
           {t.openCanvas}
         </button>

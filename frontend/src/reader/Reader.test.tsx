@@ -184,9 +184,7 @@ describe("Reader", () => {
 
   it("has the tools of the bar in place, disabled until they exist", () => {
     show();
-    for (const name of ["Par de idiomas", "Canvas"]) {
-      expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
-    }
+    expect(screen.getByRole("button", { name: "Par de idiomas" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("turns the page with the arrow keys", async () => {

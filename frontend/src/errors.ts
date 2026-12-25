@@ -14,6 +14,8 @@ const KEYS = new Map<string, MessageKey>([
   ["invalid_color", "errorInvalidColor"],
   ["note_empty", "errorNoteEmpty"],
   ["note_too_long", "errorNoteTooLong"],
+  ["canvas_full", "errorCanvasFull"],
+  ["canvas_text_too_long", "errorCanvasTextTooLong"],
   ["notes_not_saved", "errorNotesNotSaved"],
   ["notebook_too_long", "errorNotebookTooLong"],
   ["preferences_not_saved", "errorPreferencesNotSaved"],

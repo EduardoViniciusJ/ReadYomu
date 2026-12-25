@@ -17,6 +17,8 @@ import {
 interface TopBarProps {
   title: string;
   chapter: string | null;
+  canvasOpen: boolean;
+  onToggleCanvas: () => void;
   panelOpen: boolean;
   onTogglePanel: () => void;
   searchOpen: boolean;
@@ -44,7 +46,7 @@ interface TopBarProps {
 export function TopBar(props: TopBarProps) {
   const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, settingsOpen, onToggleSettings, onClose, t } = props;
   const { readingAloud, noVoice, onToggleReadAloud } = props;
-  const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen } = props;
+  const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen, canvasOpen, onToggleCanvas } = props;
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-base-300 bg-secondary px-3">
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
@@ -98,9 +100,9 @@ export function TopBar(props: TopBarProps) {
         <NoteIcon />
       </button>
       <span aria-hidden="true" className="mx-1 h-6 border-l border-base-300" />
-      <Soon name={t.canvas} t={t}>
+      <Toggle name={t.canvas} pressed={canvasOpen} onClick={onToggleCanvas}>
         <CanvasIcon />
-      </Soon>
+      </Toggle>
       <Toggle name={t.sidePanel} panel pressed={panelOpen} onClick={onTogglePanel}>
         <PanelIcon />
       </Toggle>
