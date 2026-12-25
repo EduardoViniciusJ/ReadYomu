@@ -2,6 +2,7 @@ import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useLayoutE
 import type { ArrivedBy, ReadingSettings } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookViewControls, BookViewProps } from "../types";
+import { PDF_KEYS, pressed } from "../../keys";
 import { sideAt } from "../sideClick";
 import type { OpenPdf, PdfLink, PdfOutlineItem, ReadBytes } from "./engine";
 import { isSpread, type PdfShape, rowScale } from "./fit";
@@ -199,8 +200,9 @@ export function PdfScroller(props: PdfScrollerProps) {
   const turns = useEdgeTurns(scroller, paged, step);
   const onKeyDown = (event: KeyboardEvent) => {
     if (!(event.ctrlKey || event.metaKey)) return turns.onKeyDown(event);
-    const direction = { "+": 1, "=": 1, "-": -1, "0": 0 }[event.key] as 1 | -1 | 0 | undefined;
-    if (event.altKey || direction === undefined) return;
+    if (event.altKey) return;
+    const direction = pressed(PDF_KEYS.zoomIn, event) ? 1 : pressed(PDF_KEYS.zoomOut, event) ? -1 : pressed(PDF_KEYS.zoomReset, event) ? 0 : null;
+    if (direction === null) return;
     event.preventDefault();
     if (direction === 0) onSettings({ pdfFit: "page" });
     else navigation.current?.zoom(direction);

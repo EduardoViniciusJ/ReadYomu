@@ -1,6 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { FinishedIcon } from "../../library/icons";
 import type { Messages } from "../../i18n";
+import { NOTE_KEYS, pressed } from "../../keys";
 
 /** UTF-16 units, the same limit as Rust's. */
 const MAX_NOTE = 10_000;
@@ -31,7 +32,7 @@ export function NoteForm({ text, canBeEmpty, onChanged, onSave, onCancel, t }: N
     void save();
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) return;
+    if (!pressed(NOTE_KEYS.save, event)) return;
     event.preventDefault();
     void save();
   };

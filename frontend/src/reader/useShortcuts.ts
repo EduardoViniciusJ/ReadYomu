@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { pressed, READER_KEYS } from "../keys";
 
 export interface Shortcuts {
   left(): void;
@@ -23,7 +24,7 @@ export function useShortcuts(shortcuts: Shortcuts) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.metaKey || event.shiftKey) return;
-      const action = event.ctrlKey ? withCtrl(event.key, latest.current) : plain(event, latest.current);
+      const action = actionOf(event, latest.current);
       if (!action) return;
       // Holding a key down only turns pages.
       const held = event.repeat && !event.key.startsWith("Arrow");
@@ -34,38 +35,13 @@ export function useShortcuts(shortcuts: Shortcuts) {
   }, []);
 }
 
-type Action = (() => boolean | void) | null;
-
-function withCtrl(key: string, shortcuts: Shortcuts): Action {
-  switch (key.toLowerCase()) {
-    case "f":
-      return shortcuts.search;
-    case "g":
-      return shortcuts.goTo;
-    case "d":
-      return shortcuts.bookmark;
-    case "m":
-      return shortcuts.note;
-    case "h":
-      return shortcuts.nextHighlight;
-    default:
-      return null;
-  }
-}
-
-function plain(event: KeyboardEvent, shortcuts: Shortcuts): Action {
-  switch (event.key) {
-    case "ArrowLeft":
-      return usesArrows(event.target) ? null : shortcuts.left;
-    case "ArrowRight":
-      return usesArrows(event.target) ? null : shortcuts.right;
-    case "F11":
-      return shortcuts.fullScreen;
-    case "Escape":
-      return shortcuts.escape;
-    default:
-      return null;
-  }
+/** The action of the key, from the table in keys.ts. */
+function actionOf(event: KeyboardEvent, shortcuts: Shortcuts): (() => boolean | void) | null {
+  const names = Object.keys(READER_KEYS) as (keyof typeof READER_KEYS)[];
+  const name = names.find((candidate) => pressed(READER_KEYS[candidate], event));
+  if (!name) return null;
+  const turnsPage = name === "left" || name === "right";
+  return turnsPage && usesArrows(event.target) ? null : shortcuts[name];
 }
 
 function usesArrows(target: EventTarget | null): boolean {
