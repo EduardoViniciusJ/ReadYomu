@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import type { Backend, BookSummary, SearchHit } from "../contracts";
 import type { Messages } from "../i18n";
 import { CloseIcon, NextIcon, PreviousIcon } from "./icons";
@@ -13,12 +13,14 @@ interface SearchPanelProps {
   onShow: (hit: SearchHit, occurrence: number) => void;
   onClose: () => void;
   t: Messages;
+  /** Searched as soon as the panel shows (command palette). */
+  initialQuery?: string;
 }
 
 /** Search in the book, in the place of the side panel (UI-SPEC "Busca"). */
-export function SearchPanel({ backend, book, onShow, onClose, t }: SearchPanelProps) {
+export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = "" }: SearchPanelProps) {
   const { found, loading, error, search, more } = useSearch(backend, book.id);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery.slice(0, MAX_QUERY));
   const [current, setCurrent] = useState(-1);
   const hits = found?.hits ?? [];
 
@@ -28,13 +30,20 @@ export function SearchPanel({ backend, book, onShow, onClose, t }: SearchPanelPr
     setCurrent(index);
     onShow(hit, occurrenceOf(list, index));
   };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const run = async () => {
     if (!query.trim()) return;
     setCurrent(-1);
     const first = await search(query);
     if (first) show(0, first);
   };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void run();
+  };
+  useEffect(() => {
+    if (initialQuery) void run();
+    // Only when the panel shows; the Reader remounts it for another query.
+  }, []);
   const next = async () => {
     if (current + 1 < hits.length) return show(current + 1);
     const longer = await more();

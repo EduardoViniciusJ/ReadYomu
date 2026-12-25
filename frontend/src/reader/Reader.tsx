@@ -8,6 +8,7 @@ import type {
   SearchHit,
   UiLanguage,
 } from "../contracts";
+import { useScreenCommands } from "../commands/screen";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
@@ -150,8 +151,12 @@ export function Reader({
     document.getSelection()?.removeAllRanges();
   }, []);
 
+  // What the command palette asked to search; a new number searches again.
+  const [asked, setAsked] = useState({ query: "", turn: 0 });
   const showPanel = (next: Panel | null) => {
     if (panel === "search") controls.current?.clearMark();
+    // The palette's query is searched once: the panel opens empty the next time.
+    if (next !== "search") setAsked(({ turn }) => ({ query: "", turn }));
     setPanel(next);
   };
   // "Aa" covers the panel for a moment: closing it brings that one back.
@@ -204,6 +209,25 @@ export function Reader({
     if (book.format === "pdf") return controls.current?.zoom?.(direction);
     const next = resized(settings, direction);
     if (next.fontSize !== settings.fontSize) changeSettings(next);
+  });
+
+  const openTab = (tab: SideTab) => {
+    setFocusMode(false);
+    showPanel("toc");
+    setSideTab(tab);
+  };
+  useScreenCommands({
+    kind: "reader",
+    toc: toc ?? [],
+    goTo: (href) => {
+      controls.current?.goTo(href);
+      controls.current?.focus();
+    },
+    search: (query) => {
+      if (query) setAsked((last) => ({ query, turn: last.turn + 1 }));
+      showPanel("search");
+    },
+    openTab,
   });
 
   useShortcuts({
@@ -336,6 +360,8 @@ export function Reader({
         )}
         {panel === "search" && (
           <SearchPanel
+            key={asked.turn}
+            initialQuery={asked.query}
             backend={backend}
             book={book}
             onShow={showHit}
