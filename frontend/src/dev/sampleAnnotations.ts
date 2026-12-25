@@ -20,7 +20,7 @@ export function sampleAnnotations(highlights: Highlight[] = [], notes: BookNote[
   return {
     listHighlights: async () => [...highlights],
     createHighlight: async (_bookId, place, color, note) => {
-      const added = { ...place, color, note, id: crypto.randomUUID(), orphan: false, ...where(place.segment), ...times() };
+      const added: Highlight = { ...place, color, note, id: crypto.randomUUID(), orphan: false, source: "user", ...where(place.segment), ...times() };
       highlights.push(added);
       return added;
     },
@@ -40,5 +40,6 @@ export function sampleAnnotations(highlights: Highlight[] = [], notes: BookNote[
     deleteNote: async (id) => remove(notes, id),
     // The real one asks where to save; here nothing is written.
     exportNotesMarkdown: async () => true,
+    subscribeAnnotations: async () => () => {},
   };
 }

@@ -209,7 +209,7 @@ fn a_highlight_is_created_and_listed() {
     let expected = json!({
         "id": created["id"], "segment": 2, "offset": 40, "anchor": { "cfi": CFI },
         "quote": "coração 📚", "prefix": "antes ", "suffix": " depois", "color": "green",
-        "note": "Reler", "orphan": false, "chapter": null, "page": null,
+        "note": "Reler", "orphan": false, "source": "user", "chapter": null, "page": null,
         "createdAt": created["createdAt"], "updatedAt": created["createdAt"],
     });
     assert_eq!(created, expected);

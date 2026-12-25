@@ -169,6 +169,8 @@ export const en: Messages = {
   noAnnotations: "No highlights or notes in this book. Select a passage to highlight it.",
   noAnnotationsFiltered: "Nothing matches this filter.",
   wholeBook: "Whole book",
+  madeByAiShort: "AI",
+  madeByAi: "Made by the AI",
   textNotFound: "Passage not found in the book",
   pageShort: "p.",
   exportMarkdown: "Export .md",

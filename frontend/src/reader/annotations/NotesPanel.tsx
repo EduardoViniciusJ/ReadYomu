@@ -88,7 +88,14 @@ function Entry({ entry, format, onGoTo, t }: { entry: Item; format: BookFormat; 
     <>
       {highlight && <span className="line-clamp-3 block font-serif">{highlight.quote}</span>}
       {note && <span className={`line-clamp-4 block whitespace-pre-line ${highlight ? "mt-1 text-muted" : ""}`}>{note}</span>}
-      <span className="mt-1 block text-xs text-muted">{where(entry.item, format, t)}</span>
+      <span className="mt-1 block text-xs text-muted">
+        {entry.item.source === "ai" && (
+          <span className="badge badge-sm mr-1.5" title={t.madeByAi}>
+            {t.madeByAiShort}
+          </span>
+        )}
+        {where(entry.item, format, t)}
+      </span>
       {highlight?.orphan && (
         <span role="note" className="mt-1 block text-xs text-warning">
           {t.textNotFound}

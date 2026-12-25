@@ -1,4 +1,4 @@
-use readyomu_domain::{HighlightAnchor, HighlightColor, Location};
+use readyomu_domain::{HighlightAnchor, HighlightColor, Location, NoteSource};
 use rusqlite::{Row, params};
 
 use super::{Library, StoreError, found, new_id, now, read_json, read_tag, to_json};
@@ -24,12 +24,13 @@ pub struct Highlight {
     pub note: Option<String>,
     /// The quote was not found in the book.
     pub orphan: bool,
+    pub source: NoteSource,
     pub created_at: i64,
     pub updated_at: i64,
 }
 
 impl Library {
-    /// Returns the id of the new highlight.
+    /// Adds a highlight the user made and returns its id.
     pub fn add_highlight(
         &self,
         book_id: &str,
@@ -37,11 +38,33 @@ impl Library {
         color: HighlightColor,
         note: Option<&str>,
     ) -> Result<String, StoreError> {
+        self.insert_highlight(book_id, passage, color, note, NoteSource::User)
+    }
+
+    /// The same for a highlight the AI made.
+    pub fn add_ai_highlight(
+        &self,
+        book_id: &str,
+        passage: &Passage,
+        color: HighlightColor,
+        note: Option<&str>,
+    ) -> Result<String, StoreError> {
+        self.insert_highlight(book_id, passage, color, note, NoteSource::Ai)
+    }
+
+    fn insert_highlight(
+        &self,
+        book_id: &str,
+        passage: &Passage,
+        color: HighlightColor,
+        note: Option<&str>,
+        source: NoteSource,
+    ) -> Result<String, StoreError> {
         let id = new_id();
         self.conn().execute(
             "INSERT INTO highlights (id, book_id, segment, offset, anchor, quote, prefix,
-                suffix, color, note, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
+                suffix, color, note, source, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
             params![
                 id,
                 book_id,
@@ -53,6 +76,7 @@ impl Library {
                 passage.suffix,
                 color.tag(),
                 note,
+                source.tag(),
                 now(),
             ],
         )?;
@@ -84,6 +108,21 @@ impl Library {
         found(self.conn().execute(
             "UPDATE highlights SET note = ?2, updated_at = ?3 WHERE id = ?1",
             params![id, note, now()],
+        )?)
+    }
+
+    /// Both at once; `None` leaves the color or the note as it is.
+    pub fn edit_highlight(
+        &self,
+        id: &str,
+        color: Option<HighlightColor>,
+        note: Option<&str>,
+    ) -> Result<(), StoreError> {
+        found(self.conn().execute(
+            "UPDATE highlights SET color = coalesce(?2, color), note = coalesce(?3, note),
+                updated_at = ?4
+             WHERE id = ?1",
+            params![id, color.map(HighlightColor::tag), note, now()],
         )?)
     }
 
@@ -136,6 +175,7 @@ fn read(row: &Row) -> rusqlite::Result<Highlight> {
         color: read_tag(row, "color", HighlightColor::from_tag)?,
         note: row.get("note")?,
         orphan: row.get("orphan")?,
+        source: read_tag(row, "source", NoteSource::from_tag)?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })

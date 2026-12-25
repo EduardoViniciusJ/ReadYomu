@@ -173,6 +173,8 @@ export interface Highlight extends HighlightPlace {
   note: string | null;
   /** Its text was not found in the book. */
   orphan: boolean;
+  /** Who made it. An edit does not change it. */
+  source: "user" | "ai";
   /** The entry of the table of contents it is in, if any. */
   chapter: string | null;
   /** Exact in a PDF; estimated by the size of the text in an EPUB or a TXT. Null while the app does not know. */
@@ -231,6 +233,8 @@ export interface AnnotationStore {
    * False when the user gave up. Refused with `not_found` or `notes_not_saved`.
    */
   exportNotesMarkdown(bookId: string): Promise<boolean>;
+  /** Calls `listener` when the AI changed the highlights or notes of a book; resolves to the unsubscribe function. */
+  subscribeAnnotations(listener: (bookId: string) => void): Promise<() => void>;
 }
 
 /** Part of a book file, read in pieces so a large PDF does not load whole. */
@@ -385,6 +389,8 @@ export interface ReaderSelection {
   text: string;
   /** The end of a long text was left out. */
   truncated: boolean;
+  /** What a highlight of it would be, for the AI to make one. */
+  place: HighlightPlace;
 }
 
 /** What the reader tells the app for the AI tools. */

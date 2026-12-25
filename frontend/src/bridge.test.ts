@@ -189,6 +189,13 @@ describe("bridge", () => {
     }
   });
 
+  it("tells the book whose notes the AI changed", async () => {
+    const listener = vi.fn();
+    await bridge.subscribeAnnotations(listener);
+    await emit("annotations-changed", { bookId: "b1" });
+    expect(listener).toHaveBeenCalledExactlyOnceWith("b1");
+  });
+
   it("sends the reading time with the time zone, as minutes to add to UTC", async () => {
     vi.spyOn(Date.prototype, "getTimezoneOffset").mockReturnValue(180);
     await bridge.recordReading("b1", 30);

@@ -1,11 +1,11 @@
-//! What each tool reads. Only ReadYomu data of the open book, through the same
+//! What each tool answers. Only ReadYomu data of the open book, through the same
 //! rules as the window.
 
 use readyomu_protocol::Tool;
 use serde_json::{Value, json};
 
 use super::context::{NO_BOOK_OPEN, Reading, content, short};
-use super::{lists, reading};
+use super::{lists, reading, writing};
 use crate::current_book::CurrentBook;
 use crate::library;
 use crate::store::Store;
@@ -23,6 +23,19 @@ pub fn answer(store: &Store, current: &CurrentBook, tool: Tool) -> Result<Value,
         Tool::ReadChapter { chapter, cursor } => reading::chapter(&reading, chapter, cursor),
         Tool::ListHighlights { cursor } => lists::highlights(&reading, cursor),
         Tool::ListNotes { cursor } => lists::notes(&reading, cursor),
+        Tool::CreateNote { book_id, body } => writing::create_note(&reading, &book_id, &body),
+        Tool::EditNote { book_id, id, body } => writing::edit_note(&reading, &book_id, &id, &body),
+        Tool::CreateHighlight {
+            book_id,
+            color,
+            note,
+        } => writing::create_highlight(&reading, &book_id, &color, note.as_deref()),
+        Tool::EditHighlight {
+            book_id,
+            id,
+            color,
+            note,
+        } => writing::edit_highlight(&reading, &book_id, &id, color.as_deref(), note.as_deref()),
     }
 }
 

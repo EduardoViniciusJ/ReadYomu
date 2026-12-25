@@ -8,6 +8,7 @@ mod lists;
 mod reading;
 mod session;
 pub mod tools;
+pub mod writing;
 
 use std::{
     fs::{self, OpenOptions},

@@ -85,6 +85,7 @@ const saved = (place: HighlightPlace | null, more: Partial<Highlight> = {}): Hig
   color: "green",
   note: null,
   orphan: false,
+  source: "user",
   chapter: null,
   page: null,
   createdAt: 0,

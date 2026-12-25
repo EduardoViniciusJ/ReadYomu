@@ -592,6 +592,9 @@ fn notes_written_on_highlights_are_listed_in_reading_order() {
     assert_eq!(notes[2]["place"], place(1, 4));
     assert_eq!(notes[2]["chapter"]["title"], "Two");
     assert_eq!(notes[1]["source"], "user");
+    // The AI edits an item by its id: every kind has one.
+    assert!(notes.iter().all(|note| note["id"].is_string()), "{all}");
+    assert_eq!(notes[2]["source"], "user");
 }
 
 #[test]

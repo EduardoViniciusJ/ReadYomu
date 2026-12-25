@@ -10,7 +10,10 @@ function backend(overrides: Partial<AiReading> = {}): AiReading {
   return { setReaderSelection: vi.fn(async () => {}), ...overrides };
 }
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.innerHTML = "";
+});
 
 const pdfPlace: HighlightPlace = {
   ...epub,
@@ -46,7 +49,7 @@ describe("readerSelection", () => {
   it("sends the real end of an EPUB or TXT selection and no text: Rust reads it from the book", () => {
     // The quote has collapsed spaces: its size (4) would end the selection too early.
     const selection = { place: epub, end: { segment: 2, offset: 21 }, text: "a 😀", rect: new DOMRect() } as BookSelection;
-    const sent = { start: { segment: 2, offset: 10 }, end: { segment: 2, offset: 21 }, text: "", truncated: false };
+    const sent = { start: { segment: 2, offset: 10 }, end: { segment: 2, offset: 21 }, text: "", truncated: false, place: epub };
     expect(readerSelection(selection, "epub")).toEqual(sent);
     expect(readerSelection(selection, "txt")).toEqual(sent);
   });
@@ -58,7 +61,7 @@ describe("readerSelection", () => {
 
   it("sends the text the window saw only for a PDF", () => {
     const selection = { place: pdfPlace, text: "a 😀", rect: new DOMRect() } as BookSelection;
-    expect(readerSelection(selection, "pdf")).toEqual({ ...selectionSpan(pdfPlace), text: "a 😀", truncated: false });
+    expect(readerSelection(selection, "pdf")).toEqual({ ...selectionSpan(pdfPlace), text: "a 😀", truncated: false, place: pdfPlace });
   });
 
   it("cuts a long PDF text at the limit, between whole characters, and says so", () => {
@@ -93,6 +96,44 @@ describe("useAiSelection", () => {
     act(() => result.current(null));
     act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
     expect(ai.setReaderSelection).toHaveBeenCalledWith("b1", null);
+  });
+
+  describe("when the user goes to the terminal to type", () => {
+    const selection = { place: pdfPlace, text: "", rect: new DOMRect() } as BookSelection;
+
+    /** Selects, then puts the focus in a field of the AI panel: a PDF loses its selection. */
+    function goToTerminal(format: "pdf" | "epub") {
+      vi.useFakeTimers();
+      document.body.innerHTML = '<div id="panel-ai"><textarea></textarea><button></button></div><main tabindex="0"></main>';
+      const ai = backend();
+      const { result } = renderHook(() => useAiSelection(ai, "b1", format));
+      act(() => result.current(selection));
+      act(() => document.querySelector("textarea")?.focus());
+      act(() => result.current(null));
+      act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
+      return ai;
+    }
+
+    it("keeps the selection of a PDF while the user stays there", () => {
+      const ai = goToTerminal("pdf");
+      act(() => document.querySelector("button")?.focus());
+      act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
+      expect(ai.setReaderSelection).toHaveBeenCalledExactlyOnceWith("b1", readerSelection(selection, "pdf"));
+    });
+
+    it("forgets it when the user goes back to the book", () => {
+      const ai = goToTerminal("pdf");
+      act(() => void document.querySelector("main")?.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+      act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
+      expect(ai.setReaderSelection).toHaveBeenLastCalledWith("b1", null);
+      act(() => document.querySelector("main")?.focus());
+      act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
+      expect(ai.setReaderSelection).toHaveBeenCalledTimes(2);
+    });
+
+    it("trusts an EPUB, which is in a frame and keeps its own", () => {
+      expect(goToTerminal("epub").setReaderSelection).toHaveBeenLastCalledWith("b1", null);
+    });
   });
 
   it("is quiet when the app refuses", async () => {

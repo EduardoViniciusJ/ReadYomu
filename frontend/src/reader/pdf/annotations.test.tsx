@@ -90,6 +90,7 @@ const saved = (place: HighlightPlace, more: Partial<Highlight> = {}): Highlight 
   color: "blue",
   note: null,
   orphan: false,
+  source: "user",
   chapter: null,
   page: null,
   createdAt: 1,

@@ -2,7 +2,7 @@
 //! login, or the program with the ReadYomu server. Every path is quoted, so the
 //! shell takes it as text and never as a command.
 
-use super::{AiAgent, MCP_SERVER, READ_TOOLS};
+use super::{AiAgent, MCP_SERVER, READ_TOOLS, WRITE_TOOLS};
 use crate::DomainError;
 
 /// The shell of the terminal, which decides how text is quoted.
@@ -52,8 +52,8 @@ pub fn login_line(
     Ok(format!("{} {args}", call(agent, program, shell)?))
 }
 
-/// The line that starts the program with the ReadYomu server and its reading
-/// tools approved.
+/// The line that starts the program with the ReadYomu server and its tools
+/// approved.
 pub fn start_line(
     agent: AiAgent,
     program: ProgramRef,
@@ -102,11 +102,15 @@ fn call(agent: AiAgent, program: ProgramRef, shell: Shell) -> Result<String, Dom
     }
 }
 
+/// Every ReadYomu tool, all approved by name.
+fn approved_tools() -> impl Iterator<Item = &'static str> {
+    READ_TOOLS.into_iter().chain(WRITE_TOOLS)
+}
+
 /// Its settings file as the only MCP servers (the ones the user has for other
-/// work stay out), and the reading tools allowed by name.
+/// work stay out), and the tools allowed by name.
 fn claude_start(call: String, paths: &McpPaths, shell: Shell) -> Result<String, DomainError> {
-    let tools: Vec<String> = READ_TOOLS
-        .iter()
+    let tools: Vec<String> = approved_tools()
         .map(|tool| format!("mcp__{MCP_SERVER}__{tool}"))
         .collect();
     Ok(format!(
@@ -126,8 +130,7 @@ fn codex_start(call: String, paths: &McpPaths, shell: Shell) -> Result<String, D
         toml_literal("--data-dir")?,
         toml_literal(paths.data_dir)?
     );
-    let approved: Vec<String> = READ_TOOLS
-        .iter()
+    let approved: Vec<String> = approved_tools()
         .map(|tool| format!("{tool}={{approval_mode='approve'}}"))
         .collect();
     let tools = format!("{key}.tools={{{}}}", approved.join(", "));
