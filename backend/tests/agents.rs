@@ -16,7 +16,7 @@ use common::{TestApp, assert_denied_by_acl, data_dir};
 use readyomu_domain::{AiAgent, BookFormat};
 use readyomu_lib::agents::{
     LOGIN_TIMEOUT, Login, McpSidecar, ProgramSearch, SearchPath, find_on_path, locate,
-    login_status, sidecar_in, write_config,
+    login_status, login_status_in, sidecar_in, write_config,
 };
 use readyomu_lib::store::{Added, Database, NewBook, new_id};
 use serde_json::{Value, json};
@@ -801,4 +801,71 @@ fn the_login_check_runs_with_the_path_of_the_search() {
     });
     let list = setup.call("ai_agents_status", json!({})).unwrap();
     assert_eq!(list[1]["state"], "ready", "{list}");
+}
+
+/// The folder only the PATH of the app has, given to the child process below.
+#[cfg(windows)]
+const ONLY_IN_APP: &str = "READYOMU_TEST_ONLY_IN_APP";
+
+/// Runs `child` in a process of its own, as an app opened from a session with
+/// one more folder on its PATH, which the registry does not know.
+#[cfg(windows)]
+fn with_a_folder_only_the_app_has(child: &str, dir: &Path) {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let dirs = std::env::split_paths(&path).chain([dir.to_owned()]);
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", child, "--ignored", "--nocapture"])
+        .env("PATH", std::env::join_paths(dirs).unwrap())
+        .env(ONLY_IN_APP, dir)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stdout).into_owned()
+        + &String::from_utf8_lossy(&output.stderr);
+    assert!(text.contains("running 1 test"), "{text}");
+    assert!(output.status.success(), "{text}");
+}
+
+/// Version managers put a program on the PATH of the session only.
+#[cfg(windows)]
+#[test]
+fn a_program_only_on_the_path_of_the_app_is_found() {
+    let dir = folder("session only");
+    fake_program(&dir, "readyomu-test-ai", "", 0);
+    with_a_folder_only_the_app_has("child_finds_the_program", &dir);
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "runs inside a_program_only_on_the_path_of_the_app_is_found"]
+fn child_finds_the_program() {
+    let dir = PathBuf::from(std::env::var_os(ONLY_IN_APP).unwrap());
+    let search = ProgramSearch::from_env().get();
+    let found = find_on_path(
+        "readyomu-test-ai",
+        search.path.as_deref(),
+        search.pathext.as_deref(),
+    );
+    assert_eq!(found, Some(dir.join("readyomu-test-ai.cmd")));
+}
+
+/// A script at a path the user gave may call a `node` only the session has.
+#[cfg(windows)]
+#[test]
+fn the_login_check_finds_what_only_the_path_of_the_app_has() {
+    let dir = folder("session node");
+    fake_program(&dir, "readyomu-test-node", "", 0);
+    with_a_folder_only_the_app_has("child_checks_the_login", &dir);
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore = "runs inside the_login_check_finds_what_only_the_path_of_the_app_has"]
+fn child_checks_the_login() {
+    let program = folder("session script").join("claude.cmd");
+    let script = "@call readyomu-test-node 2>nul\r\n@if errorlevel 1 exit /b 1\r\n";
+    fs::write(&program, script).unwrap();
+    let search = ProgramSearch::from_env().get();
+    let timeout = Duration::from_secs(20);
+    let login = login_status_in(&program, &[], search.path.as_deref(), timeout);
+    assert_eq!(login, Login::Ready);
 }
