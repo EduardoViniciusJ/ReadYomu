@@ -37,6 +37,7 @@ export const bridge: Backend = {
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
   setReadingSettings: (settings) => invoke("set_reading_settings", { settings }),
+  setSpeechSettings: (settings) => invoke("set_speech_settings", { settings }),
   listBooks: () => invoke("list_books"),
   openBook: (bookId) => invoke("open_book", { bookId }),
   closeBook: (bookId) => invoke("close_book", { bookId }),

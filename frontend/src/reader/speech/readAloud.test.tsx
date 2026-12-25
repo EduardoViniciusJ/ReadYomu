@@ -1,0 +1,157 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Backend, BookSummary, SpeechSettings } from "../../contracts";
+import { DEFAULT_READING_SETTINGS, sampleBackend } from "../../dev/sampleBackend";
+import { messages } from "../../i18n";
+import { Reader } from "../Reader";
+import type { BookViewControls, BookViewProps } from "../types";
+import { fakeSpeech, voice } from "./fakeSpeech";
+import type { SpokenSentence } from "./types";
+
+afterEach(cleanup);
+
+const t = messages("en");
+const book: BookSummary = { id: "b1", title: "The Salt Road", author: null, language: "en-GB", format: "epub", status: "reading", progress: 0, lastOpenedAt: null, importedAt: 0, pageCount: null };
+
+function show(options: { texts?: string[]; engine?: ReturnType<typeof fakeSpeech>; shown?: Partial<BookSummary>; speech?: SpeechSettings; backend?: Backend } = {}) {
+  const speech = options.engine ?? fakeSpeech();
+  const texts = options.texts ?? ["One.", "Two."];
+  const sentences: SpokenSentence[] = texts.map((text) => ({ text, show: vi.fn(), follow: vi.fn() }));
+  const clear = vi.fn();
+  const open = vi.fn(() => {
+    const queue = [...sentences];
+    return { next: async () => queue.shift() ?? null, clear };
+  });
+  const controls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn(), goToPage: vi.fn(() => true), goToPlace: vi.fn(), place: () => null, savePosition: async () => {}, show: vi.fn(), clearMark: vi.fn(), clearSelection: vi.fn(), focus: vi.fn(), nextHighlight: () => null, speech: { open } } as BookViewControls;
+  let props: BookViewProps | null = null;
+  const View = (next: BookViewProps) => {
+    props = next;
+    return null;
+  };
+  const views = { epub: View, txt: View, pdf: View };
+  const shown = { ...book, ...options.shown };
+  const rendered = render(<Reader backend={options.backend ?? sampleBackend(0)} book={shown} language="en" t={t} settings={DEFAULT_READING_SETTINGS} onClose={() => {}} views={views} engine={speech.engine} speech={options.speech} />);
+  act(() => props!.onReady([], controls));
+  return { ...speech, sentences, clear, open, controls, moveByHand: () => props!.onMoved?.(), unmount: rendered.unmount };
+}
+
+const button = (name: string) => screen.getByRole("button", { name });
+/** Clicks and lets the next sentence arrive. */
+const click = async (name: string) => act(async () => void fireEvent.click(button(name)));
+const finish = async (said: { onend?: () => void }) => act(async () => said.onend?.());
+
+describe("reading aloud", () => {
+  it("says one sentence after the other, marking each, until the end", async () => {
+    const { last, said, sentences, clear } = show();
+    await click(t.readAloud);
+    expect(last().text).toBe("One.");
+    expect(sentences[0]!.show).toHaveBeenCalled();
+    await finish(last());
+    expect(last().text).toBe("Two.");
+    await finish(last());
+    expect(said).toHaveLength(2);
+    expect(clear).toHaveBeenCalled();
+    expect(button(t.play)).toBeTruthy();
+  });
+
+  it("follows the word being said", async () => {
+    const { last, sentences } = show();
+    await click(t.readAloud);
+    act(() => last().onboundary?.({ charIndex: 2 }));
+    expect(sentences[0]!.follow).toHaveBeenCalledWith(2);
+  });
+
+  it("pauses and goes on from the same place", async () => {
+    const { synth, said } = show();
+    await click(t.readAloud);
+    await click(t.pause);
+    expect(synth.pause).toHaveBeenCalled();
+    synth.resume.mockClear();
+    await click(t.play);
+    expect(synth.resume).toHaveBeenCalled();
+    expect(said).toHaveLength(1);
+  });
+
+  it("pauses when the user turns the page, and starts again from the new place", async () => {
+    const { synth, said, open, controls, clear } = show();
+    await click(t.readAloud);
+    const first = said[0]!;
+    await act(async () => void fireEvent.keyDown(window, { key: "ArrowRight" }));
+    expect(controls.goRight).toHaveBeenCalled();
+    expect(synth.cancel).toHaveBeenCalled();
+    expect(clear).toHaveBeenCalled();
+    // The cancelled sentence ends late: it must not bring the next one.
+    await finish(first);
+    expect(said).toHaveLength(1);
+    await click(t.play);
+    expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it("pauses when the user moves on the page itself, as with a click on its sides", async () => {
+    const { synth, moveByHand } = show();
+    await click(t.readAloud);
+    await act(async () => moveByHand());
+    expect(synth.cancel).toHaveBeenCalled();
+    expect(button(t.play)).toBeTruthy();
+  });
+
+  it("offers only the voices on this computer that speak the book's language", async () => {
+    show({ engine: fakeSpeech([voice("Ann", "en-US"), voice("Cid", "en-GB"), voice("Bia", "pt-BR"), voice("Cloud", "en-US", { localService: false })]) });
+    await click(t.readAloud);
+    const options = Array.from(screen.getByRole("combobox", { name: t.voice }).querySelectorAll("option"), (option) => option.value);
+    expect(options).toEqual(["Ann", "Cid"]);
+  });
+
+  it("says the sentence again with a new voice or speed, and saves the choice", async () => {
+    const backend = sampleBackend(0);
+    const save = vi.spyOn(backend, "setSpeechSettings");
+    const { last, said } = show({ backend, engine: fakeSpeech([voice("Ann", "en-US"), voice("Cid", "en-GB")]) });
+    await click(t.readAloud);
+    await act(async () => void fireEvent.change(screen.getByRole("combobox", { name: t.speed }), { target: { value: "150" } }));
+    expect(last()).toMatchObject({ text: "One.", rate: 1.5 });
+    await act(async () => void fireEvent.change(screen.getByRole("combobox", { name: t.voice }), { target: { value: "Cid" } }));
+    expect(last().voice?.name).toBe("Cid");
+    expect(said).toHaveLength(3);
+    expect(save).toHaveBeenLastCalledWith({ rate: 150, voices: { en: "Cid" } });
+  });
+
+  it("starts with the saved voice and speed", async () => {
+    const { last } = show({ engine: fakeSpeech([voice("Ann", "en-US"), voice("Cid", "en-GB")]), speech: { rate: 200, voices: { en: "Cid" } } });
+    await click(t.readAloud);
+    expect(last()).toMatchObject({ rate: 2 });
+    expect(last().voice?.name).toBe("Cid");
+  });
+
+  it("looks off without a voice for the book's language, and says how to get one", async () => {
+    const { said, open } = show({ shown: { language: "fr" } });
+    expect(button(t.readAloud).getAttribute("title")).toContain("French");
+    await click(t.readAloud);
+    expect(screen.getByRole("region", { name: t.readAloud }).textContent).toContain("French");
+    expect(screen.queryByRole("button", { name: t.play })).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    expect(said).toHaveLength(0);
+  });
+
+  it("offers every local voice when the book does not say its language", async () => {
+    show({ shown: { language: null } });
+    await click(t.readAloud);
+    expect(screen.getByRole("combobox", { name: t.voice }).querySelectorAll("option")).toHaveLength(2);
+  });
+
+  it("says when there is nothing to read", async () => {
+    show({ texts: [] });
+    await click(t.readAloud);
+    expect(screen.getByRole("status").textContent).toBe(t.nothingToRead);
+  });
+
+  it("stops talking when the bar, or the reader, closes", async () => {
+    const { synth, unmount } = show();
+    await click(t.readAloud);
+    await act(async () => void fireEvent.keyDown(window, { key: "Escape" }));
+    expect(synth.cancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("region", { name: t.readAloud })).toBeNull();
+    await click(t.readAloud);
+    unmount();
+    expect(synth.cancel).toHaveBeenCalledTimes(2);
+  });
+});

@@ -11,6 +11,7 @@ import {
   NoteIcon,
   PanelIcon,
   SettingsIcon,
+  SpeakerIcon,
 } from "./icons";
 
 interface TopBarProps {
@@ -30,6 +31,11 @@ interface TopBarProps {
   onToggleFocusMode: () => void;
   fullScreen: boolean;
   onToggleFullScreen: () => void;
+  /** The bar to read aloud. */
+  readingAloud: boolean;
+  /** Why it cannot read this book; the button then looks off and the bar says it. */
+  noVoice: string | null;
+  onToggleReadAloud: () => void;
   onClose: () => void;
   t: Messages;
 }
@@ -37,6 +43,7 @@ interface TopBarProps {
 /** UI-SPEC order: back, title · chapter, reading tools, then canvas, panel and full screen. */
 export function TopBar(props: TopBarProps) {
   const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, settingsOpen, onToggleSettings, onClose, t } = props;
+  const { readingAloud, noVoice, onToggleReadAloud } = props;
   const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen } = props;
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-base-300 bg-secondary px-3">
@@ -65,6 +72,18 @@ export function TopBar(props: TopBarProps) {
       <Soon name={t.languagePair} t={t}>
         <LanguagesIcon />
       </Soon>
+      {/* Not `disabled`: it still opens, to say how to get a voice. */}
+      <button
+        type="button"
+        className={`btn btn-square btn-ghost btn-sm ${readingAloud ? "btn-chosen" : ""} ${noVoice ? "opacity-40" : ""}`}
+        aria-label={t.readAloud}
+        aria-description={noVoice ?? undefined}
+        title={noVoice ?? t.readAloud}
+        aria-pressed={readingAloud}
+        onClick={onToggleReadAloud}
+      >
+        <SpeakerIcon />
+      </button>
       <Toggle name={t.bookmark} keys="Ctrl+D" pressed={bookmarked} onClick={onToggleBookmark}>
         <BookmarkIcon />
       </Toggle>

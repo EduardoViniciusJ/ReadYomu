@@ -63,6 +63,15 @@ export interface AppSnapshot {
   checkUpdates: boolean;
   /** The AI programs: paths the user gave and the last one started. */
   ai: AiSettings;
+  /** Speed and voices to read aloud. */
+  speech: SpeechSettings;
+}
+
+export interface SpeechSettings {
+  /** Percent of the normal speed, 50 to 300. */
+  rate: number;
+  /** Language (`en`, `pt`, or `und` when unknown) to the name of the voice; at most 8. */
+  voices: Record<string, string>;
 }
 
 /** The AI programs the app connects: the user's own, with their own login. */
@@ -466,6 +475,7 @@ export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Co
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
   setCheckUpdates(enabled: boolean): Promise<AppSnapshot>;
   setReadingSettings(settings: ReadingSettings): Promise<AppSnapshot>;
+  setSpeechSettings(settings: SpeechSettings): Promise<AppSnapshot>;
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */
   openBook(bookId: string): Promise<BookSummary>;

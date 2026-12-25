@@ -6,6 +6,7 @@ import type {
   HighlightPlace,
   ReadingSettings,
   SearchHit,
+  SpeechSettings,
   UiLanguage,
 } from "../contracts";
 import { useScreenCommands } from "../commands/screen";
@@ -22,6 +23,9 @@ import { clampPanelWidth } from "./panelWidth";
 import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./settings/SettingsPanel";
+import { pausingOnMove } from "./speech/pausingOnMove";
+import { type SpeechEngine, systemSpeech } from "./speech/types";
+import { useReaderSpeech } from "./speech/useReaderSpeech";
 import { type SideTab, SidePanel } from "./SidePanel";
 import { useAiPanelEntry, useAiSelection } from "./aiReading";
 import { TerminalPanel, useChats } from "./terminal/TerminalPanel";
@@ -64,7 +68,14 @@ interface ReaderProps {
   ai?: AiSettings;
   /** The search result to show once the book opens, in the place of where the user stopped. */
   startAt?: StartAt | null;
+  /** Speed and voices to read aloud, as saved. */
+  speech?: SpeechSettings;
+  /** Tests inject fake voices. */
+  engine?: SpeechEngine | null;
 }
+
+const NO_SPEECH: SpeechSettings = { rate: 100, voices: {} };
+const SYSTEM_SPEECH = systemSpeech();
 
 /** The reader frame: the same bar, panel and keys for every format; the view comes from BOOK_VIEWS. */
 export function Reader({
@@ -79,6 +90,8 @@ export function Reader({
   onDismissTerminalNotice = () => {},
   ai = NO_AI,
   startAt = null,
+  speech = NO_SPEECH,
+  engine = SYSTEM_SPEECH,
 }: ReaderProps) {
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
@@ -148,8 +161,21 @@ export function Reader({
     annotationMenu.writeHere(page.current);
   };
 
+  const readAloud = useReaderSpeech({
+    backend,
+    engine,
+    saved: speech,
+    bookLanguage: book.language,
+    language,
+    source: () => controls.current?.speech,
+    onError: failed,
+    t,
+  });
+  const userMoved = useRef(readAloud.moved);
+  userMoved.current = readAloud.moved;
+
   const onReady = useCallback((items: TocItem[], next: BookViewControls) => {
-    controls.current = next;
+    controls.current = pausingOnMove(next, () => userMoved.current());
     setToc(items);
     // The second click of a double click that opened the book selects text here.
     document.getSelection()?.removeAllRanges();
@@ -260,6 +286,7 @@ export function Reader({
       if (link) return false;
       if (panel === "settings") showPanel(underSettings.current);
       else if (panel === "search") showPanel(null);
+      else if (readAloud.open) readAloud.close();
       else if (startMarked) {
         controls.current?.clearMark();
         setStartMarked(false);
@@ -296,12 +323,20 @@ export function Reader({
           onToggleFocusMode={toggleFocusMode}
           fullScreen={fullScreen}
           onToggleFullScreen={() => setFullScreen(!fullScreen)}
+          readingAloud={readAloud.open}
+          noVoice={readAloud.missing}
+          onToggleReadAloud={readAloud.toggle}
           onClose={onClose}
           t={t}
         />
       </div>
       <div className="flex min-h-0 flex-1">
-        <main ref={page} className="relative flex min-w-0 flex-1 flex-col">
+        <main
+          ref={page}
+          className="relative flex min-w-0 flex-1 flex-col"
+          // Scrolling a PDF by hand; Ctrl+wheel only zooms.
+          onWheel={(event) => !event.ctrlKey && readAloud.moved()}
+        >
           {shownError && (
             <p role="alert" className="px-6 pt-4 text-error">
               {t[shownError]}
@@ -345,10 +380,12 @@ export function Reader({
               tellAi(selection);
             }}
             onFootnote={setFootnote}
+            onMoved={readAloud.moved}
             onAnnotation={annotationMenu.onAnnotation}
             onHighlightMoved={onHighlightMoved}
             onHighlightLost={onHighlightLost}
           />
+          {readAloud.bar}
           {/* In focus mode it covers the book: taking its space would lay the page out again. */}
           <div className={focusMode ? "hidden-bar hidden-bar-bottom" : "shrink-0"}>
             <ReaderFooter

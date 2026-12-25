@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ArrivedBy, ReadingSettings } from "../../contracts";
 import type { Messages } from "../../i18n";
+import type { PdfPages } from "../speech/pdfSpeech";
 import type { BookViewControls, BookViewProps } from "../types";
 import { PDF_KEYS, pressed } from "../../keys";
 import { sideAt } from "../sideClick";
@@ -21,11 +22,13 @@ const OVERSCAN = 2;
 
 export type PdfSettings = Pick<ReadingSettings, "pdfFit" | "pdfZoom" | "pdfPages" | "pdfFlow" | "pdfTheme" | "pdfKeepImages" | "clickToTurn">;
 
-type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved">;
+type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved">;
 
 export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight"> {
   /** The PDF's own table of contents; empty when it has none or it cannot be read. */
   outline(): Promise<PdfOutlineItem[]>;
+  /** For reading aloud. */
+  pages: PdfPages;
 }
 
 interface PdfMoves {
@@ -121,7 +124,7 @@ export function PdfScroller(props: PdfScrollerProps) {
     const bottom = endAt(layout, scrollTop + clientHeight);
     return { start: anchor.current, end: isBefore(bottom, anchor.current) ? anchor.current : bottom, arrivedBy };
   };
-  const navigation = useRef<PdfMoves | null>(null);
+  const navigation = useRef<(PdfMoves & { readTo(page: number): void }) | null>(null);
   navigation.current = {
     goTo: ({ page, offset }) => {
       jumpTo({ page: withinBook(page), offset });
@@ -135,6 +138,11 @@ export function PdfScroller(props: PdfScrollerProps) {
       jumpTo({ page: withinBook(page), offset: 0 });
     },
     clearMark: () => setWanted(null),
+    // Like a step: what it shows counts as read.
+    readTo: (page) => {
+      jumped.current = false;
+      scrollTo({ page: withinBook(page), offset: 0 });
+    },
     step: (direction) => {
       const next = whole.rows[Math.max(rowOf(whole, anchor.current.page) + direction, 0)];
       // Past the last page there is nothing to read.
@@ -165,6 +173,12 @@ export function PdfScroller(props: PdfScrollerProps) {
       focus: () => scroller.current?.focus({ preventScroll: true }),
       nextHighlight,
       outline: () => doc.outline?.().catch(() => []) ?? Promise.resolve([]),
+      pages: {
+        element: () => scroller.current,
+        count: () => doc.pageCount,
+        current: () => anchor.current.page,
+        readTo: (page) => navigation.current?.readTo(page),
+      },
     });
     report.now(onScreenNow.current("reading"));
   }, [doc, onReady, report, clearSelection, nextHighlight]);
@@ -196,7 +210,11 @@ export function PdfScroller(props: PdfScrollerProps) {
     anchor.current = positionAt(layoutNow.current, element.scrollTop);
   }, []);
 
-  const step = (direction: 1 | -1) => navigation.current?.step(direction);
+  /** By the user's hand, on the page itself. */
+  const step = (direction: 1 | -1) => {
+    props.onMoved?.();
+    navigation.current?.step(direction);
+  };
   const turns = useEdgeTurns(scroller, paged, step);
   const onKeyDown = (event: KeyboardEvent) => {
     if (!(event.ctrlKey || event.metaKey)) return turns.onKeyDown(event);

@@ -41,10 +41,11 @@ async function show(start: Partial<PdfSettings> = {}, { page = 0, images = [] as
   };
   const onPosition = vi.fn();
   const saved = vi.fn();
+  const onMoved = vi.fn();
   const seen = { navigation: null as PdfNavigation | null };
   const read = async () => ({ size: 0, bytes: new Uint8Array() });
   const loadEngine = async () => () => ({ promise: Promise.resolve(doc), destroy: async () => {} });
-  const listeners = { onPage: () => {}, onError: () => {}, onExternalLink: () => {}, onSelection: () => {}, onAnnotation: () => {}, onHighlightMoved: () => {} };
+  const listeners = { onPage: () => {}, onError: () => {}, onExternalLink: () => {}, onSelection: () => {}, onAnnotation: () => {}, onHighlightMoved: () => {}, onMoved };
   const onReady = (next: PdfNavigation) => (seen.navigation = next);
   const initial = { page, offset: 0 };
   function Frame() {
@@ -58,7 +59,7 @@ async function show(start: Partial<PdfSettings> = {}, { page = 0, images = [] as
   render(<Frame />);
   await waitFor(() => expect(pages().length).toBeGreaterThan(0));
   await act(async () => {});
-  return { draw, onPosition, saved, scroller: screen.getByLabelText(t.pdfPages), navigation: () => seen.navigation as PdfNavigation };
+  return { draw, onPosition, saved, onMoved, scroller: screen.getByLabelText(t.pdfPages), navigation: () => seen.navigation as PdfNavigation };
 }
 
 const pages = () => [...document.querySelectorAll<HTMLElement>("[data-page]")];
@@ -174,6 +175,18 @@ describe("one screen at a time", () => {
     const scrolling = await show({}, { page: 4 });
     fireEvent.click(scrolling.scroller, { clientX: 690, clientY: 300 });
     expect(scrolling.navigation().position().page).toBe(4);
+  });
+});
+
+describe("reading aloud", () => {
+  it("is told when the user turns the page by hand, not when the reading does", async () => {
+    const { scroller, navigation, onMoved } = await show({ pdfFlow: "pages" }, { page: 4 });
+    act(() => navigation().pages.readTo(5));
+    expect(numbers()).toEqual([5]);
+    expect(onMoved).not.toHaveBeenCalled();
+    fireEvent.click(scroller, { clientX: 690, clientY: 300 });
+    expect(numbers()).toEqual([6]);
+    expect(onMoved).toHaveBeenCalledOnce();
   });
 });
 

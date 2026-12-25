@@ -6,6 +6,7 @@ import type { PdfPosition, PdfStep } from "./pdf/layout";
 import { type PdfNavigation, PdfScroller } from "./pdf/PdfScroller";
 import { pageNumber } from "./pages";
 import { inOrder } from "./position";
+import { pdfSpeech } from "./speech/pdfSpeech";
 import type { BookLocation, BookPage, BookViewProps, TocItem } from "./types";
 
 /** The PDF inside the reader frame: reads the file in pieces and keeps the position (page + offset, T08). */
@@ -45,6 +46,7 @@ export function PdfView(props: BookViewProps) {
         clearSelection: navigation.clearSelection,
         focus: navigation.focus,
         nextHighlight: navigation.nextHighlight,
+        speech: pdfSpeech(navigation.pages, book.language),
       });
       void navigation.outline().then((outline) => {
         const toc = tocOf(outline);
@@ -53,7 +55,7 @@ export function PdfView(props: BookViewProps) {
         if (shown.current) onLocation(withChapter(shown.current, chapters.current));
       });
     },
-    [onReady, onToc, onLocation],
+    [onReady, onToc, onLocation, book.language],
   );
 
   const save = useMemo(() => inOrder((step: ReadingStep) => backend.saveReadingPosition(book.id, step)), [backend, book.id]);
@@ -101,6 +103,7 @@ export function PdfView(props: BookViewProps) {
       onSelection={props.onSelection}
       onAnnotation={props.onAnnotation}
       onHighlightMoved={props.onHighlightMoved}
+      onMoved={props.onMoved}
       t={t}
     />
   );

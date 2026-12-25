@@ -1,5 +1,9 @@
 import { icon } from "../library/icons";
 
+export const SpeakerIcon = icon(<path d="M4 9h4l5-4v14l-5-4H4ZM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11" />);
+export const PlayIcon = icon(<path d="M7 5v14l12-7Z" />);
+export const PauseIcon = icon(<path d="M8 5v14M16 5v14" />);
+export const StopIcon = icon(<path d="M6 6h12v12H6Z" />);
 export const BackIcon = icon(<path d="M19 12H5M11 6l-6 6 6 6" />);
 export const SettingsIcon = icon(<path d="M4 19 9 5h1l5 14M6 14h7M15 19l3-8h1l3 8M16 17h5" />);
 export const LanguagesIcon = icon(<path d="M4 7h9M8.5 5v2M6 7c1 4 4 7 7 8M11 7c-1 4-4 7-7 8M14 20l4-9 4 9M15.5 17h5" />);

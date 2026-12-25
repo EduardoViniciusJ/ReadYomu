@@ -5,6 +5,7 @@ const KEYS = new Map<string, MessageKey>([
   ["unsupported_language", "errorUnsupportedLanguage"],
   ["unsupported_theme", "errorUnsupportedTheme"],
   ["invalid_reading_settings", "errorReadingSettings"],
+  ["invalid_speech_settings", "errorSpeechSettings"],
   ["search_query_too_long", "errorQueryTooLong"],
   ["invalid_link", "errorInvalidLink"],
   ["link_not_opened", "errorLinkNotOpened"],

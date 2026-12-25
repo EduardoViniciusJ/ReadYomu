@@ -78,6 +78,7 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
         "dailyGoalMinutes": null,
         "terminalNoticeSeen": false,
         "checkUpdates": true,
+        "speech": { "rate": 100, "voices": {} },
         "ai": {
             "last": null,
             "paths": { "claude": null, "codex": null, "opencode": null }

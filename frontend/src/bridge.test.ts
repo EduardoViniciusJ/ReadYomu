@@ -33,6 +33,9 @@ describe("bridge", () => {
       pdfFit: "width", pdfPages: "two", pdfFlow: "pages", pdfTheme: "dark", pdfKeepImages: false, pdfZoom: 150 } as const;
     await bridge.setReadingSettings(settings);
     expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
+    const speech = { rate: 150, voices: { en: "A voice" } };
+    await bridge.setSpeechSettings(speech);
+    expect(command).toHaveBeenCalledWith("set_speech_settings", { settings: speech });
   });
 
   it("lists, opens, closes and removes books", async () => {

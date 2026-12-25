@@ -181,7 +181,11 @@ impl AppState {
     }
 
     /// Replaces the speed and the voices at once.
-    pub fn set_speech(&mut self, _settings: SpeechSettings) -> Result<(), DomainError> {
+    pub fn set_speech(&mut self, settings: SpeechSettings) -> Result<(), DomainError> {
+        if settings != self.speech {
+            self.advance()?;
+            self.speech = settings;
+        }
         Ok(())
     }
 

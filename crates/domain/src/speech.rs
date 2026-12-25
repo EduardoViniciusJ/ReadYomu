@@ -45,11 +45,32 @@ impl TryFrom<SpeechSettingsInput> for SpeechSettings {
     type Error = DomainError;
 
     fn try_from(input: SpeechSettingsInput) -> Result<Self, DomainError> {
+        let rate = u16::try_from(input.rate)
+            .ok()
+            .filter(|rate| (MIN_SPEECH_RATE..=MAX_SPEECH_RATE).contains(rate))
+            .ok_or(DomainError::InvalidSpeechSettings)?;
+        let fits = input.voices.len() <= MAX_SPEECH_VOICES
+            && input
+                .voices
+                .iter()
+                .all(|(language, voice)| is_language(language) && is_voice(voice));
+        if !fits {
+            return Err(DomainError::InvalidSpeechSettings);
+        }
         Ok(Self {
-            rate: u16::try_from(input.rate).unwrap_or(100),
+            rate,
             voices: input.voices,
         })
     }
+}
+
+/// The primary subtag of a language, as the interface sends it (`en`, `fil`).
+fn is_language(tag: &str) -> bool {
+    (2..=3).contains(&tag.len()) && tag.bytes().all(|byte| byte.is_ascii_lowercase())
+}
+
+fn is_voice(name: &str) -> bool {
+    !name.is_empty() && name.len() <= MAX_VOICE_BYTES && !name.chars().any(char::is_control)
 }
 
 #[cfg(test)]

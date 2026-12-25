@@ -60,11 +60,11 @@ export function offsetOf(root: Node, node: Node, offset: number): number {
   return range.startContainer === root ? range.toString().length : 0;
 }
 
-/** Marks the range in its own document, or nothing. The color is in `::highlight(search)`. */
-export function markRange(range: Range) {
+/** Marks the range in its own document, or nothing. The color is in `::highlight(name)`. */
+export function markRange(range: Range, name: string = MARK) {
   const view = range.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null;
   // An old web view without the Highlight API still jumps to the place.
-  if (view?.CSS?.highlights) view.CSS.highlights.set(MARK, new view.Highlight(range));
+  if (view?.CSS?.highlights) view.CSS.highlights.set(name, new view.Highlight(range));
 }
 
 export function clearMark(doc: Document) {

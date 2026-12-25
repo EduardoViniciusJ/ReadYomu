@@ -106,6 +106,7 @@ export function sampleBackend(count: number): Backend {
     readingSettings: DEFAULT_READING_SETTINGS,
     dailyGoalMinutes: null,
     terminalNoticeSeen: false,
+    speech: { rate: 100, voices: {} },
     checkUpdates: true,
     ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
   };
@@ -127,6 +128,7 @@ export function sampleBackend(count: number): Backend {
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
     setUiTheme: async (uiTheme) => change({ uiTheme }),
     setReadingSettings: async (readingSettings) => change({ readingSettings }),
+    setSpeechSettings: async (speech) => change({ speech }),
     listBooks: async () => books,
     openBook: async (id) => {
       const book = books.find((candidate) => candidate.id === id);
