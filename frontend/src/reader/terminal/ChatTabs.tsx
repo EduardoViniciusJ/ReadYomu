@@ -27,7 +27,8 @@ export function ChatTabs({ chats, list, t }: { chats: Chats; list: ChatList; t: 
   const newChat = full ? t.chatLimit : t.newChat;
   return (
     <div className="flex shrink-0 items-center gap-1 border-b border-base-300 p-1.5">
-      <ul aria-label={t.chats} className="flex min-w-0 gap-1 overflow-x-auto">
+      {/* `relative` keeps the hidden names of the logos in the strip: out of it, they stretch the page. */}
+      <ul aria-label={t.chats} className="relative flex min-w-0 gap-1 overflow-x-auto">
         {list.chats.map((chat) => {
           const name = nameOf(chat, t);
           const shown = chat === list.shown;
