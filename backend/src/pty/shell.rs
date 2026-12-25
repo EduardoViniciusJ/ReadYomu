@@ -1,9 +1,19 @@
 //! The user's default shell, started in the session folder of the book, with a
 //! short prompt: the path of that folder is long and says nothing to the reader.
 
-use std::path::Path;
+use std::{ffi::OsString, path::Path, time::Duration};
 
 use portable_pty::CommandBuilder;
+
+/// The value a variable has in the terminal's shell.
+pub fn environment(key: &str) -> Option<OsString> {
+    std::env::var_os(key)
+}
+
+/// What `shell`, a login shell with its files read, has in `key`.
+pub fn ask_shell(_shell: &Path, _key: &str, _timeout: Duration) -> Option<OsString> {
+    None
+}
 
 /// The command line programs see a terminal with full colors.
 pub(super) fn command(dir: &Path) -> CommandBuilder {

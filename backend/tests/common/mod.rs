@@ -62,17 +62,27 @@ impl TestApp {
         cmd: &str,
         body: Value,
     ) -> Result<Value, Value> {
-        let request = InvokeRequest {
-            cmd: cmd.into(),
-            callback: CallbackFn(0),
-            error: CallbackFn(1),
-            url: url.parse().unwrap(),
-            body: InvokeBody::Json(body),
-            headers: Default::default(),
-            invoke_key: tauri::test::INVOKE_KEY.to_string(),
-        };
-        get_ipc_response(window, request).map(|response| response.deserialize().unwrap())
+        invoke_on(url, window, cmd, body)
     }
+}
+
+/// Without the app, which stays in its thread: a window goes to others.
+pub fn invoke_on(
+    url: &str,
+    window: &WebviewWindow<MockRuntime>,
+    cmd: &str,
+    body: Value,
+) -> Result<Value, Value> {
+    let request = InvokeRequest {
+        cmd: cmd.into(),
+        callback: CallbackFn(0),
+        error: CallbackFn(1),
+        url: url.parse().unwrap(),
+        body: InvokeBody::Json(body),
+        headers: Default::default(),
+        invoke_key: tauri::test::INVOKE_KEY.to_string(),
+    };
+    get_ipc_response(window, request).map(|response| response.deserialize().unwrap())
 }
 
 pub fn assert_denied_by_acl(result: Result<Value, Value>) {

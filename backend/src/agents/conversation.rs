@@ -5,7 +5,7 @@
 
 use std::{
     env,
-    ffi::OsStr,
+    ffi::{OsStr, OsString},
     fs,
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
@@ -46,6 +46,11 @@ impl ClaudeHome {
         Self(Mutex::new(home))
     }
 
+    /// `read` gives the `CLAUDE_CONFIG_DIR` of the terminal.
+    pub fn reading(read: impl Fn() -> Option<OsString> + Send + Sync + 'static) -> Self {
+        Self(Mutex::new(read().map(PathBuf::from)))
+    }
+
     pub fn set(&self, home: PathBuf) {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(home);
     }
@@ -66,17 +71,9 @@ impl ClaudeHome {
 }
 
 /// The conversation a new chat starts with; `None` when the program could not
-/// give one, and then the chat cannot be continued later.
+/// give one, and then the chat cannot be continued later. `path`: the PATH of the
+/// program (see `login_status_in`).
 pub fn new_conversation(
-    agent: AiAgent,
-    program: &Path,
-    session_dir: &Path,
-) -> Option<Conversation> {
-    new_conversation_in(agent, program, None, session_dir)
-}
-
-/// The same, with `path` as the PATH of the program (see `login_status_in`).
-pub fn new_conversation_in(
     agent: AiAgent,
     program: &Path,
     path: Option<&OsStr>,
@@ -92,6 +89,37 @@ pub fn new_conversation_in(
     }
 }
 
+/// Codex, asked through its app server.
+pub struct Codex<'a> {
+    pub program: &'a Path,
+    /// Its PATH; `None` for the one of the app.
+    pub path: Option<&'a OsStr>,
+    /// Where it keeps its data (`CODEX_HOME`), when it is not its usual folder.
+    pub home: Option<OsString>,
+    pub timeout: Duration,
+}
+
+/// What a saved tab goes back to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GoOn {
+    /// Its conversation.
+    Same,
+    /// Codex no longer has it: this new one.
+    New(Conversation),
+    /// Codex no longer has it, and gave no other.
+    Lost,
+}
+
+impl Codex<'_> {
+    pub fn new_conversation(&self, session_dir: &Path) -> Option<Conversation> {
+        codex_conversation_in(self.program, self.path, session_dir, self.timeout)
+    }
+
+    pub fn go_on(&self, _talk: &Conversation, _session_dir: &Path) -> GoOn {
+        GoOn::Same
+    }
+}
+
 /// Asks Codex for a new conversation in `session_dir`.
 pub fn codex_conversation(
     program: &Path,
@@ -102,7 +130,7 @@ pub fn codex_conversation(
 }
 
 /// The same, with `path` as the PATH of Codex.
-pub fn codex_conversation_in(
+fn codex_conversation_in(
     program: &Path,
     path: Option<&OsStr>,
     session_dir: &Path,

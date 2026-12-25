@@ -151,6 +151,31 @@ describe("saved chats", () => {
     expect(chats.getList().shown).toBe(at(chats, 1));
   });
 
+  it("what opened while the saved ones load counts for the limit and the names", async () => {
+    const saved = [1, 2, 3, 4, 5].map((number): SavedAiChat => ({ id: `x${number}`, agent: "codex", number }));
+    let answer: (saved: SavedAiChat[]) => void = () => {};
+    backend.listAiChats.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const chats = open();
+    const loading = chats.load();
+    chats.start("codex", "login", command("codex login"));
+    chats.startShell();
+    answer(saved);
+    await loading;
+    expect(chats.getList().chats).toHaveLength(MAX_CHATS);
+    expect(new Set(names(chats)).size).toBe(MAX_CHATS);
+    // Both that already run stay; what did not fit waits in the book.
+    expect(sessions.map(({ disposed }) => disposed)).toEqual([false, false]);
+    expect(chats.getList().chats.filter((chat) => chat.session)).toHaveLength(2);
+    expect(backend.forgetAiChat).not.toHaveBeenCalled();
+  });
+
+  it("a tab that lost its conversation and got no other says it is not saved", async () => {
+    const chats = await loaded();
+    backend.aiAgentCommand.mockResolvedValueOnce({ line: "codex", chat: null, fresh: true });
+    await chats.resume(at(chats, 1));
+    expect(at(chats, 1).notice).toBe("chatNotSaved");
+  });
+
   it("two tabs never have the same name", async () => {
     const chats = await loaded();
     chats.start("codex", "login", command("codex login"));

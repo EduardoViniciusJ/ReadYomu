@@ -16,6 +16,7 @@ use std::{
 
 use readyomu_domain::TerminalSize;
 use session::Session;
+pub use shell::{ask_shell, environment};
 
 /// Why a terminal call failed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

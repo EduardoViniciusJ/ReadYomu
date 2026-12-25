@@ -7,14 +7,17 @@ use std::{
     collections::HashSet,
     fs,
     path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    thread,
     time::{Duration, Instant},
 };
 
-use common::{LOCAL_URL, TestApp, assert_denied_by_acl, data_dir};
+use common::{LOCAL_URL, TestApp, assert_denied_by_acl, data_dir, invoke_on};
 use readyomu_domain::{AiAgent, BookFormat, Conversation};
 use readyomu_lib::agents::{
-    ClaudeHome, McpSidecar, codex_conversation, codex_conversation_in, new_conversation,
+    ClaudeHome, Codex, GoOn, McpSidecar, codex_conversation, new_conversation,
 };
+use readyomu_lib::pty::{ask_shell, environment};
 use readyomu_lib::store::{
     Added, AiChat, Annotations, Database, MAX_AI_CHATS, NewBook, Store, StoreError, migrations,
     new_id,
@@ -330,7 +333,13 @@ fn codex_gets_the_path_of_a_terminal_opened_now() {
     let mut folders = vec![PathBuf::from("only-in-the-new-path")];
     folders.extend(std::env::split_paths(&now));
     let path = std::env::join_paths(folders).unwrap();
-    codex_conversation_in(&codex, Some(&path), &dir, PATIENCE);
+    let codex = Codex {
+        program: &codex,
+        path: Some(&path),
+        home: None,
+        timeout: PATIENCE,
+    };
+    assert_eq!(codex.new_conversation(&dir), None);
     let seen = fs::read_to_string(dir.join("path.txt")).unwrap();
     assert!(seen.contains("only-in-the-new-path"), "{seen}");
 }
@@ -358,7 +367,7 @@ fn claude_and_opencode_take_an_id_made_here() {
     let dir = folder("made here");
     let missing = dir.join("missing.exe");
     for agent in [AiAgent::Claude, AiAgent::Opencode] {
-        let make = || new_conversation(agent, &missing, &dir).expect("an id");
+        let make = || new_conversation(agent, &missing, None, &dir).expect("an id");
         let (one, two) = (make(), make());
         assert_eq!(one.agent(), agent);
         assert_ne!(one, two);
@@ -383,6 +392,119 @@ fn a_conversation_of_claude_is_found_by_the_name_of_its_file() {
     assert!(!home.has(&talk), "only another one");
     claude_saves(&dir, talk.id());
     assert!(home.has(&talk));
+}
+
+/// The terminal may have another folder than the app, and it may change while the
+/// app is open: on Windows it comes from the registry.
+#[test]
+fn the_folder_of_claude_is_the_one_of_the_terminal_of_now() {
+    let (old, new) = (folder("claude old"), folder("claude new"));
+    let now = Arc::new(Mutex::new(old));
+    let read = Arc::clone(&now);
+    let home = ClaudeHome::reading(move || Some(read.lock().unwrap().clone().into()));
+    let talk = talk(AiAgent::Claude);
+    claude_saves(&new, talk.id());
+    assert!(!home.has(&talk), "only in the folder of later");
+    *now.lock().unwrap() = new;
+    assert!(home.has(&talk));
+}
+
+/// `TERM` is set by the app only for the terminal.
+#[test]
+fn a_variable_is_read_from_the_terminal_and_not_from_the_app() {
+    assert_eq!(environment("TERM"), Some("xterm-256color".into()));
+    assert_eq!(environment("READYOMU_NOT_SET"), None);
+}
+
+/// Outside Windows the files of the user's shell may set it. They may also print.
+#[test]
+fn a_shell_tells_its_variable_among_what_its_files_print() {
+    let dir = folder("shell");
+    let said = "welcome\n\nreadyomu=C:/my claude\nbye\n";
+    let echo = |text: &str| -> String {
+        let print = if cfg!(windows) { "@echo " } else { "echo " };
+        let quote = if cfg!(windows) { "" } else { "'" };
+        let lines = text.lines().filter(|line| !line.is_empty());
+        lines
+            .map(|line| format!("{print}{quote}{line}{quote}\n"))
+            .collect()
+    };
+    let shell = program(&dir, "loud", &echo(said));
+    let ask = |shell: &Path| ask_shell(shell, "CLAUDE_CONFIG_DIR", PATIENCE);
+    assert_eq!(ask(&shell), Some("C:/my claude".into()));
+    let unset = program(&dir, "unset", &echo("welcome\nreadyomu=\n"));
+    assert_eq!(ask(&unset), None);
+    assert_eq!(ask(&dir.join("missing.exe")), None);
+}
+
+fn gone(id: u64) -> Value {
+    let message = format!("thread not loaded: {THREAD}");
+    json!({ "id": id, "error": { "code": -32600, "message": message } })
+}
+
+const NEW_THREAD: &str = "01a2ab45-df72-7b10-9445-95cc46c7461f";
+
+/// The answers of a Codex that no longer has the conversation, and gives another.
+fn moved_on() -> [Value; 4] {
+    [
+        json!({ "id": 1, "result": {} }),
+        gone(2),
+        json!({ "id": 3, "result": { "thread": { "id": NEW_THREAD } } }),
+        json!({ "id": 4, "result": {} }),
+    ]
+}
+
+#[test]
+fn codex_is_asked_whether_it_still_has_the_conversation() {
+    let session = folder("codex kept session");
+    let talk = Conversation::new(AiAgent::Codex, THREAD).unwrap();
+    let new = Conversation::new(AiAgent::Codex, NEW_THREAD).unwrap();
+    let hello = json!({ "id": 1, "result": {} });
+    let refused = |text: &str| json!({ "id": 2, "error": { "code": -32600, "message": text } });
+    for (name, replies, expected) in [
+        ("kept", good_replies(THREAD).to_vec(), GoOn::Same),
+        ("gone", moved_on().to_vec(), GoOn::New(new)),
+        ("lost", vec![hello.clone(), gone(2)], GoOn::Lost),
+        // It could not tell: going back is still tried, nothing is given up.
+        ("silent", vec![], GoOn::Same),
+        ("old", vec![hello, refused("unknown variant")], GoOn::Same),
+    ] {
+        let dir = folder(&format!("codex go on {name}"));
+        let codex = Codex {
+            program: &fake_codex(&dir, &replies),
+            path: None,
+            home: None,
+            timeout: Duration::from_secs(3),
+        };
+        assert_eq!(codex.go_on(&talk, &session), expected, "{name}");
+        if name == "kept" {
+            let asked = fs::read_to_string(dir.join("requests.txt")).unwrap();
+            let read: Value = serde_json::from_str(asked.lines().nth(2).unwrap()).unwrap();
+            assert_eq!(read["method"], "thread/read");
+            // The id alone: never the messages.
+            assert_eq!(read["params"], json!({ "threadId": THREAD }));
+        }
+    }
+}
+
+/// Otherwise the conversation would be made where the terminal does not look.
+#[test]
+fn codex_is_asked_in_the_folder_the_terminal_has() {
+    let dir = folder("codex home");
+    let script = if cfg!(windows) {
+        "@echo %CODEX_HOME%> \"%~dp0home.txt\"\n"
+    } else {
+        "echo \"$CODEX_HOME\" > \"$(dirname \"$0\")/home.txt\"\n"
+    };
+    let codex = Codex {
+        program: &program(&dir, "codex", script),
+        path: None,
+        home: Some("my-codex".into()),
+        timeout: PATIENCE,
+    };
+    assert_eq!(codex.new_conversation(&dir), None);
+    let home = fs::read_to_string(dir.join("home.txt")).unwrap();
+    assert_eq!(home.trim(), "my-codex");
 }
 
 // --- The commands of the window ------------------------------------------
@@ -553,6 +675,36 @@ fn codex_and_opencode_go_back_to_their_conversation() {
     }
 }
 
+/// Deleted in Codex: `codex resume` would fail every time.
+#[test]
+fn a_conversation_codex_no_longer_has_starts_again_in_the_same_tab() {
+    let setup = setup("codex-gone");
+    let codex = fake_codex(&setup.programs, &good_replies(THREAD));
+    setup.use_program("codex", &codex);
+    let chat = setup.start("codex")["chat"].clone();
+
+    fake_codex(&setup.programs, &moved_on());
+    let answer = setup.go_on(&chat);
+    assert!(
+        has(&answer, &format!(" resume '{NEW_THREAD}' ")),
+        "{answer}"
+    );
+    assert_eq!(answer["fresh"], true);
+    assert_eq!(answer["chat"], chat, "the same tab");
+    assert_eq!(setup.saved()[0].conversation.id(), NEW_THREAD);
+
+    // No other could be made: it starts as a chat that is not saved.
+    let hello = json!({ "id": 1, "result": {} });
+    let message = format!("thread not loaded: {NEW_THREAD}");
+    let gone = json!({ "id": 2, "error": { "code": -32600, "message": message } });
+    fake_codex(&setup.programs, &[hello, gone]);
+    let answer = setup.go_on(&chat);
+    assert!(!has(&answer, "resume"), "{answer}");
+    assert_eq!(answer["chat"], Value::Null);
+    assert_eq!(answer["fresh"], true);
+    assert_eq!(setup.list(), json!([chat]), "the tab stays, to try again");
+}
+
 /// The chat still starts, as before; the window tells it cannot be continued.
 #[test]
 fn codex_without_a_conversation_starts_and_is_not_saved() {
@@ -621,4 +773,39 @@ fn a_seventh_tab_is_refused_before_anything_runs() {
     let seventh = setup.command("codex", "start", Value::Null);
     assert_eq!(seventh, refused("ai_chat_limit"));
     assert!(!setup.programs.join("requests.txt").exists());
+}
+
+/// Two starts at once for the last place: only one asks Codex for a conversation,
+/// so none is left in its history without a tab.
+#[test]
+fn two_starts_at_once_never_leave_a_lost_conversation() {
+    let setup = setup("race");
+    let delay = if cfg!(windows) {
+        "@echo call>> \"%~dp0calls.txt\"\n@ping -n 3 127.0.0.1 >nul\n"
+    } else {
+        "echo call >> \"$(dirname \"$0\")/calls.txt\"\nsleep 2\n"
+    };
+    let codex = fake_codex(&setup.programs, &good_replies(THREAD));
+    let script = fs::read_to_string(&codex).unwrap();
+    let body = script.trim_start_matches("#!/bin/sh\n");
+    let codex = program(
+        &setup.programs,
+        "codex",
+        &format!("{delay}{}", body.replace("\r\n", "\n")),
+    );
+    setup.use_program("codex", &codex);
+    for _ in 1..MAX_AI_CHATS {
+        setup.start("claude");
+    }
+    let body = json!({ "bookId": setup.book, "agent": "codex", "action": "start", "chatId": null });
+    let starts = [(); 2].map(|()| {
+        let (window, body) = (setup.app.main(), body.clone());
+        thread::spawn(move || invoke_on(LOCAL_URL, &window, "ai_agent_command", body))
+    });
+    let answers = starts.map(|start| start.join().unwrap());
+    let limit = refused("ai_chat_limit");
+    assert_eq!(answers.iter().filter(|answer| **answer == limit).count(), 1);
+    let calls = fs::read_to_string(setup.programs.join("calls.txt")).unwrap();
+    assert_eq!(calls.lines().count(), 1, "a conversation without a tab");
+    assert_eq!(setup.saved().len(), MAX_AI_CHATS);
 }

@@ -172,7 +172,7 @@ fn start_new(
     }
     start.line(Chat::Untracked)?;
     start.write_files()?;
-    let conversation = agents::new_conversation_in(start.agent, program, start.path, start.dir);
+    let conversation = agents::new_conversation(start.agent, program, start.path, start.dir);
     let line = start.line(conversation.as_ref().map_or(Chat::Untracked, Chat::New))?;
     let chat = conversation.map(|conversation| library.add_ai_chat(book_id, &conversation));
     let chat = chat.transpose().map_err(|e| e.code())?;
