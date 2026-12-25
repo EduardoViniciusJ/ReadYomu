@@ -276,7 +276,7 @@ describe("opening", () => {
   it("opens from Continue reading and comes back to a fresh library", async () => {
     const { backend } = await show();
     const last = screen.getByRole("region", { name: "Continuar lendo" });
-    await click(within(last).getByRole("button", { name: "O Farol" }));
+    await click(within(last).getByRole("button", { name: "Continuar: O Farol" }));
     await click(await inReader());
     expect(shelf()).toBeTruthy();
     expect(backend.listBooks).toHaveBeenCalledTimes(2);

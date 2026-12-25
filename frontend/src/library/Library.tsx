@@ -9,9 +9,10 @@ import { BookShelf, type View } from "./BookShelf";
 import { CollectionDialog } from "./CollectionDialog";
 import { CollectionList } from "./CollectionList";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ContinueReading } from "./ContinueReading";
 import { BooksIcon, CloseIcon, ImportIcon, ListIcon } from "./icons";
 import { ImportPanel } from "./ImportPanel";
-import { DEFAULT_QUERY, languagesOf, type Query, selectBooks } from "./query";
+import { bookToContinue, DEFAULT_QUERY, languagesOf, type Query, selectBooks, showsAll } from "./query";
 import { RemoveDialog } from "./RemoveDialog";
 import { Sidebar } from "./Sidebar";
 import { SHELVES } from "./shelves";
@@ -97,6 +98,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
     changeQuery(change);
   };
   const changeView = (change: Partial<View>) => setView((current) => ({ ...current, ...change }));
+  const inProgress = useMemo(() => bookToContinue(all), [all]);
   const selected = all.find(({ id }) => id === selectedId);
   const problem = error ?? booksError ?? collectionList.error ?? imports.error ?? actionError;
 
@@ -184,7 +186,6 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           setInStatistics(false);
         }}
         open={menuOpen}
-        onOpen={open}
         language={language}
         t={t}
       >
@@ -226,6 +227,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
               {t[problem]}
             </p>
           )}
+          {!collection && showsAll(query) && inProgress && <ContinueReading book={inProgress} onOpen={open} language={language} t={t} />}
           <ImportPanel imports={imports} language={language} t={t} />
           {!books && !booksError && <p className="p-6 text-muted">{t.loadingBooks}</p>}
           {books?.length === 0 && (
