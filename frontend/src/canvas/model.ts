@@ -47,7 +47,7 @@ export const isFull = ({ nodes, edges }: Canvas) => nodes.length > MAX_NODES || 
 /** A card dropped inside a group goes into it. */
 export function add(canvas: Canvas, node: CanvasNode): Canvas {
   const groupId = node.kind === "group" ? null : groupAt(canvas.nodes, node);
-  return { ...canvas, nodes: [...canvas.nodes, { ...node, groupId }] };
+  return { ...canvas, nodes: [...canvas.nodes, { ...node, ...onBoard(node), groupId }] };
 }
 
 /** The cards of a removed group stay where they are. */
@@ -69,10 +69,10 @@ export function connect(canvas: Canvas, fromId: string, toId: string): Canvas {
 export function group(canvas: Canvas, ids: ReadonlySet<string>, center: Point): Canvas {
   const cards = canvas.nodes.filter(({ id, kind }) => ids.has(id) && kind !== "group");
   const id = crypto.randomUUID();
-  const rect = cards.length > 0 ? around(cards) : { x: Math.round(center.x - 200), y: Math.round(center.y - 150), w: 400, h: 300 };
+  const rect = cards.length > 0 ? around(cards) : { x: center.x - 200, y: center.y - 150, w: 400, h: 300 };
   const inside = new Set(cards.map((card) => card.id));
   const nodes = canvas.nodes.map((node) => (inside.has(node.id) ? { ...node, groupId: id } : node));
-  return { ...canvas, nodes: [...nodes, { id, kind: "group", ...EMPTY, ...rect }] };
+  return { ...canvas, nodes: [...nodes, { id, kind: "group", ...EMPTY, ...onBoard(rect) }] };
 }
 
 function around(cards: Rect[]): Rect {
@@ -80,7 +80,7 @@ function around(cards: Rect[]): Rect {
   const y = Math.min(...cards.map((card) => card.y)) - GROUP_TITLE;
   const right = Math.max(...cards.map((card) => card.x + card.w)) + GROUP_MARGIN;
   const bottom = Math.max(...cards.map((card) => card.y + card.h)) + GROUP_MARGIN;
-  return { x, y, w: Math.min(right - x, MAX_SIDE), h: Math.min(bottom - y, MAX_SIDE) };
+  return { x, y, w: right - x, h: bottom - y };
 }
 
 export function setColor(canvas: Canvas, ids: ReadonlySet<string>, color: HighlightColor | null): Canvas {

@@ -170,3 +170,19 @@ describe("undo", () => {
     expect(history.now).toBe(150 - MAX_STEPS);
   });
 });
+
+describe("the edge of the board", () => {
+  const onBoard = ({ nodes }: Canvas) => nodes.every(({ x, y }) => Math.abs(x) <= 1_000_000 && Math.abs(y) <= 1_000_000);
+
+  it("keeps a group around cards at the edge on the board", () => {
+    const canvas = group(board([textCard(1, { x: -1_000_000, y: -1_000_000 })]), ids(1), { x: 0, y: 0 });
+    expect(canvas.nodes).toHaveLength(2);
+    expect(onBoard(canvas)).toBe(true);
+  });
+
+  it("keeps an empty group and a new card on the board", () => {
+    const far = { x: 1_005_000, y: -1_005_000 };
+    expect(onBoard(group(board([]), ids(), far))).toBe(true);
+    expect(onBoard(add(board([]), newCard(null, far)))).toBe(true);
+  });
+});
