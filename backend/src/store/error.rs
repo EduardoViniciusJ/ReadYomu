@@ -10,6 +10,8 @@ pub enum StoreError {
     NotFound,
     CollectionNameTaken,
     InvalidValue,
+    /// The canvas of the book holds no more cards or arrows.
+    CanvasFull,
     Sql(SqlError),
     Io(io::Error),
 }
@@ -23,6 +25,7 @@ impl StoreError {
             Self::NotFound => "not_found",
             Self::CollectionNameTaken => "collection_name_taken",
             Self::InvalidValue => "invalid_value",
+            Self::CanvasFull => "canvas_full",
             Self::Sql(_) | Self::Io(_) => "database_error",
         }
     }

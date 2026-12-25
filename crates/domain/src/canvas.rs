@@ -4,6 +4,7 @@
 //! count UTF-16 units, like the ones of the notes.
 
 use crate::DomainError;
+use crate::annotation::units;
 
 /// The longest highlight with the longest note fits: a card keeps both as text when
 /// the highlight is deleted.
@@ -14,6 +15,10 @@ pub const MAX_CANVAS_LABEL_UNITS: usize = 200;
 pub const MAX_CANVAS_NODES: usize = 2_000;
 /// Arrows of one book.
 pub const MAX_CANVAS_EDGES: usize = 4_000;
+/// How far from the center of the board a node may be.
+const MAX_PLACE: f64 = 1_000_000.0;
+const MIN_SIDE: f64 = 40.0;
+const MAX_SIDE: f64 = 10_000.0;
 
 /// What a node of the board is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,14 +43,21 @@ impl CanvasNodeKind {
         }
     }
 
-    pub fn from_tag(_tag: &str) -> Option<Self> {
-        None
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        [Self::Highlight, Self::Note, Self::Text, Self::Group]
+            .into_iter()
+            .find(|kind| kind.tag() == tag)
     }
 
     /// The text a node of this kind may hold. A highlight and a note show the
     /// book's, so they hold none.
-    pub fn check_body(self, _body: &str) -> Result<(), DomainError> {
-        Ok(())
+    pub fn check_body(self, body: &str) -> Result<(), DomainError> {
+        match self {
+            Self::Highlight | Self::Note if !body.is_empty() => Err(DomainError::InvalidValue),
+            Self::Highlight | Self::Note => Ok(()),
+            Self::Text => fits(body, MAX_CARD_UNITS),
+            Self::Group => check_canvas_label(body),
+        }
     }
 }
 
@@ -60,18 +72,28 @@ pub struct CanvasRect {
 
 impl CanvasRect {
     pub fn check(self) -> Result<(), DomainError> {
-        Ok(())
+        // Not a number is in no range.
+        let on_board = |place: f64| (-MAX_PLACE..=MAX_PLACE).contains(&place);
+        let side = |length: f64| (MIN_SIDE..=MAX_SIDE).contains(&length);
+        let fits = on_board(self.x) && on_board(self.y) && side(self.w) && side(self.h);
+        fits.then_some(()).ok_or(DomainError::InvalidValue)
     }
 }
 
 /// The text of an arrow. It may be empty.
-pub fn check_canvas_label(_label: &str) -> Result<(), DomainError> {
-    Ok(())
+pub fn check_canvas_label(label: &str) -> Result<(), DomainError> {
+    fits(label, MAX_CANVAS_LABEL_UNITS)
+}
+
+fn fits(text: &str, limit: usize) -> Result<(), DomainError> {
+    let fits = units(text) <= limit;
+    fits.then_some(()).ok_or(DomainError::CanvasTextTooLong)
 }
 
 /// Whether a board with this many nodes and arrows is still allowed.
-pub fn check_canvas_size(_nodes: usize, _edges: usize) -> Result<(), DomainError> {
-    Ok(())
+pub fn check_canvas_size(nodes: usize, edges: usize) -> Result<(), DomainError> {
+    let fits = nodes <= MAX_CANVAS_NODES && edges <= MAX_CANVAS_EDGES;
+    fits.then_some(()).ok_or(DomainError::CanvasFull)
 }
 
 #[cfg(test)]

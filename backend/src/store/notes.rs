@@ -1,6 +1,7 @@
 use readyomu_domain::{Location, NoteAnchor, NoteSource};
 use rusqlite::{Row, params};
 
+use super::canvas::keep_note_as_text;
 use super::{Library, StoreError, found, new_id, now, read_json, read_tag, to_json};
 
 /// The point a note is attached to.
@@ -92,9 +93,13 @@ impl Library {
         )?)
     }
 
+    /// Its cards on the canvas become text.
     pub fn delete_note(&self, id: &str) -> Result<(), StoreError> {
-        let sql = "DELETE FROM notes WHERE id = ?1";
-        found(self.conn().execute(sql, [id])?)
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        keep_note_as_text(&tx, id)?;
+        found(tx.execute("DELETE FROM notes WHERE id = ?1", [id])?)?;
+        Ok(tx.commit()?)
     }
 }
 

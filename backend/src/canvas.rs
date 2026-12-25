@@ -1,8 +1,12 @@
 //! The canvas of a book, as the interface sends and shows it.
 
+use readyomu_domain::{
+    CanvasNodeKind, CanvasRect, DomainError, HighlightColor, check_canvas_label, check_canvas_size,
+};
 use serde::{Deserialize, Serialize};
 
-use crate::store::Store;
+use crate::library::{check_id, find};
+use crate::store::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode, Store, StoreError};
 
 /// Every failure is the stable code the interface translates.
 type Result<T> = std::result::Result<T, &'static str>;
@@ -59,17 +63,130 @@ pub struct CanvasSummary {
     updated_at: i64,
 }
 
-pub fn list(_store: &Store) -> Result<Vec<CanvasSummary>> {
-    Ok(Vec::new())
+/// The books with a canvas, the last changed first.
+pub fn list(store: &Store) -> Result<Vec<CanvasSummary>> {
+    let counts = store.library.canvases().map_err(code)?;
+    Ok(counts.into_iter().map(CanvasSummary::from).collect())
 }
 
-pub fn get(_store: &Store, _book_id: &str) -> Result<CanvasView> {
+pub fn get(store: &Store, book_id: &str) -> Result<CanvasView> {
+    let book = find(store, book_id)?;
+    let nodes = store.library.canvas_nodes(&book.id).map_err(code)?;
+    let edges = store.library.canvas_edges(&book.id).map_err(code)?;
     Ok(CanvasView {
-        nodes: Vec::new(),
-        edges: Vec::new(),
+        nodes: nodes.into_iter().map(NodeData::from).collect(),
+        edges: edges.into_iter().map(EdgeData::from).collect(),
     })
 }
 
-pub fn save(_store: &Store, _book_id: &str, _changes: CanvasChangesInput) -> Result<()> {
-    Ok(())
+pub fn save(store: &Store, book_id: &str, changes: CanvasChangesInput) -> Result<()> {
+    let book = find(store, book_id)?;
+    // Before reading a list that could not fit anyway.
+    check_canvas_size(changes.nodes.len(), changes.edges.len()).map_err(DomainError::code)?;
+    let nodes = changes.nodes.into_iter().map(node);
+    let edges = changes.edges.into_iter().map(edge);
+    let changes = CanvasChanges {
+        nodes: nodes.collect::<Result<_>>()?,
+        edges: edges.collect::<Result<_>>()?,
+        removed_nodes: changes.removed_nodes,
+        removed_edges: changes.removed_edges,
+    };
+    store.library.save_canvas(&book.id, &changes).map_err(code)
+}
+
+fn code(error: StoreError) -> &'static str {
+    error.code()
+}
+
+fn node(data: NodeData) -> Result<CanvasNode> {
+    let invalid = DomainError::InvalidValue.code();
+    check_id(&data.id).map_err(|_| invalid)?;
+    let kind = CanvasNodeKind::from_tag(&data.kind).ok_or(invalid)?;
+    let color = data.color.as_deref().map(parse_color).transpose()?;
+    let rect = CanvasRect {
+        x: data.x,
+        y: data.y,
+        w: data.w,
+        h: data.h,
+    };
+    rect.check().map_err(DomainError::code)?;
+    // Each kind points only to what it shows, and a group is in no group.
+    let shows_highlight = kind == CanvasNodeKind::Highlight;
+    let shows_note = kind == CanvasNodeKind::Note;
+    let nested = kind == CanvasNodeKind::Group && data.group_id.is_some();
+    if data.highlight_id.is_some() != shows_highlight
+        || data.note_id.is_some() != shows_note
+        || nested
+    {
+        return Err(invalid);
+    }
+    kind.check_body(&data.body).map_err(DomainError::code)?;
+    Ok(CanvasNode {
+        id: data.id,
+        kind,
+        highlight_id: data.highlight_id,
+        note_id: data.note_id,
+        group_id: data.group_id,
+        rect,
+        body: data.body,
+        color,
+    })
+}
+
+fn edge(data: EdgeData) -> Result<CanvasEdge> {
+    let invalid = DomainError::InvalidValue.code();
+    check_id(&data.id).map_err(|_| invalid)?;
+    if data.from_id == data.to_id {
+        return Err(invalid);
+    }
+    check_canvas_label(&data.label).map_err(DomainError::code)?;
+    Ok(CanvasEdge {
+        id: data.id,
+        from_id: data.from_id,
+        to_id: data.to_id,
+        label: data.label,
+    })
+}
+
+fn parse_color(color: &str) -> Result<HighlightColor> {
+    HighlightColor::from_tag(color).ok_or(DomainError::InvalidColor.code())
+}
+
+impl From<CanvasNode> for NodeData {
+    fn from(node: CanvasNode) -> Self {
+        Self {
+            id: node.id,
+            kind: node.kind.tag().into(),
+            highlight_id: node.highlight_id,
+            note_id: node.note_id,
+            group_id: node.group_id,
+            x: node.rect.x,
+            y: node.rect.y,
+            w: node.rect.w,
+            h: node.rect.h,
+            body: node.body,
+            color: node.color.map(|color| color.tag().into()),
+        }
+    }
+}
+
+impl From<CanvasEdge> for EdgeData {
+    fn from(edge: CanvasEdge) -> Self {
+        Self {
+            id: edge.id,
+            from_id: edge.from_id,
+            to_id: edge.to_id,
+            label: edge.label,
+        }
+    }
+}
+
+impl From<CanvasCount> for CanvasSummary {
+    fn from(count: CanvasCount) -> Self {
+        Self {
+            book_id: count.book_id,
+            cards: count.cards,
+            updated_at: count.updated_at,
+        }
+    }
 }

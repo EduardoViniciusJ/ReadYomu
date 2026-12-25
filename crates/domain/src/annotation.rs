@@ -203,7 +203,7 @@ fn is_blank(text: &str) -> bool {
     text.trim().is_empty()
 }
 
-fn units(text: &str) -> usize {
+pub(crate) fn units(text: &str) -> usize {
     text.encode_utf16().count()
 }
 
