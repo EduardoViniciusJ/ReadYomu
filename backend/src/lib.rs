@@ -4,6 +4,7 @@ pub mod agents;
 mod annotations;
 mod book_files;
 mod bookmarks;
+mod canvas;
 mod collections;
 mod current_book;
 pub mod import;
@@ -84,6 +85,9 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::annotations::export_notes_folder,
             ipc::notebook::get_notebook,
             ipc::notebook::set_notebook,
+            ipc::canvas::list_canvases,
+            ipc::canvas::get_canvas,
+            ipc::canvas::save_canvas,
             ipc::record_reading,
             ipc::get_reading_stats,
             ipc::set_daily_goal,

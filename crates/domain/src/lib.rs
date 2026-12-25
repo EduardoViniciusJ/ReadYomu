@@ -4,6 +4,7 @@ mod ai;
 mod annotation;
 mod book;
 mod book_parts;
+mod canvas;
 mod error;
 mod format;
 mod notebook;
@@ -30,6 +31,10 @@ pub use book::{BookFormat, BookStatus, Location, sort_key};
 pub use book_parts::{
     Chapter, PDF_PAGE_END, PDF_PAGES_PER_CHAPTER, chapter_of, chapters, context_line,
     read_fraction, slice_units,
+};
+pub use canvas::{
+    CanvasNodeKind, CanvasRect, MAX_CANVAS_EDGES, MAX_CANVAS_LABEL_UNITS, MAX_CANVAS_NODES,
+    MAX_CARD_UNITS, check_canvas_label, check_canvas_size,
 };
 pub use error::DomainError;
 pub use format::{

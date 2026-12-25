@@ -2,6 +2,7 @@
 
 pub mod agents;
 pub mod annotations;
+pub mod canvas;
 pub mod collections;
 pub mod notebook;
 pub mod reader;

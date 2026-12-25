@@ -13,6 +13,10 @@ pub enum DomainError {
     EmptyNote,
     NoteTooLong,
     NotebookTooLong,
+    /// The board of the book holds no more cards or arrows.
+    CanvasFull,
+    /// Of a card, a group or an arrow.
+    CanvasTextTooLong,
     InvalidReadingSettings,
     /// A number out of its limits.
     InvalidValue,
@@ -48,6 +52,8 @@ impl DomainError {
             Self::EmptyNote => "note_empty",
             Self::NoteTooLong => "note_too_long",
             Self::NotebookTooLong => "notebook_too_long",
+            Self::CanvasFull => "canvas_full",
+            Self::CanvasTextTooLong => "canvas_text_too_long",
             Self::InvalidReadingSettings => "invalid_reading_settings",
             Self::InvalidValue => "invalid_value",
             Self::InvalidDailyGoal => "invalid_daily_goal",

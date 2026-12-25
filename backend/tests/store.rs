@@ -218,7 +218,7 @@ fn version_4_library_drops_the_no_spoiler_column_with_a_backup() {
     assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 7);
+    assert_eq!(user_version(&conn), 8);
     assert!(!has_column(&conn, "books", "no_spoiler"));
     let backup = Connection::open(dir.join("backups/readyomu-v4.db")).unwrap();
     let kept: (String, bool) = backup
@@ -234,8 +234,42 @@ fn a_new_library_has_no_no_spoiler_column() {
     let dir = data_dir("new-v5");
     drop(Store::open(&dir).unwrap());
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 7);
+    assert_eq!(user_version(&conn), 8);
     assert!(!has_column(&conn, "books", "no_spoiler"));
+}
+
+/// Version 6 adds the canvas and touches nothing else.
+#[test]
+fn version_5_library_gets_the_canvas_with_a_backup() {
+    let dir = data_dir("version-5");
+    let path = dir.join("readyomu.db");
+    let versions = [
+        include_str!("../src/store/library_v1.sql"),
+        include_str!("../src/store/library_v2.sql"),
+        include_str!("../src/store/library_v3.sql"),
+        include_str!("../src/store/library_v4.sql"),
+        include_str!("../src/store/library_v5.sql"),
+    ];
+    let conn = migrations::open(&path, &dir.join("backups"), &versions).expect("version 5");
+    conn.execute_batch(
+        "INSERT INTO books (id, file_hash, format, title, title_sort, created_at, updated_at)
+            VALUES ('book', 'h1', 'epub', 'Dom Casmurro', 'dom casmurro', 1, 2);
+         INSERT INTO notes (id, book_id, body, created_at, updated_at)
+            VALUES ('note', 'book', 'Minha nota', 1, 2);",
+    )
+    .unwrap();
+    drop(conn);
+
+    let store = Store::open(&dir).unwrap();
+    assert_eq!(store.library.note("note").unwrap().body, "Minha nota");
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    assert_eq!(user_version(&conn), 8);
+    for table in ["canvas_nodes", "canvas_edges"] {
+        assert!(has_column(&conn, table, "book_id"), "{table}");
+    }
+    let backup = Connection::open(dir.join("backups/readyomu-v5.db")).unwrap();
+    assert_eq!(user_version(&backup), 5);
 }
 
 fn user_version(conn: &Connection) -> u32 {
