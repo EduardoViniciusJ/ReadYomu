@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { BookSummary, ReadingSettings } from "../contracts";
-import { nextZoom } from "./pdf/layout";
+import type { ReadingSettings } from "../contracts";
 
 /** The limits are Rust's (crates/domain/src/reading.rs). */
 const FONT_SIZE = { least: 14, most: 32, step: 2 };
@@ -33,9 +32,8 @@ export function useCtrlWheel(onStep: (direction: 1 | -1) => void) {
   }, []);
 }
 
-/** A step of the PDF's zoom, as Ctrl + and Ctrl −, or of the size of the text. */
-export function zoomed(settings: ReadingSettings, format: BookSummary["format"], direction: 1 | -1): ReadingSettings {
-  if (format === "pdf") return { ...settings, pdfZoom: Math.round(nextZoom(settings.pdfZoom / 100, direction) * 100) };
+/** The text of an EPUB or a TXT one step bigger or smaller. */
+export function resized(settings: ReadingSettings, direction: 1 | -1): ReadingSettings {
   const fontSize = Math.min(FONT_SIZE.most, Math.max(FONT_SIZE.least, settings.fontSize + direction * FONT_SIZE.step));
   return { ...settings, fontSize };
 }

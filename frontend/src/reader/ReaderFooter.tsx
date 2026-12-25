@@ -3,13 +3,15 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { UiLanguage } from "../contracts";
 import { FinishedIcon } from "../library/icons";
 import type { Messages } from "../i18n";
+import { duration } from "../stats/days";
 import type { BookLocation, BookPage } from "./types";
 import { useCloseOnBlur } from "./useCloseOnBlur";
 
 interface ReaderFooterProps {
   /** Null while the book opens. */
   location: BookLocation | null;
-  focusMode: boolean;
+  /** Time left in the chapter; null when there is no telling. */
+  chapterSeconds: number | null;
   language: UiLanguage;
   goToOpen: boolean;
   onGoToOpen: (open: boolean) => void;
@@ -24,7 +26,7 @@ interface ReaderFooterProps {
 
 /** The page and the progress, which also go to another place, and "I have read up to here". */
 export function ReaderFooter(props: ReaderFooterProps) {
-  const { location, focusMode, language, goToOpen, onGoToOpen, onGoToPage, onGoToProgress, onReadUntilHere, t } = props;
+  const { location, chapterSeconds, language, goToOpen, onGoToOpen, onGoToPage, onGoToProgress, onReadUntilHere, t } = props;
   // Where the mark was made: moving on offers it again.
   const [markedAt, setMarkedAt] = useState<number | null>(null);
   useCloseOnBlur(goToOpen, onGoToOpen);
@@ -36,10 +38,8 @@ export function ReaderFooter(props: ReaderFooterProps) {
   };
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(progress);
   const pageName = page?.approximate ? t.approximatePage : t.page;
-  // In focus mode it covers the book for a moment: taking its space would lay the page out again.
-  const place = focusMode ? "absolute inset-x-0 bottom-0 z-10 bg-secondary" : "shrink-0 bg-secondary";
   return (
-    <footer className={`flex h-11 items-center gap-3 border-t border-base-300 px-3 text-xs text-muted ${place}`}>
+    <footer className="flex h-11 items-center gap-3 border-t border-base-300 bg-secondary px-3 text-xs text-muted">
       <Popover.Root open={goToOpen} onOpenChange={onGoToOpen} modal={false}>
         <Popover.Trigger asChild>
           <button
@@ -73,6 +73,11 @@ export function ReaderFooter(props: ReaderFooterProps) {
       </Popover.Root>
       {/* The button before it says the same in words. */}
       <progress aria-hidden="true" className="progress progress-primary h-1.5 min-w-0 flex-1" value={progress} max={1} />
+      {chapterSeconds !== null && (
+        <p className="shrink-0 whitespace-nowrap max-lg:hidden">
+          {t.timeLeft} {duration(Math.max(chapterSeconds, 60))} {t.inChapter}
+        </p>
+      )}
       <button
         type="button"
         className="btn btn-ghost btn-xs font-normal"

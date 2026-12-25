@@ -1,11 +1,4 @@
-import {
-  type ComponentType,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentType, useCallback, useRef, useState } from "react";
 import type {
   AiSettings,
   Backend,
@@ -20,12 +13,12 @@ import type { MessageKey, Messages } from "../i18n";
 import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
 import { NotesPanel } from "./annotations/NotesPanel";
 import { useAnnotations } from "./annotations/useAnnotations";
+import { FootnotePopover } from "./FootnotePopover";
 import { LinkDialog, webLink } from "./LinkDialog";
 import { clampPanelWidth } from "./panelWidth";
-import { inOrder } from "./position";
 import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
-import { SettingsPanel } from "./SettingsPanel";
+import { SettingsPanel } from "./settings/SettingsPanel";
 import { type SideTab, SidePanel } from "./SidePanel";
 import { useAiPanelEntry, useAiSelection } from "./aiReading";
 import { TerminalPanel, useChats } from "./terminal/TerminalPanel";
@@ -34,11 +27,15 @@ import type {
   BookLocation,
   BookViewControls,
   BookViewProps,
+  ShownFootnote,
   TocItem,
 } from "./types";
 import { bookmarksOn, useBookmarks } from "./useBookmarks";
-import { useCtrlWheel, zoomed } from "./useCtrlWheel";
+import { useChapterTime } from "./useChapterTime";
+import { useCtrlWheel, resized } from "./useCtrlWheel";
+import { useReaderSettings } from "./useReaderSettings";
 import { useShortcuts } from "./useShortcuts";
+import { useFullScreen, useWindowWidth } from "./useWindow";
 import { BOOK_VIEWS } from "./views";
 
 /** What shows in the place of the side panel. */
@@ -83,7 +80,7 @@ export function Reader({
   const [sideTab, setSideTab] = useState<SideTab>("toc");
   // Here, not in the panel: hiding the panel keeps the shell; closing the book ends it.
   const chats = useChats(backend, book.id);
-  const { settings, changeSettings, settingsError } = useSettings(
+  const { settings, changeSettings, settingsError } = useReaderSettings(
     backend,
     saved,
   );
@@ -106,6 +103,12 @@ export function Reader({
   const [fullScreen, setFullScreen] = useFullScreen(backend, failed);
   const [goToOpen, setGoToOpen] = useState(false);
   const [link, setLink] = useState<string | null>(null);
+  const [footnote, setFootnote] = useState<ShownFootnote | null>(null);
+  const closeFootnote = useCallback(() => {
+    setFootnote(null);
+    controls.current?.focus();
+  }, []);
+  const chapterSeconds = useChapterTime(backend, book.id, location);
   const shownError = error ?? settingsError ?? actionError;
   const controls = useRef<BookViewControls | null>(null);
   // A failure is already told by the view.
@@ -194,12 +197,10 @@ export function Reader({
   };
 
   useCtrlWheel((direction) => {
-    const next = zoomed(settings, book.format, direction);
-    if (
-      next.fontSize !== settings.fontSize ||
-      next.pdfZoom !== settings.pdfZoom
-    )
-      changeSettings(next);
+    // A PDF zooms from the size on screen, which only its view knows.
+    if (book.format === "pdf") return controls.current?.zoom?.(direction);
+    const next = resized(settings, direction);
+    if (next.fontSize !== settings.fontSize) changeSettings(next);
   });
 
   useShortcuts({
@@ -226,7 +227,7 @@ export function Reader({
   return (
     <div
       data-focus-mode={focusMode || undefined}
-      className="relative flex h-screen flex-col bg-base-100 text-base-content"
+      className="relative flex h-screen flex-col overflow-hidden bg-base-100 text-base-content"
     >
       <div className={focusMode ? "hidden-bar" : "shrink-0"}>
         <TopBar
@@ -240,7 +241,6 @@ export function Reader({
           }}
           searchOpen={panel === "search"}
           onToggleSearch={() => showPanel(panel === "search" ? null : "search")}
-          format={book.format}
           settingsOpen={panel === "settings"}
           onToggleSettings={toggleSettings}
           bookmarked={marked.length > 0}
@@ -298,14 +298,16 @@ export function Reader({
               annotationMenu.onSelection(selection);
               tellAi(selection);
             }}
+            onFootnote={setFootnote}
             onAnnotation={annotationMenu.onAnnotation}
             onHighlightMoved={onHighlightMoved}
             onHighlightLost={onHighlightLost}
           />
-          {(!focusMode || goToOpen) && (
+          {/* In focus mode it covers the book: taking its space would lay the page out again. */}
+          <div className={focusMode ? "hidden-bar hidden-bar-bottom" : "shrink-0"}>
             <ReaderFooter
               location={location}
-              focusMode={focusMode}
+              chapterSeconds={chapterSeconds}
               language={language}
               goToOpen={goToOpen}
               onGoToOpen={setGoToOpen}
@@ -318,11 +320,12 @@ export function Reader({
               onReadUntilHere={markReadUntilHere}
               t={t}
             />
-          )}
+          </div>
         </main>
         {panel === "settings" && (
           <SettingsPanel
             settings={settings}
+            format={book.format}
             onSettings={changeSettings}
             onClose={toggleSettings}
             t={t}
@@ -383,6 +386,7 @@ export function Reader({
         )}
       </div>
       {annotationMenu.menu}
+      {footnote && <FootnotePopover note={footnote} onClose={closeFootnote} t={t} />}
       {link && (
         <LinkDialog
           url={link}
@@ -393,52 +397,4 @@ export function Reader({
       )}
     </div>
   );
-}
-
-/** The page changes at once; the disk follows. Only the last failure matters, so a new change clears it. */
-function useWindowWidth() {
-  const [width, setWidth] = useState(window.innerWidth);
-  useEffect(() => {
-    const update = () => setWidth(window.innerWidth);
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-  return width;
-}
-
-function useSettings(backend: Backend, saved: ReadingSettings) {
-  const [settings, setSettings] = useState(saved);
-  const [settingsError, setSettingsError] = useState<MessageKey | null>(null);
-  const save = useMemo(
-    () => inOrder((next: ReadingSettings) => backend.setReadingSettings(next)),
-    [backend],
-  );
-  const changeSettings = useCallback(
-    (next: ReadingSettings) => {
-      setSettings(next);
-      setSettingsError(null);
-      save(next).catch((reason: unknown) => setSettingsError(errorKey(reason)));
-    },
-    [save],
-  );
-  return { settings, changeSettings, settingsError };
-}
-
-/** The whole screen for the window, until the reader closes. */
-function useFullScreen(backend: Backend, onError: (reason: unknown) => void) {
-  const [on, setOn] = useState(false);
-  const current = useRef(on);
-  current.current = on;
-  const change = useCallback(
-    (next: boolean) =>
-      void backend.setFullScreen(next).then(() => setOn(next), onError),
-    [backend, onError],
-  );
-  useEffect(
-    () => () => {
-      if (current.current) backend.setFullScreen(false).catch(() => {});
-    },
-    [backend],
-  );
-  return [on, change] as const;
 }

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { BookFormat } from "../contracts";
 import type { Messages } from "../i18n";
 import { SearchIcon } from "../library/icons";
 import {
@@ -21,8 +20,7 @@ interface TopBarProps {
   onTogglePanel: () => void;
   searchOpen: boolean;
   onToggleSearch: () => void;
-  format: BookFormat;
-  /** The "Aa" panel; EPUB and TXT only. */
+  /** The "Aa" panel. */
   settingsOpen: boolean;
   onToggleSettings: () => void;
   bookmarked: boolean;
@@ -38,7 +36,7 @@ interface TopBarProps {
 
 /** UI-SPEC order: back, title · chapter, reading tools, then canvas, panel and full screen. */
 export function TopBar(props: TopBarProps) {
-  const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, format, settingsOpen, onToggleSettings, onClose, t } = props;
+  const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, settingsOpen, onToggleSettings, onClose, t } = props;
   const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen } = props;
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-base-300 bg-secondary px-3">
@@ -61,12 +59,9 @@ export function TopBar(props: TopBarProps) {
       <Toggle name={t.searchBook} keys="Ctrl+F" panel pressed={searchOpen} onClick={onToggleSearch}>
         <SearchIcon />
       </Toggle>
-      {/* The zoom of a PDF is in its own bar. */}
-      {format !== "pdf" && (
-        <Toggle name={t.readingSettings} panel pressed={settingsOpen} onClick={onToggleSettings}>
-          <SettingsIcon />
-        </Toggle>
-      )}
+      <Toggle name={t.readingSettings} panel pressed={settingsOpen} onClick={onToggleSettings}>
+        <SettingsIcon />
+      </Toggle>
       <Soon name={t.languagePair} t={t}>
         <LanguagesIcon />
       </Soon>

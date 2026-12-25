@@ -32,6 +32,7 @@ function fakeView() {
   const controls: BookViewControls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn(),
     goToPage: vi.fn(() => true),
     goToProgress: vi.fn(),
+    zoom: vi.fn(),
     goToPlace: vi.fn(),
     place: vi.fn(() => ({ cfi: "epubcfi(/6/4)", segment: 1, offset: 40, quote: "Era  uma\nvez" })),
     savePosition: vi.fn(async () => {}),
@@ -215,6 +216,8 @@ describe("Reader", () => {
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
+const tab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
+
 describe("reading settings", () => {
   const settingsPanel = () => screen.queryByRole("complementary", { name: "Ajustes de leitura" });
 
@@ -227,10 +230,12 @@ describe("reading settings", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     expect(settingsPanel()).toBeTruthy();
     expect(panel()).toBeNull();
-    fireEvent.change(screen.getByRole("combobox", { name: "Fonte" }), { target: { value: "sans" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Sem serifa" }));
     fireEvent.change(screen.getByRole("slider", { name: "Tamanho da letra" }), { target: { value: "20" } });
-    fireEvent.click(screen.getByRole("radio", { name: "Sépia" }));
     fireEvent.click(screen.getByRole("radio", { name: "Grande" }));
+    tab("Tema");
+    fireEvent.click(screen.getByRole("radio", { name: "Sépia" }));
+    tab("Layout");
     fireEvent.click(screen.getByRole("radio", { name: "Estreita" }));
     fireEvent.click(screen.getByRole("radio", { name: "Duas" }));
     const expected = { ...DEFAULT_READING_SETTINGS, font: "sans", fontSize: 20, pageTheme: "sepia", lineSpacing: 200, columnWidth: 560, columns: "two" };
@@ -248,17 +253,21 @@ describe("reading settings", () => {
     show("pt-BR", backend, book, { ...DEFAULT_READING_SETTINGS, lineSpacing: 170, columnWidth: 960, fontSize: 24 });
     fireEvent.click(button("Ajustes de leitura"));
     const checked = (name: string) => (screen.getByRole("radio", { name }) as HTMLInputElement).checked;
+    expect(checked("Com serifa")).toBe(true);
     expect(checked("Médio")).toBe(true);
-    expect(checked("Larga")).toBe(true);
-    expect(checked("Branco")).toBe(true);
-    expect(checked("Uma")).toBe(true);
     const slider = screen.getByRole("slider", { name: "Tamanho da letra" });
     expect([slider.getAttribute("min"), slider.getAttribute("max"), slider.getAttribute("aria-valuetext")]).toEqual(["14", "32", "24 px"]);
+    tab("Layout");
+    expect(checked("Larga")).toBe(true);
+    expect(checked("Uma")).toBe(true);
+    tab("Tema");
+    expect(checked("Branco")).toBe(true);
   });
 
   it("picks a custom page color from the ready ones or any other", () => {
     const { settings } = show();
     fireEvent.click(button("Ajustes de leitura"));
+    tab("Tema");
     expect(screen.queryByRole("radiogroup", { name: "Cor personalizada" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Personalizada" }));
     expect(settings()).toMatchObject({ pageTheme: "custom", customColor: DEFAULT_READING_SETTINGS.customColor });
@@ -286,15 +295,73 @@ describe("reading settings", () => {
     expect(panel()).toBeNull();
   });
 
-  it("has no button for a PDF, whose zoom is in its own bar", () => {
-    show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
-    expect(screen.queryByRole("button", { name: "Ajustes de leitura" })).toBeNull();
+  it("has four tabs for an EPUB, and every choice of each one is kept", () => {
+    const { settings } = show();
+    fireEvent.click(button("Ajustes de leitura"));
+    expect(screen.getAllByRole("tab").map(({ textContent }) => textContent)).toEqual(["Fonte", "Layout", "Tema", "Comportamento"]);
+    expect(screen.getByRole("tab", { name: "Fonte" }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(button("Mais: Peso"));
+    expect(settings().fontWeight).toBe(450);
+    fireEvent.click(screen.getByRole("radio", { name: "Do livro" }));
+    expect(settings().font).toBe("book");
+    // The book's own font may not have other weights.
+    expect(screen.queryByRole("slider", { name: "Peso" })).toBeNull();
+    tab("Layout");
+    fireEvent.change(screen.getByRole("slider", { name: "Margens" }), { target: { value: "120" } });
+    expect(settings().pageMargin).toBe(120);
+    expect(button("Mais: Margens").hasAttribute("disabled")).toBe(true);
+    tab("Tema");
+    for (const [name, pageTheme] of [["Cinza", "gray"], ["Alto contraste", "contrast"]] as const) {
+      fireEvent.click(screen.getByRole("radio", { name }));
+      expect(settings().pageTheme).toBe(pageTheme);
+    }
+  });
+
+  it("lists the shortcuts, and offers the clicks on the sides only when turning pages", () => {
+    const { settings } = show();
+    fireEvent.click(button("Ajustes de leitura"));
+    tab("Comportamento");
+    expect(screen.getByText("Virar a página")).toBeTruthy();
+    const clicks = screen.getByRole("switch", { name: "Clicar nas laterais para virar" }) as HTMLInputElement;
+    expect(clicks.checked).toBe(true);
+    fireEvent.click(clicks);
+    expect(settings().clickToTurn).toBe(false);
+    fireEvent.click(screen.getByRole("radio", { name: "Rolagem" }));
+    expect(settings()).toMatchObject({ textFlow: "scroll", pdfFlow: "scroll" });
+    expect(screen.queryByRole("switch")).toBeNull();
+    // One long column.
+    tab("Layout");
+    expect(screen.queryByRole("radio", { name: "Duas" })).toBeNull();
+  });
+
+  it("shows for a PDF only what works in a PDF", () => {
+    const { settings } = show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
+    fireEvent.click(button("Ajustes de leitura"));
+    expect(screen.getAllByRole("tab").map(({ textContent }) => textContent)).toEqual(["Layout", "Tema", "Comportamento"]);
+    fireEvent.click(screen.getByRole("radio", { name: "Largura" }));
+    expect(settings().pdfFit).toBe("width");
+    expect(screen.queryByRole("slider")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Zoom" }));
+    fireEvent.click(button("Mais: Zoom"));
+    expect(settings()).toMatchObject({ pdfFit: "zoom", pdfZoom: 105 });
+    fireEvent.click(screen.getByRole("radio", { name: "Duas" }));
+    expect(settings()).toMatchObject({ pdfPages: "two", columns: "one" });
+    tab("Tema");
+    expect(screen.queryByRole("switch")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Escuro" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Manter as cores das imagens" }));
+    expect(settings()).toMatchObject({ pdfTheme: "dark", pdfKeepImages: false, pageTheme: "light" });
+    tab("Comportamento");
+    fireEvent.click(screen.getByRole("radio", { name: "Páginas" }));
+    expect(settings()).toMatchObject({ pdfFlow: "pages", textFlow: "pages" });
+    expect(screen.getByRole("switch")).toBeTruthy();
   });
 
   it("says when a change was not saved", async () => {
     const backend = { ...sampleBackend(0), setReadingSettings: () => Promise.reject({ code: "preferences_not_saved" }) };
     show("pt-BR", backend);
     fireEvent.click(button("Ajustes de leitura"));
+    tab("Tema");
     fireEvent.click(screen.getByRole("radio", { name: "Preto" }));
     expect((await screen.findByRole("alert")).textContent).toContain("não foi possível salvá-la");
   });
@@ -302,8 +369,13 @@ describe("reading settings", () => {
   it("speaks English too", () => {
     show("en");
     fireEvent.click(screen.getByRole("button", { name: "Reading settings" }));
-    for (const name of ["White", "Sepia", "Black", "Custom", "Small", "Wide", "One", "Two", "Automatic"]) expect(screen.getByRole("radio", { name })).toBeTruthy();
+    const has = (names: string[]) => names.forEach((name) => expect(screen.getByRole("radio", { name })).toBeTruthy());
+    has(["Serif", "Small"]);
     expect(screen.getByRole("slider", { name: "Text size" })).toBeTruthy();
+    tab("Layout");
+    has(["Wide", "One", "Two", "Automatic"]);
+    tab("Theme");
+    has(["White", "Sepia", "Gray", "Black", "High contrast", "Custom"]);
   });
 });
 
@@ -340,13 +412,14 @@ describe("Ctrl with the mouse wheel", () => {
   });
 
   it("zooms a PDF by the same steps as Ctrl + and Ctrl −", () => {
-    const { settings } = show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
+    const { settings, controls, ready } = show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
+    ready();
     wheel(-100);
-    expect(settings().pdfZoom).toBe(110);
+    // The view knows the size on screen; PdfWindow.test.tsx checks the steps.
+    expect(controls.zoom).toHaveBeenLastCalledWith(1);
     wheel(100);
-    wheel(100);
-    expect(settings().pdfZoom).toBe(90);
-    expect(settings().fontSize).toBe(DEFAULT_READING_SETTINGS.fontSize);
+    expect(controls.zoom).toHaveBeenLastCalledWith(-1);
+    expect(settings()).toEqual(DEFAULT_READING_SETTINGS);
   });
 
   it("leaves the wheel alone without Ctrl", () => {
@@ -513,11 +586,12 @@ describe("going around", () => {
     move({ ...here, page: estimated });
     fireEvent.click(button("Modo foco"));
     key("g", { ctrlKey: true });
-    expect(document.querySelector("footer")?.className).toContain("absolute");
+    // Over the book, and an open field keeps it on screen (styles.css).
+    expect(document.querySelector(".hidden-bar-bottom footer [data-state=open]")).toBeTruthy();
     type("Página", "3");
     fireEvent.submit(field("Página"));
     expect(controls.goToPage).toHaveBeenCalledExactlyOnceWith("3");
-    expect(document.querySelector("footer")).toBeNull();
+    expect(document.querySelector(".hidden-bar-bottom [data-state=open]")).toBeNull();
   });
 
   it("closes the field when the click lands in the book, so Ctrl+G works again", () => {
@@ -593,7 +667,9 @@ describe("focus mode and full screen", () => {
     expect(full).toHaveBeenLastCalledWith(true);
     fireEvent.click(button("Modo foco"));
     expect(panel()).toBeNull();
-    expect(screen.queryByRole("status", { name: "Progresso" })).toBeNull();
+    // Both bars wait out of the screen for the mouse or the keyboard.
+    expect(document.querySelector(".hidden-bar header")).toBeTruthy();
+    expect(document.querySelector(".hidden-bar-bottom footer")).toBeTruthy();
     key("f", { ctrlKey: true });
     expect(screen.getByRole("searchbox")).toBeTruthy();
 
@@ -602,6 +678,7 @@ describe("focus mode and full screen", () => {
     expect(button("Modo foco").getAttribute("aria-pressed")).toBe("true");
     key("Escape");
     expect(button("Modo foco").getAttribute("aria-pressed")).toBe("false");
+    expect(document.querySelector(".hidden-bar")).toBeNull();
     expect(full).toHaveBeenCalledTimes(1);
     await act(async () => void key("Escape"));
     expect(full).toHaveBeenLastCalledWith(false);
@@ -614,6 +691,72 @@ describe("focus mode and full screen", () => {
     await act(async () => fireEvent.click(button("Tela cheia")));
     cleanup();
     expect(full.mock.calls).toEqual([[true], [false]]);
+  });
+});
+
+describe("notes of the book", () => {
+  const note = () => ({
+    mark: "1",
+    paragraphs: [[{ text: "See ", italic: false, bold: false }, { text: "<b>The Sea</b>", italic: true, bold: false }]],
+    rect: new DOMRect(100, 100, 10, 10),
+    go: vi.fn(),
+  });
+
+  it("open over the page as plain text, and Escape closes them before anything else", () => {
+    const { ready, view, controls } = show();
+    ready();
+    act(() => view().onFootnote?.(note()));
+    const balloon = screen.getByRole("dialog", { name: "Nota do livro 1" });
+    expect(balloon.querySelector("p")?.textContent).toBe("See <b>The Sea</b>");
+    expect(balloon.querySelector("b")).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(controls.focus).toHaveBeenCalled();
+    expect(panel()).toBeTruthy();
+  });
+
+  it("go to the note itself when asked, and close with a click in the book", () => {
+    const { ready, view } = show();
+    ready();
+    const shown = note();
+    act(() => view().onFootnote?.(shown));
+    fireEvent.click(button("Ir para a nota"));
+    expect(shown.go).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    act(() => view().onFootnote?.(shown));
+    fireEvent.blur(window);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("time left in the chapter", () => {
+  const footer = () => document.querySelector("footer")?.textContent;
+
+  it("comes from the pace of the user in this book", async () => {
+    const backend = sampleBackend(0);
+    const stats = await backend.getReadingStats();
+    // One hour for the 60% left of the book: the 10% left of the chapter take ten minutes.
+    vi.spyOn(backend, "getReadingStats").mockResolvedValue({ ...stats, books: [{ bookId: book.id, secondsLeft: 3600 }] });
+    const { ready, move } = show("pt-BR", backend);
+    ready();
+    // The book engine may not have a size yet.
+    move({ ...here, progress: Number.NaN, chapterEnd: 0.5 });
+    await act(async () => {});
+    expect(footer()).not.toContain("no capítulo");
+    move({ ...here, progress: 0.4, chapterEnd: 0.5 });
+    await vi.waitFor(() => expect(footer()).toContain("Faltam cerca de 10 min no capítulo"));
+    move({ ...here, progress: 0.45, chapterEnd: 0.5 });
+    expect(footer()).toContain("Faltam cerca de 5 min no capítulo");
+  });
+
+  it("says nothing without enough reading or without chapters", async () => {
+    const { ready, move } = show();
+    ready();
+    move({ ...here, chapterEnd: 0.5 });
+    await act(async () => {});
+    expect(footer()).not.toContain("no capítulo");
+    move({ ...here, chapterEnd: null });
+    expect(footer()).not.toContain("no capítulo");
   });
 });
 
