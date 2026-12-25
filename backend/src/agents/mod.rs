@@ -7,7 +7,8 @@ mod login;
 mod sidecar;
 
 use std::{
-    ffi::OsString,
+    env,
+    ffi::{OsStr, OsString},
     fs, io,
     path::{Path, PathBuf},
     sync::{Mutex, PoisonError},
@@ -61,7 +62,7 @@ pub struct ProgramSearch(Mutex<ReadPath>);
 
 impl ProgramSearch {
     pub fn from_env() -> Self {
-        Self::reading(terminal_path)
+        Self::reading(current_path)
     }
 
     /// `read` gives the search path.
@@ -83,14 +84,30 @@ impl ProgramSearch {
     }
 }
 
-/// The path a terminal opened now gets. On Windows it comes from the registry, so
-/// it has what was installed since the app started.
-fn terminal_path() -> SearchPath {
+/// The path a terminal opened now gets, then what only the app has. On Windows the
+/// first comes from the registry, with what was installed since the app started; the
+/// second may hold folders of the session alone, as version managers add.
+fn current_path() -> SearchPath {
     let shell = CommandBuilder::new("shell");
     SearchPath {
-        path: shell.get_env("PATH").map(OsString::from),
+        path: joined(shell.get_env("PATH"), env::var_os("PATH").as_deref()),
         pathext: shell.get_env("PATHEXT").map(OsString::from),
     }
+}
+
+/// The folders of `first`, then those of `second` it does not have.
+fn joined(first: Option<&OsStr>, second: Option<&OsStr>) -> Option<OsString> {
+    let (Some(first), Some(second)) = (first, second) else {
+        return first.or(second).map(OsString::from);
+    };
+    let mut folders: Vec<PathBuf> = Vec::new();
+    for folder in env::split_paths(first).chain(env::split_paths(second)) {
+        if !folders.contains(&folder) {
+            folders.push(folder);
+        }
+    }
+    // A folder no PATH can hold: the terminal's own still serves.
+    Some(env::join_paths(folders).unwrap_or_else(|_| first.to_owned()))
 }
 
 /// Where a program is, and whether the user gave that path.
