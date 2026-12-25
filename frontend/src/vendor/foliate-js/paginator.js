@@ -964,7 +964,12 @@ export class Paginator extends HTMLElement {
 
         const index = this.#index
         const detail = { reason, range, index }
-        if (this.scrolled) detail.fraction = this.start / this.viewSize
+        if (this.scrolled) {
+            detail.fraction = this.start / this.viewSize
+            // ReadYomu: how much of the chapter is on screen, as when turning
+            // pages, so the end of the book is 100%
+            detail.size = Math.min(1 - detail.fraction, this.size / this.viewSize)
+        }
         else if (this.pages > 0) {
             const { page, pages } = this
             this.#header.style.visibility = page > 1 ? 'visible' : 'hidden'

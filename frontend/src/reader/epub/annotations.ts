@@ -37,6 +37,8 @@ export class EpubAnnotations {
   #lookedFor = new Set<string>();
   #selecting = false;
   #closed = false;
+  /** This press takes a selection away. */
+  #dismissing = false;
 
   constructor(
     private readonly view: FoliateView,
@@ -44,6 +46,8 @@ export class EpubAnnotations {
     private readonly format: BookFormat,
     private readonly columnWidth: () => number,
     private readonly listeners: () => Listeners,
+    /** A click on nothing in particular, `x` pixels from the left of the app. */
+    private readonly onEmptyClick: (x: number) => void = () => {},
   ) {}
 
   close() {
@@ -66,6 +70,9 @@ export class EpubAnnotations {
   /** Listens to a chapter that was just loaded, after foliate's own listeners. */
   watch(doc: Document) {
     const later = () => setTimeout(() => this.#reportSelection(doc), 0);
+    doc.addEventListener("pointerdown", () => {
+      this.#dismissing = this.#selecting;
+    });
     doc.addEventListener("pointerup", later);
     doc.addEventListener("keyup", (event) => {
       if (event.shiftKey || event.key === "Shift" || event.ctrlKey) later();
@@ -78,7 +85,9 @@ export class EpubAnnotations {
       if (event.defaultPrevented || doc.getSelection()?.isCollapsed === false) return;
       const [id] = this.#page()?.overlayer.hitTest(event) ?? [];
       const shown = id && this.#shown(id);
-      if (shown) this.listeners().onAnnotation(shown);
+      if (shown) return this.listeners().onAnnotation(shown);
+      const { left, scale } = this.#frame(doc);
+      if (!this.#dismissing) this.onEmptyClick(left + event.clientX * scale);
     });
   }
 
@@ -280,6 +289,8 @@ function onScreen(rects: DOMRect[], { left, top, scale }: Frame, column: DOMRect
     .map((rect) => new DOMRect(left + rect.left * scale, top + rect.top * scale, rect.width * scale, rect.height * scale))
     .filter((rect) => {
       const middle = rect.left + rect.width / 2;
-      return middle >= column.left && middle <= column.right;
+      const inColumn = middle >= column.left && middle <= column.right;
+      // Scrolling, the rest of the chapter is above and below.
+      return inColumn && rect.top + rect.height >= column.top && rect.top <= column.top + column.height;
     });
 }

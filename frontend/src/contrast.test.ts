@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_READING_SETTINGS } from "./dev/sampleBackend";
-import { pageColors } from "./reader/epub/pageColors";
+import { measure, pageColors } from "./reader/epub/pageColors";
 
 // Vitest runs from frontend/.
 const css = ["styles", "components"].map((name) => readFileSync(`src/${name}.css`, "utf8")).join("\n");
@@ -69,9 +69,10 @@ it("reads the title on every drawn cover at 4.5:1 or more", () => {
   for (const [, paper = "", ink = ""] of covers) expect(contrast(ink, paper), paper).toBeGreaterThanOrEqual(4.5);
 });
 
-describe.each(["light", "sepia", "dark"] as const)("highlights on the %s page", (theme) => {
+describe.each(["light", "sepia", "gray", "dark", "contrast"] as const)("highlights on the %s page", (theme) => {
   const rules = (selector: string) => css.split(`${selector} {`).find((part, at) => at > 0 && part.includes("--highlight-opacity")) ?? "";
-  const own = theme === "light" ? "" : rules(`[data-page-theme="${theme}"]`).split("}")[0];
+  // Light and gray paper take the values of white paper.
+  const own = theme === "light" || theme === "gray" ? "" : rules(`[data-page-theme="${theme}"]`).split("}")[0];
   const base = rules(":root").split("}")[0];
   const value = (name: string) => new RegExp(`--highlight-${name}: ([^;]+);`).exec(`${own}${base}`)?.[1] ?? expect.fail(name);
   const opacity = Number(value("opacity"));
@@ -93,6 +94,15 @@ describe.each(["light", "sepia", "dark"] as const)("highlights on the %s page", 
     expect(contrast(under(color, link), under(color, background))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(under(color, background), background)).toBeGreaterThanOrEqual(1.2);
   });
+});
+
+it("keeps the text of a dark PDF readable, also under the highlights of the dark page", () => {
+  const amount = Number(/\.pdf-inverted \{\s*filter: invert\(([\d.]+)\)/.exec(readFileSync("src/reader/pdf/pdf.css", "utf8"))?.[1]);
+  const inverted = (value: number) => Math.round(255 * amount - value * (2 * amount - 1)).toString(16).padStart(2, "0").repeat(3);
+  const dark = { ...pageColors({ ...DEFAULT_READING_SETTINGS, pageTheme: "dark" }), background: `#${inverted(255)}`, text: `#${inverted(0)}`, link: `#${inverted(0)}` };
+  const { page, under, shows } = measure(dark);
+  expect(Math.min(page, under)).toBeGreaterThanOrEqual(4.5);
+  expect(shows).toBeGreaterThanOrEqual(1.2);
 });
 
 describe("the border of the covers", () => {

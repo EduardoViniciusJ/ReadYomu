@@ -51,12 +51,14 @@ function open(chapters: string[], places: Places = epubPlaces, format: "epub" | 
     },
   } as unknown as FoliateView;
   const listeners = { onSelection: vi.fn(), onAnnotation: vi.fn(), onHighlightMoved: vi.fn(), onHighlightLost: vi.fn() };
-  const annotations = new EpubAnnotations(view, places, format, () => 680, () => listeners);
+  const onEmptyClick = vi.fn();
+  const annotations = new EpubAnnotations(view, places, format, () => 680, () => listeners, onEmptyClick);
   annotations.watch(shown.doc);
   return {
     annotations,
     overlayer,
     listeners,
+    onEmptyClick,
     doc: () => shown.doc,
     go: (index: number) => {
       shown = { index, doc: parse(index), overlayer };
@@ -247,5 +249,47 @@ describe("EpubAnnotations in a TXT", () => {
     expect(split.painted()).toEqual(["h1"]);
     const [, moved] = split.listeners.onHighlightMoved.mock.calls[0] ?? [];
     expect(moved).toMatchObject({ offset: place?.offset, anchor: { start: place?.offset } });
+  });
+});
+
+describe("a click on the page", () => {
+  const press = (target: EventTarget) => {
+    target.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: 30 }));
+  };
+
+  it("on nothing in particular says where it was, for turning the page", () => {
+    const { doc, onEmptyClick } = open(["<p>The sea was calm.</p>"]);
+    press(doc().body);
+    expect(onEmptyClick).toHaveBeenCalledExactlyOnceWith(30);
+  });
+
+  it("on a link or a highlight is not for turning", async () => {
+    const { annotations, doc, select, overlayer, listeners, onEmptyClick } = open(['<p>The sea was <a href="x">calm</a>.</p>']);
+    const link = doc().querySelector("a") as Element;
+    // foliate follows the link itself.
+    link.addEventListener("click", (event) => event.preventDefault());
+    press(link);
+    const { place } = await select("sea");
+    vi.spyOn(doc(), "getSelection").mockReturnValue(null);
+    doc().dispatchEvent(new Event("selectionchange"));
+    annotations.update([saved(place)], []);
+    overlayer.hitTest.mockReturnValue(["h1", null]);
+    press(doc().body);
+    expect(listeners.onAnnotation).toHaveBeenCalledOnce();
+    expect(onEmptyClick).not.toHaveBeenCalled();
+  });
+
+  it("that only takes a selection away does not turn; the next one does", async () => {
+    const { doc, select, onEmptyClick } = open(["<p>The sea was calm.</p>"]);
+    await select("sea");
+    doc().body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    // The browser drops the selection between the press and the click.
+    vi.spyOn(doc(), "getSelection").mockReturnValue({ rangeCount: 0, isCollapsed: true } as unknown as Selection);
+    doc().dispatchEvent(new Event("selectionchange"));
+    doc().body.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 30 }));
+    expect(onEmptyClick).not.toHaveBeenCalled();
+    press(doc().body);
+    expect(onEmptyClick).toHaveBeenCalledOnce();
   });
 });

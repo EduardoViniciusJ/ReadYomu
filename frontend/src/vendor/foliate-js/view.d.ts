@@ -45,6 +45,10 @@ export interface FoliateRenderer extends HTMLElement {
   goTo(target: { index: number; anchor?: (doc: Document) => Range | number }): Promise<void>;
   setStyles?(css: string): void;
   focusView?(): void;
+  /** What is on screen of the whole chapter, in pixels; only while scrolling. */
+  start?: number;
+  end?: number;
+  viewSize?: number;
 }
 
 export interface FoliateView extends HTMLElement {
@@ -58,6 +62,11 @@ export interface FoliateView extends HTMLElement {
   goToFraction(fraction: number): Promise<void>;
   goLeft(): Promise<void>;
   goRight(): Promise<void>;
+  /** In the order of reading, whatever its direction. */
+  prev(): Promise<void>;
+  next(): Promise<void>;
+  /** Progress where each section starts, and 1 at the end. */
+  getSectionFractions(): number[];
   getCFI(index: number, range?: Range): string;
   resolveCFI(cfi: string): { index: number; anchor: (doc: Document) => Range };
 }

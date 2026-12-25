@@ -2,7 +2,7 @@ import type { ReadingFont, ReadingSettings } from "../../contracts";
 import { bookFonts, SANS, SERIF } from "./bookFonts";
 import { pageColors } from "./pageColors";
 
-const FONTS: Record<ReadingFont, string> = {
+const FONTS: Record<Exclude<ReadingFont, "book">, string> = {
   serif: `"${SERIF}", Georgia, "Times New Roman", serif`,
   sans: `"${SANS}", system-ui, "Segoe UI", sans-serif`,
 };
@@ -14,7 +14,7 @@ const CODE = "pre, code, kbd, samp, tt, pre *, code *";
  * publisher's; headings, code and spacing between paragraphs stay as the book has them.
  */
 export function bookStyle(settings: ReadingSettings): string {
-  const { font, fontSize, lineSpacing, pageTheme } = settings;
+  const { font, fontSize, lineSpacing, pageTheme, textFlow, pageMargin } = settings;
   const { background, text, link, dark } = pageColors(settings);
   return `
 ${bookFonts()}
@@ -27,13 +27,20 @@ html {
 body {
   background: transparent !important;
   font-size: 100% !important;
-  font-family: ${FONTS[font]} !important;
   line-height: ${lineSpacing / 100} !important;
 }
-body *:not(${CODE}) { font-family: inherit !important; }
+${font === "book" ? "" : typeface(FONTS[font], settings.fontWeight)}
+${textFlow === "scroll" ? `body { box-sizing: content-box !important; padding: ${pageMargin}px !important; }` : ""}
 p, li, dd, dt, blockquote, div { line-height: ${lineSpacing / 100} !important; }
 ::highlight(search) { background-color: #F5D90A; color: #09090B; }
 ${pageTheme === "light" ? "" : recolor(text, link)}`;
+}
+
+/** Bold stays bold: only the text around it changes. */
+function typeface(family: string, weight: number): string {
+  return `
+body { font-family: ${family} !important; font-weight: ${weight} !important; }
+body *:not(${CODE}) { font-family: inherit !important; }`;
 }
 
 /** The book was made for white paper, so its own colors would be unreadable here. */
