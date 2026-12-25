@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import type { Backend, BookSummary, UiLanguage, UiTheme } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
@@ -30,6 +30,9 @@ export function Commands({ children, ...props }: CommandsProps) {
   const screen = useRef<Screen | null>(null);
   const [palette, setPalette] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
+  // Here, not in the palette: read after the palette is gone.
+  const onScreen = useRef(props.reading);
+  onScreen.current = props.reading;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -48,7 +51,7 @@ export function Commands({ children, ...props }: CommandsProps) {
     <ScreenContext value={screen}>
       {children}
       {palette && (
-        <Palette {...props} screen={screen.current} onShortcuts={() => setShortcuts(true)} onClose={() => setPalette(false)} />
+        <Palette {...props} onScreen={onScreen} screen={screen.current} onShortcuts={() => setShortcuts(true)} onClose={() => setPalette(false)} />
       )}
       {shortcuts && <ShortcutsDialog t={props.t} onClose={() => setShortcuts(false)} />}
     </ScreenContext>
@@ -56,13 +59,15 @@ export function Commands({ children, ...props }: CommandsProps) {
 }
 
 interface PaletteProps extends Omit<CommandsProps, "children"> {
+  /** The book in the reader at any moment. */
+  onScreen: RefObject<string | null>;
   screen: Screen | null;
   onShortcuts: () => void;
   onClose: () => void;
 }
 
 /** Reads the books when it opens, and opens the chosen one. */
-function Palette({ backend, t, theme, onTheme, reading, onRead, onSettings, screen, onShortcuts, onClose }: PaletteProps) {
+function Palette({ backend, t, theme, onTheme, reading, onScreen, onRead, onSettings, screen, onShortcuts, onClose }: PaletteProps) {
   const [books, setBooks] = useState<BookSummary[]>([]);
   const [error, setError] = useState<MessageKey | null>(null);
   // What the screen could do when the palette opened.
@@ -85,7 +90,10 @@ function Palette({ backend, t, theme, onTheme, reading, onRead, onSettings, scre
     return {
       done: () => onRead(opened),
       // Rust now shows the AI tools this book: give them back what is on screen. Best effort.
-      cancel: () => void (reading ? backend.openBook(reading) : backend.closeBook(book.id)).catch(() => {}),
+      cancel: () => {
+        const shownNow = onScreen.current;
+        void (shownNow ? backend.openBook(shownNow) : backend.closeBook(book.id)).catch(() => {});
+      },
     };
   };
 

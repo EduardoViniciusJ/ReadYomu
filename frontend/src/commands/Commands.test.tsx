@@ -194,6 +194,23 @@ describe("command palette in the reader", () => {
     expect(view.goTo).toHaveBeenLastCalledWith("one");
   });
 
+  it("gives no book to the AI tools when the reader closed before an abandoned opening ended", async () => {
+    const backend = sampleBackend(8);
+    const [first, second] = await backend.listBooks();
+    let answer = () => {};
+    const closed = vi.fn(async () => {});
+    const opened = vi.fn((id: string) => (id === second!.id ? new Promise<typeof first & {}>((resolve) => (answer = () => resolve(second!))) : backend.openBook(id)));
+    await read({ ...backend, openBook: opened, closeBook: closed });
+    await openPalette();
+    await choose(second!.title);
+    await press("Escape", {}, field());
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: t.library })));
+    opened.mockClear();
+    await act(async () => answer());
+    expect(opened).not.toHaveBeenCalled();
+    expect(closed).toHaveBeenLastCalledWith(second!.id);
+  });
+
   it("searches the book for what was typed", async () => {
     const backend = sampleBackend(8);
     const searched = vi.spyOn(backend, "searchBook");
