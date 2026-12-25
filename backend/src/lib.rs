@@ -102,7 +102,9 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::terminal::dismiss_terminal_notice,
             ipc::agents::ai_agents_status,
             ipc::agents::ai_agent_command,
-            ipc::agents::set_ai_agent_path
+            ipc::agents::set_ai_agent_path,
+            ipc::ai_chats::list_ai_chats,
+            ipc::ai_chats::forget_ai_chat
         ])
 }
 
@@ -120,6 +122,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(pty::Terminals::default());
     app.manage(agents::McpSidecar::locate());
     app.manage(agents::ProgramSearch::from_env());
+    app.manage(agents::ClaudeHome::from_env());
     window::open_main(app, saved.ui_theme)
 }
 

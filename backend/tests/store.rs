@@ -218,7 +218,7 @@ fn version_4_library_drops_the_no_spoiler_column_with_a_backup() {
     assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 8);
+    assert_eq!(user_version(&conn), 9);
     assert!(!has_column(&conn, "books", "no_spoiler"));
     let backup = Connection::open(dir.join("backups/readyomu-v4.db")).unwrap();
     let kept: (String, bool) = backup
@@ -234,7 +234,7 @@ fn a_new_library_has_no_no_spoiler_column() {
     let dir = data_dir("new-v5");
     drop(Store::open(&dir).unwrap());
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 8);
+    assert_eq!(user_version(&conn), 9);
     assert!(!has_column(&conn, "books", "no_spoiler"));
 }
 
@@ -266,7 +266,7 @@ fn version_7_library_gets_the_canvas_with_a_backup() {
     assert_eq!(store.library.note("note").unwrap().body, "Minha nota");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 8);
+    assert_eq!(user_version(&conn), 9);
     for table in ["canvas_nodes", "canvas_edges", "canvas_backgrounds"] {
         assert!(has_column(&conn, table, "book_id"), "{table}");
     }

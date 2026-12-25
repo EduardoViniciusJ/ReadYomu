@@ -64,6 +64,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "ai_agents_status",
             "ai_agent_command",
             "set_ai_agent_path",
+            "list_ai_chats",
+            "forget_ai_chat",
         ]),
     ))?;
     Ok(())

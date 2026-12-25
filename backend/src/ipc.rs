@@ -1,6 +1,7 @@
 //! The only door between the interface and the app state.
 
 pub mod agents;
+pub mod ai_chats;
 pub mod annotations;
 pub mod canvas;
 pub mod collections;

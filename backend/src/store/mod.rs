@@ -1,6 +1,7 @@
 //! The user's data in SQLite. `readyomu.db` holds what only the user has, and is
 //! backed up; `content.db` holds the text of the books, which can be rebuilt.
 
+mod ai_chats;
 mod bookmarks;
 mod books;
 mod canvas;
@@ -27,6 +28,7 @@ use std::{
 use rusqlite::{Connection, Error as SqlError, Row, types::Type};
 use serde::{Serialize, de::DeserializeOwned};
 
+pub use ai_chats::{AiChat, MAX_AI_CHATS};
 pub use bookmarks::{Bookmark, NewBookmark};
 pub use books::{Added, Annotations, Book, NewBook};
 pub use canvas::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode};

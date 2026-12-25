@@ -385,7 +385,8 @@ impl Setup {
 
     fn command(&self, book: &str, agent: &str, action: &str) -> Result<Value, Value> {
         let body = json!({ "bookId": book, "agent": agent, "action": action });
-        self.call("ai_agent_command", body)
+        let answer = self.call("ai_agent_command", body)?;
+        Ok(answer["line"].clone())
     }
 
     /// A fake sidecar in a folder with a space, as the app's own.

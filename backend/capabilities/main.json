@@ -69,6 +69,8 @@
     "allow-ai-agents-status",
     "allow-ai-agent-command",
     "allow-set-ai-agent-path",
+    "allow-list-ai-chats",
+    "allow-forget-ai-chat",
     "dialog:allow-open"
   ]
 }
