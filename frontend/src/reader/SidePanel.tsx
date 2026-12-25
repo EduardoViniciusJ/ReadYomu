@@ -131,7 +131,7 @@ export function SidePanel({
           id={`panel-${tab}`}
           role="tabpanel"
           aria-labelledby={`tab-${tab}`}
-          className="min-h-0 flex-1 overflow-y-auto p-3"
+          className="relative min-h-0 flex-1 overflow-y-auto p-3"
         >
           {tab === "notes" && notes}
           {tab === "notebook" && notebook}
