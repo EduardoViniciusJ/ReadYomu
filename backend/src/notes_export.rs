@@ -8,6 +8,8 @@ use crate::store::{Book, Highlight, Note, Store, StoreError};
 
 /// Characters of the title kept in the file name.
 const MAX_NAME_CHARS: usize = 100;
+/// And bytes: some systems limit a file name to 255, suffix included.
+const MAX_NAME_BYTES: usize = 200;
 /// Not allowed in a file name on some system.
 const NOT_IN_NAMES: &[char] = &['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 /// Escaped anywhere in a line.
@@ -21,6 +23,8 @@ pub struct NotesExport {
     /// A suggestion for the save dialog.
     pub file_name: String,
     pub markdown: String,
+    /// No highlights and no notes.
+    pub empty: bool,
 }
 
 /// The words of the file, in the language of the app.
@@ -66,9 +70,11 @@ pub fn export(
         UiLanguage::PtBr => &PT_BR,
         UiLanguage::En => &EN,
     };
+    let items = items(highlights, notes);
     Ok(NotesExport {
         file_name: file_name(&book.title, labels),
-        markdown: markdown(&book, items(highlights, notes), &places, labels),
+        empty: items.is_empty(),
+        markdown: markdown(&book, items, &places, labels),
     })
 }
 
@@ -224,9 +230,14 @@ fn file_name(title: &str, labels: &Labels) -> String {
         .filter(|char| !char.is_control() && !NOT_IN_NAMES.contains(char))
         .collect();
     let trim = |text: &str| text.trim_matches(['.', ' ']).to_owned();
+    let mut bytes = 0;
     let short: String = trim(&one_line(&kept))
         .chars()
         .take(MAX_NAME_CHARS)
+        .take_while(|char| {
+            bytes += char.len_utf8();
+            bytes <= MAX_NAME_BYTES
+        })
         .collect();
     match trim(&short) {
         stem if stem.is_empty() => format!("{}.md", labels.notes),

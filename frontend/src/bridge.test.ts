@@ -183,6 +183,7 @@ describe("bridge", () => {
       [() => bridge.editNote("n1", "oi"), "edit_note", { id: "n1", body: "oi" }],
       [() => bridge.deleteNote("n1"), "delete_note", { id: "n1" }],
       [() => bridge.exportNotesMarkdown("b1"), "export_notes_markdown", { bookId: "b1" }],
+      [() => bridge.exportNotesFolder(["b1"]), "export_notes_folder", { bookIds: ["b1"] }],
       [() => bridge.getNotebook("b1"), "get_notebook", { bookId: "b1" }],
       [() => bridge.setNotebook("b1", "oi"), "set_notebook", { bookId: "b1", body: "oi" }],
     ];

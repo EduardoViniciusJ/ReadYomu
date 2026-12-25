@@ -12,6 +12,7 @@ mod library;
 mod links;
 mod mcp_bridge;
 mod notebook;
+mod notes_document;
 pub mod notes_export;
 pub mod notes_folder;
 mod places;

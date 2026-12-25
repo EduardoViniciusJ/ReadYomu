@@ -80,6 +80,7 @@ export const bridge: Backend = {
   editNote: (id, body) => invoke("edit_note", { id, body }),
   deleteNote: (id) => invoke("delete_note", { id }),
   exportNotesMarkdown: (bookId) => invoke("export_notes_markdown", { bookId }),
+  exportNotesFolder: (bookIds) => invoke("export_notes_folder", { bookIds }),
   subscribeAnnotations: (listener) =>
     getCurrentWindow().listen<{ bookId: string }>("annotations-changed", (event) => listener(event.payload.bookId)),
   getNotebook: (bookId) => invoke("get_notebook", { bookId }),

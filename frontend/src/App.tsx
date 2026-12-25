@@ -71,7 +71,7 @@ export function App({ backend, startBook }: AppProps) {
         goal={snapshot.dailyGoalMinutes}
         onGoal={(minutes) => void run(() => backend.setDailyGoal(minutes))}
         settings={settings}
-        settingsPage={(menu) => (
+        settingsPage={(menu, exportNotes) => (
           <Settings
             backend={backend}
             language={snapshot.uiLanguage}
@@ -81,6 +81,7 @@ export function App({ backend, startBook }: AppProps) {
             checkOnOpen={snapshot.checkUpdates}
             onCheckOnOpen={(enabled) => void run(() => backend.setCheckUpdates(enabled))}
             checkNow={update.checkNow}
+            onExportNotes={exportNotes}
             error={error}
             t={t}
             menu={menu}
