@@ -1,91 +1,89 @@
 ﻿# ReadYomu
 
-Leitor de estudo para desktop: importe seus livros (PDF, EPUB, TXT), traduza passando o mouse **sem internet** e converse com a **sua própria IA** (Claude Code, Codex) sobre o que está lendo, sem sair do livro.
+A desktop study reader: import your books (PDF, EPUB, TXT), translate by hovering **without internet**, and talk with **your own AI agent** about what you are reading, without leaving the book.
 
-> "Yomu" (読む) é "ler" em japonês.
+**Status:** in development. The library, the reader, highlights and notes, reading statistics, the AI console and the read-only MCP tools already work. Offline translation, the canvas and the release are still to come.
 
-**Status:** em desenvolvimento. O esqueleto do app abre a janela; as funcionalidades ainda não existem.
-
-## Funcionalidades (planejadas)
-- Biblioteca de leitor digital para PC: grade ou lista, filtros, coleções, "continuar lendo", importar arrastando.
-- Leitor de PDF e EPUB fluido em arquivos grandes, com temas claro, escuro e sépia, busca, sumário e marcadores.
-- Tradução por hover offline (OPUS-MT e M2M100), com dicionário, voz do sistema e vocabulário com flashcards.
-- Destaques e notas com exportação em Markdown.
-- Console com terminal real e servidor MCP local: a IA do usuário enxerga o livro, a página e as notas.
-- Canvas por livro, com cartões ligados ao trecho de origem.
-- Estatísticas de leitura com quadro de dias.
-- Local-first: livros e notas não saem do seu computador.
-- Windows, macOS e Linux. Interface em português e inglês.
+## Features
+- A digital-reader library for the desktop: grid or list, filters, collections, "continue reading", import by dragging.
+- A smooth PDF and EPUB reader for large files, with light, dark and sepia themes, search, table of contents and bookmarks.
+- Offline hover translation (OPUS-MT and M2M100), with a dictionary, the system voice and vocabulary flashcards (planned).
+- Highlights and notes, exported to Markdown.
+- A console with a real terminal and a local MCP server: the user's AI agent sees the book, the page and the notes.
+- A canvas for each book, with cards linked to the passage they came from (planned).
+- Reading statistics with a grid of reading days.
+- Local-first: books and notes never leave your computer.
+- Windows first, then macOS and Linux. Interface in Portuguese and English.
 
 ## Stack
-- **App:** Tauri 2 com backend em Rust.
+- **App:** Tauri 2 with a Rust backend.
 - **Interface:** React 19 + TypeScript + Vite, Tailwind 4 + daisyUI 5 + Radix.
-- **Dados:** SQLite (rusqlite, FTS5).
-- **Leitura:** pdf.js, foliate-js, PDFium.
-- **Tradução:** CTranslate2 com OPUS-MT e M2M100.
-- **IA:** xterm.js + portable-pty, MCP com rmcp.
+- **Data:** SQLite (rusqlite, FTS5).
+- **Reading:** pdf.js, foliate-js, PDFium.
+- **Translation:** CTranslate2 with OPUS-MT and M2M100.
+- **AI:** xterm.js + portable-pty, MCP with rmcp.
 - **Canvas:** React Flow.
-- **Site:** Astro.
-- **CI:** checagem local antes de cada PR; GitHub Actions (Windows e Linux) só por disparo manual.
+- **Site:** .NET API + Angular + PostgreSQL (planned).
+- **CI:** a local check before each PR; GitHub Actions (Windows and Linux) only when started by hand.
 
-## Pré-requisitos
-- Rust 1.98.1 (instalado sozinho pelo `rustup` a partir do `rust-toolchain.toml`).
-- Node.js 24 (versão no `.nvmrc`).
-- Dependências do Tauri 2 para o seu sistema: veja https://v2.tauri.app/start/prerequisites/.
-- CMake e um compilador C++, para compilar o motor de tradução nativo (a partir da T06).
-- `cargo-deny` (`cargo install cargo-deny --locked`), para a checagem de licenças e vulnerabilidades.
-- Opcional: `uv`, para a revisão de segurança `rust-review`.
+## Prerequisites
+- Rust 1.98.1 (installed by `rustup` from `rust-toolchain.toml`).
+- Node.js 24 (version in `.nvmrc`).
+- The Tauri 2 dependencies for your system: see https://v2.tauri.app/start/prerequisites/.
+- CMake and a C++ compiler, to build the native translation engine (from T06 on).
+- `cargo-deny` (`cargo install cargo-deny --locked`), for the license and vulnerability check.
+- Optional: `uv`, for the `rust-review` security review.
 
-## Como rodar
+## How to run
 ```bash
 npm --prefix frontend install
-bash backend/pdfium/fetch.sh                           # baixa o PDFium; rode antes do primeiro build (no Windows, pelo Git Bash)
-npm --prefix frontend run tauri dev                    # desenvolvimento
-npm --prefix frontend run tauri -- build --no-bundle   # executável de produção, sem instalador
+bash backend/pdfium/fetch.sh                           # downloads PDFium; run before the first build (on Windows, from Git Bash)
+npm --prefix frontend run tauri dev                    # development
+npm --prefix frontend run tauri -- build --no-bundle   # production executable, without installer
 ```
 
-Instalador com o servidor MCP (`readyomu-mcp`) dentro: compile o sidecar e passe a configuração dele, que fica fora do `tauri.conf.json` para os testes não dependerem dele.
+Installer with the MCP server (`readyomu-mcp`) inside: build the sidecar and pass its configuration, which lives outside `tauri.conf.json` so the tests do not depend on it.
 ```bash
 bash backend/binaries/build-sidecar.sh
 npm --prefix frontend run tauri -- build --config tauri.sidecar.conf.json
 ```
 
-O sidecar acha o app pela pasta de dados (ou por `--data-dir <pasta>`) e fala com ele por um named pipe (Windows) ou socket Unix, com um token novo a cada abertura do app. Não abre porta de rede.
+The sidecar finds the app through the data folder (or `--data-dir <folder>`) and talks to it over a named pipe (Windows) or a Unix socket, with a new token each time the app opens. It opens no network port.
 
-## Checagem antes do PR
-Um comando roda tudo no Windows e para no primeiro erro:
+## Check before a PR
+One command runs everything on Windows and stops at the first error:
 ```bash
 npm --prefix frontend run check
 ```
-Ele baixa o PDFium se faltar, roda os passos de Rust e do frontend em paralelo (formatação, lint, testes, licenças, `npm ci`, tipos, testes, `npm audit` com as dependências de desenvolvimento) e termina com o build do app sem instalador. O `npm ci` apaga e reinstala o `frontend/node_modules`: feche o app em desenvolvimento antes.
+It downloads PDFium if missing, runs the Rust and front-end steps in parallel (formatting, lint, tests, licenses, `npm ci`, types, tests, `npm audit` including dev dependencies) and ends with the app build without installer. `npm ci` deletes and reinstalls `frontend/node_modules`, so close the development app first.
 
-O CI do GitHub (`.github/workflows/ci.yml`) só roda quando disparado à mão.
+The GitHub CI (`.github/workflows/ci.yml`) only runs when started by hand.
 
-## Testes e checagens
-Cada passo também pode ser rodado sozinho.
+## Tests and checks
+Each step can also run on its own.
 
-| Ação | Comando |
+| Action | Command |
 |---|---|
-| Testes Rust | `cargo test --workspace` |
-| Testes front | `npm --prefix frontend test` |
-| Tipos | `npm --prefix frontend run typecheck` |
-| Formatação | `cargo fmt --all --check` |
+| Rust tests | `cargo test --workspace` |
+| Front-end tests | `npm --prefix frontend test` |
+| Types | `npm --prefix frontend run typecheck` |
+| Formatting | `cargo fmt --all --check` |
 | Lint | `cargo clippy --workspace --all-targets -- -D warnings` |
-| Licenças e vulnerabilidades | `cargo deny check` e `npm audit --prefix frontend` |
+| Licenses and vulnerabilities | `cargo deny check` and `npm audit --prefix frontend` |
 
-## Estrutura
+## Structure
 ```
-crates/domain     regras e estado (Rust puro)
-crates/protocol   mensagens entre o app e o sidecar MCP
-crates/mcp        sidecar readyomu-mcp (servidor MCP stdio)
-backend/          app Tauri: IPC, banco, motores, workers
-native/opus-ct2   wrapper C++ do CTranslate2
+crates/domain     rules and state (pure Rust)
+crates/protocol   messages between the app and the MCP sidecar
+crates/mcp        readyomu-mcp sidecar (stdio MCP server)
+backend/          Tauri app: IPC, database, engines, workers
+native/opus-ct2   C++ wrapper for CTranslate2
 frontend/         React + TypeScript
-site/             site (Astro)
+site/             site (.NET + Angular, planned)
 ```
 
-## Variáveis de ambiente
-Nenhuma é obrigatória para o desenvolvimento. As de build e release (chaves de assinatura) ficam só nos secrets do CI e nunca no repositório.
+## Environment variables
+None is required for development. The build and release ones (signing keys) live only in the CI secrets and never in the repository.
 
-## Licença
-Software proprietário. Todos os direitos reservados. As licenças de terceiros ficam listadas no app, em Configurações → Sobre.
+## License
+Proprietary software. All rights reserved. Third-party licenses are listed in the app, under Settings → About.
