@@ -13,6 +13,7 @@ use crate::book_files::{self, BookFile};
 use crate::bookmarks::{self, BookmarkInput, BookmarkSummary};
 use crate::current_book::{CurrentBook, Span};
 use crate::import::{self, Importer, library_dir};
+use crate::indexer::Indexer;
 use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
 use crate::library_search::{self, LibraryPage};
 use crate::links;
@@ -286,16 +287,19 @@ pub fn close_book<R: Runtime>(
 pub fn remove_book<R: Runtime>(
     window: WebviewWindow<R>,
     database: State<'_, Database>,
+    indexer: State<'_, Indexer>,
     book_id: String,
     keep_notes: bool,
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
-    Ok(library::remove(
+    library::remove(
         store(&database)?,
         &library_dir(database.dir()),
         &book_id,
         keep_notes,
-    )?)
+    )?;
+    indexer.wake();
+    Ok(())
 }
 
 /// The files inside an EPUB; empty for the other formats.

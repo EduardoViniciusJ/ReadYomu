@@ -15,6 +15,9 @@ interface SidebarProps {
   inCollection: boolean;
   /** The list of collections. */
   collections: ReactNode;
+  /** The search in every book is on the screen, not a shelf. */
+  inSearch: boolean;
+  onSearch: () => void;
   /** The statistics are on the screen, not a shelf. */
   inStatistics: boolean;
   onStatistics: () => void;
@@ -35,6 +38,8 @@ export function Sidebar({
   onQuery,
   inCollection,
   collections,
+  inSearch,
+  onSearch,
   inStatistics,
   onStatistics,
   inSettings,
@@ -71,9 +76,14 @@ export function Sidebar({
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pt-1" aria-label={t.library}>
+        <div className="mb-5" title="Ctrl+Shift+F">
+          <NavButton Icon={SearchIcon} current={inSearch} onClick={onSearch}>
+            {t.searchBooks}
+          </NavButton>
+        </div>
         <Shelves
           books={books}
-          shown={inStatistics || inSettings || inCollection ? null : query.status}
+          shown={inStatistics || inSettings || inSearch || inCollection ? null : query.status}
           onQuery={onQuery}
           language={language}
           t={t}

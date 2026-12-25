@@ -9,11 +9,14 @@ export interface Shortcut {
   keys: string[];
   /** Ctrl, or Command on a Mac. */
   ctrl?: boolean;
+  /** Shift too. Without it, Shift is not looked at. */
+  shift?: boolean;
   /** How the screen writes it. */
   shown: string;
 }
 
-export function pressed(shortcut: Shortcut, event: { key: string; ctrlKey: boolean; metaKey: boolean }): boolean {
+export function pressed(shortcut: Shortcut, event: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey?: boolean }): boolean {
+  if (shortcut.shift && !event.shiftKey) return false;
   return (event.ctrlKey || event.metaKey) === Boolean(shortcut.ctrl) && shortcut.keys.includes(event.key.toLowerCase());
 }
 
@@ -24,6 +27,7 @@ export const GENERAL_KEYS = {
 } satisfies Record<string, Shortcut>;
 
 export const LIBRARY_KEYS = {
+  searchBooks: { label: "searchBooks", keys: ["f"], ctrl: true, shift: true, shown: "Ctrl + Shift + F" },
   settings: { label: "keySettings", keys: [","], ctrl: true, shown: "Ctrl + ," },
 } satisfies Record<string, Shortcut>;
 

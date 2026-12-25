@@ -167,6 +167,13 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("search_book", { bookId: "b1", query: "coração", cursor: "3.10" });
   });
 
+  it("searches every book page by page", async () => {
+    const page = { books: [], nextCursor: null };
+    command.mockReturnValueOnce(page);
+    expect(await bridge.searchLibrary("coração", "b1")).toEqual(page);
+    expect(command).toHaveBeenCalledWith("search_library", { query: "coração", cursor: "b1" });
+  });
+
   it("sends highlights and notes as Rust expects them", async () => {
     const place = { segment: 1, offset: 4, anchor: { cfi: "epubcfi(/6/4)" }, quote: "é 👩‍👧", prefix: "", suffix: "." };
     const point = { segment: 1, offset: 4, anchor: { cfi: "epubcfi(/6/4)" } };

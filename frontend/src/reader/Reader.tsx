@@ -1,4 +1,4 @@
-import { type ComponentType, useCallback, useRef, useState } from "react";
+import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
 import type {
   AiSettings,
   Backend,
@@ -30,6 +30,7 @@ import type {
   BookLocation,
   BookViewControls,
   BookViewProps,
+  StartAt,
   ShownFootnote,
   TocItem,
 } from "./types";
@@ -61,6 +62,8 @@ interface ReaderProps {
   onDismissTerminalNotice?: () => void;
   /** The AI programs: paths the user gave and the last one started. */
   ai?: AiSettings;
+  /** The search result to show once the book opens, in the place of where the user stopped. */
+  startAt?: StartAt | null;
 }
 
 /** The reader frame: the same bar, panel and keys for every format; the view comes from BOOK_VIEWS. */
@@ -75,6 +78,7 @@ export function Reader({
   terminalNoticeSeen = false,
   onDismissTerminalNotice = () => {},
   ai = NO_AI,
+  startAt = null,
 }: ReaderProps) {
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
@@ -150,6 +154,18 @@ export function Reader({
     // The second click of a double click that opened the book selects text here.
     document.getSelection()?.removeAllRanges();
   }, []);
+
+  // After the view reported where the user stopped: this is a jump, not reading.
+  const pending = useRef(startAt);
+  const [startMarked, setStartMarked] = useState(false);
+  const opened = toc !== null;
+  useEffect(() => {
+    if (!opened || !pending.current) return;
+    const { hit, occurrence } = pending.current;
+    pending.current = null;
+    controls.current?.show(hit, occurrence);
+    setStartMarked(true);
+  }, [opened]);
 
   // What the command palette asked to search; a new number searches again.
   const [asked, setAsked] = useState({ query: "", turn: 0 });
@@ -244,7 +260,10 @@ export function Reader({
       if (link) return false;
       if (panel === "settings") showPanel(underSettings.current);
       else if (panel === "search") showPanel(null);
-      else if (focusMode) setFocusMode(false);
+      else if (startMarked) {
+        controls.current?.clearMark();
+        setStartMarked(false);
+      } else if (focusMode) setFocusMode(false);
       else if (fullScreen) setFullScreen(false);
       else return false;
       return true;

@@ -16,7 +16,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::{Imported, clean_leftovers, file_name, import_file, library_dir};
-use crate::store::Database;
+use crate::{indexer::Indexer, store::Database};
 
 /// Event sent to the main window for each step of each file.
 pub const PROGRESS_EVENT: &str = "import-progress";
@@ -138,6 +138,7 @@ impl Worker {
                     Imported::Restored(_) => Status::Restored,
                 };
                 done.book_id = Some(imported.book_id().to_owned());
+                app.state::<Indexer>().wake();
             }
             Err(code) => done.code = Some(code),
         }
