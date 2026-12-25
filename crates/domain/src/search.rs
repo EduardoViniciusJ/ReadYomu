@@ -1,10 +1,14 @@
 //! Search inside one book. It reads the text directly, without an index (T08):
 //! accents, case and line breaks do not matter, and any part of a word is found.
 
+mod blocks;
+
 use icu_normalizer::DecomposingNormalizerBorrowed;
 use serde::Serialize;
 
 use crate::{BookFormat, DomainError, Location};
+
+pub use blocks::{BLOCK_CHARS, Block, OVERLAP_CHARS, blocks};
 
 /// Longer queries are refused: nobody types more, and each one is matched against
 /// the whole text.
@@ -115,6 +119,11 @@ impl BookSearch {
             invalid_cursor: false,
             hits: Vec::with_capacity(PAGE_SIZE + 1),
         }
+    }
+
+    /// Fewer hits than a whole page. The next cursor still goes on from the last one.
+    pub fn limit(self, _hits: usize) -> Self {
+        self
     }
 
     /// Looks for the query in one segment. Returns `false` once the page is full

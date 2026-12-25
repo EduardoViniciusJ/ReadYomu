@@ -42,8 +42,8 @@ pub use reading::{
     Visible, reached,
 };
 pub use search::{
-    BookSearch, MAX_QUERY_CHARS, PAGE_SIZE, SearchCursor, SearchHit, SearchPage, SearchQuery,
-    Snippet,
+    BLOCK_CHARS, Block, BookSearch, MAX_QUERY_CHARS, OVERLAP_CHARS, PAGE_SIZE, SearchCursor,
+    SearchHit, SearchPage, SearchQuery, Snippet, blocks,
 };
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
 pub use terminal::{MAX_TERMINAL_INPUT, TerminalSize, terminal_input};

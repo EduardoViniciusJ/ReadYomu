@@ -63,6 +63,7 @@ fn main_capability_is_local_and_minimal() {
         "allow-set-reading-settings",
         "allow-import-files",
         "allow-search-book",
+        "allow-search-library",
         "allow-list-books",
         "allow-open-book",
         "allow-close-book",

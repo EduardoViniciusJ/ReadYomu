@@ -14,6 +14,7 @@ use crate::bookmarks::{self, BookmarkInput, BookmarkSummary};
 use crate::current_book::{CurrentBook, Span};
 use crate::import::{self, Importer, library_dir};
 use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
+use crate::library_search::{self, LibraryPage};
 use crate::links;
 use crate::preferences::{Preferences, PreferencesFile};
 use crate::reading::{self, ReadingStats};
@@ -224,6 +225,20 @@ pub fn search_book<R: Runtime>(
         &query,
         cursor.as_deref(),
     )?)
+}
+
+/// One page of the books that have `query` in their text. Off the main thread, like
+/// `search_book`.
+#[tauri::command(async)]
+pub fn search_library<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    query: String,
+    cursor: Option<String>,
+) -> Result<LibraryPage, CommandError> {
+    authorize(window.label())?;
+    let store = store(&database)?;
+    Ok(library_search::search(store, &query, cursor.as_deref())?)
 }
 
 // The commands below use the disk, so they run off the main thread.
