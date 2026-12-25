@@ -1,5 +1,6 @@
 import type { Flow } from "../../contracts";
 import type { MessageKey } from "../../i18n";
+import { PDF_KEYS, READER_KEYS, type Shortcut } from "../../keys";
 import { PagesIcon } from "../../library/icons";
 import { ScrollIcon } from "../icons";
 import { type Card, Cards, Group, Switch } from "./parts";
@@ -10,18 +11,18 @@ const FLOWS: Card<Flow>[] = [
   { value: "scroll", name: "flowScroll", icon: <ScrollIcon /> },
 ];
 
-/** Only to look up: they cannot be changed. The keys are in useShortcuts.ts and PdfScroller.tsx. */
-const SHORTCUTS: { keys: string[]; name: MessageKey; onlyPdf?: boolean }[] = [
-  { keys: ["←", "→"], name: "turnPages" },
-  { keys: ["Ctrl", "F"], name: "searchBook" },
-  { keys: ["Ctrl", "G"], name: "goTo" },
-  { keys: ["Ctrl", "D"], name: "bookmark" },
-  { keys: ["Ctrl", "M"], name: "noteHere" },
-  { keys: ["Ctrl", "H"], name: "nextHighlight" },
-  { keys: ["Ctrl", "+", "−"], name: "zoom", onlyPdf: true },
-  { keys: ["Ctrl", "0"], name: "fitPage", onlyPdf: true },
-  { keys: ["F11"], name: "fullScreen" },
-  { keys: ["Esc"], name: "closeOne" },
+/** Only to look up: they cannot be changed. The keys come from the table in keys.ts. */
+const SHORTCUTS: { keys: Shortcut[]; name: MessageKey; onlyPdf?: boolean }[] = [
+  { keys: [READER_KEYS.left, READER_KEYS.right], name: "turnPages" },
+  { keys: [READER_KEYS.search], name: "searchBook" },
+  { keys: [READER_KEYS.goTo], name: "goTo" },
+  { keys: [READER_KEYS.bookmark], name: "bookmark" },
+  { keys: [READER_KEYS.note], name: "noteHere" },
+  { keys: [READER_KEYS.nextHighlight], name: "nextHighlight" },
+  { keys: [PDF_KEYS.zoomIn, PDF_KEYS.zoomOut], name: "zoom", onlyPdf: true },
+  { keys: [PDF_KEYS.zoomReset], name: "fitPage", onlyPdf: true },
+  { keys: [READER_KEYS.fullScreen], name: "fullScreen" },
+  { keys: [READER_KEYS.escape], name: "closeOne" },
 ];
 
 export function BehaviorTab({ settings, format, change, t }: TabProps) {
@@ -39,9 +40,9 @@ export function BehaviorTab({ settings, format, change, t }: TabProps) {
             <div key={name} className="flex items-center justify-between gap-3 px-3 py-2">
               <dt>{t[name]}</dt>
               <dd className="flex shrink-0 gap-1">
-                {keys.map((key) => (
-                  <kbd key={key} className="kbd kbd-sm">
-                    {key}
+                {keys.map(({ shown }) => (
+                  <kbd key={shown} className="kbd kbd-sm whitespace-nowrap">
+                    {shown}
                   </kbd>
                 ))}
               </dd>
