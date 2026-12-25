@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import type { Backend, BookSummary } from "../contracts";
 import { sampleAnnotations } from "../dev/sampleAnnotations";
@@ -11,6 +11,9 @@ import { Reader } from "../reader/Reader";
 import type { BookViewControls, BookViewProps } from "../reader/types";
 import { BOOK_VIEWS } from "../reader/views";
 import { board, fakeLayout, highlight, highlightCard, textCard } from "./fixtures";
+
+// The app loads the board only when it opens; on a busy machine that takes longer than a query waits.
+beforeAll(() => import("./Board").then(() => {}));
 
 const controls: BookViewControls = {
   goLeft: vi.fn(),
