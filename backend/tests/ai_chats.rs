@@ -308,7 +308,9 @@ fn codex_that_cannot_give_a_conversation_gives_none() {
         let start = Instant::now();
         let talk = codex_conversation(&codex, &session, Duration::from_secs(3));
         assert_eq!(talk, None, "{name}");
-        assert!(start.elapsed() < Duration::from_secs(10), "{name}");
+        // The limit is 3 s; the rest is for a busy computer to start and end it.
+        let took = start.elapsed();
+        assert!(took < PATIENCE, "{name}: {took:?}");
     }
     let missing = folder("codex missing").join("codex.exe");
     assert_eq!(codex_conversation(&missing, &session, PATIENCE), None);
@@ -334,12 +336,12 @@ fn codex_gets_the_path_of_a_terminal_opened_now() {
 }
 
 /// It ends with everything it started, as a check of the login does. The program
-/// would live for 5 s, so a busy computer has time to end it.
+/// would live for 5 s, and only then write the file (hence the `&&`).
 #[test]
 fn codex_that_hangs_is_ended() {
     let dir = folder("codex hangs");
     let script = if cfg!(windows) {
-        "@cmd /c \"ping -n 6 127.0.0.1 >nul & echo alive> \"%~dp0alive.txt\"\"\n"
+        "@cmd /c \"ping -n 6 127.0.0.1 >nul && echo alive> \"%~dp0alive.txt\"\"\n"
     } else {
         "( sleep 5; touch \"$(dirname \"$0\")/alive.txt\" ) &\nwait\n"
     };
