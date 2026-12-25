@@ -5,6 +5,7 @@ import type { ShownAnnotation } from "../types";
 import type { DrawTask, PdfDocument, PdfLink, PdfPageHandle } from "./engine";
 import { clearMark, markRange, rangeOfOccurrence } from "../textMatch";
 import type { PageSize } from "./layout";
+import { copyImages, free } from "./darkImages";
 import { PageHighlights, PageNotes } from "./PageAnnotations";
 
 /** A text to mark in a page: its `occurrence`-th place, from 0. */
@@ -16,10 +17,15 @@ export interface PdfMark {
 interface PdfPageProps {
   doc: PdfDocument;
   index: number;
-  top: number;
-  width: number;
-  height: number;
+  /** In pixels, from the corner of the column. */
+  box: { top: number; left: number; width: number; height: number };
   scale: number;
+  /** The window is changing size: the drawing stretches until it stops. */
+  resizing: boolean;
+  /** The colors inverted... */
+  dark: boolean;
+  /** ...but not the ones of the images. */
+  keepImages: boolean;
   /** Only the pages on screen, or with selected text, get a text layer. */
   withText: boolean;
   label: string;
@@ -38,10 +44,15 @@ interface PdfPageProps {
 
 /** One page on screen. Leaving the screen unmounts it, which frees its canvas. */
 export function PdfPage(props: PdfPageProps) {
-  const { doc, index, top, width, height, scale, withText, label, mark, onMarked, onTextReady, highlights, notes, onAnnotation, onLink, t, onSize } = props;
+  const { doc, index, box, dark, keepImages, withText, label, mark, onMarked, onTextReady, highlights, notes, onAnnotation, onLink, t, onSize } = props;
   const handle = usePageHandle(doc, index, onSize);
   const links = useLinks(handle, withText);
+  const drawnScale = useRef(props.scale);
+  if (!props.resizing) drawnScale.current = props.scale;
+  const scale = drawnScale.current;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const images = useRef<HTMLCanvasElement>(null);
+  const withImages = dark && keepImages;
   const text = useRef<HTMLDivElement>(null);
   const [textReady, setTextReady] = useState(false);
   const shown = useRef<PdfMark | null>(null);
@@ -49,14 +60,21 @@ export function PdfPage(props: PdfPageProps) {
   useEffect(() => {
     const element = canvas.current;
     if (!handle || !element) return;
-    const stop = run(handle.draw(scale, element, null));
+    const task = handle.draw(scale, element, null, withImages);
+    const stop = run(task);
+    const copy = images.current;
+    let gone = false;
+    task.done.then(
+      () => !gone && copy && copyImages(element, copy, handle.images?.() ?? []),
+      () => {},
+    );
     return () => {
+      gone = true;
       stop();
-      // A canvas holds its pixels until resized; zero it so the memory goes now.
-      element.width = 0;
-      element.height = 0;
+      free(element);
+      if (copy) free(copy);
     };
-  }, [handle, scale]);
+  }, [handle, scale, withImages]);
 
   useEffect(() => {
     const element = text.current;
@@ -109,10 +127,11 @@ export function PdfPage(props: PdfPageProps) {
       role="region"
       aria-label={label}
       data-page={index}
-      className="absolute left-1/2 -translate-x-1/2 bg-white outline outline-base-300"
-      style={{ top, width, height }}
+      className={`absolute outline ${dark ? "bg-black outline-white/15" : "bg-white outline-base-300"}`}
+      style={box}
     >
-      <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />
+      <canvas ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full ${dark ? "pdf-inverted" : ""}`} />
+      {withImages && <canvas ref={images} aria-hidden="true" className="absolute inset-0 size-full" />}
       <PageHighlights page={index} highlights={highlights} />
       <div ref={text} className="pdf-text-layer" data-text-layer={withText || undefined} data-text-ready={textReady || undefined} />
       {links.map(({ area, target }, at) => (
@@ -126,7 +145,7 @@ export function PdfPage(props: PdfPageProps) {
           onClick={() => onLink(target)}
         />
       ))}
-      <PageNotes page={index} height={height} notes={notes} onOpen={onAnnotation} t={t} />
+      <PageNotes page={index} height={box.height} notes={notes} onOpen={onAnnotation} t={t} />
     </div>
   );
 }

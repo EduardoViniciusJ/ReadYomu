@@ -23,13 +23,27 @@ export interface PdfStep {
   arrivedBy: ArrivedBy;
 }
 
+/** The pages side by side: one, or two like an open book. */
+export interface PdfRow {
+  first: number;
+  last: number;
+  top: number;
+  /** Of the tallest one. */
+  height: number;
+  width: number;
+}
+
 export interface PdfLayout {
-  /** Top of each page, in pixels from the top of the column. */
+  rows: PdfRow[];
+  /** Of each page, in pixels from the corner of the column. */
   tops: number[];
+  lefts: number[];
+  widths: number[];
   heights: number[];
+  scales: number[];
   /** Height of the whole column. */
   total: number;
-  /** Width of the widest page. */
+  /** Width of the widest row. */
   width: number;
 }
 
@@ -42,55 +56,114 @@ export const MAX_ZOOM = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? 4;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
-export function buildLayout(sizes: PageSize[], scale: number): PdfLayout {
-  const tops: number[] = [];
-  const heights: number[] = [];
-  let next = PAGE_GAP;
-  let width = 0;
-  for (const size of sizes) {
-    const height = size.height * scale;
-    tops.push(next);
-    heights.push(height);
-    next += height + PAGE_GAP;
-    width = Math.max(width, size.width * scale);
+/** How big the pages of a row are; each row may fit the window on its own. */
+export type RowScale = (row: PageSize[]) => number;
+
+/**
+ * `spread` puts two pages side by side. The first one stays alone, as the cover of a
+ * book, so the even pages are on the left, as in print.
+ */
+export function buildLayout(sizes: PageSize[], scaleOf: RowScale | number, spread = false): PdfLayout {
+  const layout: PdfLayout = { rows: [], tops: [], lefts: [], widths: [], heights: [], scales: [], total: PAGE_GAP, width: 0 };
+  for (let first = 0; first < sizes.length; ) {
+    const last = spread && first > 0 ? Math.min(first + 1, sizes.length - 1) : first;
+    const row = sizes.slice(first, last + 1);
+    const scale = typeof scaleOf === "number" ? scaleOf : scaleOf(row);
+    let [width, height] = [0, 0];
+    for (const size of row) {
+      layout.tops.push(layout.total);
+      layout.widths.push(size.width * scale);
+      layout.heights.push(size.height * scale);
+      layout.scales.push(scale);
+      width = Math.max(width, size.width * scale);
+      height = Math.max(height, size.height * scale);
+    }
+    if (row.length === 2) width = 2 * width + PAGE_GAP;
+    layout.rows.push({ first, last, top: layout.total, height, width });
+    layout.total += height + PAGE_GAP;
+    layout.width = Math.max(layout.width, width);
+    first = last + 1;
   }
-  return { tops, heights, total: next, width };
+  layout.lefts = leftsOf(layout);
+  return layout;
 }
 
-/** The page whose slot (the gap above it plus the page) holds `y`. */
-function pageAt(layout: PdfLayout, y: number): number {
+/** One page is centred; two meet at the middle, whatever their sizes. */
+function leftsOf({ rows, widths, width }: Pick<PdfLayout, "rows" | "widths" | "width">): number[] {
+  const middle = width / 2;
+  const lefts: number[] = [];
+  for (const { first, last } of rows) {
+    const pageWidth = widths[first] ?? 0;
+    lefts[first] = first === last ? middle - pageWidth / 2 : middle - PAGE_GAP / 2 - pageWidth;
+    if (last > first) lefts[last] = middle + PAGE_GAP / 2;
+  }
+  return lefts;
+}
+
+/** The same layout with nothing but the row of `page`, for turning pages instead of scrolling. */
+export function onlyRow(layout: PdfLayout, page: number): PdfLayout {
+  const found = layout.rows[rowOf(layout, page)];
+  if (!found) return layout;
+  const row = { ...found, top: PAGE_GAP };
+  const tops: number[] = [];
+  for (let index = row.first; index <= row.last; index++) tops[index] = PAGE_GAP;
+  const alone = { ...layout, rows: [row], tops, total: row.height + 2 * PAGE_GAP, width: row.width };
+  return { ...alone, lefts: leftsOf(alone) };
+}
+
+/** The last row for which `starts` is true, or the first one. */
+function lastRow({ rows }: PdfLayout, starts: (row: PdfRow) => boolean): number {
   let low = 0;
-  let high = layout.tops.length - 1;
+  let high = rows.length - 1;
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
-    if ((layout.tops[middle] ?? 0) - PAGE_GAP <= y) low = middle;
+    if (starts(rows[middle] as PdfRow)) low = middle;
     else high = middle - 1;
   }
   return low;
 }
 
-/** First and last page to draw; `last < first` when there is nothing. */
+/** The row that has the page. */
+export const rowOf = (layout: PdfLayout, page: number) => lastRow(layout, ({ first }) => first <= page);
+
+/** The row whose slot (the gap above it plus the pages) holds `y`. */
+const rowAt = (layout: PdfLayout, y: number) => lastRow(layout, ({ top }) => top - PAGE_GAP <= y);
+
+/** First and last page to draw, `overscan` rows past the screen; `last < first` when there is nothing. */
 export function visiblePages(layout: PdfLayout, scrollTop: number, viewport: number, overscan: number) {
-  const count = layout.tops.length;
-  if (count === 0) return { first: 0, last: -1 };
-  const first = pageAt(layout, scrollTop) - overscan;
-  const last = pageAt(layout, scrollTop + Math.max(viewport - 1, 0)) + overscan;
-  return { first: Math.max(first, 0), last: Math.min(last, count - 1) };
+  const { rows } = layout;
+  const first = rows[Math.max(rowAt(layout, scrollTop) - overscan, 0)];
+  const last = rows[Math.min(rowAt(layout, scrollTop + Math.max(viewport - 1, 0)) + overscan, rows.length - 1)];
+  return first && last ? { first: first.first, last: last.last } : { first: 0, last: -1 };
 }
 
+/** The place at the top of the screen. Of two pages side by side, the left one. */
 export function positionAt(layout: PdfLayout, scrollTop: number): PdfPosition {
-  if (layout.tops.length === 0) return { page: 0, offset: 0 };
   // The browser rounds the scroll, so the top of a page may be a fraction of a pixel away.
-  const page = pageAt(layout, scrollTop + 1);
-  const top = layout.tops[page] ?? 0;
-  const height = layout.heights[page] || 1;
-  return { page, offset: Math.round(clamp((scrollTop - top) / height, 0, 1) * 1000) };
+  const row = layout.rows[rowAt(layout, scrollTop + 1)];
+  return row ? { page: row.first, offset: offsetIn(layout, row.first, scrollTop) } : { page: 0, offset: 0 };
+}
+
+/**
+ * How far the bottom of the screen goes. Two pages side by side are read one after the
+ * other: the right one only counts once the whole left one is on screen, or the reader
+ * would be marked as past what they have not seen.
+ */
+export function endAt(layout: PdfLayout, bottom: number): PdfPosition {
+  const row = layout.rows[rowAt(layout, bottom + 1)];
+  if (!row) return { page: 0, offset: 0 };
+  const page = offsetIn(layout, row.first, bottom) === 1000 ? row.last : row.first;
+  return { page, offset: offsetIn(layout, page, bottom) };
+}
+
+function offsetIn(layout: PdfLayout, page: number, y: number): number {
+  return Math.round(clamp((y - (layout.tops[page] ?? 0)) / (layout.heights[page] || 1), 0, 1) * 1000);
 }
 
 export function scrollTopFor(layout: PdfLayout, position: PdfPosition): number {
-  const count = layout.tops.length;
-  if (count === 0) return 0;
-  const page = clamp(Math.floor(position.page), 0, count - 1);
+  const [first, last] = [layout.rows[0], layout.rows.at(-1)];
+  if (!first || !last) return 0;
+  const page = clamp(Math.floor(position.page), first.first, last.last);
   const offset = clamp(position.offset, 0, 1000);
   const top = layout.tops[page] ?? 0;
   // The very top of a page shows the gap above it too.

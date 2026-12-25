@@ -10,6 +10,12 @@ export const FullScreenIcon = icon(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v
 export const CloseIcon = icon(<path d="M6 6l12 12M18 6 6 18" />);
 export const PreviousIcon = icon(<path d="m6 15 6-6 6 6" />);
 export const NextIcon = icon(<path d="m6 9 6 6 6-6" />);
+export const FitPageIcon = icon(<path d="M7 3h10v18H7ZM12 6v4M10.5 7.5 12 6l1.5 1.5M12 18v-4M10.5 16.5 12 18l1.5-1.5" />);
+export const FitWidthIcon = icon(<path d="M3 4v16M21 4v16M6 12h12M8.5 9.5 6 12l2.5 2.5M15.5 9.5 18 12l-2.5 2.5" />);
+export const ZoomIcon = icon(<path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6" />);
+export const LayoutIcon = icon(<path d="M4 4h16v16H4ZM8 8h8M8 12h8M8 16h5" />);
+export const MouseIcon = icon(<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6ZM12 7v3" />);
+export const ScrollIcon = icon(<path d="M7 3v18M7 21l-3-3M7 21l3-3M14 5h6M14 10h6M14 15h6M14 20h4" />);
 export const NoteIcon = icon(<path d="M5 4h14v11l-5 5H5ZM19 15h-5v5M8 9h8M8 13h4" />);
 export const PaletteIcon = icon(<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8ZM7.5 11h.01M10 7h.01M15 7.5h.01" />);
 export const FocusIcon = icon(<path d="M4 6h16M7 12h10M4 18h16" />);

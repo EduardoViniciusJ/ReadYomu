@@ -71,3 +71,18 @@
     top: 0;
   }
 }
+
+/* Out of the screen it is empty, but as wide as in the last size of the window. */
+.pdf-text-layer:not([data-text-layer]) {
+  display: none;
+}
+
+/* A dark PDF. Turning the hue back keeps red as red; a little less than all of it
+   leaves black paper and white ink softer. */
+.pdf-inverted {
+  filter: invert(0.93) hue-rotate(180deg);
+}
+
+.pdf-dark {
+  background: #0B0B0B;
+}

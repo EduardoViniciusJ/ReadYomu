@@ -24,6 +24,7 @@ export function PdfView(props: BookViewProps) {
       onReady([], {
         goLeft: () => navigation.step(-1),
         goRight: () => navigation.step(1),
+        zoom: navigation.zoom,
         goTo: (href) => {
           const place = placeOf(href);
           if (place) navigation.goTo(place);
@@ -93,8 +94,8 @@ export function PdfView(props: BookViewProps) {
       onReady={ready}
       onError={failed}
       onExternalLink={onExternalLink}
-      zoom={settings.pdfZoom}
-      onZoom={(pdfZoom) => onSettings({ ...settings, pdfZoom })}
+      settings={settings}
+      onSettings={(next) => onSettings({ ...settings, ...next })}
       highlights={props.highlights}
       notes={props.notes}
       onSelection={props.onSelection}
@@ -144,7 +145,14 @@ function withChapter(location: BookLocation, chapters: Chapter[], top?: PdfPosit
     const later = !current || page > current.place.page || (page === current.place.page && at >= current.place.offset);
     if (before && later) current = chapter;
   }
-  return { ...location, chapter: current?.label || null, tocHref: current?.href ?? null };
+  return { ...location, chapter: current?.label || null, tocHref: current?.href ?? null, chapterEnd: endOf(chapters, { page: segment, offset }, Number(location.page?.last)) };
+}
+
+/** Where the first chapter after a place starts, or the end of the book. */
+function endOf(chapters: Chapter[], { page, offset }: PdfPosition, pageCount: number): number | null {
+  if (chapters.length === 0 || !pageCount) return null;
+  const starts = chapters.filter(({ place }) => place.page > page || (place.page === page && place.offset > offset)).map(({ place }) => (place.page + place.offset / 1000) / pageCount);
+  return Math.min(1, ...starts);
 }
 
 const pageOf = (page: number, count: number): BookPage => ({ current: String(page + 1), last: String(count), approximate: false });

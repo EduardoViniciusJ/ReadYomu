@@ -1,5 +1,6 @@
 import type { Backend, BookLocator, BookNote, BookSummary, Highlight, HighlightPlace, ReadingSettings, SearchHit } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
+import type { Footnote } from "./epub/footnotes";
 
 /** One entry of the table of contents. `href` is whatever the view understands. */
 export interface TocItem {
@@ -18,6 +19,8 @@ export interface BookLocation {
   chapter: string | null;
   /** `href` of the current TOC entry, to highlight it. */
   tocHref: string | null;
+  /** Progress where the next chapter starts; null when the book has no table of contents. */
+  chapterEnd?: number | null;
   /** Null while the app does not know the pages, or when the book has none. */
   page: BookPage | null;
   /** First and last point on screen. */
@@ -62,10 +65,20 @@ export interface ShownAnnotation {
   rect: DOMRect;
 }
 
+/** A note of the book, shown over the page. */
+export interface ShownFootnote extends Footnote {
+  /** Where its sign is on the app's screen. */
+  rect: DOMRect;
+  /** Goes to the note itself. */
+  go(): void;
+}
+
 /** What the frame (top bar, keyboard, TOC) can ask of a view. */
 export interface BookViewControls {
   goLeft(): void;
   goRight(): void;
+  /** One step bigger or smaller, for a book with a zoom. */
+  zoom?(direction: 1 | -1): void;
   goTo(href: string): void;
   /** Goes to the page typed; false if the book does not have it. */
   goToPage(typed: string): boolean;
@@ -108,6 +121,8 @@ export interface BookViewProps {
   notes: BookNote[];
   /** Once the user finishes selecting, and null when nothing is selected anymore. */
   onSelection(selection: BookSelection | null): void;
+  /** The user clicked the sign of a note of the book. */
+  onFootnote?(note: ShownFootnote): void;
   /** The user clicked a highlight or a note. */
   onAnnotation(annotation: ShownAnnotation): void;
   /** The text of a highlight is in another place now. */

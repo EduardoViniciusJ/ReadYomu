@@ -14,7 +14,7 @@ export function PageHighlights({ page, highlights }: { page: number; highlights:
     const last = part.rects.at(-1);
     const paint = `var(--highlight-${color})`;
     return (
-      <div key={id} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ mixBlendMode: "multiply" }}>
+      <div key={id} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ mixBlendMode: "var(--highlight-blend)" as "multiply" }}>
         <div data-highlight={id} className="absolute inset-0" style={{ opacity: "var(--highlight-opacity)" }}>
           {part.rects.map(({ x, y, w, h }, at) => (
             <div key={at} className="absolute" style={{ left: percent(x), top: percent(y), width: percent(w), height: percent(h), background: paint }} />

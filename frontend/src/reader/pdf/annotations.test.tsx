@@ -4,8 +4,8 @@ import type { BookNote, Highlight, HighlightPlace } from "../../contracts";
 import { messages } from "../../i18n";
 import { rangeAt } from "../textMatch";
 import type { PdfDocument } from "./engine";
-import { type PdfNavigation, PdfScroller, type PdfScrollerProps } from "./PdfScroller";
-import { linesHtml, stubLayout } from "./testPages";
+import { type PdfNavigation, PdfScroller, type PdfScrollerProps, type PdfSettings } from "./PdfScroller";
+import { linesHtml, stubLayout, PLAIN } from "./testPages";
 
 const t = messages("pt-BR");
 let restore = () => {};
@@ -33,7 +33,7 @@ const doc: PdfDocument = {
   }),
 };
 
-async function open(saved: { highlights?: Highlight[]; notes?: BookNote[]; zoom?: number } = {}) {
+async function open(saved: { highlights?: Highlight[]; notes?: BookNote[]; settings?: PdfSettings } = {}) {
   const listeners = { onSelection: vi.fn(), onAnnotation: vi.fn(), onHighlightMoved: vi.fn() };
   let navigation = null as PdfNavigation | null;
   const props: PdfScrollerProps = {
@@ -44,8 +44,8 @@ async function open(saved: { highlights?: Highlight[]; notes?: BookNote[]; zoom?
     onReady: (next) => (navigation = next),
     onError: () => {},
     onExternalLink: () => {},
-    zoom: 100,
-    onZoom: () => {},
+    settings: PLAIN,
+    onSettings: () => {},
     t,
     loadEngine,
     highlights: [],
@@ -143,8 +143,8 @@ describe("selecting in a PDF", () => {
 describe("highlights of a PDF", () => {
   it("are painted again on reopening, at any zoom", async () => {
     const place = await placeOfSelection();
-    for (const zoom of [100, 150]) {
-      const { view, onHighlightMoved } = await open({ highlights: [saved(place, { note: "x" })], zoom });
+    for (const pdfZoom of [100, 150]) {
+      const { view, onHighlightMoved } = await open({ highlights: [saved(place, { note: "x" })], settings: { ...PLAIN, pdfZoom } });
       const painted = document.querySelector('[data-page="0"] [data-highlight="h1"]');
       const lines = Array.from(painted?.children ?? [], (line) => (line as HTMLElement).style);
       expect(lines.map(({ top, height }) => [top, height])).toEqual([["2.5%", "2.5%"], ["5%", "2.5%"]]);

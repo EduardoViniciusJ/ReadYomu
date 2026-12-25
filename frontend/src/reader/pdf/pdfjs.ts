@@ -1,4 +1,5 @@
 // The only file that touches pdf.js. Loaded on demand, so the library screen does not pay for it.
+import { areasOf } from "./darkImages";
 import {
   AnnotationMode,
   getDocument,
@@ -110,13 +111,14 @@ function wrapPage(document: PDFDocumentProxy, page: PDFPageProxy): PdfPageHandle
   const drawing = new Set<Promise<void>>();
   return {
     size: { width, height },
-    draw: (scale, canvas, textLayer) => {
-      const task = draw(page, scale, canvas, textLayer);
+    draw: (scale, canvas, textLayer, findImages = false) => {
+      const task = draw(page, scale, canvas, textLayer, findImages);
       const settled = task.done.catch(() => {});
       drawing.add(settled);
       void settled.then(() => drawing.delete(settled));
       return task;
     },
+    images: () => areasOf(page.imageCoordinates as ArrayLike<number> | null),
     links: () => linksOf(document, page),
     // pdf.js keeps a page's fonts and images while a drawing is pending, even a cancelled one.
     release: () => void Promise.all(drawing).then(() => page.cleanup()),
@@ -171,9 +173,10 @@ function draw(
   scale: number,
   canvas: HTMLCanvasElement | null,
   container: HTMLElement | null,
+  findImages: boolean,
 ): DrawTask {
   const viewport = page.getViewport({ scale: scale * CSS_UNITS });
-  const render = canvas && paint(page, viewport, canvas);
+  const render = canvas && paint(page, viewport, canvas, findImages);
   let text: TextLayer | null = null;
   if (container) {
     container.replaceChildren();
@@ -190,13 +193,14 @@ function draw(
   };
 }
 
-function paint(page: PDFPageProxy, viewport: PageViewport, canvas: HTMLCanvasElement) {
+function paint(page: PDFPageProxy, viewport: PageViewport, canvas: HTMLCanvasElement, recordImages: boolean) {
   const ratio = window.devicePixelRatio || 1;
   canvas.width = Math.floor(viewport.width * ratio);
   canvas.height = Math.floor(viewport.height * ratio);
   return page.render({
     canvas,
     viewport,
+    recordImages,
     transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
     // Annotations are painted, never interactive: no forms and no PDF JavaScript.
     annotationMode: AnnotationMode.ENABLE,

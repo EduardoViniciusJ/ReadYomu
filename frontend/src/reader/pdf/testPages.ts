@@ -1,6 +1,9 @@
 // Only for tests. jsdom has no layout: each run of text is a line of the page, from its top.
+import type { PdfSettings } from "./PdfScroller";
 
 export const LINE = 20;
+/** One column at 100%, so the places are easy to work out. */
+export const PLAIN: PdfSettings = { pdfFit: "zoom", pdfZoom: 100, pdfPages: "one", pdfFlow: "scroll", pdfTheme: "light", pdfKeepImages: true, clickToTurn: true };
 const PAGE = { width: 600, height: 800 };
 
 /** Pages with their text ready, as PdfPage and pdf.js leave them. */
