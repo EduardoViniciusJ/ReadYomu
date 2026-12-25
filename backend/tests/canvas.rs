@@ -350,6 +350,47 @@ fn bad_arrows_are_refused() {
     assert_eq!(board.get()["edges"], json!([]));
 }
 
+/// The window sends whole ids and lists that fit a board; anything else is not from it.
+#[test]
+fn every_id_and_list_is_checked() {
+    let board = Board::new("checked");
+    let (a, b) = (text("a"), text("b"));
+    board.save(json!({ "nodes": [a, b] })).unwrap();
+    let good = edge(&a, &b, "");
+    let ids = |count: usize| (0..count).map(|_| new_id()).collect::<Vec<_>>();
+    for (what, bad) in [
+        (
+            "highlight",
+            json!({ "nodes": [node(json!({ "kind": "highlight", "highlightId": "../x" }))] }),
+        ),
+        (
+            "note",
+            json!({ "nodes": [node(json!({ "kind": "note", "noteId": "../x" }))] }),
+        ),
+        (
+            "group",
+            json!({ "nodes": [node(json!({ "groupId": "../x" }))] }),
+        ),
+        (
+            "from",
+            json!({ "edges": [with(&good, json!({ "fromId": "../x" }))] }),
+        ),
+        (
+            "to",
+            json!({ "edges": [with(&good, json!({ "toId": "../x" }))] }),
+        ),
+        ("removed node", json!({ "removedNodes": ["../x"] })),
+        ("removed arrow", json!({ "removedEdges": ["../x"] })),
+        ("removed nodes", json!({ "removedNodes": ids(2_001) })),
+        ("removed arrows", json!({ "removedEdges": ids(4_001) })),
+    ] {
+        assert_eq!(board.save(bad), code("invalid_value"), "{what}");
+    }
+    let most = json!({ "removedNodes": ids(2_000), "removedEdges": ids(4_000) });
+    board.save(most).unwrap();
+    assert_eq!(board.get()["nodes"], json!([a, b]));
+}
+
 #[test]
 fn nothing_crosses_from_one_book_to_another() {
     let board = Board::new("other-book");

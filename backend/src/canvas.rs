@@ -11,6 +11,8 @@ use crate::store::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode, Store, St
 /// Every failure is the stable code the interface translates.
 type Result<T> = std::result::Result<T, &'static str>;
 
+const INVALID: &str = DomainError::InvalidValue.code();
+
 /// A card or a group. The place is on the board, not inside the group.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,6 +85,9 @@ pub fn save(store: &Store, book_id: &str, changes: CanvasChangesInput) -> Result
     let book = find(store, book_id)?;
     // Before reading a list that could not fit anyway.
     check_canvas_size(changes.nodes.len(), changes.edges.len()).map_err(DomainError::code)?;
+    let removed = (&changes.removed_nodes, &changes.removed_edges);
+    check_canvas_size(removed.0.len(), removed.1.len()).map_err(|_| INVALID)?;
+    check_ids(removed.0.iter().chain(removed.1))?;
     let nodes = changes.nodes.into_iter().map(node);
     let edges = changes.edges.into_iter().map(edge);
     let changes = CanvasChanges {
@@ -98,10 +103,16 @@ fn code(error: StoreError) -> &'static str {
     error.code()
 }
 
+/// The ids of a canvas, and the ones they point to.
+fn check_ids<'a>(ids: impl IntoIterator<Item = &'a String>) -> Result<()> {
+    let mut ids = ids.into_iter();
+    ids.try_for_each(|id| check_id(id).map_err(|_| INVALID))
+}
+
 fn node(data: NodeData) -> Result<CanvasNode> {
-    let invalid = DomainError::InvalidValue.code();
-    check_id(&data.id).map_err(|_| invalid)?;
-    let kind = CanvasNodeKind::from_tag(&data.kind).ok_or(invalid)?;
+    let points_to = [&data.highlight_id, &data.note_id, &data.group_id];
+    check_ids(points_to.into_iter().flatten().chain([&data.id]))?;
+    let kind = CanvasNodeKind::from_tag(&data.kind).ok_or(INVALID)?;
     let color = data.color.as_deref().map(parse_color).transpose()?;
     let rect = CanvasRect {
         x: data.x,
@@ -118,7 +129,7 @@ fn node(data: NodeData) -> Result<CanvasNode> {
         || data.note_id.is_some() != shows_note
         || nested
     {
-        return Err(invalid);
+        return Err(INVALID);
     }
     kind.check_body(&data.body).map_err(DomainError::code)?;
     Ok(CanvasNode {
@@ -134,10 +145,9 @@ fn node(data: NodeData) -> Result<CanvasNode> {
 }
 
 fn edge(data: EdgeData) -> Result<CanvasEdge> {
-    let invalid = DomainError::InvalidValue.code();
-    check_id(&data.id).map_err(|_| invalid)?;
+    check_ids([&data.id, &data.from_id, &data.to_id])?;
     if data.from_id == data.to_id {
-        return Err(invalid);
+        return Err(INVALID);
     }
     check_canvas_label(&data.label).map_err(DomainError::code)?;
     Ok(CanvasEdge {
