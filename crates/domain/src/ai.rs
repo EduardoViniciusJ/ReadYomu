@@ -3,6 +3,7 @@
 //! the program's own; nothing here ever sees a credential.
 
 mod config;
+mod guide;
 mod line;
 
 use serde::{Deserialize, Serialize};
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::DomainError;
 
 pub use config::{ClaudeServer, McpConfig, OpencodeServer, mcp_config};
+pub use guide::{CLAUDE_GUIDE, CLAUDE_GUIDE_FILE, GUIDE_FILE, assistant_guide};
 pub use line::{McpPaths, ProgramRef, Shell, login_line, quote, start_line};
 
 /// The name of the ReadYomu server in each program's MCP settings.

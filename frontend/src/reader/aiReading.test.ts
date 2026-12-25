@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiReading, HighlightPlace } from "../contracts";
-import { SELECTION_DELAY_MS, readerSelection, selectionSpan, useAiSelection } from "./aiReading";
+import { MAX_SELECTION_CHARS, SELECTION_DELAY_MS, readerSelection, selectionSpan, useAiSelection } from "./aiReading";
 import type { BookSelection } from "./types";
 
 const epub: HighlightPlace = { segment: 2, offset: 10, anchor: { cfi: "epubcfi(/6/4)" }, quote: "a 😀", prefix: "", suffix: "" };
@@ -46,7 +46,7 @@ describe("readerSelection", () => {
   it("sends the real end of an EPUB or TXT selection and no text: Rust reads it from the book", () => {
     // The quote has collapsed spaces: its size (4) would end the selection too early.
     const selection = { place: epub, end: { segment: 2, offset: 21 }, text: "a 😀", rect: new DOMRect() } as BookSelection;
-    const sent = { start: { segment: 2, offset: 10 }, end: { segment: 2, offset: 21 }, text: "" };
+    const sent = { start: { segment: 2, offset: 10 }, end: { segment: 2, offset: 21 }, text: "", truncated: false };
     expect(readerSelection(selection, "epub")).toEqual(sent);
     expect(readerSelection(selection, "txt")).toEqual(sent);
   });
@@ -58,7 +58,14 @@ describe("readerSelection", () => {
 
   it("sends the text the window saw only for a PDF", () => {
     const selection = { place: pdfPlace, text: "a 😀", rect: new DOMRect() } as BookSelection;
-    expect(readerSelection(selection, "pdf")).toEqual({ ...selectionSpan(pdfPlace), text: "a 😀" });
+    expect(readerSelection(selection, "pdf")).toEqual({ ...selectionSpan(pdfPlace), text: "a 😀", truncated: false });
+  });
+
+  it("cuts a long PDF text at the limit, between whole characters, and says so", () => {
+    const sent = (quote: string) => readerSelection({ place: { ...pdfPlace, quote }, text: quote, rect: new DOMRect() } as BookSelection, "pdf");
+    const fits = "x".repeat(MAX_SELECTION_CHARS - 1) + "😀";
+    expect(sent(fits)).toMatchObject({ text: fits, truncated: false });
+    expect(sent(`${fits}y`)).toMatchObject({ text: fits, truncated: true });
   });
 });
 

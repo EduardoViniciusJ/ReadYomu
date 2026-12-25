@@ -17,6 +17,8 @@ pub struct Span {
 pub struct Selection {
     pub span: Span,
     pub text: String,
+    /// The window left out the end of a long text.
+    pub truncated: bool,
 }
 
 /// The open book as the AI tools see it.

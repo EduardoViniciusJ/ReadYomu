@@ -357,3 +357,21 @@ fn the_arguments_reach_the_app_and_its_answer_comes_back() {
         assert_eq!(answer["bookContent"]["text"], "Capitu");
     }
 }
+
+#[test]
+fn the_tools_tell_about_notes_on_highlights_and_cut_text() {
+    let mut sidecar = Sidecar::start(&data_dir("descriptions"));
+    let list = sidecar.request(2, "tools/list", json!({}));
+    let tools = list["result"]["tools"].as_array().expect("a list of tools");
+    let description = |name: &str| {
+        let tool = tools.iter().find(|tool| tool["name"] == name);
+        let tool = tool.unwrap_or_else(|| panic!("{name} is listed"));
+        tool["description"].as_str().unwrap().to_owned()
+    };
+    let notes = description("list_notes");
+    assert!(notes.contains("highlight"), "{notes}");
+    for name in ["get_selection", "read_current_page"] {
+        let text = description(name);
+        assert!(text.contains("`truncated`"), "{name}: {text}");
+    }
+}

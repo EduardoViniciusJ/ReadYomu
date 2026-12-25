@@ -6,6 +6,8 @@ import type { BookSelection } from "./types";
 const PDF_PAGE_END = 1000;
 /** Quiet time before the selection is sent: dragging changes it many times. */
 export const SELECTION_DELAY_MS = 300;
+/** Most characters of a selection Rust takes, counted as Rust does: an emoji is one. */
+export const MAX_SELECTION_CHARS = 20_000;
 
 /** Where a PDF selection starts and ends, in Rust's places: the bottom of its last rectangle. */
 export function selectionSpan(place: HighlightPlace): { start: BookLocator; end: BookLocator } {
@@ -26,9 +28,9 @@ export function selectionSpan(place: HighlightPlace): { start: BookLocator; end:
 export function readerSelection(selection: BookSelection | null, format: BookFormat): ReaderSelection | null {
   const place = selection?.place;
   if (!selection || !place) return null;
-  if (format === "pdf") return { ...selectionSpan(place), text: place.quote };
+  if (format === "pdf") return { ...selectionSpan(place), text: place.quote, truncated: false };
   if (!selection.end) return null;
-  return { start: { segment: place.segment, offset: place.offset }, end: selection.end, text: "" };
+  return { start: { segment: place.segment, offset: place.offset }, end: selection.end, text: "", truncated: false };
 }
 
 /** Tells the app, a moment after it settles, what the user selected. Best effort: a failure is quiet. */

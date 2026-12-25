@@ -49,26 +49,38 @@ pub struct SearchPath {
     pub pathext: Option<OsString>,
 }
 
-/// The search path of the app, read when it started. Tests set their own.
-pub struct ProgramSearch(Mutex<SearchPath>);
+/// Reads the search path of now.
+type ReadPath = Box<dyn Fn() -> SearchPath + Send + Sync>;
+
+/// Where the search path comes from. Tests set their own.
+pub struct ProgramSearch(Mutex<ReadPath>);
 
 impl ProgramSearch {
     pub fn from_env() -> Self {
-        Self(Mutex::new(SearchPath {
+        Self::reading(|| SearchPath {
             path: env::var_os("PATH"),
             pathext: env::var_os("PATHEXT"),
-        }))
+        })
+    }
+
+    /// `read` gives the search path.
+    pub fn reading(read: impl Fn() -> SearchPath + Send + Sync + 'static) -> Self {
+        let search = Self(Mutex::new(Box::new(SearchPath::default)));
+        search.read_with(read);
+        search
+    }
+
+    /// Another source for it.
+    pub fn read_with(&self, read: impl Fn() -> SearchPath + Send + Sync + 'static) {
+        self.set(read());
     }
 
     pub fn get(&self) -> SearchPath {
-        self.0
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)()
     }
 
     pub fn set(&self, search: SearchPath) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = search;
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Box::new(move || search.clone());
     }
 }
 
