@@ -15,6 +15,8 @@ import { NotesPanel } from "./annotations/NotesPanel";
 import { useAnnotations } from "./annotations/useAnnotations";
 import { FootnotePopover } from "./FootnotePopover";
 import { LinkDialog, webLink } from "./LinkDialog";
+import { NotebookPanel } from "./notebook/NotebookPanel";
+import { useNotebook } from "./notebook/useNotebook";
 import { clampPanelWidth } from "./panelWidth";
 import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
@@ -98,6 +100,7 @@ export function Reader({
     [],
   );
   const { bookmarks, add, remove } = useBookmarks(backend, book.id, failed);
+  const notebook = useNotebook(backend, book.id, failed);
   const tellAi = useAiSelection(backend, book.id, book.format);
   const [focusMode, setFocusMode] = useState(false);
   const [fullScreen, setFullScreen] = useFullScreen(backend, failed);
@@ -366,6 +369,7 @@ export function Reader({
                 t={t}
               />
             }
+            notebook={<NotebookPanel notebook={notebook} onAllNotes={() => setSideTab("notes")} t={t} />}
             toc={toc}
             currentHref={location?.tocHref ?? null}
             approximatePages={location?.page?.approximate ?? false}

@@ -17,6 +17,7 @@ export const LayoutIcon = icon(<path d="M4 4h16v16H4ZM8 8h8M8 12h8M8 16h5" />);
 export const MouseIcon = icon(<path d="M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6ZM12 7v3" />);
 export const ScrollIcon = icon(<path d="M7 3v18M7 21l-3-3M7 21l3-3M14 5h6M14 10h6M14 15h6M14 20h4" />);
 export const NoteIcon = icon(<path d="M5 4h14v11l-5 5H5ZM19 15h-5v5M8 9h8M8 13h4" />);
+export const NotebookIcon = icon(<path d="M6 3h13v18H6ZM6 3v18M3 7h5M3 12h5M3 17h5M11 8h5" />);
 export const PaletteIcon = icon(<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.4-4-8-9-8ZM7.5 11h.01M10 7h.01M15 7.5h.01" />);
 export const FocusIcon = icon(<path d="M4 6h16M7 12h10M4 18h16" />);
 export const HighlightIcon = icon(<path d="m14 5 5 5-8 8H6v-5ZM4 21h16" />);

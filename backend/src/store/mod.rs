@@ -8,6 +8,7 @@ mod content;
 mod error;
 mod highlights;
 pub mod migrations;
+mod notebooks;
 mod notes;
 mod pages;
 mod positions;
@@ -42,6 +43,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v4.sql"),
     include_str!("library_v5.sql"),
     include_str!("library_v6.sql"),
+    include_str!("library_v7.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,

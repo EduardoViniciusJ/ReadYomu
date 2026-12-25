@@ -2,29 +2,29 @@
 
 use tauri::{Runtime, State, WebviewWindow};
 
-use super::{CommandError, authorize};
+use super::{CommandError, authorize, store};
+use crate::notebook;
 use crate::store::Database;
 
 /// The text of the notebook; empty when nothing was written yet.
 #[tauri::command(async)]
 pub fn get_notebook<R: Runtime>(
     window: WebviewWindow<R>,
-    _database: State<'_, Database>,
+    database: State<'_, Database>,
     book_id: String,
 ) -> Result<String, CommandError> {
     authorize(window.label())?;
-    let _ = book_id;
-    Ok(String::new())
+    Ok(notebook::read(store(&database)?, &book_id)?)
 }
 
+/// Replaces the whole text; an empty one clears the notebook.
 #[tauri::command(async)]
 pub fn set_notebook<R: Runtime>(
     window: WebviewWindow<R>,
-    _database: State<'_, Database>,
+    database: State<'_, Database>,
     book_id: String,
     body: String,
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
-    let _ = (book_id, body);
-    Ok(())
+    Ok(notebook::save(store(&database)?, &book_id, &body)?)
 }

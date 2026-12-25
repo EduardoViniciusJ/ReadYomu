@@ -14,6 +14,7 @@ const KEYS = new Map<string, MessageKey>([
   ["note_empty", "errorNoteEmpty"],
   ["note_too_long", "errorNoteTooLong"],
   ["notes_not_saved", "errorNotesNotSaved"],
+  ["notebook_too_long", "errorNotebookTooLong"],
   ["preferences_not_saved", "errorPreferencesNotSaved"],
   ["invalid_daily_goal", "errorInvalidDailyGoal"],
   ["reader_unavailable", "errorReaderUnavailable"],

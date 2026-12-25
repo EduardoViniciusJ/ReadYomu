@@ -6,8 +6,9 @@ use crate::DomainError;
 pub const MAX_NOTEBOOK_UNITS: usize = 100_000;
 
 /// Any text up to the limit: an empty one is how the user clears the notebook.
-pub fn check_notebook(_text: &str) -> Result<(), DomainError> {
-    Ok(())
+pub fn check_notebook(text: &str) -> Result<(), DomainError> {
+    let fits = text.encode_utf16().count() <= MAX_NOTEBOOK_UNITS;
+    fits.then_some(()).ok_or(DomainError::NotebookTooLong)
 }
 
 #[cfg(test)]

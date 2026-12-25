@@ -160,6 +160,7 @@ fn a_database_of_the_version_before_keeps_its_data() {
         include_str!("../src/store/library_v3.sql"),
         include_str!("../src/store/library_v4.sql"),
         include_str!("../src/store/library_v5.sql"),
+        include_str!("../src/store/library_v6.sql"),
     ];
     let path = dir.join("readyomu.db");
     let conn = migrations::open(&path, &dir.join("backups"), &before).unwrap();

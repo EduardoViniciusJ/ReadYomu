@@ -11,6 +11,7 @@ mod ipc;
 mod library;
 mod links;
 mod mcp_bridge;
+mod notebook;
 pub mod notes_export;
 mod places;
 mod preferences;
