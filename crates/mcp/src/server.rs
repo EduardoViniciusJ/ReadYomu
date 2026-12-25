@@ -83,7 +83,7 @@ impl ReadYomu {
     }
 
     #[tool(
-        description = "The text the reader has on screen now. Long text comes in pieces: call again with `cursor` set to `next` until `next` is null."
+        description = "The text the reader has on screen now. Long text comes in pieces: call again with `cursor` set to `next` until `next` is null. `truncated`: the screen covers more parts of the book than these."
     )]
     async fn read_current_page(&self, Parameters(args): Parameters<Cursor>) -> CallToolResult {
         self.ask(Tool::ReadCurrentPage {
@@ -92,7 +92,9 @@ impl ReadYomu {
         .await
     }
 
-    #[tool(description = "The text the reader has selected in the book now.")]
+    #[tool(
+        description = "The text the reader has selected in the book now. `truncated` is true when it is only the beginning of a long selection: say so, and use `read_chapter` for the rest."
+    )]
     async fn get_selection(&self) -> CallToolResult {
         self.ask(Tool::GetSelection).await
     }
@@ -130,7 +132,7 @@ impl ReadYomu {
     }
 
     #[tool(
-        description = "The reader's notes in the open book, in reading order. More: call again with `cursor` set to `next`."
+        description = "Every note of the reader in the open book, in reading order: on its own (`kind` note) or on a highlight (`kind` highlight, with the `quote`). More: call again with `cursor` set to `next`."
     )]
     async fn list_notes(&self, Parameters(args): Parameters<Cursor>) -> CallToolResult {
         self.ask(Tool::ListNotes {

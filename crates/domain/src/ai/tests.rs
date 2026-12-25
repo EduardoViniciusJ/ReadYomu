@@ -584,11 +584,17 @@ fn saved_settings_come_back_checked() {
 fn the_guide_asks_for_the_language_of_the_app() {
     let portuguese = assistant_guide(UiLanguage::PtBr, BookFormat::Epub);
     assert!(
-        portuguese.contains("Reply in Brazilian Portuguese (pt-BR)"),
+        portuguese.contains("Always reply in Brazilian Portuguese (pt-BR)"),
         "{portuguese}"
     );
     let english = assistant_guide(UiLanguage::En, BookFormat::Epub);
-    assert!(english.contains("Reply in English (en)"), "{english}");
+    assert!(
+        english.contains("Always reply in English (en)"),
+        "{english}"
+    );
+    // Without this, the AI follows the language of the question.
+    let rule = "even when the user writes in another language";
+    assert!(english.contains(rule), "{english}");
     assert!(!english.contains("Portuguese"), "{english}");
 }
 

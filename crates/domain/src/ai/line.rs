@@ -102,14 +102,15 @@ fn call(agent: AiAgent, program: ProgramRef, shell: Shell) -> Result<String, Dom
     }
 }
 
-/// Its settings file, and the reading tools allowed by name.
+/// Its settings file as the only MCP servers (the ones the user has for other
+/// work stay out), and the reading tools allowed by name.
 fn claude_start(call: String, paths: &McpPaths, shell: Shell) -> Result<String, DomainError> {
     let tools: Vec<String> = READ_TOOLS
         .iter()
         .map(|tool| format!("mcp__{MCP_SERVER}__{tool}"))
         .collect();
     Ok(format!(
-        "{call} --mcp-config {} --allowedTools {}",
+        "{call} --mcp-config {} --strict-mcp-config --allowedTools {}",
         quote(paths.config, shell)?,
         quote(&tools.join(","), shell)?
     ))

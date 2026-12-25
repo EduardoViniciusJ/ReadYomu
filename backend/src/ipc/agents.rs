@@ -11,15 +11,16 @@ use readyomu_domain::{
 use tauri::{Runtime, State, WebviewWindow};
 
 use super::terminal::session_dir;
-use super::{CommandError, Controller, authorize, emit_state};
+use super::{CommandError, Controller, authorize, emit_state, store};
 use crate::agents::{self, AgentStatus, McpSidecar, ProgramSearch};
+use crate::library;
 use crate::store::Database;
 
 /// The program is neither at the path the user gave nor on the PATH.
 const AI_NOT_INSTALLED: &str = "ai_not_installed";
 /// The readyomu-mcp program is missing from the installation.
 const AI_SIDECAR_MISSING: &str = "ai_sidecar_missing";
-/// The settings file could not be written in the session folder.
+/// The settings file or the instructions could not be written in the session folder.
 const AI_CONFIG_NOT_SAVED: &str = "ai_config_not_saved";
 
 /// The shell the terminal opens (`pty::shell`).
@@ -42,8 +43,8 @@ pub fn ai_agents_status<R: Runtime>(
 }
 
 /// The line that runs the program's login (`action` "login") or starts it with
-/// the ReadYomu server (`action` "start", which also writes its settings in the
-/// session folder of the book and remembers the program).
+/// the ReadYomu server (`action` "start", which also writes its settings and
+/// instructions in the session folder of the book and remembers the program).
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 pub fn ai_agent_command<R: Runtime>(
@@ -60,7 +61,8 @@ pub fn ai_agent_command<R: Runtime>(
     let agent = AiAgent::from_tag(&agent)?;
     let action = AiAction::from_tag(&action)?;
     let dir = session_dir(&database, &book_id)?;
-    let ai = controller.snapshot()?.ai;
+    let snapshot = controller.snapshot()?;
+    let ai = &snapshot.ai;
     let located = agents::locate_in(agent, ai.paths.get(agent), &search.get());
     let located = located.ok_or(AI_NOT_INSTALLED)?;
     // Always the path that was found and checked: by name, PowerShell would
@@ -71,6 +73,8 @@ pub fn ai_agent_command<R: Runtime>(
     }
     let sidecar = sidecar.get().ok_or(AI_SIDECAR_MISSING)?;
     let line = start(agent, program, &dir, &sidecar, database.dir())?;
+    let format = library::find(store(&database)?, &book_id)?.format;
+    agents::write_guide(&dir, snapshot.ui_language, format).map_err(|_| AI_CONFIG_NOT_SAVED)?;
     remember(&window, &controller, agent);
     Ok(line)
 }

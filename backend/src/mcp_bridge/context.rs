@@ -116,9 +116,10 @@ impl<'a> Reading<'a> {
         Ok(text.unwrap_or_default())
     }
 
-    /// The text from `span.start` to `span.end`. A PDF gives
-    /// whole pages: its places have no unit inside the text.
-    pub fn span_text(&self, span: Span) -> Answer<String> {
+    /// The text from `span.start` to `span.end`, and whether it stopped before the
+    /// end, at `MAX_PAGE_SEGMENTS`. A PDF gives whole pages: its places have no unit
+    /// inside the text.
+    pub fn span_text(&self, span: Span) -> Answer<(String, bool)> {
         let last = span
             .end
             .segment
@@ -138,7 +139,7 @@ impl<'a> Reading<'a> {
             };
             parts.push(part.to_owned());
         }
-        Ok(join(parts))
+        Ok((join(parts), last < span.end.segment))
     }
 }
 

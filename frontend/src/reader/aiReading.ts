@@ -28,9 +28,18 @@ export function selectionSpan(place: HighlightPlace): { start: BookLocator; end:
 export function readerSelection(selection: BookSelection | null, format: BookFormat): ReaderSelection | null {
   const place = selection?.place;
   if (!selection || !place) return null;
-  if (format === "pdf") return { ...selectionSpan(place), text: place.quote, truncated: false };
+  if (format === "pdf") return { ...selectionSpan(place), ...cutText(place.quote) };
   if (!selection.end) return null;
   return { start: { segment: place.segment, offset: place.offset }, end: selection.end, text: "", truncated: false };
+}
+
+/** The start of a long text, never half a character: Rust refuses one over the limit. */
+function cutText(quote: string): { text: string; truncated: boolean } {
+  // As many units as characters, or more: most texts end here.
+  if (quote.length <= MAX_SELECTION_CHARS) return { text: quote, truncated: false };
+  const characters = Array.from(quote);
+  const truncated = characters.length > MAX_SELECTION_CHARS;
+  return { text: truncated ? characters.slice(0, MAX_SELECTION_CHARS).join("") : quote, truncated };
 }
 
 /** Tells the app, a moment after it settles, what the user selected. Best effort: a failure is quiet. */

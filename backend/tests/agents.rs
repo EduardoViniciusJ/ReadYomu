@@ -729,8 +729,8 @@ fn the_next_start_follows_the_language_of_the_app() {
     setup.use_sidecar();
     let book = setup.add_book();
     for (language, line) in [
-        ("pt-BR", "Reply in Brazilian Portuguese (pt-BR)"),
-        ("en", "Reply in English (en)"),
+        ("pt-BR", "Always reply in Brazilian Portuguese (pt-BR)"),
+        ("en", "Always reply in English (en)"),
     ] {
         setup
             .call("set_ui_language", json!({ "language": language }))

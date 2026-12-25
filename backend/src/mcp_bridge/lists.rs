@@ -1,6 +1,6 @@
 //! Search, highlights and notes of the open book.
 
-use readyomu_domain::Chapter;
+use readyomu_domain::{Chapter, Location};
 use readyomu_protocol::{MAX_RESPONSE_CHARS, piece};
 use serde_json::{Value, json};
 
@@ -40,10 +40,7 @@ pub fn highlights(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let chapters = reading.chapters()?;
     let item =
         |highlight: &Highlight, room: usize| highlight_item(reading, &chapters, highlight, room);
-    let size = |highlight: &Highlight| {
-        chars(&highlight.passage.quote) + highlight.note.as_deref().map_or(0, chars)
-    };
-    paged(reading, "highlights", all, cursor, size, item)
+    paged(reading, "highlights", all, cursor, highlight_size, item)
 }
 
 fn highlight_item(
@@ -54,8 +51,7 @@ fn highlight_item(
 ) -> Value {
     let passage = &highlight.passage;
     let note = highlight.note.as_deref();
-    let total = chars(&passage.quote) + note.map_or(0, chars);
-    let room = if total > room { room / 2 } else { room };
+    let room = room_for_each(highlight, room);
     json!({
         "color": highlight.color.tag(),
         "quote": cut(&passage.quote, room),
@@ -66,21 +62,80 @@ fn highlight_item(
     })
 }
 
+/// A note the reader wrote: on its own, or on a highlight.
+enum Written {
+    Note(Note),
+    Highlight(Highlight),
+}
+
+impl Written {
+    /// `None` in a note of the whole book.
+    fn place(&self) -> Option<Location> {
+        match self {
+            Self::Note(note) => note.point.as_ref().map(|point| point.location),
+            Self::Highlight(highlight) => Some(highlight.passage.location),
+        }
+    }
+
+    fn size(&self) -> usize {
+        match self {
+            Self::Note(note) => chars(&note.body),
+            Self::Highlight(highlight) => highlight_size(highlight),
+        }
+    }
+}
+
+/// Every note, those of the whole book first, then in reading order.
 pub fn notes(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
-    let all = reading.store.library.notes(&reading.book.id);
-    let all = all.map_err(|error| error.code())?;
+    let library = &reading.store.library;
+    let notes = library.notes(&reading.book.id).map_err(|e| e.code())?;
+    let highlights = library.highlights(&reading.book.id);
+    let highlights = highlights.map_err(|error| error.code())?;
+    let noted = highlights.into_iter().filter(|h| h.note.is_some());
+    let mut all: Vec<Written> = notes.into_iter().map(Written::Note).collect();
+    all.extend(noted.map(Written::Highlight));
+    all.sort_by_key(Written::place);
     let chapters = reading.chapters()?;
-    let item = |note: &Note, room: usize| {
-        let place = note.point.as_ref().map(|point| point.location);
-        json!({
+    let item = |written: &Written, room: usize| written_item(reading, &chapters, written, room);
+    paged(reading, "notes", all, cursor, Written::size, item)
+}
+
+fn written_item(reading: &Reading, chapters: &[Chapter], written: &Written, room: usize) -> Value {
+    let place = written.place();
+    let chapter = place.map(|at| reading.chapter_view(chapters, at.segment));
+    match written {
+        Written::Note(note) => json!({
+            "kind": "note",
             "body": cut(&note.body, room),
             "source": note.source.tag(),
             "place": place,
-            "chapter": place.map(|at| reading.chapter_view(&chapters, at.segment)),
-        })
-    };
-    let size = |note: &Note| chars(&note.body);
-    paged(reading, "notes", all, cursor, size, item)
+            "chapter": chapter,
+        }),
+        Written::Highlight(highlight) => {
+            let room = room_for_each(highlight, room);
+            json!({
+                "kind": "highlight",
+                "body": highlight.note.as_deref().map(|note| cut(note, room)),
+                "quote": cut(&highlight.passage.quote, room),
+                "place": place,
+                "chapter": chapter,
+            })
+        }
+    }
+}
+
+/// Characters of the quote and of its note.
+fn highlight_size(highlight: &Highlight) -> usize {
+    chars(&highlight.passage.quote) + highlight.note.as_deref().map_or(0, chars)
+}
+
+/// Room for the quote, and for the note: half each when both do not fit.
+fn room_for_each(highlight: &Highlight, room: usize) -> usize {
+    if highlight_size(highlight) > room {
+        room / 2
+    } else {
+        room
+    }
 }
 
 /// From the item `cursor` on, as many as fit in `MAX_RESPONSE_CHARS` of text.
