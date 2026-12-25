@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { ClosedBoardNotice } from "./canvas/ClosedBoardNotice";
 import { Commands } from "./commands/Commands";
 import type { Backend, BookSummary, UiLanguage, UiTheme } from "./contracts";
 import { DEFAULT_LANGUAGE, messages } from "./i18n";
@@ -73,6 +74,8 @@ export function App({ backend, startBook }: AppProps) {
       }}
     >
       {screen}
+      {/* A board may close with its screen, and any screen may come next. */}
+      <ClosedBoardNotice t={t} />
     </Commands>
   );
   if (reading)

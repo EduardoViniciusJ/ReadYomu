@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Canvas, CanvasChanges, Highlight } from "../contracts";
 import { board, highlight, highlightCard, textCard, uuid } from "./fixtures";
 import { add, remove, setText } from "./model";
+import { closedBoards } from "./saver";
 import { useCanvas } from "./useCanvas";
 
 beforeEach(() => void vi.useFakeTimers());
@@ -103,6 +104,87 @@ describe("saving the canvas", () => {
     saved();
     await wait(0);
     expect(backend.getCanvas).toHaveBeenCalled();
+  });
+});
+
+describe("a save that fails", () => {
+  const busy = { code: "database_error" };
+  const bodies = (canvas: Canvas | null) => canvas?.nodes.map(({ body }) => body);
+  /** Rust that never takes this text. */
+  const refusing = (text: string) => async (_book: string, { nodes }: CanvasChanges) => {
+    if (nodes.some(({ body }) => body === text)) throw { code: "invalid_value" };
+  };
+
+  it("goes again by itself, without another change", async () => {
+    const { backend, write, result } = await start();
+    backend.saveCanvas.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy);
+    write("a");
+    await wait(500);
+    expect(result.current.problem?.kind).toBe("save");
+    await wait(5_000);
+    expect(backend.saveCanvas).toHaveBeenCalledTimes(2);
+    expect(result.current.problem?.kind).toBe("save");
+    await wait(5_000);
+    expect(backend.saveCanvas).toHaveBeenCalledTimes(3);
+    expect(backend.saveCanvas.mock.lastCall?.[1].nodes[0]?.body).toBe("a");
+    expect(result.current.problem).toBeNull();
+    await wait(60_000);
+    expect(backend.saveCanvas).toHaveBeenCalledTimes(3);
+  });
+
+  it("is told and goes on after the board closed; the board opens again only when it is saved", async () => {
+    const { backend, write, unmount } = await start();
+    backend.saveCanvas.mockRejectedValueOnce(busy).mockRejectedValueOnce(busy);
+    write("a");
+    unmount();
+    await wait(0);
+    expect(closedBoards.notice()).toBe("waiting");
+    backend.getCanvas.mockClear();
+    renderHook(() => useCanvas(backend, "b1", true, [], []));
+    await wait(5_000);
+    expect(backend.getCanvas).not.toHaveBeenCalled();
+    expect(closedBoards.notice()).toBe("waiting");
+    await wait(5_000);
+    expect(backend.saveCanvas.mock.lastCall?.[1].nodes[0]?.body).toBe("a");
+    expect(backend.getCanvas).toHaveBeenCalledOnce();
+    expect(closedBoards.notice()).toBeNull();
+  });
+
+  it("undoes only what Rust refuses, says so, and saves what comes next", async () => {
+    const { backend, write, result } = await start();
+    backend.saveCanvas.mockImplementation(refusing("ruim"));
+    act(() => result.current.change((canvas) => add(canvas, textCard(2))));
+    write("bom");
+    write("ruim");
+    act(() => result.current.change((canvas) => add(canvas, textCard(3))));
+    await wait(500);
+    expect(bodies(result.current.canvas)).toEqual(["bom", "Texto 2"]);
+    expect(result.current.problem).toEqual({ kind: "refused", key: "canvasUndone" });
+    const calls = backend.saveCanvas.mock.calls.length;
+    await wait(60_000);
+    expect(backend.saveCanvas).toHaveBeenCalledTimes(calls);
+
+    write("outro");
+    await wait(500);
+    expect(backend.saveCanvas).toHaveBeenCalledTimes(calls + 1);
+    expect(backend.saveCanvas.mock.lastCall?.[1].nodes).toEqual([textCard(1, { body: "outro" })]);
+    expect(result.current.problem).toBeNull();
+    // The refused step is not one to go back to.
+    act(() => result.current.undo());
+    expect(bodies(result.current.canvas)).toEqual(["bom", "Texto 2"]);
+    act(() => result.current.undo());
+    expect(bodies(result.current.canvas)).toEqual(["Texto 1", "Texto 2"]);
+  });
+
+  it("is told when Rust refuses it after the board closed", async () => {
+    const { backend, write, unmount } = await start();
+    backend.saveCanvas.mockImplementation(refusing("ruim"));
+    write("ruim");
+    unmount();
+    await wait(0);
+    expect(closedBoards.notice()).toBe("refused");
+    act(() => closedBoards.dismiss());
+    expect(closedBoards.notice()).toBeNull();
   });
 });
 

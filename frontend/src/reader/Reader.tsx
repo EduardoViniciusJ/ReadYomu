@@ -165,7 +165,8 @@ export function Reader({
   const { moveHighlight, loseHighlight } = annotations;
   const canvas = useCanvas(backend, book.id, canvasView !== null, annotations.highlights, annotations.notes);
   // With the board open, its own message is on it.
-  const canvasError = canvasView === null && canvas.problem?.kind === "save" ? canvas.problem.key : null;
+  const unsaved = canvas.problem?.kind === "save" || canvas.problem?.key === "canvasUndone";
+  const canvasError = canvasView === null && unsaved ? canvas.problem?.key : null;
   const shownError = error ?? settingsError ?? actionError ?? canvasError;
   const [lost, setLost] = useState(false);
   const onHighlightMoved = useCallback(

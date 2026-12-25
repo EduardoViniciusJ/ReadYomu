@@ -3,18 +3,13 @@ import type { BookNote, Canvas, CanvasStore, Highlight } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey } from "../i18n";
 import { type History, redo, startHistory, step, undo } from "./history";
-import { changesBetween, isEmptyChange, isFull, keepDeletedAsText, type Shown } from "./model";
-
-const SAVE_DELAY_MS = 500;
-
-/** The last saves of the books just closed: whoever reads a board waits for them. */
-const closing = new Set<Promise<unknown>>();
-export const lastSaves = () => Promise.all(closing);
+import { isFull, keepDeletedAsText, type Shown } from "./model";
+import { canvasSaver, closedBoards } from "./saver";
 
 export interface CanvasState {
   /** Null until it loads: nothing is saved before. */
   canvas: Canvas | null;
-  /** What failed: reading the board, saving it, or a change that does not fit. */
+  /** What failed: reading the board, saving it, or a change that does not fit or was undone. */
   problem: { kind: "load" | "save" | "refused"; key: MessageKey } | null;
   /** `mark`: steps in a row with the same one are undone together. */
   change(next: (canvas: Canvas) => Canvas, mark?: string): void;
@@ -70,13 +65,21 @@ export function useCanvas(backend: CanvasStore, bookId: string, open: boolean, h
     if (latest.current) return;
     let gone = false;
     setProblem(null);
-    lastSaves()
+    closedBoards
+      .saved(bookId)
       .then(() => backend.getCanvas(bookId))
       .then(
         (loaded) => {
           if (gone) return;
-          const report = (key: MessageKey | null) => setProblem(key && { kind: "save", key });
-          saver.current = canvasSaver(loaded, (changes) => backend.saveCanvas(bookId, changes), report);
+          saver.current = canvasSaver(bookId, loaded, (changes) => backend.saveCanvas(bookId, changes), {
+            saved: () => setProblem((old) => (old?.kind === "save" ? null : old)),
+            failed: (reason) => setProblem({ kind: "save", key: errorKey(reason) }),
+            refused: (saved, dropped) => {
+              setProblem({ kind: "refused", key: "canvasUndone" });
+              const past = latest.current?.past.filter((canvas) => canvas !== saved && !dropped.has(canvas));
+              show({ ...startHistory(saved), past: past ?? [] });
+            },
+          });
           show(startHistory(loaded));
         },
         (reason: unknown) => !gone && setProblem({ kind: "load", key: errorKey(reason) }),
@@ -120,49 +123,3 @@ export function useCanvas(backend: CanvasStore, bookId: string, open: boolean, h
 }
 
 const byId = <T extends { id: string }>(items: T[]) => new Map(items.map((item) => [item.id, item]));
-
-/** One save at a time. A failed one stays pending and goes along with the next. */
-function canvasSaver(loaded: Canvas, save: (changes: ReturnType<typeof changesBetween>) => Promise<void>, report: (key: MessageKey | null) => void) {
-  let saved = loaded;
-  let next = loaded;
-  let closed = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let running: Promise<void> | null = null;
-
-  const run = async () => {
-    while (saved !== next) {
-      const sending = next;
-      const changes = changesBetween(saved, sending);
-      try {
-        if (!isEmptyChange(changes)) await save(changes);
-      } catch (reason) {
-        if (!closed) report(errorKey(reason));
-        return;
-      }
-      saved = sending;
-      if (!closed) report(null);
-    }
-  };
-  const flush = () => {
-    clearTimeout(timer);
-    running ??= run().finally(() => {
-      running = null;
-    });
-    return running;
-  };
-  return {
-    push(canvas: Canvas) {
-      if (canvas === next) return;
-      next = canvas;
-      clearTimeout(timer);
-      timer = setTimeout(() => void flush(), SAVE_DELAY_MS);
-    },
-    flush,
-    close() {
-      closed = true;
-      const last = flush();
-      closing.add(last);
-      void last.finally(() => closing.delete(last));
-    },
-  };
-}

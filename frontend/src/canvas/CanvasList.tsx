@@ -3,7 +3,7 @@ import type { BookSummary, CanvasStore, UiLanguage } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
 import { BookCover } from "../library/BookCover";
 import { useList } from "../library/useList";
-import { lastSaves } from "./useCanvas";
+import { closedBoards } from "./saver";
 
 interface CanvasListProps {
   backend: CanvasStore;
@@ -19,7 +19,7 @@ interface CanvasListProps {
 
 /** The books with something on their board, the last changed first. */
 export function CanvasList({ backend, books, error, onOpen, language, t, menu }: CanvasListProps) {
-  const load = useCallback(() => lastSaves().then(() => backend.listCanvases()), [backend]);
+  const load = useCallback(() => closedBoards.tried().then(() => backend.listCanvases()), [backend]);
   const { items, error: listError } = useList(load, 0);
   const problem = error ?? listError;
   const shown = (items ?? []).flatMap(({ bookId, cards }) => {

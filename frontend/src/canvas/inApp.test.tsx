@@ -70,6 +70,23 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const area = () => screen.findByRole("toolbar", { name: "Ferramentas do canvas" });
 const panel = () => screen.queryByRole("complementary", { name: "Painel lateral" });
 
+it("tells in the library that a board just closed is not saved yet, until it is", async () => {
+  const saveCanvas = vi.fn(async () => {}).mockRejectedValueOnce({ code: "database_error" });
+  render(<App backend={fake({ saveCanvas })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Canvas" }));
+  fireEvent.click(await within(screen.getByRole("main")).findByRole("button", { name: /cart/ }));
+  await area();
+  fireEvent.click(button("Texto"));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  fireEvent.click(button("Biblioteca"));
+  await act(async () => {});
+  expect(screen.getByRole("alert").textContent).toMatch("ainda não foi salvo");
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(saveCanvas).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole("alert")).toBeNull();
+  vi.useRealTimers();
+});
+
 describe("the board in the reader", () => {
   async function show(backend = fake()) {
     render(
@@ -138,7 +155,8 @@ describe("the board in the reader", () => {
   });
 
   it("says that it was not saved, also after it closed", async () => {
-    await show(fake({ saveCanvas: () => Promise.reject({ code: "database_error" }) }));
+    const saveCanvas = vi.fn(async () => {}).mockRejectedValue({ code: "database_error" });
+    await show(fake({ saveCanvas }));
     fireEvent.click(button("Texto"));
     fireEvent.click(button("Fechar o canvas"));
     expect((await screen.findByRole("alert")).textContent).toBeTruthy();
@@ -147,6 +165,8 @@ describe("the board in the reader", () => {
     await area();
     expect(screen.getByRole("group", { name: "Cartão de texto" })).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("O canvas não foi salvo.");
+    // The board that closes with the test goes on trying: this lets it end.
+    saveCanvas.mockResolvedValue(undefined);
   });
 });
 
