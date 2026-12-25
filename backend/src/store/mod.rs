@@ -13,6 +13,7 @@ mod notes;
 mod pages;
 mod positions;
 mod reading;
+mod search_index;
 
 use std::{
     fs,
@@ -34,6 +35,7 @@ pub use notes::{Note, NotePoint};
 pub use pages::PublisherPages;
 pub use positions::{Position, SavedPosition};
 pub use reading::{BookPace, DayTotal};
+pub use search_index::SearchIndex;
 
 /// Every version of `readyomu.db`, in order. Only add to the end.
 const LIBRARY_MIGRATIONS: &[&str] = &[
@@ -77,6 +79,7 @@ pub struct Store {
     pub library: Library,
     pub content: Content,
     pub pages: PublisherPages,
+    pub search: SearchIndex,
 }
 
 impl Store {
@@ -86,6 +89,7 @@ impl Store {
             library: Library::open(dir)?,
             content: Content::open(&dir.join("content.db"))?,
             pages: PublisherPages::new(dir),
+            search: SearchIndex::open(dir),
         })
     }
 

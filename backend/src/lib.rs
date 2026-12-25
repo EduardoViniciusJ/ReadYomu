@@ -7,8 +7,10 @@ mod bookmarks;
 mod collections;
 mod current_book;
 pub mod import;
+pub mod indexer;
 mod ipc;
 mod library;
+pub mod library_search;
 mod links;
 mod mcp_bridge;
 mod notebook;
@@ -30,6 +32,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime, webview::PageLoadEve
 
 use current_book::CurrentBook;
 use mcp_bridge::{Handler, McpBridge};
+pub use search::search_book;
 
 /// Registers the commands. Tests pass `tauri::test::mock_builder()`.
 pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
@@ -44,6 +47,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::set_reading_settings,
             ipc::import_files,
             ipc::search_book,
+            ipc::search_library,
             ipc::list_books,
             ipc::open_book,
             ipc::close_book,

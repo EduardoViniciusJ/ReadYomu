@@ -9,6 +9,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_reading_settings",
             "import_files",
             "search_book",
+            "search_library",
             "list_books",
             "open_book",
             "close_book",
