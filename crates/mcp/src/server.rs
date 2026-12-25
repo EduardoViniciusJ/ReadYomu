@@ -212,7 +212,7 @@ impl ReadYomu {
     }
 
     #[tool(
-        description = "Highlights the text the reader has selected now, with a note if given. It cannot highlight other text. Only when the user asks for it."
+        description = "Highlights the text the reader has selected now, with a note if given. It cannot highlight other text. If `created` is false, that text already had a highlight and nothing changed: use edit_highlight with its id to change it. Only when the user asks for it."
     )]
     async fn create_highlight(&self, Parameters(args): Parameters<NewHighlight>) -> CallToolResult {
         let tool = Tool::CreateHighlight {

@@ -57,6 +57,8 @@ const isInAiPanel = (target: EventTarget | null) => target instanceof Element &&
 export function useAiSelection(backend: AiReading, bookId: string, format: BookFormat) {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const kept = useRef(false);
+  // The press comes first, then the selection is dropped, and only then the focus moves.
+  const inAiPanel = useRef(false);
   const send = useCallback(
     (sent: ReaderSelection | null) => {
       kept.current = false;
@@ -68,22 +70,42 @@ export function useAiSelection(backend: AiReading, bookId: string, format: BookF
     [backend, bookId],
   );
   useEffect(() => {
-    const left = ({ target }: Event) => {
-      if (kept.current && !isInAiPanel(target)) send(null);
+    const went = ({ target }: Event) => {
+      inAiPanel.current = isInAiPanel(target);
+      if (kept.current && !inAiPanel.current) send(null);
     };
-    document.addEventListener("pointerdown", left, true);
-    document.addEventListener("focusin", left, true);
+    document.addEventListener("pointerdown", went, true);
+    document.addEventListener("focusin", went, true);
     return () => {
-      document.removeEventListener("pointerdown", left, true);
-      document.removeEventListener("focusin", left, true);
+      document.removeEventListener("pointerdown", went, true);
+      document.removeEventListener("focusin", went, true);
       clearTimeout(timer.current);
     };
   }, [send]);
   return useCallback(
     (selection: BookSelection | null) => {
-      if (!selection && format === "pdf" && isInAiPanel(document.activeElement)) kept.current = true;
+      if (!selection && format === "pdf" && inAiPanel.current) kept.current = true;
       else send(readerSelection(selection, format));
     },
     [format, send],
   );
+}
+
+/**
+ * Calls `onEntry` when the user goes to the AI panel or types there. The page on screen is saved
+ * only after a quiet moment: whoever is about to talk to the AI needs it saved now.
+ */
+export function useAiPanelEntry(onEntry: () => void) {
+  const latest = useRef(onEntry);
+  latest.current = onEntry;
+  useEffect(() => {
+    const entered = ({ target }: Event) => {
+      if (isInAiPanel(target)) latest.current();
+    };
+    const events = ["pointerdown", "focusin", "keydown"];
+    for (const event of events) document.addEventListener(event, entered, true);
+    return () => {
+      for (const event of events) document.removeEventListener(event, entered, true);
+    };
+  }, []);
 }

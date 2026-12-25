@@ -1,6 +1,7 @@
 //! What the reader tells the app for the AI tools (T35): the text the user
 //! selected. It is kept in memory only, never saved.
 
+use readyomu_domain::{BookFormat, same_text, slice_units};
 use readyomu_protocol::MAX_RESPONSE_CHARS;
 use serde::Deserialize;
 use serde_json::Value;
@@ -60,13 +61,41 @@ fn checked(store: &Store, id: &str, input: SelectionInput) -> Result<Selection, 
     if end < start || input.text.chars().count() > MAX_RESPONSE_CHARS {
         return Err(invalid);
     }
+    let span = Span { start, end };
     let passage = input.place.and_then(|place| highlightable(place, &book));
+    let passage = passage.filter(|passage| passage.location == start);
+    let passage = match passage {
+        Some(passage) => is_selected(store, &book, span, &input.text, &passage)?.then_some(passage),
+        None => None,
+    };
     Ok(Selection {
-        span: Span { start, end },
+        span,
         text: input.text,
         truncated: input.truncated,
-        passage: passage.filter(|passage| passage.location == start),
+        passage,
     })
+}
+
+/// The quote is the text the AI gets of the selection, so what it sees is what it
+/// highlights. A selection in an EPUB or a TXT is inside one segment.
+fn is_selected(
+    store: &Store,
+    book: &Book,
+    span: Span,
+    seen: &str,
+    passage: &Passage,
+) -> Result<bool, &'static str> {
+    if book.format == BookFormat::Pdf {
+        return Ok(same_text(seen, &passage.quote));
+    }
+    if span.start.segment != span.end.segment {
+        return Ok(false);
+    }
+    let segment = store.content.segment(&book.id, span.start.segment);
+    let text = segment.map_err(|error| error.code())?;
+    let text = text.map(|segment| segment.text).unwrap_or_default();
+    let (from, to) = (span.start.offset as usize, span.end.offset as usize);
+    Ok(same_text(slice_units(&text, from, to), &passage.quote))
 }
 
 fn highlightable(place: Value, book: &Book) -> Option<Passage> {

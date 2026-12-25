@@ -178,6 +178,16 @@ pub fn check_quote(quote: &str, prefix: &str, suffix: &str) -> Result<(), Domain
     fits.then_some(()).ok_or(DomainError::InvalidQuote)
 }
 
+/// Whether two texts have the same letters. Pages differ in white space, so it does
+/// not count; U+FEFF is one for the browser too.
+pub fn same_text(a: &str, b: &str) -> bool {
+    let letters = |text: &str| -> String {
+        let is_space = |c: char| c.is_whitespace() || c == '\u{feff}';
+        text.chars().filter(|c| !is_space(*c)).collect()
+    };
+    letters(a) == letters(b)
+}
+
 /// A note with only spaces counts as empty.
 pub fn check_note(text: &str) -> Result<(), DomainError> {
     if is_blank(text) {

@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use super::context::{Answer, Reading, content};
 use super::reading::NO_SELECTION;
 use crate::annotations::parse_color;
-use crate::store::{NotePoint, StoreError};
+use crate::store::{AiHighlight, NotePoint, StoreError};
 
 /// The book the AI means is not the open one: the user may have opened another since.
 const ANOTHER_BOOK_OPEN: &str = "another_book_open";
@@ -20,6 +20,11 @@ const NOT_HIGHLIGHTABLE: &str = "selection_not_highlightable";
 const NOTHING_TO_CHANGE: &str = "nothing_to_change";
 /// The end of a PDF page, in the units of a place.
 const PAGE_UNITS: f64 = 1_000.0;
+
+/// Whether the answer of a writing tool is of one that changed nothing.
+pub fn changed_nothing(answer: &Value) -> bool {
+    answer["created"] == false
+}
 
 /// The book a tool changes; `None` for one that only reads.
 pub fn changed_book(tool: &Tool) -> Option<&str> {
@@ -58,7 +63,8 @@ pub fn edit_note(reading: &Reading, book_id: &str, id: &str, body: &str) -> Answ
     }))
 }
 
-/// Highlights the selected text, where the window said it is.
+/// Highlights the selected text, where the window said it is. If it already is, the
+/// answer has the highlight there, as it was: `created` is false.
 pub fn create_highlight(
     reading: &Reading,
     book_id: &str,
@@ -71,12 +77,17 @@ pub fn create_highlight(
     let selection = reading.open.selection.as_ref().ok_or(NO_SELECTION)?;
     let passage = selection.passage.as_ref().ok_or(NOT_HIGHLIGHTABLE)?;
     let library = &reading.store.library;
-    let id = library.add_ai_highlight(book_id, passage, color, note);
-    let id = id.map_err(|error| error.code())?;
+    let added = library.add_ai_highlight(book_id, passage, color, note);
+    let (id, created, color, note) = match added.map_err(|error| error.code())? {
+        AiHighlight::Created(id) => (id, true, color, note.map(str::to_owned)),
+        AiHighlight::Existing(there) => (there.id, false, there.color, there.note),
+    };
     Ok(json!({
         "bookId": book_id,
         "id": id,
-        "bookContent": content(json!({ "quote": passage.quote })),
+        "created": created,
+        "color": color.tag(),
+        "bookContent": content(json!({ "quote": passage.quote, "note": note })),
     }))
 }
 

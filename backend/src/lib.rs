@@ -135,7 +135,8 @@ fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
         let store = database.store().map_err(|error| error.code())?;
         let changed = mcp_bridge::writing::changed_book(&tool).map(str::to_owned);
         let answer = mcp_bridge::tools::answer(store, &app.state::<CurrentBook>(), tool)?;
-        if let Some(book_id) = changed {
+        let nothing = mcp_bridge::writing::changed_nothing(&answer);
+        if let Some(book_id) = changed.filter(|_| !nothing) {
             let change = serde_json::json!({ "bookId": book_id });
             let _ = app.emit_to("main", ANNOTATIONS_EVENT, change);
         }

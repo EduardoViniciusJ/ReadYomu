@@ -22,7 +22,7 @@ pub use ai::{
 };
 pub use annotation::{
     HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_NOTE_UNITS, MAX_QUOTE_UNITS,
-    NoteAnchor, NoteSource, PagePart, Rect, check_note, check_quote,
+    NoteAnchor, NoteSource, PagePart, Rect, check_note, check_quote, same_text,
 };
 pub use book::{BookFormat, BookStatus, Location, sort_key};
 pub use book_parts::{

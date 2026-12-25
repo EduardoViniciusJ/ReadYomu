@@ -28,7 +28,7 @@ pub use books::{Added, Annotations, Book, NewBook};
 pub use collections::Collection;
 pub use content::{Content, Segment, TocEntry};
 pub use error::StoreError;
-pub use highlights::{Highlight, Passage};
+pub use highlights::{AiHighlight, Highlight, Passage};
 pub use notes::{Note, NotePoint};
 pub use pages::PublisherPages;
 pub use positions::{Position, SavedPosition};
