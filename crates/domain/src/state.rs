@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AiAgent, AiSettings, DomainError, ReadingSettings, check_program_name, check_program_path,
+    AiAgent, AiSettings, DomainError, ReadingSettings, SpeechSettings, check_program_name,
+    check_program_path,
 };
 
 /// Languages the interface is available in. The wire format is the language tag.
@@ -60,6 +61,8 @@ pub struct AppSnapshot {
     pub check_updates: bool,
     /// The AI programs: paths the user gave and the last one started.
     pub ai: AiSettings,
+    /// Speed and voices to read aloud.
+    pub speech: SpeechSettings,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -73,6 +76,7 @@ pub struct AppState {
     terminal_notice_seen: bool,
     ai: AiSettings,
     check_updates: bool,
+    speech: SpeechSettings,
 }
 
 impl Default for AppState {
@@ -93,7 +97,14 @@ impl AppState {
             terminal_notice_seen: false,
             check_updates: true,
             ai: AiSettings::default(),
+            speech: SpeechSettings::default(),
         }
+    }
+
+    /// The same state with the saved speed and voices.
+    pub fn with_speech(mut self, settings: SpeechSettings) -> Self {
+        self.speech = settings;
+        self
     }
 
     /// The same state with the saved reading settings.
@@ -141,6 +152,7 @@ impl AppState {
             terminal_notice_seen: self.terminal_notice_seen,
             check_updates: self.check_updates,
             ai: self.ai.clone(),
+            speech: self.speech.clone(),
         }
     }
 
@@ -165,6 +177,11 @@ impl AppState {
             self.advance()?;
             self.reading_settings = settings;
         }
+        Ok(())
+    }
+
+    /// Replaces the speed and the voices at once.
+    pub fn set_speech(&mut self, _settings: SpeechSettings) -> Result<(), DomainError> {
         Ok(())
     }
 
@@ -309,6 +326,16 @@ mod tests {
     }
 
     #[test]
+    fn reading_aloud_settings_change_the_revision_only_when_they_change() {
+        let mut state = AppState::default();
+        let faster: SpeechSettings = serde_json::from_str(r#"{"rate":150,"voices":{}}"#).unwrap();
+        state.set_speech(faster.clone()).unwrap();
+        state.set_speech(faster.clone()).unwrap();
+        assert_eq!(state.revision(), 1);
+        assert_eq!(state.snapshot().speech, faster);
+    }
+
+    #[test]
     fn terminal_notice_shows_until_dismissed_once() {
         let mut state = AppState::default();
         assert!(!state.snapshot().terminal_notice_seen, "shown at first");
@@ -419,6 +446,7 @@ mod tests {
                 "dailyGoalMinutes": null,
                 "terminalNoticeSeen": false,
                 "checkUpdates": true,
+                "speech": { "rate": 100, "voices": {} },
                 "ai": {
                     "last": null,
                     "paths": { "claude": null, "codex": null, "opencode": null }

@@ -7,6 +7,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_ui_language",
             "set_ui_theme",
             "set_reading_settings",
+            "set_speech_settings",
             "import_files",
             "search_book",
             "search_library",

@@ -10,6 +10,7 @@ mod notebook;
 mod pages;
 mod reading;
 mod search;
+mod speech;
 mod state;
 pub mod stats;
 mod terminal;
@@ -44,6 +45,10 @@ pub use reading::{
 pub use search::{
     BLOCK_CHARS, Block, BookSearch, MAX_QUERY_CHARS, OVERLAP_CHARS, PAGE_SIZE, SearchCursor,
     SearchHit, SearchPage, SearchQuery, Snippet, blocks,
+};
+pub use speech::{
+    MAX_SPEECH_RATE, MAX_SPEECH_VOICES, MAX_VOICE_BYTES, MIN_SPEECH_RATE, SpeechSettings,
+    SpeechSettingsInput,
 };
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
 pub use terminal::{MAX_TERMINAL_INPUT, TerminalSize, terminal_input};

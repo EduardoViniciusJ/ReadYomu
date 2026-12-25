@@ -24,7 +24,8 @@ use crate::store::{Database, Store, now};
 use crate::update::{self, UpdateInfo};
 use readyomu_domain::stats::daily_goal;
 use readyomu_domain::{
-    AppSnapshot, AppState, DomainError, ReadingSettingsInput, SearchPage, UiLanguage, UiTheme,
+    AppSnapshot, AppState, DomainError, ReadingSettingsInput, SearchPage, SpeechSettingsInput,
+    UiLanguage, UiTheme,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow, ipc::Response};
@@ -80,6 +81,7 @@ impl Controller {
                     .with_daily_goal(goal)
                     .with_terminal_notice_seen(saved.terminal_notice_seen)
                     .with_check_updates(saved.check_updates)
+                    .with_speech(saved.speech.clone())
                     .with_ai(saved.ai.clone(), cfg!(windows)),
             ),
             preferences,
@@ -190,6 +192,21 @@ pub fn set_reading_settings<R: Runtime>(
     let settings = settings.try_into()?;
     controller.update(
         |state| state.set_reading_settings(settings),
+        |snapshot| emit_state(&window, snapshot),
+    )
+}
+
+/// Replaces the speed and the voices to read aloud.
+#[tauri::command(async)]
+pub fn set_speech_settings<R: Runtime>(
+    window: WebviewWindow<R>,
+    controller: State<'_, Controller>,
+    settings: SpeechSettingsInput,
+) -> Result<AppSnapshot, CommandError> {
+    authorize(window.label())?;
+    let settings = settings.try_into()?;
+    controller.update(
+        |state| state.set_speech(settings),
         |snapshot| emit_state(&window, snapshot),
     )
 }
