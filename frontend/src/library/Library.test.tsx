@@ -127,6 +127,15 @@ describe("books", () => {
     expect(columns()).toBe("repeat(3, 234px)");
   });
 
+  it("centers the covers, with no empty column at the end when the books are few", async () => {
+    await show(async () => three);
+    const grid = () => shelf().querySelector<HTMLElement>(".grid");
+    // 752 pixels take 5 small covers; 3 are drawn, and the space left goes to both sides.
+    choose("Tamanho da capa", "small");
+    expect(grid()?.style.gridTemplateColumns).toBe("repeat(3, 131px)");
+    expect(grid()?.classList.contains("justify-center-safe")).toBe(true);
+  });
+
   it("draws only what is on screen but tells how many there are", async () => {
     await show(sampleBackend(1000).listBooks, "en");
     expect(screen.getByRole("status").textContent).toBe("1,000 books");

@@ -21,7 +21,7 @@ const GAP = 24;
 const LIST_ROW_HEIGHT = 88;
 const PADDING = 24;
 
-const SELECTED = "outline-2 outline-offset-4 outline-accent";
+const SELECTED = "outline-2 outline-offset-6 outline-base-content";
 
 interface BookShelfProps {
   books: BookSummary[];
@@ -58,7 +58,7 @@ export function BookShelf({ books, query, view, selectedId, actions, language, t
     return (
       <div key={book.id} role="listitem" aria-setsize={books.length} aria-posinset={index + 1} className="min-w-0">
         <BookContextMenu book={book} actions={actions} t={t}>
-          <div onDoubleClick={() => actions.onOpen(book)} className={`@container relative rounded-box ${props.selected ? SELECTED : ""}`}>
+          <div onDoubleClick={() => actions.onOpen(book)} className={`group/book @container relative rounded-md ${props.selected ? SELECTED : ""}`}>
             {grid ? <Card {...props} /> : <Line {...props} />}
           </div>
         </BookContextMenu>
@@ -83,11 +83,13 @@ export function BookShelf({ books, query, view, selectedId, actions, language, t
         count={Math.ceil(books.length / columns)}
         rowHeight={grid ? cover * 1.5 + CAPTION_HEIGHT : LIST_ROW_HEIGHT}
       >
+        {/* Centered: what the covers do not fill is the same on both sides, also when the
+            books are fewer than the columns that fit. */}
         {(row) => (
           <div
             role="presentation"
-            className={grid ? "grid gap-6" : undefined}
-            style={grid ? { gridTemplateColumns: `repeat(${columns}, ${cover}px)` } : undefined}
+            className={grid ? "grid justify-center-safe gap-6" : undefined}
+            style={grid ? { gridTemplateColumns: `repeat(${Math.min(columns, books.length)}, ${cover}px)` } : undefined}
           >
             {Array.from({ length: columns }, (_, column) => item(row * columns + column))}
           </div>
@@ -124,7 +126,7 @@ function Card(props: ItemProps) {
   return (
     <>
       <BookCover book={book} />
-      <BookMenuButton book={book} actions={actions} t={t} className="absolute top-2 right-2 z-10" />
+      <BookMenuButton book={book} actions={actions} t={t} className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" />
       <Title {...props} className="mt-3 mb-0.5 line-clamp-2 leading-tight" />
       <p className="mb-1.5 truncate text-xs text-muted">{book.author ?? t.unknownAuthor}</p>
       <BookTags book={book} language={language} />
@@ -138,8 +140,8 @@ function Card(props: ItemProps) {
 function Line(props: ItemProps) {
   const { book, actions, language, t } = props;
   return (
-    <div className="flex h-20 items-center gap-4 rounded-box border border-base-300 bg-base-200 px-3">
-      <div className="w-10 shrink-0">
+    <div className="slip flex h-20 items-center gap-4 px-4">
+      <div className="w-9 shrink-0">
         <BookCover book={book} blank />
       </div>
       <div className="min-w-0 flex-1">

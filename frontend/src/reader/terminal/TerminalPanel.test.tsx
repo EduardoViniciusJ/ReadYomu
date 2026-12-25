@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, BookSummary, TerminalListener } from "../../contracts";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../../dev/sampleBackend";
@@ -103,19 +103,19 @@ function View({ onReady }: BookViewProps) {
 }
 
 function show(options: { open?: Backend["openTerminal"]; noticeSeen?: boolean } = {}) {
-  let listener: TerminalListener | null = null;
+  /** By the id of the terminal: 1 is the first one opened. */
+  const listeners: TerminalListener[] = [];
   const backend = sampleBackend(0);
   const calls = {
     open: vi.fn(
       options.open ??
         (async (_bookId: string, _cols: number, _rows: number, next: TerminalListener) => {
-          listener = next;
-          return 1;
+          return listeners.push(next);
         }),
     ),
-    write: vi.fn(async () => {}),
+    write: vi.fn(async (_id: number, _data: string) => {}),
     resize: vi.fn(async () => {}),
-    close: vi.fn(async () => {}),
+    close: vi.fn(async (_id: number) => {}),
     dismiss: vi.fn(),
   };
   const terminalBackend: Backend = {
@@ -141,15 +141,21 @@ function show(options: { open?: Backend["openTerminal"]; noticeSeen?: boolean } 
       />
     </StrictMode>,
   );
-  const listen = () => {
-    if (!listener) throw new Error("not open");
-    return listener;
-  };
-  return { calls, listen, unmount: rendered.unmount };
+  const listen = (id = 1) => listeners[id - 1] ?? expect.fail(`terminal ${id} is not open`);
+  /** The shell shows its prompt. */
+  const prompt = (id = 1) => act(() => listen(id).output(new TextEncoder().encode("ReadYomu › ")));
+  return { calls, listen, prompt, unmount: rendered.unmount };
 }
 
 const tab = (name: string) => screen.getByRole("tab", { name });
 const openAiTab = () => act(async () => fireEvent.click(tab("IA")));
+const click = async (name: string) => act(async () => fireEvent.click(await screen.findByRole("button", { name })));
+/** The AI tab, with a shell and no program in it. */
+const openShell = async () => {
+  await openAiTab();
+  await click("Abrir só o terminal");
+};
+const openChats = () => within(screen.getByRole("list", { name: "Chats abertos" })).getAllByRole("button", { name: /^(?!Fechar)/ });
 const term = () => {
   const last = fake.terminals.at(-1);
   if (!last) throw new Error("no terminal");
@@ -157,33 +163,123 @@ const term = () => {
 };
 
 describe("terminal in the AI tab", () => {
-  it("starts the shell of the book the first time the tab shows, in the size of the panel", async () => {
+  it("starts no shell by itself; the one the user asks for is of the book, in the size of the panel", async () => {
     const { calls } = show();
-    expect(calls.open).not.toHaveBeenCalled();
     await openAiTab();
+    expect(calls.open).not.toHaveBeenCalled();
+    await click("Abrir só o terminal");
     expect(calls.open).toHaveBeenCalledTimes(1);
     expect(calls.open).toHaveBeenCalledWith("b1", 60, 20, expect.anything());
     expect(screen.getByRole("group", { name: "Terminal" })).toBeTruthy();
+    expect(calls.write).not.toHaveBeenCalled();
   });
 
-  it("types nothing by itself; a click types the line Rust made and Enter", async () => {
+  it("types nothing by itself; a click opens a chat, which types the line Rust made once the shell is ready", async () => {
+    const { calls, prompt } = show();
+    await openAiTab();
+    for (const [at, name, typed] of [
+      [1, "Iniciar Claude Code", "claude\r"],
+      [2, "Entrar Codex", "codex login\r"],
+    ] as const) {
+      await click(name);
+      expect(calls.write).toHaveBeenCalledTimes(at - 1);
+      prompt(at);
+      expect(calls.write).toHaveBeenLastCalledWith(at, typed);
+      prompt(at);
+      expect(calls.write).toHaveBeenCalledTimes(at);
+      await click("Novo chat");
+    }
+    expect(screen.queryByText(/gemini/i)).toBeNull();
+  });
+
+  it("types the line after a while in a shell with a prompt of its own", async () => {
     const { calls } = show();
     await openAiTab();
-    expect(calls.write).not.toHaveBeenCalled();
-    for (const [name, typed] of [
-      ["Iniciar Claude Code", "claude\r"],
-      ["Entrar Codex", "codex login\r"],
-    ]) {
-      await act(async () => fireEvent.click(await screen.findByRole("button", { name })));
-      expect(calls.write).toHaveBeenLastCalledWith(1, typed);
+    await act(async () => void (await screen.findByRole("button", { name: "Iniciar Claude Code" })));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "Iniciar Claude Code" })));
+      await act(async () => vi.dynamicImportSettled());
+      expect(calls.write).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(4000));
+      expect(calls.write).toHaveBeenCalledWith(1, "claude\r");
+    } finally {
+      vi.useRealTimers();
     }
-    expect(calls.write).toHaveBeenCalledTimes(2);
-    expect(screen.queryByText(/gemini/i)).toBeNull();
+  });
+
+  it("gives the whole panel to the chat: the list to connect waits behind +", async () => {
+    show();
+    await openShell();
+    expect(screen.queryByRole("region", { name: "Conectar sua IA" })).toBeNull();
+    await click("Novo chat");
+    expect(screen.getByRole("region", { name: "Conectar sua IA" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Terminal" })).toBeNull();
+  });
+
+  it("keeps several chats, each with its terminal, and shows the chosen one", async () => {
+    const { calls } = show();
+    await openAiTab();
+    for (const name of ["Iniciar Claude Code", "Entrar Codex", "Iniciar Claude Code"]) {
+      await click(name);
+      await click("Novo chat");
+    }
+    expect(openChats().map((chat) => chat.textContent)).toEqual(["Claude Code", "Codex", "Claude Code 2"]);
+    expect(calls.open).toHaveBeenCalledTimes(3);
+    await click("Codex");
+    act(() => fake.terminals[1]?.type("oi"));
+    expect(calls.write).toHaveBeenLastCalledWith(2, "oi");
+    expect(openChats().map((chat) => chat.getAttribute("aria-current"))).toEqual([null, "true", null]);
+    expect(calls.close).not.toHaveBeenCalled();
+    expect(calls.open).toHaveBeenCalledTimes(3);
+  });
+
+  it("brings the chosen tab into view when the strip is full", async () => {
+    const into = vi.fn();
+    Element.prototype.scrollIntoView = into;
+    try {
+      show();
+      await openShell();
+      await click("Novo chat");
+      await click("Abrir só o terminal");
+      into.mockClear();
+      await click("Terminal");
+      expect(into.mock.contexts.map((tab) => (tab as Element).textContent)).toEqual(["Terminal"]);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
+  it("closes one chat and leaves the others; after the last, the list comes back", async () => {
+    const { calls } = show();
+    await openShell();
+    await click("Novo chat");
+    await click("Abrir só o terminal");
+    await click("Fechar o chat Terminal 2");
+    expect(calls.close.mock.calls).toEqual([[2]]);
+    expect(openChats().map((chat) => chat.getAttribute("aria-current"))).toEqual(["true"]);
+    await click("Fechar o chat Terminal");
+    expect(calls.close.mock.calls).toEqual([[2], [1]]);
+    expect(screen.queryByRole("list", { name: "Chats abertos" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Conectar sua IA" })).toBeTruthy();
+  });
+
+  it("stops at six chats", async () => {
+    const { calls } = show();
+    await openShell();
+    for (let chat = 2; chat <= 6; chat++) {
+      await click("Novo chat");
+      await click("Abrir só o terminal");
+    }
+    expect(calls.open).toHaveBeenCalledTimes(6);
+    expect(screen.getByRole("button", { name: "Feche um chat para abrir outro" }).hasAttribute("disabled")).toBe(true);
+    await click("Fechar o chat Terminal 3");
+    expect(screen.getByRole("button", { name: "Novo chat" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("sends what the user types and shows what the shell prints", async () => {
     const { calls, listen } = show();
-    await openAiTab();
+    await openShell();
     act(() => term().type("ls\r"));
     expect(calls.write).toHaveBeenCalledWith(1, "ls\r");
     const bytes = new TextEncoder().encode("livro.txt\r\n");
@@ -194,7 +290,7 @@ describe("terminal in the AI tab", () => {
   it("keeps what is typed before the shell has an id, like the reply to the first cursor query", async () => {
     let open: (id: number) => void = () => {};
     const { calls } = show({ open: () => new Promise<number>((resolve) => (open = resolve)) });
-    await openAiTab();
+    await openShell();
     act(() => term().type("\x1b[1;1R"));
     expect(calls.write).not.toHaveBeenCalled();
     await act(async () => open(4));
@@ -203,7 +299,7 @@ describe("terminal in the AI tab", () => {
 
   it("follows the size of the panel", async () => {
     const { calls } = show();
-    await openAiTab();
+    await openShell();
     fake.size = { cols: 100, rows: 30 };
     act(() => observers.forEach((notify) => notify()));
     expect(calls.resize).toHaveBeenCalledWith(1, 100, 30);
@@ -213,7 +309,7 @@ describe("terminal in the AI tab", () => {
 
   it("keeps the shell when the tab or the panel hides, and ends it when the book closes", async () => {
     const { calls, unmount } = show();
-    await openAiTab();
+    await openShell();
     fireEvent.click(tab("Sumário"));
     fireEvent.click(screen.getByRole("button", { name: /painel lateral/i }));
     fireEvent.click(screen.getByRole("button", { name: /painel lateral/i }));
@@ -225,20 +321,40 @@ describe("terminal in the AI tab", () => {
     expect(term().disposed).toBe(true);
   });
 
+  it("ends every chat when the book closes", async () => {
+    const { calls, unmount } = show();
+    await openShell();
+    await click("Novo chat");
+    await click("Abrir só o terminal");
+    unmount();
+    expect(calls.close.mock.calls).toEqual([[1], [2]]);
+    expect(fake.terminals.every((terminal) => terminal.disposed)).toBe(true);
+  });
+
+  it("opens the same program again after its shell ended", async () => {
+    const { calls, listen, prompt } = show();
+    await openAiTab();
+    await click("Iniciar Claude Code");
+    prompt();
+    act(() => listen().exit(0));
+    await click("Abrir de novo");
+    prompt(2);
+    expect(calls.write).toHaveBeenLastCalledWith(2, "claude\r");
+  });
+
   it("says when the shell ended and opens a new one on request", async () => {
     const { calls, listen } = show();
-    await openAiTab();
+    await openShell();
     act(() => listen().exit(0));
     expect(screen.getByText("O terminal foi encerrado.")).toBeTruthy();
     expect(calls.close).toHaveBeenCalledWith(1);
-    expect(screen.getByRole("button", { name: "Iniciar Codex" }).hasAttribute("disabled")).toBe(true);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Abrir de novo" })));
     expect(calls.open).toHaveBeenCalledTimes(2);
   });
 
   it("explains a shell that did not open", async () => {
     show({ open: () => Promise.reject({ code: "terminal_unavailable" }) });
-    await openAiTab();
+    await openShell();
     expect(screen.getByRole("alert").textContent).toBe("Não foi possível abrir o terminal.");
   });
 
@@ -246,7 +362,7 @@ describe("terminal in the AI tab", () => {
     const writeText = vi.fn(async () => {});
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     show();
-    await openAiTab();
+    await openShell();
     const key = (code: string, shiftKey = false) =>
       term().keys(new KeyboardEvent("keydown", { code, ctrlKey: true, shiftKey, cancelable: true }));
     expect(key("KeyC")).toBe(true);

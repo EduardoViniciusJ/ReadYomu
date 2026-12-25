@@ -45,9 +45,9 @@ export function SearchPanel({ backend, book, onShow, onClose, t }: SearchPanelPr
     <aside
       id="reader-panel"
       aria-label={t.searchBook}
-      className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200"
+      className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-secondary"
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-base-300 p-2">
+      <div className="flex shrink-0 items-center gap-2 h-14 border-b border-base-300 px-3">
         <form role="search" onSubmit={submit} className="min-w-0 flex-1">
           <input
             type="search"
@@ -110,7 +110,7 @@ export function SearchPanel({ backend, book, onShow, onClose, t }: SearchPanelPr
               <button
                 type="button"
                 aria-current={index === current || undefined}
-                className="w-full rounded-field px-2 py-1.5 text-left text-sm hover:bg-base-300 aria-[current]:bg-base-300"
+                className="w-full rounded-field px-2 py-1.5 text-left text-sm hover:bg-selected/60 aria-[current]:bg-selected"
                 onClick={() => show(index)}
               >
                 {book.format === "pdf" && (

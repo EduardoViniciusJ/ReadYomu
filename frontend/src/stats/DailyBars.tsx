@@ -22,8 +22,8 @@ export function DailyBars({ days, today, language, t }: DailyBarsProps) {
             {formatDay(day, language, { dateStyle: "long" })}: {seconds > 0 && seconds < 60 ? t.lessThanMinute : duration(seconds)}
           </span>
           <span aria-hidden="true">{seconds >= 60 && Math.floor(seconds / 60)}</span>
-          <span aria-hidden="true" className="flex h-24 w-full items-end border-b border-base-300">
-            <span className="w-full rounded-t-sm bg-info" style={{ height: `${(seconds / most) * 100}%` }} />
+          <span aria-hidden="true" className="flex h-24 w-full items-end border-b-2 border-control">
+            <span className="w-full rounded-t-md bg-primary transition-[height]" style={{ height: `${(seconds / most) * 100}%` }} />
           </span>
           <span aria-hidden="true">{formatDay(day, language, { day: "numeric" })}</span>
         </li>

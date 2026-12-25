@@ -1,4 +1,5 @@
 import type { Messages } from "../i18n";
+import { ImportIcon } from "../library/icons";
 import type { Update } from "./useUpdate";
 
 /** A small card in a corner of the library. It never takes the focus. */
@@ -9,7 +10,7 @@ export function UpdateNotice({ update, t }: { update: Update; t: Messages }) {
   return (
     <aside
       aria-label={t.updateAvailable}
-      className="fixed right-4 bottom-4 z-30 flex w-80 flex-col gap-3 rounded-2xl border border-base-300 bg-base-200 p-4 text-sm text-base-content shadow-lg"
+      className="fixed right-4 bottom-4 z-30 flex w-80 flex-col gap-3 animate-born rounded-box border border-control bg-base-100 p-5 text-sm text-base-content"
     >
       <p role="status">
         {t.updateAvailable} <strong>{state.info.version}</strong>
@@ -25,7 +26,8 @@ export function UpdateNotice({ update, t }: { update: Update; t: Messages }) {
           <button type="button" className="btn btn-ghost btn-sm" onClick={dismiss}>
             {t.updateLater}
           </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => void install()}>
+          <button type="button" className="btn btn-neutral btn-sm" onClick={() => void install()}>
+            <ImportIcon />
             {state.kind === "failed" ? t.updateRetry : t.updateInstall}
           </button>
         </div>

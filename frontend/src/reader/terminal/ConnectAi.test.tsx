@@ -23,15 +23,24 @@ function setup(options: { statuses?: AgentStatus[]; ai?: AiSettings; ready?: boo
     openExternalLink: vi.fn(async () => {}),
     ...options.backend,
   };
-  const onType = vi.fn();
+  const onStart = vi.fn();
   render(
-    <ConnectAi backend={backend} bookId="b1" ai={options.ai ?? NO_AI} ready={options.ready ?? true} onType={onType} t={t} />,
+    <ConnectAi backend={backend} bookId="b1" ai={options.ai ?? NO_AI} ready={options.ready ?? true} onStart={onStart} t={t} />,
   );
-  return { backend, onType };
+  return { backend, onStart };
 }
 
 const row = (name: string) => screen.getByRole("listitem", { name });
 const settle = () => act(async () => {});
+const openMenu = (name: string) =>
+  act(async () => void fireEvent.keyDown(screen.getByRole("button", { name: `Mais opções ${name}` }), { key: "Enter" }));
+const choose = (item: string) => act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: item })));
+/** The path is one step away, in the menu of the card. */
+const pathField = async (name: string) => {
+  await openMenu(name);
+  await choose("Caminho do programa…");
+  return screen.getByRole("textbox", { name: `Caminho do programa ${name}` });
+};
 
 describe("connect your AI", () => {
   it("lists the main programs first and OpenCode as an option, each with its state", async () => {
@@ -47,17 +56,17 @@ describe("connect your AI", () => {
     expect(screen.queryByText(/gemini/i)).toBeNull();
   });
 
-  it("types nothing by itself; Start and Sign in type the line Rust made", async () => {
-    const { backend, onType } = setup();
+  it("starts nothing by itself; Start and Sign in open a chat with the line Rust made", async () => {
+    const { backend, onStart } = setup();
     await settle();
-    expect(onType).not.toHaveBeenCalled();
+    expect(onStart).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Iniciar Claude Code" })));
     expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "claude", "start");
-    expect(onType).toHaveBeenLastCalledWith("claude start line");
+    expect(onStart).toHaveBeenLastCalledWith("claude", "claude start line");
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Entrar Codex" })));
     expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "codex", "login");
-    expect(onType).toHaveBeenLastCalledWith("codex login line");
-    expect(onType).toHaveBeenCalledTimes(2);
+    expect(onStart).toHaveBeenLastCalledWith("codex", "codex login line");
+    expect(onStart).toHaveBeenCalledTimes(2);
   });
 
   it("a program not installed offers only its official install page", async () => {
@@ -78,6 +87,26 @@ describe("connect your AI", () => {
     expect(opencode.getByRole("button", { name: "Iniciar OpenCode" })).toBeTruthy();
   });
 
+  it("shows only the next step of each program; the other one is in the menu", async () => {
+    const { backend } = setup();
+    await settle();
+    expect(screen.queryByRole("button", { name: "Entrar Claude Code" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Iniciar Codex" })).toBeNull();
+    await openMenu("Claude Code");
+    await choose("Entrar");
+    expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "claude", "login");
+    await openMenu("Codex");
+    await choose("Iniciar");
+    expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "codex", "start");
+  });
+
+  it("offers in the menu of a program not installed only its path", async () => {
+    setup();
+    await settle();
+    await openMenu("OpenCode");
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Caminho do programa…"]);
+  });
+
   it("waits for the terminal before typing", async () => {
     setup({ ready: false });
     await settle();
@@ -95,7 +124,9 @@ describe("connect your AI", () => {
   it("saves a path for a program outside the PATH, checks again, and can go back to the PATH", async () => {
     const { backend } = setup();
     await settle();
-    const field = screen.getByRole("textbox", { name: "Caminho do programa OpenCode" });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    const field = await pathField("OpenCode");
+    expect(document.activeElement).toBe(field);
     fireEvent.change(field, { target: { value: "  C:\\Tools\\opencode.cmd " } });
     await act(async () => fireEvent.click(within(row("OpenCode")).getByRole("button", { name: "Salvar" })));
     expect(backend.setAiAgentPath).toHaveBeenCalledWith("opencode", "C:\\Tools\\opencode.cmd");
@@ -110,7 +141,7 @@ describe("connect your AI", () => {
   });
 
   it("translates what Rust refused, and types nothing then", async () => {
-    const { onType } = setup({
+    const { onStart } = setup({
       backend: {
         aiAgentCommand: () => Promise.reject({ code: "ai_sidecar_missing" }),
         setAiAgentPath: () => Promise.reject({ code: "invalid_program_path" }),
@@ -119,8 +150,8 @@ describe("connect your AI", () => {
     await settle();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Iniciar Claude Code" })));
     expect(screen.getByRole("alert").textContent).toBe(t.errorAiSidecarMissing);
-    expect(onType).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole("textbox", { name: "Caminho do programa Codex" }), { target: { value: "codex" } });
+    expect(onStart).not.toHaveBeenCalled();
+    fireEvent.change(await pathField("Codex"), { target: { value: "codex" } });
     await act(async () => fireEvent.click(within(row("Codex")).getByRole("button", { name: "Salvar" })));
     expect(screen.getByRole("alert").textContent).toBe(t.errorInvalidProgramPath);
   });
@@ -139,7 +170,7 @@ describe("connect your AI", () => {
     expect(screen.getAllByText("Não foi possível verificar")).toHaveLength(3);
     for (const name of ["Claude Code", "Codex", "OpenCode"]) {
       expect(screen.getByRole("button", { name: `Instalar ${name}` })).toBeTruthy();
-      expect(screen.getByRole("textbox", { name: `Caminho do programa ${name}` })).toBeTruthy();
+      expect(await pathField(name)).toBeTruthy();
     }
     expect(screen.getByRole("alert")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Verificar de novo" }).hasAttribute("disabled")).toBe(false);
@@ -150,7 +181,7 @@ describe("connect your AI", () => {
     setup({
       backend: { aiAgentsStatus: () => new Promise<AgentStatus[]>((resolve) => answers.push(resolve)) },
     });
-    fireEvent.change(screen.getByRole("textbox", { name: "Caminho do programa Claude Code" }), {
+    fireEvent.change(await pathField("Claude Code"), {
       target: { value: "C:\\x\\claude.exe" },
     });
     await act(async () => fireEvent.click(within(row("Claude Code")).getByRole("button", { name: "Salvar" })));

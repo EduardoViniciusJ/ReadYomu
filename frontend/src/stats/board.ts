@@ -11,6 +11,13 @@ export function levelOf(seconds: number): number {
   return LEVELS.filter((minutes) => seconds >= minutes * 60).length;
 }
 
+/** Tells the days of the current streak, which ends today or, before today's reading, yesterday. */
+export function streakDays(days: ReadingDay[], today: number, streak: number): (day: number) => boolean {
+  const readToday = days.some(({ day, seconds }) => day === today && levelOf(seconds) > 0);
+  const last = readToday ? today : today - 1;
+  return (day) => day <= last && day > last - streak;
+}
+
 /** First day of the board: a Sunday, so that each column is a week and the last one has today. */
 export function firstDay(today: number): number {
   return today - weekdayOf(today) - (WEEKS - 1) * 7;

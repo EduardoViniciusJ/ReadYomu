@@ -1,4 +1,5 @@
 import { type FormEvent, type KeyboardEvent, useState } from "react";
+import { FinishedIcon } from "../../library/icons";
 import type { Messages } from "../../i18n";
 
 /** UTF-16 units, the same limit as Rust's. */
@@ -54,7 +55,8 @@ export function NoteForm({ text, canBeEmpty, onChanged, onSave, onCancel, t }: N
         <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
           {t.cancel}
         </button>
-        <button type="submit" className="btn btn-primary btn-sm" disabled={!ready} title={`${t.save} (Ctrl+Enter)`}>
+        <button type="submit" className="btn btn-neutral btn-sm" disabled={!ready} title={`${t.save} (Ctrl+Enter)`}>
+          <FinishedIcon />
           {t.save}
         </button>
       </div>

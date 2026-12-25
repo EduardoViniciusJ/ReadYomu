@@ -21,7 +21,7 @@ export const DeleteIcon = icon(<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13
 export function SpacingIcon({ lines }: { lines: number }) {
   const gap = 16 / (lines - 1);
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-2">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-[1.75]">
       {Array.from({ length: lines }, (_, line) => (
         <path key={line} d={`M5 ${4 + line * gap}h14`} />
       ))}
@@ -33,7 +33,7 @@ export function SpacingIcon({ lines }: { lines: number }) {
 export function ColumnsIcon({ count }: { count: 1 | 2 | "auto" }) {
   const columns = count === 1 ? [[6, 12]] : [[4, 7], [13, 7]];
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-2">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-[1.75]">
       {columns.flatMap(([left = 0, width = 0]) =>
         (count === "auto" ? [6, 10, 14] : [6, 10, 14, 18]).map((y) => <path key={`${left} ${y}`} d={`M${left} ${y}h${width}`} />),
       )}
@@ -46,7 +46,7 @@ export function ColumnsIcon({ count }: { count: 1 | 2 | "auto" }) {
 export function LinesIcon({ lines }: { lines: number }) {
   const left = 12 - lines / 2;
   return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-2">
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-[1.75]">
       {[6, 10, 14, 18].map((y) => (
         <path key={y} d={`M${left} ${y}h${lines}`} />
       ))}

@@ -49,9 +49,9 @@ export function dateOf(time: number, language: UiLanguage): string {
 export function BookTags({ book, language }: Omit<BookProps, "t">) {
   return (
     <div className="flex min-w-0 gap-1">
-      <span className="badge badge-sm shrink-0 border-base-300 bg-transparent uppercase">{book.format}</span>
+      <span className="badge badge-sm shrink-0 uppercase">{book.format}</span>
       {book.language && (
-        <span className="badge badge-sm min-w-0 shrink border-base-300 bg-transparent">
+        <span className="badge badge-sm min-w-0 shrink">
           <span className="truncate">{languageName(book.language, language)}</span>
         </span>
       )}

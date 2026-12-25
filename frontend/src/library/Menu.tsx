@@ -1,12 +1,12 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { type ReactNode, useRef } from "react";
-import { FinishedIcon, MoreIcon } from "./icons";
+import { ChevronIcon, FinishedIcon, type IconType, MoreIcon } from "./icons";
 
 const SURFACE =
-  "z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-box border border-base-300 bg-base-200 p-1 text-sm text-base-content shadow-lg";
+  "z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-box border border-control bg-base-100 p-1.5 text-sm text-base-content animate-born";
 const ITEM =
-  "flex min-h-8 cursor-pointer items-center gap-2 rounded-field px-3 outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-primary data-highlighted:text-primary-content";
+  "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-field px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-selected data-highlighted:text-selected-text";
 
 export interface MenuParts {
   /** The same parts exist in both menus. */
@@ -87,14 +87,16 @@ export function MenuButton({ items, label, title, className }: MenuButtonProps) 
 type Parts = Pick<MenuParts, "menu">;
 
 interface MenuItemProps extends Parts {
+  Icon: IconType;
   disabled?: boolean;
   onSelect?: () => void;
   children: ReactNode;
 }
 
-export function MenuItem({ menu: { Item }, children, ...props }: MenuItemProps) {
+export function MenuItem({ menu: { Item }, Icon, children, ...props }: MenuItemProps) {
   return (
     <Item className={ITEM} {...props}>
+      <Icon />
       {children}
     </Item>
   );
@@ -132,13 +134,14 @@ export function MenuCheck({ menu: { CheckboxItem, ItemIndicator }, checked, onCh
 }
 
 /** An item that opens another menu on the side. */
-export function SubMenu({ menu, name, children }: Parts & { name: string; children: ReactNode }) {
+export function SubMenu({ menu, Icon, name, children }: Parts & { Icon: IconType; name: string; children: ReactNode }) {
   const { Sub, SubTrigger, SubContent, Portal } = menu;
   return (
     <Sub>
-      <SubTrigger className={`${ITEM} justify-between data-[state=open]:bg-primary data-[state=open]:text-primary-content`}>
-        {name}
-        <span aria-hidden="true">›</span>
+      <SubTrigger className={`${ITEM} data-[state=open]:bg-selected data-[state=open]:text-selected-text`}>
+        <Icon />
+        <span className="flex-1">{name}</span>
+        <ChevronIcon />
       </SubTrigger>
       <Portal>
         <SubContent className={SURFACE}>{children}</SubContent>

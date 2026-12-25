@@ -42,8 +42,8 @@ export function CollectionDialog({ title, action, name, t, save, onClose }: Coll
 
   return (
     <dialog ref={dialog} className="modal" aria-labelledby="collection-title" onClose={onClose}>
-      <form className="modal-box flex max-w-md flex-col gap-4 border border-base-300 bg-base-200" onSubmit={(event) => void submit(event)}>
-        <h2 id="collection-title" className="text-lg font-semibold">
+      <form className="modal-box flex max-w-md flex-col gap-4 border border-control bg-base-100" onSubmit={(event) => void submit(event)}>
+        <h2 id="collection-title" className="text-xl font-medium tracking-tight">
           {title}
         </h2>
         <label className="flex flex-col gap-2 text-sm">
@@ -68,7 +68,7 @@ export function CollectionDialog({ title, action, name, t, save, onClose }: Coll
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => dialog.current?.close()}>
             {t.cancel}
           </button>
-          <button type="submit" disabled={busy || !value.trim()} className="btn btn-primary btn-sm">
+          <button type="submit" disabled={busy || !value.trim()} className="btn btn-neutral btn-sm">
             {action}
           </button>
         </div>

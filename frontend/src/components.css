@@ -1,0 +1,183 @@
+/* daisyUI's parts, with the look of the app. daisyUI writes them inside the utilities
+   layer; this layer comes after its own there, and still before the utility classes. */
+@layer utilities.app {
+  .btn {
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color 0.2s, border-color 0.2s;
+  }
+  .btn:not(.btn-neutral, .btn-ghost, .btn-error, :disabled) {
+    border-color: var(--control-line);
+    background-color: var(--color-base-100);
+  }
+  .btn:not(.btn-neutral, .btn-error, :disabled):is(:hover, [data-state="open"]),
+  .btn.btn-chosen:not(:disabled) {
+    border-color: transparent;
+    background-color: var(--selected);
+    color: var(--selected-text);
+  }
+  .btn-neutral:not(:disabled):hover {
+    border-color: transparent;
+    background-color: color-mix(in srgb, var(--color-neutral) 82%, var(--color-base-100));
+  }
+  .btn:active:not(:disabled) {
+    translate: none;
+  }
+  .input,
+  .select,
+  .textarea {
+    border-color: var(--control-line);
+    background-color: var(--color-base-100);
+  }
+  .badge {
+    border: 0;
+    border-radius: 9999px;
+    background-color: var(--selected);
+    color: var(--selected-text);
+  }
+  .progress::-webkit-progress-value {
+    transition: width 0.4s;
+  }
+  .tabs-border > .tab {
+    transition: color 0.2s;
+  }
+  .tabs-border > .tab-active::before {
+    border-color: var(--color-primary);
+  }
+}
+
+@layer components {
+  /* A block of a screen: filled, without a border. */
+  .tile {
+    border-radius: var(--radius-box);
+    background: var(--color-base-200);
+    padding: 1.25rem;
+  }
+
+  /* Something to act on: a thin border, and a light background under the mouse. */
+  .slip {
+    border: 1px solid var(--color-base-300);
+    border-radius: 0.625rem;
+    background: var(--color-base-100);
+    transition: background-color 0.15s;
+  }
+  .slip:hover {
+    background: var(--color-base-200);
+  }
+
+  /* Drawn book covers: author and title above, a simple geometric drawing below
+     (BookCover.tsx), each book in one of ten sober palettes. The ink reads on the
+     paper; the two arts only draw. */
+  .cover {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 2 / 3;
+    container-type: inline-size;
+    /* The same for all: without it, a dark cover on the dark theme looks smaller. */
+    border: 1px solid var(--cover-line);
+    border-radius: 6px;
+    padding: 9%;
+    background: var(--paper);
+    color: var(--ink);
+  }
+  .cover[data-tone="0"] { --paper: #EFE6D8; --ink: #2B221C; --art-a: #B4533A; --art-b: #D9A54A; }
+  .cover[data-tone="1"] { --paper: #20372D; --ink: #F3EDDF; --art-a: #5F8069; --art-b: #CDA75E; }
+  .cover[data-tone="2"] { --paper: #1E2940; --ink: #F1ECE1; --art-a: #4D648F; --art-b: #D98F61; }
+  .cover[data-tone="3"] { --paper: #7E3728; --ink: #FCF0E4; --art-a: #B5644A; --art-b: #EBBC8E; }
+  .cover[data-tone="4"] { --paper: #D8C6A6; --ink: #2A251E; --art-a: #7B6B50; --art-b: #A3422D; }
+  .cover[data-tone="5"] { --paper: #29292B; --ink: #F2F1ED; --art-a: #5A5A60; --art-b: #CBB57F; }
+  .cover[data-tone="6"] { --paper: #C5D0BF; --ink: #1D2A20; --art-a: #6E8A6F; --art-b: #2E4A39; }
+  .cover[data-tone="7"] { --paper: #3C2939; --ink: #F6EAEE; --art-a: #7B5571; --art-b: #D89D8D; }
+  .cover[data-tone="8"] { --paper: #D4DCE2; --ink: #1B2631; --art-a: #8097AC; --art-b: #33506F; }
+  .cover[data-tone="9"] { --paper: #D3A548; --ink: #231A09; --art-a: #8C6519; --art-b: #F4E4B8; }
+  .cover-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .cover-art .a { fill: var(--art-a); }
+  .cover-art .b { fill: var(--art-b); }
+  .cover-author,
+  .cover-title {
+    position: relative;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .cover-author {
+    -webkit-line-clamp: 1;
+    margin-bottom: 3cqi;
+    font-size: clamp(0.625rem, 6cqi, 0.875rem);
+    line-height: 1.3;
+  }
+  .cover-title {
+    -webkit-line-clamp: 4;
+    font-size: clamp(0.8125rem, 10.5cqi, 1.625rem);
+    font-weight: 700;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+  }
+  /* A serif for one book in two, as on a real shelf. */
+  .cover[data-type="1"] .cover-title {
+    font-family: var(--font-serif);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+
+  /* A day of the reading board: the more reading, the stronger. */
+  .board-day {
+    flex-shrink: 0;
+    width: 0.8125rem;
+    height: 0.8125rem;
+    border-radius: 4px;
+    background: var(--day-0);
+  }
+  .board-day[data-level="1"] { background: var(--day-1); }
+  .board-day[data-level="2"] { background: var(--day-2); }
+  .board-day[data-level="3"] { background: var(--day-3); }
+  .board-day[data-level="4"] { background: var(--day-4); }
+  /* The days in a row up to now. */
+  .board-day[data-streak] {
+    box-shadow:
+      0 0 0 1px var(--color-base-200),
+      0 0 0 2.5px var(--color-base-content);
+  }
+
+  /* A highlight color in the menu over the book. */
+  .swatch {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in srgb, var(--color-base-content) 25%, transparent);
+    background: var(--swatch);
+    cursor: pointer;
+  }
+  .swatch[aria-pressed="true"] {
+    box-shadow:
+      0 0 0 2px var(--color-base-200),
+      0 0 0 4px var(--color-base-content);
+  }
+  .swatch[data-color="yellow"],
+  .note-color[data-color="yellow"] { --swatch: var(--highlight-yellow); }
+  .swatch[data-color="green"],
+  .note-color[data-color="green"] { --swatch: var(--highlight-green); }
+  .swatch[data-color="blue"],
+  .note-color[data-color="blue"] { --swatch: var(--highlight-blue); }
+  .swatch[data-color="pink"],
+  .note-color[data-color="pink"] { --swatch: var(--highlight-pink); }
+  .swatch[data-color="orange"],
+  .note-color[data-color="orange"] { --swatch: var(--highlight-orange); }
+
+  /* A highlight in the notes panel: a bar of its color. */
+  .note-color {
+    border-left: 4px solid var(--swatch);
+  }
+
+  /* The terminal fills the AI tab; the library measures it to count rows and columns. */
+  .terminal-host {
+    height: 100%;
+    padding: 0.75rem;
+  }
+}

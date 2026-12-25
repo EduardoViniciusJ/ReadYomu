@@ -43,6 +43,7 @@ const KEYS = new Map<string, MessageKey>([
   ["update_failed", "errorUpdateFailed"],
   ["terminal_unavailable", "errorTerminalUnavailable"],
   ["terminal_not_found", "errorTerminalNotFound"],
+  ["terminal_limit", "errorTerminalLimit"],
   ["ai_not_installed", "errorAiNotInstalled"],
   ["ai_sidecar_missing", "errorAiSidecarMissing"],
   ["ai_config_not_saved", "errorAiConfigNotSaved"],

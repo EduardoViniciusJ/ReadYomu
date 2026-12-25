@@ -1,12 +1,14 @@
 import { type KeyboardEvent, useMemo, useRef, useState } from "react";
 import type { ReadingDay, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
-import { firstDay, LEVELS, levelOf, nextDay, WEEKS } from "./board";
+import { firstDay, LEVELS, levelOf, nextDay, streakDays, WEEKS } from "./board";
 import { dateOfDay, duration, formatDay } from "./days";
 import { useStayAtEnd } from "./useStayAtEnd";
 
 interface HabitBoardProps {
   days: ReadingDay[];
+  /** Days in a row with reading, up to today or yesterday. */
+  streak: number;
   today: number;
   language: UiLanguage;
   t: Messages;
@@ -16,16 +18,17 @@ const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 
 /**
  * A year of days: one column per week, one row per weekday. A single Tab stop; the
- * arrows walk through the days. The mark grows with the level, so the color is not
- * the only clue.
+ * arrows walk through the days. Each day also says its reading in words, so the
+ * color is not the only clue.
  */
-export function HabitBoard({ days, today, language, t }: HabitBoardProps) {
+export function HabitBoard({ days, streak, today, language, t }: HabitBoardProps) {
   const read = useMemo(() => new Map(days.map((day) => [day.day, day])), [days]);
   const [active, setActive] = useState(today);
   const [hovered, setHovered] = useState<number | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const first = firstDay(today);
+  const inStreak = streakDays(days, today, streak);
 
   // In a narrow window, the recent weeks matter more.
   useStayAtEnd(scroller);
@@ -43,20 +46,20 @@ export function HabitBoard({ days, today, language, t }: HabitBoardProps) {
 
   return (
     <div>
-      <div ref={scroller} className="overflow-x-auto p-1">
+      <div ref={scroller} className="overflow-x-auto p-1 pb-2">
         <Months first={first} today={today} language={language} />
         <div
           ref={grid}
           role="grid"
           aria-label={t.readingBoard}
           aria-describedby="board-help"
-          className="flex w-max flex-col gap-[3px]"
+          className="flex w-max animate-[uncover_0.8s_ease-out] flex-col gap-[3px]"
           onKeyDown={move}
           onMouseLeave={() => setHovered(null)}
         >
           {WEEKDAYS.map((weekday) => (
             <div key={weekday} role="row" className="flex items-center gap-[3px]">
-              <span role="rowheader" className="w-10 text-xs leading-3 text-muted">
+              <span role="rowheader" className="w-10 text-xs leading-[13px] text-muted">
                 <span className={weekday % 2 ? "" : "sr-only"}>{formatDay(first + weekday, language, { weekday: "short" })}</span>
               </span>
               {weeksOf(first + weekday, today).map((day) => (
@@ -65,6 +68,7 @@ export function HabitBoard({ days, today, language, t }: HabitBoardProps) {
                   role="gridcell"
                   data-day={day}
                   data-level={levelOf(read.get(day)?.seconds ?? 0)}
+                  data-streak={inStreak(day) || undefined}
                   tabIndex={day === active ? 0 : -1}
                   aria-label={textOf(day)}
                   className="board-day"
@@ -81,7 +85,15 @@ export function HabitBoard({ days, today, language, t }: HabitBoardProps) {
         <p aria-hidden="true" data-testid="day-tip" className="text-sm text-base-content">
           {textOf(hovered ?? active)}
         </p>
-        <Legend t={t} />
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {streak > 0 && (
+            <span className="flex items-center gap-2">
+              <span aria-hidden="true" data-level="2" data-streak="true" className="board-day" />
+              {t.currentStreak}
+            </span>
+          )}
+          <Legend t={t} />
+        </div>
       </div>
       <p id="board-help" className="mt-1 text-xs text-muted">
         {t.boardHelp}
@@ -102,7 +114,7 @@ function Months({ first, today, language }: { first: number; today: number; lang
       {weeks.map((day) => {
         const begins = dateOfDay(day).getUTCDate() <= 7;
         return (
-          <span key={day} className="w-3 shrink-0 whitespace-nowrap">
+          <span key={day} className="w-[13px] shrink-0 whitespace-nowrap">
             {begins && formatDay(day, language, { month: "short" })}
           </span>
         );

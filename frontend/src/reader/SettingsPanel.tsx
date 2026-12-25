@@ -54,9 +54,9 @@ export function SettingsPanel({ settings, onSettings, onClose, t }: SettingsPane
   const change = (next: Partial<ReadingSettings>) => onSettings({ ...settings, ...next });
   const fonts: Record<ReadingFont, string> = { serif: t.fontSerif, sans: t.fontSans };
   return (
-    <aside id="reader-panel" aria-labelledby={`${ids}title`} className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-base-200">
-      <div className="flex shrink-0 items-center gap-2 border-b border-base-300 py-2 pr-2 pl-4">
-        <h2 id={`${ids}title`} className="flex-1 text-sm font-semibold">
+    <aside id="reader-panel" aria-labelledby={`${ids}title`} className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-secondary">
+      <div className="flex shrink-0 items-center gap-2 h-14 border-b border-base-300 pr-3 pl-4">
+        <h2 id={`${ids}title`} className="flex-1 font-medium">
           {t.readingSettings}
         </h2>
         <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.close} title={t.close} onClick={onClose}>
@@ -157,7 +157,7 @@ function Circle({ colors, custom = false }: { colors: PageColorSet; custom?: boo
   return (
     <span
       aria-hidden="true"
-      className="grid size-10 place-items-center rounded-full border border-base-content/30 ring-offset-2 ring-offset-base-200 peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary"
+      className="grid size-10 place-items-center rounded-full border border-base-content/30 ring-offset-2 ring-offset-secondary peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary"
       style={{ background: colors.background, color: colors.text }}
     >
       {custom && <PaletteIcon />}
@@ -181,7 +181,7 @@ function ColorPicker({ color, onColor, t }: { color: string; onColor: (color: st
           />
         </label>
       ))}
-      <label className={`flex cursor-pointer items-center gap-2 rounded-field px-2 py-1 text-xs ${other ? "bg-primary text-primary-content" : "hover:bg-base-300"}`}>
+      <label className={`flex cursor-pointer items-center gap-2 rounded-field px-2 py-1 text-xs ${other ? "bg-selected text-selected-text" : "hover:bg-selected/60"}`}>
         <input
           type="color"
           className="size-7 cursor-pointer rounded-full border border-base-content/30 bg-transparent"
@@ -213,7 +213,7 @@ function Cards<T extends string | number>({ title, cards, chosen, onChoose, t }:
         {cards.map((card) => (
           <label
             key={card.value}
-            className="relative flex cursor-pointer flex-col items-center gap-1.5 rounded-box border border-base-300 bg-base-100 px-2 py-3 text-xs has-checked:border-primary has-checked:bg-primary/10 has-checked:font-semibold has-focus-visible:outline-2 has-focus-visible:outline-primary"
+            className="relative flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-control bg-base-100 px-2 py-3 text-xs transition-colors hover:bg-selected/60 has-checked:border-primary has-checked:bg-selected has-checked:font-medium has-checked:text-selected-text has-focus-visible:outline-2 has-focus-visible:outline-primary"
           >
             <input type="radio" name={name} className="sr-only" checked={card.value === chosen} onChange={() => onChoose(card.value)} />
             {card.icon}

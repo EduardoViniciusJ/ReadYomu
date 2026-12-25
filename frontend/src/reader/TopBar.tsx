@@ -41,13 +41,13 @@ export function TopBar(props: TopBarProps) {
   const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, format, settingsOpen, onToggleSettings, onClose, t } = props;
   const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen } = props;
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-base-300 px-2">
+    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-base-300 bg-secondary px-3">
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
         <BackIcon />
         {t.library}
       </button>
       <div className="flex min-w-0 flex-1 items-baseline gap-2 px-2">
-        <h1 className="truncate text-sm font-semibold" title={title}>
+        <h1 className="truncate text-sm font-medium" title={title}>
           {title}
         </h1>
         {chapter && (
@@ -115,7 +115,7 @@ function Toggle({ name, keys, panel, pressed, onClick, children }: ToggleProps) 
   return (
     <button
       type="button"
-      className={`btn btn-square btn-sm ${pressed ? "btn-primary" : "btn-ghost"}`}
+      className={`btn btn-square btn-ghost btn-sm ${pressed ? "btn-chosen" : ""}`}
       aria-label={name}
       title={keys ? `${name} (${keys})` : name}
       aria-keyshortcuts={keys?.replace("Ctrl", "Control")}

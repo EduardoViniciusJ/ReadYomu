@@ -9,6 +9,7 @@ import { BookShelf, type View } from "./BookShelf";
 import { CollectionDialog } from "./CollectionDialog";
 import { CollectionList } from "./CollectionList";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { BooksIcon, CloseIcon, ImportIcon, ListIcon } from "./icons";
 import { ImportPanel } from "./ImportPanel";
 import { DEFAULT_QUERY, languagesOf, type Query, selectBooks } from "./query";
 import { RemoveDialog } from "./RemoveDialog";
@@ -143,6 +144,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       aria-controls="sidebar"
       onClick={() => setMenuOpen(!menuOpen)}
     >
+      <ListIcon />
       {t.menu}
     </button>
   );
@@ -194,7 +196,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         <Statistics backend={backend} goal={goal} onGoal={onGoal} error={problem} language={language} t={t} menu={menu} />
       ) : (
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex flex-col gap-4 border-b border-base-300 px-6 py-4">
+          <header className="flex flex-col gap-5 px-6 pt-6 pb-4">
             <div className="flex items-center gap-3">
               {menu}
               <h1 className="line-clamp-2 min-w-0 text-2xl font-semibold tracking-tight break-words">
@@ -228,7 +230,9 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           {!books && !booksError && <p className="p-6 text-muted">{t.loadingBooks}</p>}
           {books?.length === 0 && (
             <Message title={t.emptyTitle} text={t.emptyText}>
-              <div aria-hidden="true" className="empty-shelf" />
+              <div className="text-muted [&_svg]:size-12 [&_svg]:stroke-1">
+                <BooksIcon />
+              </div>
               <div className="order-last flex flex-col items-center gap-3">
                 <ImportButton onClick={choose} t={t} />
                 <p className="text-sm text-muted">{t.dropHint}</p>
@@ -238,7 +242,8 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           {all.length > 0 && onShelf.length === 0 && <Message title={t.emptyCollectionTitle} text={t.emptyCollectionText} />}
           {onShelf.length > 0 && found.length === 0 && (
             <Message title={t.notFoundTitle} text={t.notFoundText}>
-              <button type="button" className="btn btn-primary order-last" onClick={() => setQuery({ ...DEFAULT_QUERY, sort: query.sort })}>
+              <button type="button" className="btn btn-neutral order-last" onClick={() => setQuery({ ...DEFAULT_QUERY, sort: query.sort })}>
+                <CloseIcon />
                 {t.clearFilters}
               </button>
             </Message>
@@ -317,7 +322,8 @@ function bookCount(count: number, language: UiLanguage, t: Messages): string {
 
 function ImportButton({ onClick, t }: { onClick: () => void; t: Messages }) {
   return (
-    <button type="button" className="btn btn-primary btn-sm" onClick={onClick}>
+    <button type="button" className="btn btn-neutral btn-sm" onClick={onClick}>
+      <ImportIcon />
       {t.importBooks}
     </button>
   );
@@ -326,8 +332,8 @@ function ImportButton({ onClick, t }: { onClick: () => void; t: Messages }) {
 /** Covers the window while files are over it. The drop itself comes from the system, with the paths. */
 function DropOverlay({ t }: { t: Messages }) {
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 grid place-content-center border-4 border-dashed border-accent bg-base-100/90 text-center">
-      <p className="text-2xl font-semibold">{t.dropTitle}</p>
+    <div className="pointer-events-none fixed inset-0 z-50 grid place-content-center m-4 animate-born rounded-box border-2 border-dashed border-primary bg-selected/95 text-center">
+      <p className="text-2xl font-semibold tracking-tight">{t.dropTitle}</p>
       <p className="mt-2 text-muted">{t.dropText}</p>
     </div>
   );
@@ -337,7 +343,7 @@ function Message({ title, text, children }: { title: string; text: string; child
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       {children}
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <h2 className="text-2xl font-medium tracking-tight">{title}</h2>
       <p className="text-muted">{text}</p>
     </div>
   );

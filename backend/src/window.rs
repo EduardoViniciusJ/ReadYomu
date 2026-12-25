@@ -2,8 +2,8 @@ use readyomu_domain::UiTheme;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindowBuilder, window::Color};
 
 /// Same as `--color-base-100` of each theme in `frontend/src/styles.css`.
-const DARK_BACKGROUND: Color = Color(0x02, 0x02, 0x05, 0xFF);
-const LIGHT_BACKGROUND: Color = Color(0xF7, 0xF7, 0xF8, 0xFF);
+const DARK_BACKGROUND: Color = Color(0x12, 0x12, 0x12, 0xFF);
+const LIGHT_BACKGROUND: Color = Color(0xFF, 0xFF, 0xFF, 0xFF);
 
 /// Opens the window described in `tauri.conf.json`. The page has no background
 /// until it knows the theme, so this color avoids a flash of the wrong one.

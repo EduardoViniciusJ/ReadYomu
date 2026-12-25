@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { BookSummary, Collection } from "../contracts";
 import type { Messages } from "../i18n";
+import { ExportIcon, FolderIcon, PlusIcon, ReadingIcon, TrashIcon } from "./icons";
+import { CanvasIcon } from "../reader/icons";
 import { MenuButton, MenuCheck, MenuItem, type MenuParts, MenuSeparator, RightClickMenu, SubMenu } from "./Menu";
 
 export interface BookActions {
@@ -42,17 +44,17 @@ export function BookMenuButton({ className, ...props }: BookMenuProps & { classN
 function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts) {
   return (
     <>
-      <MenuItem menu={menu} onSelect={() => actions.onOpen(book)}>
+      <MenuItem Icon={ReadingIcon} menu={menu} onSelect={() => actions.onOpen(book)}>
         {t.openBook}
       </MenuItem>
       {/* The canvas does not exist yet. */}
-      <MenuItem menu={menu} disabled>
+      <MenuItem Icon={CanvasIcon} menu={menu} disabled>
         {t.openCanvas}
       </MenuItem>
-      <MenuItem menu={menu} onSelect={() => afterClose(() => actions.onExportNotes(book))}>
+      <MenuItem Icon={ExportIcon} menu={menu} onSelect={() => afterClose(() => actions.onExportNotes(book))}>
         {t.exportNotes}…
       </MenuItem>
-      <SubMenu menu={menu} name={t.addToCollection}>
+      <SubMenu Icon={FolderIcon} menu={menu} name={t.addToCollection}>
         {actions.collections.map((collection) => (
           <MenuCheck
             key={collection.id}
@@ -64,12 +66,12 @@ function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts
           </MenuCheck>
         ))}
         {actions.collections.length > 0 && <MenuSeparator menu={menu} />}
-        <MenuItem menu={menu} onSelect={() => afterClose(() => actions.onNewCollection(book))}>
+        <MenuItem Icon={PlusIcon} menu={menu} onSelect={() => afterClose(() => actions.onNewCollection(book))}>
           {t.newCollection}…
         </MenuItem>
       </SubMenu>
       <MenuSeparator menu={menu} />
-      <MenuItem menu={menu} onSelect={() => afterClose(() => actions.onRemove(book))}>
+      <MenuItem Icon={TrashIcon} menu={menu} onSelect={() => afterClose(() => actions.onRemove(book))}>
         {t.removeBook}…
       </MenuItem>
     </>

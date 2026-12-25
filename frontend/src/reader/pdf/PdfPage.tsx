@@ -109,7 +109,7 @@ export function PdfPage(props: PdfPageProps) {
       role="region"
       aria-label={label}
       data-page={index}
-      className="absolute left-1/2 -translate-x-1/2 bg-white shadow-md"
+      className="absolute left-1/2 -translate-x-1/2 bg-white outline outline-base-300"
       style={{ top, width, height }}
     >
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 size-full" />

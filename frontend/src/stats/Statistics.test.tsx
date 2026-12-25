@@ -110,6 +110,12 @@ describe("reading board", () => {
     expect(day(/^15 de dezembro de 2026: 12 min, 11 páginas$/).dataset.level).toBe("1");
   });
 
+  it("marks the days of the current streak", async () => {
+    await show({ stats: { currentStreak: 2 } });
+    const marked = within(board()).getAllByRole("gridcell").filter((cell) => cell.dataset.streak);
+    expect(marked).toEqual([day(/^14 de dezembro de 2026/), day(/^15 de dezembro de 2026/)]);
+  });
+
   it("leaves a day under a minute empty, as in the streak", async () => {
     await show();
     expect(day(/^13 de dezembro de 2026: menos de 1 min$/).dataset.level).toBe("0");
