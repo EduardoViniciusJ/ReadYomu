@@ -99,10 +99,15 @@ impl Setup {
     /// The user selects "Capitu"; `place` is where a highlight of it would be.
     fn select(&self, id: &str, place: Value) {
         let offset = place["offset"].as_u64().unwrap_or(18);
+        self.select_until(id, place, offset + 6, "Capitu");
+    }
+
+    fn select_until(&self, id: &str, place: Value, end: u64, text: &str) {
+        let start = place["offset"].as_u64().unwrap_or(18);
         let selection = json!({
-            "start": { "segment": 0, "offset": offset },
-            "end": { "segment": 0, "offset": offset + 6 },
-            "text": "Capitu",
+            "start": { "segment": 0, "offset": start },
+            "end": { "segment": 0, "offset": end },
+            "text": text,
             "place": place,
         });
         let body = json!({ "bookId": id, "selection": selection });
@@ -365,6 +370,98 @@ fn a_selection_without_a_valid_place_is_not_highlighted() {
         assert!(selection.is_err() || selection.unwrap()["bookContent"]["text"] == "Capitu");
     }
     assert!(setup.highlights(&id).is_empty());
+}
+
+/// The AI sees the selected text: what is highlighted cannot be another one.
+#[test]
+fn a_quote_that_is_not_the_selected_text_is_not_highlighted() {
+    let setup = setup("highlight-quote");
+    for format in [BookFormat::Epub, BookFormat::Txt, BookFormat::Pdf] {
+        let id = setup.book(format);
+        for quote in ["Capitu appears.", "Cap", "Bentinho"] {
+            let mut place = place(format);
+            place["quote"] = json!(quote);
+            setup.select(&id, place);
+            let args = json!({ "book_id": id, "color": "yellow" });
+            let created = setup.call("create_highlight", args);
+            let code = refused("selection_not_highlightable");
+            assert_eq!(created, code, "{format:?} {quote}");
+            let selection = setup.call("get_selection", Value::Null).unwrap();
+            assert_eq!(selection["bookContent"]["text"], "Capitu");
+        }
+        assert!(setup.highlights(&id).is_empty());
+    }
+}
+
+/// The window shows one space, or a line break, where the book has other white space.
+#[test]
+fn a_quote_may_have_other_white_space() {
+    let setup = setup("highlight-spaces");
+    for format in [BookFormat::Epub, BookFormat::Txt] {
+        let id = setup.book(format);
+        let mut place = place(format);
+        place["offset"] = json!(12);
+        place["quote"] = json!("text.\n\u{feff}Capitu");
+        if format == BookFormat::Txt {
+            place["anchor"]["start"] = json!(12);
+        }
+        setup.select_until(&id, place, 24, "");
+        let args = json!({ "book_id": id, "color": "yellow" });
+        setup.call("create_highlight", args).unwrap();
+    }
+}
+
+/// The AI may call twice: a second highlight would hide under the first.
+#[test]
+fn the_same_text_is_not_highlighted_twice() {
+    let setup = setup("highlight-twice");
+    for format in [BookFormat::Epub, BookFormat::Txt, BookFormat::Pdf] {
+        let id = setup.book(format);
+        setup.select(&id, place(format));
+        let args = json!({ "book_id": id, "color": "green", "note": "first" });
+        let first = setup.call("create_highlight", args).unwrap();
+        assert_eq!(first["created"], true, "{first}");
+        assert_eq!(setup.told().len(), 1);
+
+        let mut again = place(format);
+        if format == BookFormat::Pdf {
+            // Another zoom measures the same letters a little differently.
+            again["offset"] = json!(201);
+            again["anchor"]["parts"][0]["rects"][0]["y"] = json!(0.201);
+        }
+        setup.select(&id, again);
+        let args = json!({ "book_id": id, "color": "pink", "note": "second" });
+        let second = setup.call("create_highlight", args).unwrap();
+        assert_eq!(second["created"], false, "{second}");
+        assert_eq!(second["id"], first["id"], "{format:?}");
+        assert_eq!(second["color"], "green", "{second}");
+        assert_eq!(second["bookContent"]["note"], "first", "{second}");
+        let highlights = setup.highlights(&id);
+        assert_eq!(highlights.len(), 1, "{format:?}");
+        assert_eq!(highlights[0]["color"], "green");
+        assert_eq!(highlights[0]["note"], "first");
+        assert!(setup.told().is_empty(), "nothing changed");
+    }
+}
+
+/// What the user made counts too, but not one whose text was lost.
+#[test]
+fn only_a_highlight_that_shows_there_counts_as_the_same() {
+    let setup = setup("highlight-same");
+    let id = setup.book(BookFormat::Epub);
+    let highlight = setup.user_highlight(&id, None);
+    let mut start = place(BookFormat::Epub);
+    start["offset"] = json!(18);
+    let body = json!({ "bookId": id, "id": highlight, "place": start });
+    setup.app.invoke("move_highlight", body).unwrap();
+    setup.select(&id, start);
+    let args = json!({ "book_id": id, "color": "blue" });
+    let same = setup.call("create_highlight", args.clone()).unwrap();
+    assert_eq!(same["id"], json!(highlight));
+    setup.store(|store| store.library.mark_highlight_orphan(&highlight).unwrap());
+    let other = setup.call("create_highlight", args).unwrap();
+    assert_eq!(other["created"], true, "{other}");
+    assert_eq!(setup.highlights(&id).len(), 2);
 }
 
 #[test]

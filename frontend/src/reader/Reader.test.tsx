@@ -569,6 +569,19 @@ describe("going around", () => {
   });
 });
 
+describe("the AI panel", () => {
+  it("saves the page on screen at once when the user goes there: a note of the AI goes on it", async () => {
+    const { ready, controls } = show();
+    await ready();
+    vi.mocked(controls.savePosition).mockRejectedValue({ code: "storage_unavailable" });
+    fireEvent.click(screen.getByRole("tab", { name: "IA" }));
+    const ai = await screen.findByRole("tabpanel", { name: "IA" });
+    vi.mocked(controls.savePosition).mockClear();
+    await act(async () => void fireEvent.pointerDown(ai));
+    expect(controls.savePosition).toHaveBeenCalledOnce();
+  });
+});
+
 describe("focus mode and full screen", () => {
   it("hides the panel and the footer, and Escape closes one thing at a time", async () => {
     const backend = sampleBackend(0);
