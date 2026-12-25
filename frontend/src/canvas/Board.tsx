@@ -238,6 +238,8 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
             panActivationKeyCode={null}
             zoomOnDoubleClick={false}
             elevateNodesOnSelect={false}
+            // A chosen arrow would cover its own text.
+            elevateEdgesOnSelect={false}
             onlyRenderVisibleElements={canvas.nodes.length > MANY}
             minZoom={0.1}
             maxZoom={2.5}
