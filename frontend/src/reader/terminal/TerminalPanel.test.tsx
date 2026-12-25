@@ -373,8 +373,9 @@ describe("terminal in the AI tab", () => {
 
   it("says when a tab had no conversation left, until the user closes the notice", async () => {
     const backend = sampleBackend(0);
-    backend.listAiChats = async () => [{ id: "c1", agent: "claude", number: 1 }];
-    backend.aiAgentCommand = async () => ({ line: "claude", chat: null, fresh: true });
+    const chat = { id: "c1", agent: "claude", number: 1 } as const;
+    backend.listAiChats = async () => [chat];
+    backend.aiAgentCommand = async () => ({ line: "claude", chat, fresh: true });
     show({ backend });
     await openAiTab();
     await click("Continuar");

@@ -122,7 +122,8 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(pty::Terminals::default());
     app.manage(agents::McpSidecar::locate());
     app.manage(agents::ProgramSearch::from_env());
-    app.manage(agents::ClaudeHome::from_env());
+    app.manage(agents::ClaudeHome::of_terminal());
+    app.manage(ipc::agents::ChatStarts::default());
     window::open_main(app, saved.ui_theme)
 }
 

@@ -65,6 +65,22 @@ impl Library {
         Ok(self.conn().query_row(sql, [book_id, id], read)?)
     }
 
+    /// The program no longer has the conversation of the tab: this one takes its
+    /// place, in the same program.
+    pub fn move_ai_chat(
+        &self,
+        book_id: &str,
+        id: &str,
+        conversation: &Conversation,
+    ) -> Result<AiChat, StoreError> {
+        let sql = "UPDATE ai_chats SET conversation = ?3, updated_at = ?4
+             WHERE book_id = ?1 AND id = ?2 AND agent = ?5";
+        let agent = conversation.agent().tag();
+        let values = params![book_id, id, conversation.id(), now(), agent];
+        found(self.conn().execute(sql, values)?)?;
+        self.ai_chat(book_id, id)
+    }
+
     /// The conversation stays in the program.
     pub fn forget_ai_chat(&self, book_id: &str, id: &str) -> Result<(), StoreError> {
         let sql = "DELETE FROM ai_chats WHERE book_id = ?1 AND id = ?2";

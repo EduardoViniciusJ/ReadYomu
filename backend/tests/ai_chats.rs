@@ -384,7 +384,7 @@ fn claude_saves(home: &Path, conversation: &str) {
 #[test]
 fn a_conversation_of_claude_is_found_by_the_name_of_its_file() {
     let dir = folder("claude home");
-    let home = ClaudeHome::from_env();
+    let home = ClaudeHome::of_terminal();
     home.set(dir.clone());
     let talk = talk(AiAgent::Claude);
     assert!(!home.has(&talk), "no folder at all");

@@ -2,7 +2,12 @@
 //! the ReadYomu server. Commands of the main window only. The lines returned are
 //! typed in the terminal by the window, only after a click.
 
-use std::{ffi::OsStr, fs, path::Path};
+use std::{
+    ffi::OsStr,
+    fs,
+    path::Path,
+    sync::{Mutex, PoisonError},
+};
 
 use readyomu_domain::{
     AiAction, AiAgent, AppSnapshot, BookFormat, Chat, DomainError, McpPaths, ProgramRef, Shell,
@@ -14,7 +19,7 @@ use tauri::{Runtime, State, WebviewWindow};
 use super::ai_chats::{AI_CHAT_NOT_FOUND, ChatSummary, chat_error};
 use super::terminal::session_dir;
 use super::{CommandError, Controller, authorize, emit_state, store};
-use crate::agents::{self, AgentStatus, ClaudeHome, McpSidecar, ProgramSearch};
+use crate::agents::{self, AgentStatus, ClaudeHome, Codex, GoOn, McpSidecar, ProgramSearch};
 use crate::library;
 use crate::store::{AiChat, Database, Library, MAX_AI_CHATS, StoreError};
 
@@ -44,6 +49,11 @@ pub fn ai_agents_status<R: Runtime>(
     Ok(agents::statuses(&settings, &search.get()))
 }
 
+/// One new chat at a time: the place of a tab is checked, its conversation made
+/// and the tab saved before the next one is looked at.
+#[derive(Default)]
+pub struct ChatStarts(Mutex<()>);
+
 /// What a click on the list or on a saved tab gives the window.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,7 +61,7 @@ pub struct AgentCommand {
     /// To type in the terminal.
     pub line: String,
     /// The saved tab. `None` for a login, and for a chat that started without a
-    /// conversation the app can go back to.
+    /// conversation the app can go back to, new or in the place of a lost one.
     pub chat: Option<ChatSummary>,
     /// The program no longer had the conversation of the tab: a new one starts.
     pub fresh: bool,
@@ -70,6 +80,7 @@ pub fn ai_agent_command<R: Runtime>(
     sidecar: State<'_, McpSidecar>,
     search: State<'_, ProgramSearch>,
     claude_home: State<'_, ClaudeHome>,
+    starts: State<'_, ChatStarts>,
     book_id: String,
     agent: String,
     action: String,
@@ -111,12 +122,17 @@ pub fn ai_agent_command<R: Runtime>(
     };
     let library = &store.library;
     let command = match chat_id {
-        Some(id) => go_on(
-            &start,
-            saved_chat(library, &book_id, &id, agent)?,
-            &claude_home,
-        )?,
-        None => start_new(&start, library, &book_id, &located.path)?,
+        Some(id) => {
+            let chat = saved_chat(library, &book_id, &id, agent)?;
+            match agent {
+                AiAgent::Codex => go_on_in_codex(&start, library, &book_id, chat, &located.path)?,
+                _ => go_on(&start, chat, &claude_home)?,
+            }
+        }
+        None => {
+            let _one = starts.0.lock().unwrap_or_else(PoisonError::into_inner);
+            start_new(&start, library, &book_id, &located.path)?
+        }
     };
     remember(&window, &controller, agent);
     Ok(command)
@@ -201,6 +217,36 @@ fn go_on(
     Ok(AgentCommand {
         line,
         chat: Some(chat.into()),
+        fresh,
+    })
+}
+
+/// The user may have deleted the conversation in Codex, where going back to it
+/// would then fail every time: the tab takes a new one.
+fn go_on_in_codex(
+    start: &Start,
+    library: &Library,
+    book_id: &str,
+    chat: AiChat,
+    program: &Path,
+) -> Result<AgentCommand, CommandError> {
+    // Before anything runs, so no conversation is made for nothing.
+    start.line(Chat::Resume(&chat.conversation))?;
+    start.write_files()?;
+    let (chat, fresh) =
+        match Codex::of_terminal(program, start.path).go_on(&chat.conversation, start.dir) {
+            GoOn::Same => (Some(chat), false),
+            GoOn::New(talk) => {
+                let moved = library.move_ai_chat(book_id, &chat.id, &talk);
+                (Some(moved.map_err(chat_error)?), true)
+            }
+            // The tab stays, to try again another time.
+            GoOn::Lost => (None, true),
+        };
+    let talk = chat.as_ref().map(|chat| &chat.conversation);
+    Ok(AgentCommand {
+        line: start.line(talk.map_or(Chat::Untracked, Chat::Resume))?,
+        chat: chat.map(ChatSummary::from),
         fresh,
     })
 }

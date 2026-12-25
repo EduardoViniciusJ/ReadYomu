@@ -1,18 +1,78 @@
 //! The user's default shell, started in the session folder of the book, with a
 //! short prompt: the path of that folder is long and says nothing to the reader.
 
-use std::{ffi::OsString, path::Path, time::Duration};
+use std::{
+    ffi::OsString,
+    io::Read,
+    path::Path,
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
 
 use portable_pty::CommandBuilder;
 
-/// The value a variable has in the terminal's shell.
+use crate::agents::{end_tree, hide_window};
+
+/// How long the files of the user's shell may take.
+const ASK_TIMEOUT: Duration = Duration::from_secs(5);
+const POLL: Duration = Duration::from_millis(20);
+/// Before the value, to tell it from what those files print.
+const MARK: &str = "readyomu=";
+
+/// The value a variable has in the terminal's shell now, not in the app. On
+/// Windows it comes from the registry; elsewhere the files of the user's login
+/// shell may set it, so the shell itself is asked.
 pub fn environment(key: &str) -> Option<OsString> {
-    std::env::var_os(key)
+    let command = command(Path::new("."));
+    let asked = if cfg!(unix) {
+        let shell = command.get_env("SHELL").map(Path::new);
+        shell.and_then(|shell| ask_shell(shell, key, ASK_TIMEOUT))
+    } else {
+        None
+    };
+    asked.or_else(|| command.get_env(key).map(OsString::from))
 }
 
-/// What `shell`, a login shell with its files read, has in `key`.
-pub fn ask_shell(_shell: &Path, _key: &str, _timeout: Duration) -> Option<OsString> {
-    None
+/// What `shell`, a login shell with its files read, has in `key`: the name of a
+/// variable, written in the script. `None` when it is empty or takes too long.
+pub fn ask_shell(shell: &Path, key: &str, timeout: Duration) -> Option<OsString> {
+    let script = format!("echo; echo \"{MARK}${key}\"");
+    let mut command = Command::new(shell);
+    command
+        .args(["-l", "-i", "-c", &script])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    hide_window(&mut command);
+    let mut child = command.spawn().ok()?;
+    let mut output = child.stdout.take()?;
+    // Read apart, so waiting has a limit.
+    let reader = thread::spawn(move || {
+        let mut printed = Vec::new();
+        let _ = output.read_to_end(&mut printed);
+        printed
+    });
+    let start = Instant::now();
+    let mut over = false;
+    while !over && start.elapsed() < timeout {
+        thread::sleep(POLL);
+        over = reader.is_finished() && !matches!(child.try_wait(), Ok(None));
+    }
+    // What the files of the user leave running is theirs, unless it took too long.
+    if !over {
+        end_tree(&mut child);
+    }
+    let printed = reader.is_finished().then(|| reader.join().ok())??;
+    let printed = String::from_utf8(printed).ok()?;
+    let value = printed
+        .lines()
+        .rev()
+        .find_map(|line| line.strip_prefix(MARK));
+    value
+        .map(str::trim_end)
+        .filter(|value| !value.is_empty())
+        .map(OsString::from)
 }
 
 /// The command line programs see a terminal with full colors.

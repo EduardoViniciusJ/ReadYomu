@@ -109,7 +109,7 @@ export interface AgentCommand {
   line: string;
   /** Null for a login, and for a chat that cannot be continued later. */
   chat: SavedAiChat | null;
-  /** The program no longer had the conversation of the tab: a new one starts. */
+  /** The program no longer had the conversation of the tab: a new one starts, saved in it when `chat` is there. */
   fresh: boolean;
 }
 

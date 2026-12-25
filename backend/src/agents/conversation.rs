@@ -22,7 +22,7 @@ use readyomu_domain::{AiAgent, Conversation};
 use serde_json::{Value, json};
 
 use super::login::{end_tree, hide_window};
-use crate::store::new_id;
+use crate::{pty, store::new_id};
 
 /// Codex takes a second or two to create a conversation; past this, the chat
 /// starts without one the app can go back to.
@@ -33,33 +33,40 @@ const POLL: Duration = Duration::from_millis(20);
 /// Its name in the user's own list of Codex.
 const CONVERSATION_NAME: &str = "ReadYomu";
 
-/// The folder where Claude Code keeps its data, read when the app started.
-/// Tests set their own.
-pub struct ClaudeHome(Mutex<Option<PathBuf>>);
+/// Reads a variable of the terminal, as it is now.
+type ReadFolder = Box<dyn Fn() -> Option<OsString> + Send + Sync>;
+
+/// The folder where Claude Code keeps its data, as the terminal has it: another
+/// `CLAUDE_CONFIG_DIR` than the one of the app is common. Tests set their own.
+pub struct ClaudeHome(Mutex<ReadFolder>);
 
 impl ClaudeHome {
-    pub fn from_env() -> Self {
-        let given = env::var_os("CLAUDE_CONFIG_DIR").filter(|dir| !dir.is_empty());
-        let home = given
-            .map(PathBuf::from)
-            .or_else(|| env::home_dir().map(|home| home.join(".claude")));
-        Self(Mutex::new(home))
+    pub fn of_terminal() -> Self {
+        Self::reading(|| pty::environment("CLAUDE_CONFIG_DIR"))
     }
 
-    /// `read` gives the `CLAUDE_CONFIG_DIR` of the terminal.
+    /// `read` gives the `CLAUDE_CONFIG_DIR` of the terminal, on every use.
     pub fn reading(read: impl Fn() -> Option<OsString> + Send + Sync + 'static) -> Self {
-        Self(Mutex::new(read().map(PathBuf::from)))
+        Self(Mutex::new(Box::new(read)))
     }
 
     pub fn set(&self, home: PathBuf) {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(home);
+        let read = move || Some(home.clone().into());
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Box::new(read);
+    }
+
+    fn folder(&self) -> Option<PathBuf> {
+        let given = self.0.lock().unwrap_or_else(PoisonError::into_inner)();
+        given
+            .filter(|dir| !dir.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| env::home_dir().map(|home| home.join(".claude")))
     }
 
     /// Whether Claude Code has this conversation: only the name of its file is
     /// looked for, the file is never opened.
     pub fn has(&self, conversation: &Conversation) -> bool {
-        let home = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let Some(projects) = home.as_ref().map(|home| home.join("projects")) else {
+        let Some(projects) = self.folder().map(|home| home.join("projects")) else {
             return false;
         };
         let name = format!("{}.jsonl", conversation.id());
@@ -85,7 +92,7 @@ pub fn new_conversation(
             let id = format!("ses_{}", new_id().replace('-', ""));
             Conversation::new(agent, &id).ok()
         }
-        AiAgent::Codex => codex_conversation_in(program, path, session_dir, CODEX_TIMEOUT),
+        AiAgent::Codex => Codex::of_terminal(program, path).new_conversation(session_dir),
     }
 }
 
@@ -110,13 +117,41 @@ pub enum GoOn {
     Lost,
 }
 
-impl Codex<'_> {
-    pub fn new_conversation(&self, session_dir: &Path) -> Option<Conversation> {
-        codex_conversation_in(self.program, self.path, session_dir, self.timeout)
+impl<'a> Codex<'a> {
+    /// With the folder the terminal has, where `codex resume` will look.
+    pub fn of_terminal(program: &'a Path, path: Option<&'a OsStr>) -> Self {
+        Self {
+            program,
+            path,
+            home: pty::environment("CODEX_HOME"),
+            timeout: CODEX_TIMEOUT,
+        }
     }
 
-    pub fn go_on(&self, _talk: &Conversation, _session_dir: &Path) -> GoOn {
-        GoOn::Same
+    pub fn new_conversation(&self, session_dir: &Path) -> Option<Conversation> {
+        let mut server = AppServer::start(self)?;
+        server.hello()?;
+        let conversation = server.new_conversation(session_dir)?;
+        server.finish();
+        // Dropped, it ends whatever still runs.
+        Some(conversation)
+    }
+
+    /// Whether Codex still has `talk`; if not, a new conversation in
+    /// `session_dir`. When it cannot tell, going back is still tried.
+    pub fn go_on(&self, talk: &Conversation, session_dir: &Path) -> GoOn {
+        let Some(mut server) = AppServer::start(self) else {
+            return GoOn::Same;
+        };
+        if server.hello().is_none() || !server.lost(talk) {
+            server.finish();
+            return GoOn::Same;
+        }
+        let Some(new) = server.new_conversation(session_dir) else {
+            return GoOn::Lost;
+        };
+        server.finish();
+        GoOn::New(new)
     }
 }
 
@@ -126,23 +161,13 @@ pub fn codex_conversation(
     session_dir: &Path,
     timeout: Duration,
 ) -> Option<Conversation> {
-    codex_conversation_in(program, None, session_dir, timeout)
-}
-
-/// The same, with `path` as the PATH of Codex.
-fn codex_conversation_in(
-    program: &Path,
-    path: Option<&OsStr>,
-    session_dir: &Path,
-    timeout: Duration,
-) -> Option<Conversation> {
-    let mut server = AppServer::start(program, path, timeout)?;
-    let conversation = server.new_conversation(session_dir);
-    if conversation.is_some() {
-        server.finish();
-    }
-    // Dropped, it ends whatever still runs.
-    conversation
+    let codex = Codex {
+        program,
+        path: None,
+        home: None,
+        timeout,
+    };
+    codex.new_conversation(session_dir)
 }
 
 /// `codex app-server`: one JSON message in each line, both ways.
@@ -152,21 +177,26 @@ struct AppServer {
     input: Option<ChildStdin>,
     answers: Receiver<Value>,
     deadline: Instant,
+    /// The id of the last question.
+    asked: u64,
 }
 
 impl AppServer {
-    fn start(program: &Path, path: Option<&OsStr>, timeout: Duration) -> Option<Self> {
-        let mut command = Command::new(program);
-        if let Some(path) = path {
-            command.env("PATH", path);
-        }
+    fn start(codex: &Codex) -> Option<Self> {
+        let mut command = Command::new(codex.program);
         command
             .arg("app-server")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
+        if let Some(path) = codex.path {
+            command.env("PATH", path);
+        }
+        if let Some(home) = &codex.home {
+            command.env("CODEX_HOME", home);
+        }
         // As in the check of the login: never where the app started.
-        if let Some(dir) = program.parent().filter(|dir| dir.is_dir()) {
+        if let Some(dir) = codex.program.parent().filter(|dir| dir.is_dir()) {
             command.current_dir(dir);
         }
         hide_window(&mut command);
@@ -177,36 +207,57 @@ impl AppServer {
             child,
             input,
             answers,
-            deadline: Instant::now() + timeout,
+            deadline: Instant::now() + codex.timeout,
+            asked: 0,
         })
     }
 
-    fn new_conversation(&mut self, session_dir: &Path) -> Option<Conversation> {
+    fn hello(&mut self) -> Option<()> {
         let client = json!({
             "name": "readyomu",
             "title": "ReadYomu",
             "version": env!("CARGO_PKG_VERSION"),
         });
-        self.ask(1, "initialize", json!({ "clientInfo": client }))?;
-        self.send(&json!({ "method": "initialized" }))?;
-        let started = self.ask(2, "thread/start", json!({ "cwd": session_dir.to_str()? }))?;
+        self.ask("initialize", json!({ "clientInfo": client }))?;
+        self.send(&json!({ "method": "initialized" }))
+    }
+
+    /// Whether Codex says it does not have `talk`. The question brings its details,
+    /// never its messages. An older Codex refuses the question itself, without the
+    /// id: that says nothing of the conversation.
+    fn lost(&mut self, talk: &Conversation) -> bool {
+        let answer = self.answer("thread/read", json!({ "threadId": talk.id() }));
+        let message = answer.as_ref().and_then(|a| a["error"]["message"].as_str());
+        message.is_some_and(|message| message.contains(talk.id()))
+    }
+
+    fn new_conversation(&mut self, session_dir: &Path) -> Option<Conversation> {
+        let started = self.ask("thread/start", json!({ "cwd": session_dir.to_str()? }))?;
         let id = started["thread"]["id"].as_str()?;
         let conversation = Conversation::new(AiAgent::Codex, id).ok()?;
         // The name makes Codex save it now; without one, it waits for the first
         // message and could not go back to it before that.
         let name = json!({ "threadId": id, "name": CONVERSATION_NAME });
-        self.ask(3, "thread/name/set", name)?;
+        self.ask("thread/name/set", name)?;
         Some(conversation)
     }
 
     /// The result; `None` for a refusal, a server gone or no time left.
-    fn ask(&mut self, id: u64, method: &str, params: Value) -> Option<Value> {
+    fn ask(&mut self, method: &str, params: Value) -> Option<Value> {
+        let mut answer = self.answer(method, params)?;
+        answer.get_mut("result").map(Value::take)
+    }
+
+    /// The whole answer, a refusal too; `None` for a server gone or no time left.
+    fn answer(&mut self, method: &str, params: Value) -> Option<Value> {
+        self.asked += 1;
+        let id = self.asked;
         self.send(&json!({ "id": id, "method": method, "params": params }))?;
         loop {
             let left = self.deadline.saturating_duration_since(Instant::now());
-            let mut answer = self.answers.recv_timeout(left).ok()?;
+            let answer = self.answers.recv_timeout(left).ok()?;
             if answer["id"] == id {
-                return answer.get_mut("result").map(Value::take);
+                return Some(answer);
             }
         }
     }

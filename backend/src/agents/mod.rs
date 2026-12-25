@@ -28,6 +28,7 @@ pub use conversation::{
 };
 pub use find::find_on_path;
 pub use login::{LOGIN_TIMEOUT, Login, login_status, login_status_in};
+pub(crate) use login::{end_tree, hide_window};
 pub use sidecar::{McpSidecar, sidecar_in};
 
 /// What the list shows for one program.
