@@ -93,7 +93,25 @@ export interface AgentStatus {
   path: string | null;
 }
 
-export type AiAction = "login" | "start";
+/** `continue` goes back to the conversation of a saved tab. */
+export type AiAction = "login" | "start" | "continue";
+
+/** A chat tab kept for the next time. The id is of the tab, not of the conversation. */
+export interface SavedAiChat {
+  id: string;
+  agent: AiAgent;
+  /** Tells apart the tabs of the same program: 1, 2… */
+  number: number;
+}
+
+export interface AgentCommand {
+  /** To type in the terminal. */
+  line: string;
+  /** Null for a login, and for a chat that cannot be continued later. */
+  chat: SavedAiChat | null;
+  /** The program no longer had the conversation of the tab: a new one starts. */
+  fresh: boolean;
+}
 
 export type BookFormat = "epub" | "pdf" | "txt";
 export type BookStatus = "unread" | "reading" | "finished";
@@ -442,11 +460,23 @@ export interface Terminals {
   dismissTerminalNotice(): Promise<AppSnapshot>;
 }
 
-export interface AiAgents {
+/** The chat tabs of a book. Only the id of each conversation is kept, in Rust. */
+export interface AiChats {
+  /** The saved tabs, in the order they were opened. */
+  listAiChats(bookId: string): Promise<SavedAiChat[]>;
+  /** The conversation stays in the program. */
+  forgetAiChat(bookId: string, chatId: string): Promise<void>;
+  /**
+   * The line to type in the terminal: the program's own login, the program with the
+   * ReadYomu server in a new tab, or back in the tab `chatId` (only for `continue`).
+   * Starting may take a few seconds.
+   */
+  aiAgentCommand(bookId: string, agent: AiAgent, action: AiAction, chatId?: string): Promise<AgentCommand>;
+}
+
+export interface AiAgents extends AiChats {
   /** Where each program is and whether it has a login; takes up to a few seconds. */
   aiAgentsStatus(): Promise<AgentStatus[]>;
-  /** The line to type in the terminal: the program's own login, or the program with the ReadYomu server. */
-  aiAgentCommand(bookId: string, agent: AiAgent, action: AiAction): Promise<string>;
   /** `null` goes back to the PATH. */
   setAiAgentPath(agent: AiAgent, path: string | null): Promise<AppSnapshot>;
 }

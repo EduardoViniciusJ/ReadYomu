@@ -60,7 +60,16 @@ pub fn start_line(
     paths: &McpPaths,
     shell: Shell,
 ) -> Result<String, DomainError> {
-    let call = call(agent, program, shell)?;
+    started(agent, call(agent, program, shell)?, paths, shell)
+}
+
+/// `call`, which names the program, with what it needs to reach the server.
+pub(super) fn started(
+    agent: AiAgent,
+    call: String,
+    paths: &McpPaths,
+    shell: Shell,
+) -> Result<String, DomainError> {
     match agent {
         AiAgent::Claude => claude_start(call, paths, shell),
         AiAgent::Codex => codex_start(call, paths, shell),
@@ -93,7 +102,11 @@ pub fn quote(text: &str, shell: Shell) -> Result<String, DomainError> {
 }
 
 /// How the line names the program: by name, or by its path quoted.
-fn call(agent: AiAgent, program: ProgramRef, shell: Shell) -> Result<String, DomainError> {
+pub(super) fn call(
+    agent: AiAgent,
+    program: ProgramRef,
+    shell: Shell,
+) -> Result<String, DomainError> {
     match (program, shell) {
         (ProgramRef::OnPath, _) => Ok(agent.program().to_owned()),
         // To PowerShell a quoted path is text until `&` calls it.

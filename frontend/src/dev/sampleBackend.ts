@@ -16,6 +16,7 @@ import type {
 import { sampleAnnotations } from "./sampleAnnotations";
 import { sampleNotebook } from "./sampleNotebook";
 import { sampleCanvas } from "./sampleCanvas";
+import { sampleChats } from "./sampleChats";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
 import { sampleTerminal } from "./sampleTerminal";
@@ -166,10 +167,7 @@ export function sampleBackend(count: number): Backend {
       { agent: "codex", state: "needsLogin", path: "C:\\Users\\you\\bin\\codex.exe" },
       { agent: "opencode", state: state.ai.paths.opencode ? "installed" : "notInstalled", path: state.ai.paths.opencode },
     ],
-    aiAgentCommand: async (_bookId, agent, action) => {
-      if (action === "start") change({ ai: { ...state.ai, last: agent } });
-      return action === "login" ? `${agent} login` : agent;
-    },
+    ...sampleChats((agent) => change({ ai: { ...state.ai, last: agent } })),
     setAiAgentPath: async (agent, path) => change({ ai: { ...state.ai, paths: { ...state.ai.paths, [agent]: path } } }),
     listBookmarks: async (bookId) => bookmarks.get(bookId) ?? [],
     addBookmark: async (bookId, bookmark) => {

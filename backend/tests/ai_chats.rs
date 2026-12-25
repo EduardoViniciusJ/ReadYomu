@@ -12,7 +12,9 @@ use std::{
 
 use common::{LOCAL_URL, TestApp, assert_denied_by_acl, data_dir};
 use readyomu_domain::{AiAgent, BookFormat, Conversation};
-use readyomu_lib::agents::{ClaudeHome, McpSidecar, codex_conversation, new_conversation};
+use readyomu_lib::agents::{
+    ClaudeHome, McpSidecar, codex_conversation, codex_conversation_in, new_conversation,
+};
 use readyomu_lib::store::{
     Added, AiChat, Annotations, Database, MAX_AI_CHATS, NewBook, Store, StoreError, migrations,
     new_id,
@@ -151,8 +153,8 @@ fn tabs_go_with_the_annotations_of_the_book() {
 
 /// Only the id is kept: the table has no place for the text of a conversation.
 #[test]
-fn a_version_5_library_gets_the_tabs_and_keeps_its_books() {
-    let dir = data_dir("ai-chats-v5");
+fn a_version_8_library_gets_the_tabs_and_keeps_its_books() {
+    let dir = data_dir("ai-chats-v8");
     fs::create_dir_all(&dir).unwrap();
     let path = dir.join("readyomu.db");
     let versions = [
@@ -161,8 +163,11 @@ fn a_version_5_library_gets_the_tabs_and_keeps_its_books() {
         include_str!("../src/store/library_v3.sql"),
         include_str!("../src/store/library_v4.sql"),
         include_str!("../src/store/library_v5.sql"),
+        include_str!("../src/store/library_v6.sql"),
+        include_str!("../src/store/library_v7.sql"),
+        include_str!("../src/store/library_v8.sql"),
     ];
-    let conn = migrations::open(&path, &dir.join("backups"), &versions).expect("version 5");
+    let conn = migrations::open(&path, &dir.join("backups"), &versions).expect("version 8");
     conn.execute(
         "INSERT INTO books (id, file_hash, format, title, title_sort, created_at, updated_at)
             VALUES ('book', 'h1', 'epub', 'Dom Casmurro', 'dom casmurro', 1, 2)",
@@ -174,7 +179,7 @@ fn a_version_5_library_gets_the_tabs_and_keeps_its_books() {
     let store = Store::open(&dir).unwrap();
     assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
     drop(store);
-    assert!(dir.join("backups/readyomu-v5.db").is_file());
+    assert!(dir.join("backups/readyomu-v8.db").is_file());
     let conn = Connection::open(&path).unwrap();
     let mut columns = conn
         .prepare("SELECT name FROM pragma_table_info('ai_chats')")
@@ -309,19 +314,39 @@ fn codex_that_cannot_give_a_conversation_gives_none() {
     assert_eq!(codex_conversation(&missing, &session, PATIENCE), None);
 }
 
-/// It ends with everything it started, as a check of the login does.
+/// A script installed after the app started calls programs only the new PATH has.
+#[test]
+fn codex_gets_the_path_of_a_terminal_opened_now() {
+    let dir = folder("codex path");
+    let script = if cfg!(windows) {
+        "@echo %PATH%> \"%~dp0path.txt\"\n"
+    } else {
+        "echo \"$PATH\" > \"$(dirname \"$0\")/path.txt\"\n"
+    };
+    let codex = program(&dir, "codex", script);
+    let now = std::env::var_os("PATH").unwrap_or_default();
+    let mut folders = vec![PathBuf::from("only-in-the-new-path")];
+    folders.extend(std::env::split_paths(&now));
+    let path = std::env::join_paths(folders).unwrap();
+    codex_conversation_in(&codex, Some(&path), &dir, PATIENCE);
+    let seen = fs::read_to_string(dir.join("path.txt")).unwrap();
+    assert!(seen.contains("only-in-the-new-path"), "{seen}");
+}
+
+/// It ends with everything it started, as a check of the login does. The program
+/// would live for 5 s, so a busy computer has time to end it.
 #[test]
 fn codex_that_hangs_is_ended() {
     let dir = folder("codex hangs");
     let script = if cfg!(windows) {
-        "@cmd /c \"ping -n 3 127.0.0.1 >nul & echo alive> \"%~dp0alive.txt\"\"\n"
+        "@cmd /c \"ping -n 6 127.0.0.1 >nul & echo alive> \"%~dp0alive.txt\"\"\n"
     } else {
-        "( sleep 2; touch \"$(dirname \"$0\")/alive.txt\" ) &\nwait\n"
+        "( sleep 5; touch \"$(dirname \"$0\")/alive.txt\" ) &\nwait\n"
     };
     let codex = program(&dir, "codex", script);
     let talk = codex_conversation(&codex, &dir, Duration::from_millis(500));
     assert_eq!(talk, None);
-    std::thread::sleep(Duration::from_secs(5));
+    std::thread::sleep(Duration::from_secs(8));
     assert!(!dir.join("alive.txt").exists(), "a program lived on");
 }
 

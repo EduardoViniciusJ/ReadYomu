@@ -34,7 +34,7 @@ export class TerminalSession {
     private readonly backend: Terminals,
     private readonly bookId: string,
     /** Made by Rust, for the program the user chose: typed with Enter once the shell is ready. */
-    private readonly line?: string,
+    private line?: string,
   ) {
     this.host = document.createElement("div");
     this.host.className = "terminal-host";
@@ -72,8 +72,9 @@ export class TerminalSession {
     this.host.remove();
   }
 
-  /** Starts a new shell after the old one ended, with the same program. */
-  restart(): void {
+  /** Starts a new shell after the old one ended, and types `line` there; without one, the same as before. */
+  restart(line = this.line): void {
+    this.line = line;
     this.term?.reset();
     this.start();
   }

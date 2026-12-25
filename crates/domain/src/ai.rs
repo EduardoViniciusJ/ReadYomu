@@ -72,6 +72,15 @@ impl AiAgent {
         }
     }
 
+    /// The wire format, also kept in the database.
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+            Self::Opencode => "opencode",
+        }
+    }
+
     /// The command that starts it, as found on the PATH.
     pub const fn program(self) -> &'static str {
         match self {
@@ -117,6 +126,7 @@ impl AiAction {
         match tag {
             "login" => Ok(Self::Login),
             "start" => Ok(Self::Start),
+            "continue" => Ok(Self::Continue),
             _ => Err(DomainError::InvalidValue),
         }
     }

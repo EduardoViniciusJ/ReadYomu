@@ -4,12 +4,15 @@ import { AgentMark } from "./AgentMark";
 import { AGENTS } from "./ConnectAi";
 import { type Chat, type ChatList, type Chats, MAX_CHATS } from "./chats";
 
+/** A tab of another day, not continued yet, looks fainter. */
+const STOPPED = "opacity-60";
+
 function programOf({ agent }: Chat, t: Messages): string {
   return AGENTS.find((info) => info.agent === agent)?.name ?? t.terminal;
 }
 
 /** "Claude Code", then "Claude Code 2". */
-function nameOf(chat: Chat, t: Messages): string {
+export function nameOf(chat: Chat, t: Messages): string {
   return chat.number === 1 ? programOf(chat, t) : `${programOf(chat, t)} ${chat.number}`;
 }
 
@@ -37,7 +40,7 @@ export function ChatTabs({ chats, list, t }: { chats: Chats; list: ChatList; t: 
               <button
                 type="button"
                 aria-current={shown ? "true" : undefined}
-                className="flex h-8 cursor-pointer items-center gap-2 pl-2 text-xs font-medium"
+                className={`flex h-8 cursor-pointer items-center gap-2 pl-2 text-xs font-medium ${chat.session ? "" : STOPPED}`}
                 onClick={() => chats.show(chat)}
               >
                 {chat.agent ? (

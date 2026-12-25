@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AgentStatus, AiAgents, AiSettings } from "../../contracts";
+import type { AgentCommand, AgentStatus, AiAgents, AiSettings } from "../../contracts";
 import { messages } from "../../i18n";
 import { ConnectAi } from "./ConnectAi";
 
@@ -13,12 +13,16 @@ const STATUSES: AgentStatus[] = [
   { agent: "opencode", state: "notInstalled", path: null },
 ];
 
+const answer = (line: string): AgentCommand => ({ line, chat: null, fresh: false });
+
 afterEach(cleanup);
 
 function setup(options: { statuses?: AgentStatus[]; ai?: AiSettings; ready?: boolean; backend?: Partial<AiAgents> } = {}) {
   const backend = {
     aiAgentsStatus: vi.fn(async () => options.statuses ?? STATUSES),
-    aiAgentCommand: vi.fn(async (_book: string, agent: string, action: string) => `${agent} ${action} line`),
+    aiAgentCommand: vi.fn(async (_book: string, agent: string, action: string) => answer(`${agent} ${action} line`)),
+    listAiChats: vi.fn(async () => []),
+    forgetAiChat: vi.fn(async () => {}),
     setAiAgentPath: vi.fn(async () => ({}) as never),
     openExternalLink: vi.fn(async () => {}),
     ...options.backend,
@@ -63,11 +67,29 @@ describe("connect your AI", () => {
     expect(onStart).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Iniciar Claude Code" })));
     expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "claude", "start");
-    expect(onStart).toHaveBeenLastCalledWith("claude", "claude start line");
+    expect(onStart).toHaveBeenLastCalledWith("claude", "start", answer("claude start line"));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Entrar Codex" })));
     expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "codex", "login");
-    expect(onStart).toHaveBeenLastCalledWith("codex", "codex login line");
+    expect(onStart).toHaveBeenLastCalledWith("codex", "login", answer("codex login line"));
     expect(onStart).toHaveBeenCalledTimes(2);
+  });
+
+  it("while a program starts, says so and takes no other click", async () => {
+    let done: (command: AgentCommand) => void = () => {};
+    const { backend, onStart } = setup({
+      statuses: STATUSES.map((status) => ({ ...status, state: "ready" })),
+      backend: { aiAgentCommand: vi.fn(() => new Promise<AgentCommand>((resolve) => (done = resolve))) },
+    });
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar Codex" }));
+    expect(screen.getByRole("button", { name: "Iniciar Codex" }).textContent).toBe("Iniciando…");
+    for (const name of ["Iniciar Codex", "Iniciar Claude Code"]) {
+      expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
+    }
+    await act(async () => done(answer("codex")));
+    expect(backend.aiAgentCommand).toHaveBeenCalledTimes(1);
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Iniciar Claude Code" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("a program not installed offers only its official install page", async () => {

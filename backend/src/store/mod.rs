@@ -53,6 +53,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v6.sql"),
     include_str!("library_v7.sql"),
     include_str!("library_v8.sql"),
+    include_str!("library_v9.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
@@ -115,7 +116,7 @@ impl Store {
 }
 
 /// `readyomu.db`: books, positions, bookmarks, collections, highlights, notes,
-/// canvases and reading time.
+/// canvases, reading time and chat tabs.
 #[derive(Debug)]
 pub struct Library(Mutex<Connection>);
 

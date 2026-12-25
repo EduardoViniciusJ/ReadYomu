@@ -1,8 +1,14 @@
 //! The conversation of a chat tab: only its id in the AI program, so the tab can
 //! go back to it. The text stays with the program; the app never reads it.
 
-use super::{AiAgent, McpPaths, ProgramRef, Shell, line::start_line};
+use super::{
+    AiAgent, McpPaths, ProgramRef, Shell,
+    line::{call, quote, started},
+};
 use crate::DomainError;
+
+/// Longest OpenCode id, after `ses_`.
+const MAX_OPENCODE_ID: usize = 64;
 
 /// The id of a conversation, checked: it goes in a line typed in the terminal.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,10 +20,15 @@ pub struct Conversation {
 impl Conversation {
     /// A UUID for Claude Code and Codex; `ses_` with letters and digits for OpenCode.
     pub fn new(agent: AiAgent, id: &str) -> Result<Self, DomainError> {
-        Ok(Self {
+        let fits = match agent {
+            AiAgent::Claude | AiAgent::Codex => is_uuid(id),
+            AiAgent::Opencode => is_opencode_id(id),
+        };
+        fits.then(|| Self {
             agent,
             id: id.to_owned(),
         })
+        .ok_or(DomainError::InvalidValue)
     }
 
     pub fn agent(&self) -> AiAgent {
@@ -27,6 +38,21 @@ impl Conversation {
     pub fn id(&self) -> &str {
         &self.id
     }
+}
+
+fn is_uuid(id: &str) -> bool {
+    id.len() == 36
+        && id.bytes().enumerate().all(|(at, byte)| match at {
+            8 | 13 | 18 | 23 => byte == b'-',
+            _ => byte.is_ascii_hexdigit(),
+        })
+}
+
+fn is_opencode_id(id: &str) -> bool {
+    id.strip_prefix("ses_").is_some_and(|rest| {
+        (1..=MAX_OPENCODE_ID).contains(&rest.len())
+            && rest.bytes().all(|byte| byte.is_ascii_alphanumeric())
+    })
 }
 
 /// Which conversation a program starts with.
@@ -45,14 +71,37 @@ pub fn chat_line(
     agent: AiAgent,
     program: ProgramRef,
     paths: &McpPaths,
-    _chat: Chat,
+    chat: Chat,
     shell: Shell,
 ) -> Result<String, DomainError> {
-    start_line(agent, program, paths, shell)
+    let call = call(agent, program, shell)?;
+    let (talk, is_new) = match chat {
+        Chat::Untracked => return started(agent, call, paths, shell),
+        Chat::New(talk) => (talk, true),
+        Chat::Resume(talk) => (talk, false),
+    };
+    if talk.agent != agent {
+        return Err(DomainError::InvalidValue);
+    }
+    let id = quote(&talk.id, shell)?;
+    match agent {
+        AiAgent::Claude => {
+            let option = if is_new { "--session-id" } else { "--resume" };
+            started(agent, format!("{call} {option} {id}"), paths, shell)
+        }
+        // Codex already has it: the app asked for it before (`agents::conversation`).
+        AiAgent::Codex => started(agent, format!("{call} resume {id}"), paths, shell),
+        // It creates the conversation when it does not have it.
+        AiAgent::Opencode => {
+            let line = started(agent, call, paths, shell)?;
+            Ok(format!("{line} --session {id}"))
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::{AiAction, start_line};
     use super::*;
 
     const UUID: &str = "01a2aa98-bce4-7b53-9153-03075cea5469";
@@ -218,9 +267,6 @@ mod tests {
 
     #[test]
     fn continuing_has_a_stable_tag() {
-        assert_eq!(
-            super::super::AiAction::from_tag("continue"),
-            Ok(super::super::AiAction::Continue)
-        );
+        assert_eq!(AiAction::from_tag("continue"), Ok(AiAction::Continue));
     }
 }

@@ -23,7 +23,10 @@ use readyomu_domain::{
 };
 use serde::Serialize;
 
-pub use conversation::{CODEX_TIMEOUT, ClaudeHome, codex_conversation, new_conversation};
+pub use conversation::{
+    CODEX_TIMEOUT, ClaudeHome, codex_conversation, codex_conversation_in, new_conversation,
+    new_conversation_in,
+};
 pub use find::find_on_path;
 pub use login::{LOGIN_TIMEOUT, Login, login_status, login_status_in};
 pub use sidecar::{McpSidecar, sidecar_in};

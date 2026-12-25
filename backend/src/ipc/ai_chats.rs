@@ -5,8 +5,12 @@ use readyomu_domain::AiAgent;
 use serde::Serialize;
 use tauri::{Runtime, State, WebviewWindow};
 
-use super::{CommandError, authorize};
-use crate::store::{AiChat, Database};
+use super::{CommandError, authorize, store};
+use crate::library;
+use crate::store::{AiChat, Database, StoreError};
+
+/// The tab is not one of this book.
+pub(super) const AI_CHAT_NOT_FOUND: &str = "ai_chat_not_found";
 
 /// What the window knows of a saved tab.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -31,23 +35,34 @@ impl From<AiChat> for ChatSummary {
 #[tauri::command(async)]
 pub fn list_ai_chats<R: Runtime>(
     window: WebviewWindow<R>,
-    _database: State<'_, Database>,
+    database: State<'_, Database>,
     book_id: String,
 ) -> Result<Vec<ChatSummary>, CommandError> {
     authorize(window.label())?;
-    let _ = book_id;
-    Ok(Vec::new())
+    let store = store(&database)?;
+    let book = library::find(store, &book_id)?;
+    let chats = store.library.ai_chats(&book.id).map_err(|e| e.code())?;
+    Ok(chats.into_iter().map(ChatSummary::from).collect())
 }
 
 /// The user closed the tab. The conversation stays in the program.
 #[tauri::command(async)]
 pub fn forget_ai_chat<R: Runtime>(
     window: WebviewWindow<R>,
-    _database: State<'_, Database>,
+    database: State<'_, Database>,
     book_id: String,
     chat_id: String,
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
-    let _ = (book_id, chat_id);
-    Ok(())
+    let store = store(&database)?;
+    let book = library::find(store, &book_id)?;
+    let forgotten = store.library.forget_ai_chat(&book.id, &chat_id);
+    Ok(forgotten.map_err(chat_error)?)
+}
+
+pub(super) fn chat_error(error: StoreError) -> &'static str {
+    match error {
+        StoreError::NotFound => AI_CHAT_NOT_FOUND,
+        other => other.code(),
+    }
 }

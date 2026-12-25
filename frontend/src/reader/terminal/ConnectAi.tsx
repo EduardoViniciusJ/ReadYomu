@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AgentState, AgentStatus, AiAction, AiAgent, AiAgents, AiSettings } from "../../contracts";
+import type { AgentCommand, AgentState, AgentStatus, AiAction, AiAgent, AiAgents, AiSettings } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey, Messages } from "../../i18n";
 import { FolderIcon, ImportIcon, PlayIcon, RefreshIcon, SignInIcon } from "../../library/icons";
@@ -41,7 +41,7 @@ interface ConnectAiProps {
   /** There is room for one more chat. */
   ready: boolean;
   /** Opens a chat that types the line. Only ever called from a click. */
-  onStart: (agent: AiAgent, line: string) => void;
+  onStart: (agent: AiAgent, action: AiAction, command: AgentCommand) => void;
   t: Messages;
 }
 
@@ -53,6 +53,8 @@ interface ConnectAiProps {
 export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiProps) {
   const [check, setCheck] = useState<Check>({ kind: "checking" });
   const [error, setError] = useState<MessageKey | null>(null);
+  /** The program whose line Rust is making: Codex takes a few seconds. */
+  const [starting, setStarting] = useState<AiAgent | null>(null);
   const fail = (reason: unknown) => setError(errorKey(reason));
   /** Only the answer of the latest check counts; none after the list closed. */
   const latest = useRef(0);
@@ -81,7 +83,11 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
 
   const run = (agent: AiAgent, action: AiAction) => {
     setError(null);
-    backend.aiAgentCommand(bookId, agent, action).then((line) => onStart(agent, line), fail);
+    setStarting(agent);
+    backend
+      .aiAgentCommand(bookId, agent, action)
+      .then((command) => onStart(agent, action, command), fail)
+      .finally(() => setStarting(null));
   };
   const savePath = (agent: AiAgent, path: string | null) => {
     setError(null);
@@ -105,7 +111,8 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
             state={rowState(info.agent)}
             last={ai.last === info.agent}
             given={ai.paths[info.agent]}
-            ready={ready}
+            ready={ready && starting === null}
+            starting={starting === info.agent}
             onRun={(action) => run(info.agent, action)}
             onInstall={() => void backend.openExternalLink(info.install).catch(fail)}
             onPath={(path) => savePath(info.agent, path)}
@@ -128,6 +135,7 @@ interface AgentRowProps {
   last: boolean;
   given: string | null;
   ready: boolean;
+  starting: boolean;
   onRun: (action: AiAction) => void;
   onInstall: () => void;
   onPath: (path: string | null) => void;
@@ -144,7 +152,7 @@ const STATE_COLOR: Record<RowState, string> = {
 };
 
 /** One main button, for the next step; the rest is in the menu. */
-function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t }: AgentRowProps) {
+function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall, onPath, t }: AgentRowProps) {
   const [editingPath, setEditingPath] = useState(false);
   const { agent, name } = info;
   const stateText = state === "checking" ? t.aiChecking : state === "failed" ? t.aiCheckFailed : t[STATE_TEXT[state]];
@@ -159,7 +167,7 @@ function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t
         onClick={() => onRun(action)}
       >
         {action === "login" ? <SignInIcon /> : <PlayIcon />}
-        {text}
+        {starting && action === "start" ? t.aiStarting : text}
       </button>
     );
   };

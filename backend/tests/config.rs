@@ -118,6 +118,8 @@ fn main_capability_is_local_and_minimal() {
         "allow-ai-agents-status",
         "allow-ai-agent-command",
         "allow-set-ai-agent-path",
+        "allow-list-ai-chats",
+        "allow-forget-ai-chat",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);
