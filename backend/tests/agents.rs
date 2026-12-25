@@ -14,8 +14,8 @@ use std::{
 use common::{TestApp, assert_denied_by_acl, data_dir};
 use readyomu_domain::{AiAgent, BookFormat};
 use readyomu_lib::agents::{
-    Login, McpSidecar, ProgramSearch, SearchPath, find_on_path, locate, login_status, sidecar_in,
-    write_config,
+    LOGIN_TIMEOUT, Login, McpSidecar, ProgramSearch, SearchPath, find_on_path, locate,
+    login_status, sidecar_in, write_config,
 };
 use readyomu_lib::store::{Added, Database, NewBook, new_id};
 use serde_json::{Value, json};
@@ -52,11 +52,11 @@ fn fake_program(dir: &Path, name: &str, ok_args: &str, code: u8) -> PathBuf {
     path
 }
 
-/// A program that takes far longer than any check may.
+/// A program that takes a minute: far longer than any check may.
 #[cfg(windows)]
 fn slow_program(dir: &Path) -> PathBuf {
     let path = dir.join("slow.cmd");
-    fs::write(&path, "@ping -n 6 127.0.0.1 >nul\r\n").unwrap();
+    fs::write(&path, "@ping -n 61 127.0.0.1 >nul\r\n").unwrap();
     path
 }
 
@@ -64,7 +64,7 @@ fn slow_program(dir: &Path) -> PathBuf {
 fn slow_program(dir: &Path) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let path = dir.join("slow");
-    fs::write(&path, "#!/bin/sh\nsleep 5\n").unwrap();
+    fs::write(&path, "#!/bin/sh\nsleep 60\n").unwrap();
     fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     path
 }
@@ -223,33 +223,59 @@ fn an_unknown_exit_code_says_nothing_about_the_login() {
     assert_eq!(login, Login::Unknown);
 }
 
+/// A script whose own program runs for a minute and keeps `held.txt` open.
+#[cfg(windows)]
+fn script_with_a_program(dir: &Path) -> PathBuf {
+    let path = dir.join("tree.cmd");
+    let script = "@cmd /c \"ping -n 61 127.0.0.1 > held.txt\"\r\n";
+    fs::write(&path, script).unwrap();
+    path
+}
+
+/// A script whose own program runs for a minute, its id in `held.txt`.
+#[cfg(unix)]
+fn script_with_a_program(dir: &Path) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = dir.join("tree");
+    fs::write(&path, "#!/bin/sh\nsleep 60 &\necho $! > held.txt\nwait\n").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+/// Windows refuses to delete a file that a running program still writes to.
+#[cfg(windows)]
+fn has_ended(held: &Path) -> bool {
+    fs::remove_file(held).is_ok()
+}
+
+#[cfg(unix)]
+fn has_ended(held: &Path) -> bool {
+    let id = fs::read_to_string(held).unwrap();
+    let alive = std::process::Command::new("kill")
+        .args(["-0", id.trim()])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    !alive.success()
+}
+
 /// A check that took too long ends with everything it started, as a script
 /// (`.cmd`) that runs the real program does.
 #[test]
 fn a_check_that_takes_too_long_ends_with_what_it_started() {
     let root = folder("tree");
-    #[cfg(windows)]
-    let program = {
-        let path = root.join("tree.cmd");
-        let script = "@cmd /c \"ping -n 3 127.0.0.1 >nul & echo alive> alive.txt\"\r\n";
-        fs::write(&path, script).unwrap();
-        path
-    };
-    #[cfg(unix)]
-    let program = {
-        use std::os::unix::fs::PermissionsExt;
-        let path = root.join("tree");
-        fs::write(&path, "#!/bin/sh\n( sleep 2; touch alive.txt ) &\nwait\n").unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
-        path
-    };
-    let login = login_status(&program, &[], Duration::from_millis(500));
+    let program = script_with_a_program(&root);
+    // Long enough for the script to have started its program on a busy machine.
+    let login = login_status(&program, &[], Duration::from_secs(5));
     assert_eq!(login, Login::Unknown);
-    std::thread::sleep(Duration::from_secs(5));
-    assert!(
-        !root.join("alive.txt").exists(),
-        "a program of the check lived on"
-    );
+    let held = root.join("held.txt");
+    assert!(held.exists(), "the script never started its program");
+    // Well before the minute the program would take by itself.
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !has_ended(&held) {
+        assert!(Instant::now() < deadline, "a program of the check lived on");
+        std::thread::sleep(Duration::from_millis(50));
+    }
 }
 
 #[test]
@@ -259,11 +285,9 @@ fn a_check_that_takes_too_long_is_ended() {
     let start = Instant::now();
     let login = login_status(&program, &[], Duration::from_millis(300));
     assert_eq!(login, Login::Unknown);
-    assert!(
-        start.elapsed() < Duration::from_secs(4),
-        "{:?}",
-        start.elapsed()
-    );
+    // Far under the program's minute, and under the app's own limit: the one
+    // given here is what ended the check.
+    assert!(start.elapsed() < LOGIN_TIMEOUT, "{:?}", start.elapsed());
 }
 
 // --- The sidecar and the settings files ----------------------------------
