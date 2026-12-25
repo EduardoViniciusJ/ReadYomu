@@ -302,6 +302,22 @@ export interface SearchPage {
   nextCursor: string | null;
 }
 
+/** The first hits of one book, in reading order. */
+export interface BookHits {
+  book: BookSummary;
+  hits: SearchHit[];
+  /** For `searchBook`, to go on in this book; `null` when these are all. */
+  nextCursor: string | null;
+}
+
+/** Part of the library. It may have few books, or none, and still have a next page. */
+export interface LibraryPage {
+  /** By title. */
+  books: BookHits[];
+  /** Opaque; `null` when every book was searched. */
+  nextCursor: string | null;
+}
+
 export type ImportStatus = "queued" | "reading" | "imported" | "already_there" | "restored" | "failed";
 
 /** One step of one file being imported. */
@@ -482,6 +498,8 @@ export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Co
   setFullScreen(on: boolean): Promise<void>;
   /** Refused with `search_query_empty`, `search_query_too_long`, `invalid_cursor` or `not_found`. */
   searchBook(bookId: string, query: string, cursor: string | null): Promise<SearchPage>;
+  /** In the text of every book. Refused like `searchBook`, without `not_found`. */
+  searchLibrary(query: string, cursor: string | null): Promise<LibraryPage>;
   /** Calls `listener` on every state change; resolves to the unsubscribe function. */
   subscribe(listener: (snapshot: AppSnapshot) => void): Promise<() => void>;
 }

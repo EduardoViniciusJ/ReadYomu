@@ -4,6 +4,7 @@ import type { Backend, BookSummary, Collection, UiLanguage } from "../contracts"
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { LIBRARY_KEYS, pressed } from "../keys";
+import type { StartAt } from "../reader/types";
 import { Statistics } from "../stats/Statistics";
 import { BookDetail } from "./BookDetail";
 import type { BookActions } from "./BookMenu";
@@ -17,6 +18,8 @@ import { BooksIcon, CloseIcon, ExportIcon, ImportIcon, ListIcon } from "./icons"
 import { ImportPanel } from "./ImportPanel";
 import { bookToContinue, DEFAULT_QUERY, languagesOf, type Query, selectBooks, showsAll } from "./query";
 import { RemoveDialog } from "./RemoveDialog";
+import { isSearchShortcut, LibrarySearch } from "./search/LibrarySearch";
+import type { LibrarySearch as Search } from "./search/useLibrarySearch";
 import { Sidebar } from "./Sidebar";
 import { SHELVES } from "./shelves";
 import { Toolbar } from "./Toolbar";
@@ -38,8 +41,10 @@ interface LibraryProps {
   settings: ReactNode;
   /** The Settings screen; `menu` opens the sidebar in a narrow window. */
   settingsPage: (menu: ReactNode, onExportNotes: () => void) => ReactNode;
-  /** The book is already marked as opened; show it in the reader. */
-  onRead: (book: BookSummary) => void;
+  /** The search in every book. */
+  search: Search;
+  /** The book is already marked as opened; show it in the reader, at a search result or where the user stopped. */
+  onRead: (book: BookSummary, at: StartAt | null) => void;
   /** The command palette asked for the Settings screen from the reader. */
   startInSettings?: boolean;
 }
@@ -47,13 +52,14 @@ interface LibraryProps {
 /** What the dialog that asks a name is for. A new collection may start with a book. */
 type Naming = { type: "new"; book: BookSummary | null } | { type: "rename"; collection: Collection };
 
-export function Library({ backend, imports, language, t, error, goal, onGoal, settings, settingsPage, onRead, startInSettings = false }: LibraryProps) {
+export function Library({ backend, imports, language, t, error, goal, onGoal, settings, settingsPage, search, onRead, startInSettings = false }: LibraryProps) {
   const { items: books, error: booksError, reload: reloadBooks } = useList(backend.listBooks, imports.version);
   const collectionList = useList(backend.listCollections, imports.version);
   const [query, setQuery] = useState<Query>(DEFAULT_QUERY);
   const [view, setView] = useState<View>({ layout: "grid", coverSize: "medium" });
   const [inStatistics, setInStatistics] = useState(false);
   const [inSettings, setInSettings] = useState(startInSettings);
+  const { open: inSearch, setOpen: setInSearch } = search;
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<BookSummary | null>(null);
@@ -68,9 +74,10 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       // The progress of the import is with the books.
       setInStatistics(false);
       setInSettings(false);
+      setInSearch(false);
       start(paths);
     },
-    [start],
+    [start, setInSearch],
   );
   const dropping = useDrops(backend, importDropped);
   useEffect(() => {
@@ -79,17 +86,24 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         event.preventDefault();
         setInSettings(true);
         setInStatistics(false);
+        setInSearch(false);
+      } else if (isSearchShortcut(event)) {
+        event.preventDefault();
+        setInSearch(true);
+        setInStatistics(false);
+        setInSettings(false);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [setInSearch]);
 
   useScreenCommands({
     kind: "library",
     openSettings: () => {
       setInSettings(true);
       setInStatistics(false);
+      setInSearch(false);
     },
   });
 
@@ -108,6 +122,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   const showBooks = (change: Partial<Query>) => {
     setInStatistics(false);
     setInSettings(false);
+    setInSearch(false);
     if (change.status) setCollectionId(null);
     changeQuery(change);
   };
@@ -125,7 +140,8 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       setActionError(errorKey(reason));
     }
   };
-  const open = (book: BookSummary) => void attempt(async () => onRead(await backend.openBook(book.id)));
+  const open = (book: BookSummary, at: StartAt | null = null) =>
+    void attempt(async () => onRead(await backend.openBook(book.id), at));
   const exportNotes = (book: BookSummary) => void attempt(async () => void (await backend.exportNotesMarkdown(book.id)));
   const choose = () => void attempt(async () => imports.start(await backend.chooseFiles(t.bookFiles)));
   const collect = (book: BookSummary, { id }: Collection, included: boolean) =>
@@ -143,7 +159,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
     collectionList.reload();
   };
   const actions: BookActions = {
-    onOpen: open,
+    onOpen: (book) => open(book),
     onRemove: setRemoving,
     onExportNotes: exportNotes,
     onSelect: ({ id }) => setSelectedId(id),
@@ -175,7 +191,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         collections={
           <CollectionList
             collections={collections}
-            shownId={inStatistics || inSettings ? null : collectionId}
+            shownId={inStatistics || inSettings || inSearch ? null : collectionId}
             actions={{
               onShow: ({ id }) => {
                 showBooks({ status: "all" });
@@ -189,15 +205,23 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
             t={t}
           />
         }
+        inSearch={inSearch}
+        onSearch={() => {
+          setInSearch(true);
+          setInStatistics(false);
+          setInSettings(false);
+        }}
         inStatistics={inStatistics}
         onStatistics={() => {
           setInStatistics(true);
           setInSettings(false);
+          setInSearch(false);
         }}
         inSettings={inSettings}
         onSettings={() => {
           setInSettings(true);
           setInStatistics(false);
+          setInSearch(false);
         }}
         open={menuOpen}
         language={language}
@@ -209,6 +233,8 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         settingsPage(menu, () => setExporting(true))
       ) : inStatistics ? (
         <Statistics backend={backend} goal={goal} onGoal={onGoal} error={problem} language={language} t={t} menu={menu} />
+      ) : inSearch ? (
+        <LibrarySearch search={search} onOpen={open} error={problem} t={t} menu={menu} />
       ) : (
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header className="flex flex-col gap-5 px-6 pt-6 pb-4">
@@ -247,7 +273,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
               {t[problem]}
             </p>
           )}
-          {!collection && showsAll(query) && inProgress && <ContinueReading book={inProgress} onOpen={open} language={language} t={t} />}
+          {!collection && showsAll(query) && inProgress && <ContinueReading book={inProgress} onOpen={(book) => open(book)} language={language} t={t} />}
           <ImportPanel imports={imports} language={language} t={t} />
           {!books && !booksError && <p className="p-6 text-muted">{t.loadingBooks}</p>}
           {books?.length === 0 && (
@@ -283,13 +309,13 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           )}
         </main>
       )}
-      {selected && !inStatistics && !inSettings && (
+      {selected && !inStatistics && !inSettings && !inSearch && (
         <BookDetail
           backend={backend}
           book={selected}
           language={language}
           t={t}
-          onOpen={open}
+          onOpen={(book) => open(book)}
           onRemove={setRemoving}
           onExportNotes={exportNotes}
           onClose={() => setSelectedId(null)}
@@ -302,6 +328,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           remove={backend.removeBook}
           onRemoved={() => {
             setRemoving(null);
+            search.forget(removing.id);
             reloadBooks();
             collectionList.reload();
           }}

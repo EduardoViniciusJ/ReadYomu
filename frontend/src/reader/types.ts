@@ -73,6 +73,12 @@ export interface ShownFootnote extends Footnote {
   go(): void;
 }
 
+/** Where to open a book from a search in the library. See `BookViewControls.show`. */
+export interface StartAt {
+  hit: SearchHit;
+  occurrence: number;
+}
+
 /** What the frame (top bar, keyboard, TOC) can ask of a view. */
 export interface BookViewControls {
   goLeft(): void;

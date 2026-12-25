@@ -108,6 +108,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     let saved = file.load();
     app.manage(ipc::Controller::new(&saved, file));
     open_database(app, data_dir);
+    app.manage(indexer::Indexer::start(app));
     app.manage(import::Importer::start(app, data_dir));
     app.manage(CurrentBook::default());
     start_mcp_bridge(app, data_dir);

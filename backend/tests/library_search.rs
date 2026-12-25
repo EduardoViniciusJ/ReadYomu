@@ -426,3 +426,63 @@ fn the_app_indexes_in_the_background() {
         !indexed(store(&app)).contains(&old)
     });
 }
+
+/// Times the search in 96 books made of the TXT files in `READYOMU_BOOKS`, whole and in
+/// pages. Not part of the normal run:
+/// cargo test --release -p readyomu --test library_search -- --ignored --nocapture
+#[test]
+#[ignore = "measurement, run by hand in release"]
+fn measure_a_large_library() {
+    let folder = std::env::var("READYOMU_BOOKS").expect("a folder with TXT files");
+    let files = fs::read_dir(folder)
+        .unwrap()
+        .map(|file| file.unwrap().path());
+    let texts: Vec<String> = files
+        .map(|file| String::from_utf8_lossy(&fs::read(file).unwrap()).into_owned())
+        .collect();
+    for (name, chars) in [("whole", usize::MAX), ("pages", 2_500)] {
+        let store = open(&format!("measure-{name}"));
+        for n in 0..96 {
+            let all: Vec<char> = texts[n % texts.len()].chars().collect();
+            let parts: Vec<String> = all
+                .chunks(chars.min(all.len()))
+                .map(|part| part.iter().collect())
+                .collect();
+            let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+            add(&store, &format!("Livro {n:02}"), BookFormat::Txt, &parts);
+        }
+        measure(&store, &format!("{name}, no index"));
+        let started = Instant::now();
+        assert_eq!(sync(&store).unwrap(), 96);
+        println!("{name}: indexed in {:?}", started.elapsed());
+        measure(&store, &format!("{name}, indexed"));
+    }
+}
+
+fn measure(store: &Store, name: &str) {
+    for query in [
+        "ornitorrinco",
+        "coracao",
+        "mente",
+        "the",
+        "olhos de ressaca",
+        "Capitu",
+        "whale",
+        "zx",
+    ] {
+        let started = Instant::now();
+        let (mut books, mut calls, mut cursor) = (0, 0, None);
+        // As the window does: until a screenful of books.
+        loop {
+            let page = search(store, query, cursor.as_deref()).unwrap();
+            books += page.books.len();
+            calls += 1;
+            cursor = page.next_cursor;
+            if cursor.is_none() || books >= BOOKS_PER_PAGE {
+                break;
+            }
+        }
+        let elapsed = started.elapsed();
+        println!("{name}, {query:?}: {books} books in {elapsed:?}, {calls} calls");
+    }
+}

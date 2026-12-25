@@ -14,6 +14,7 @@ mod pages;
 mod positions;
 mod reading;
 mod search_index;
+mod texts;
 
 use std::{
     fs,
@@ -35,7 +36,8 @@ pub use notes::{Note, NotePoint};
 pub use pages::PublisherPages;
 pub use positions::{Position, SavedPosition};
 pub use reading::{BookPace, DayTotal};
-pub use search_index::SearchIndex;
+pub use search_index::{Lookup, Places, SearchIndex};
+pub use texts::Texts;
 
 /// Every version of `readyomu.db`, in order. Only add to the end.
 const LIBRARY_MIGRATIONS: &[&str] = &[
@@ -80,14 +82,19 @@ pub struct Store {
     pub content: Content,
     pub pages: PublisherPages,
     pub search: SearchIndex,
+    /// The same text as `content`, for the search in every book.
+    pub texts: Texts,
 }
 
 impl Store {
     pub fn open(dir: &Path) -> Result<Self, StoreError> {
         fs::create_dir_all(dir)?;
+        let content_file = dir.join("content.db");
         Ok(Self {
             library: Library::open(dir)?,
-            content: Content::open(&dir.join("content.db"))?,
+            content: Content::open(&content_file)?,
+            // After `content`, which may delete the file and start again.
+            texts: Texts::open(&content_file)?,
             pages: PublisherPages::new(dir),
             search: SearchIndex::open(dir),
         })

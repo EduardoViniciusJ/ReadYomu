@@ -104,6 +104,8 @@ pub struct BookSearch {
     has_cursor: bool,
     started: bool,
     invalid_cursor: bool,
+    /// Hits per page.
+    limit: usize,
     /// One more than a page, to know whether there is a next one.
     hits: Vec<(SearchCursor, SearchHit)>,
 }
@@ -117,12 +119,14 @@ impl BookSearch {
             has_cursor: cursor.is_some(),
             started: false,
             invalid_cursor: false,
-            hits: Vec::with_capacity(PAGE_SIZE + 1),
+            limit: PAGE_SIZE,
+            hits: Vec::new(),
         }
     }
 
     /// Fewer hits than a whole page. The next cursor still goes on from the last one.
-    pub fn limit(self, _hits: usize) -> Self {
+    pub fn limit(mut self, hits: usize) -> Self {
+        self.limit = hits;
         self
     }
 
@@ -165,7 +169,7 @@ impl BookSearch {
     }
 
     fn is_full(&self) -> bool {
-        self.hits.len() > PAGE_SIZE
+        self.hits.len() > self.limit
     }
 
     /// Adds the hits of `text` that start at UTF-16 unit `from` or later.

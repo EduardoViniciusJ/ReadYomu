@@ -11,6 +11,7 @@ import type {
   ReadingPosition,
   ReadingSettings,
   ReadingStats,
+  SearchHit,
 } from "../contracts";
 import { sampleAnnotations } from "./sampleAnnotations";
 import { sampleNotebook } from "./sampleNotebook";
@@ -181,9 +182,17 @@ export function sampleBackend(count: number): Backend {
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),
     searchBook: async () => ({ hits: [], nextCursor: null }),
+    searchLibrary: async (query) => ({
+      books: books.slice(0, 5).map((book) => ({ book, hits: [sampleHit(query)], nextCursor: null })),
+      nextCursor: null,
+    }),
     recordReading: async () => {},
     getReadingStats: async () => sampleStats(),
     setDailyGoal: async (dailyGoalMinutes) => change({ dailyGoalMinutes }),
     subscribe: async () => () => {},
   };
+}
+
+function sampleHit(query: string): SearchHit {
+  return { locator: { segment: 0, offset: 0 }, snippet: { before: "… before ", match: query, after: " after …" } };
 }

@@ -37,18 +37,7 @@ pub struct TocEntry {
 
 impl Content {
     pub(super) fn open(path: &Path) -> Result<Self, StoreError> {
-        if path.exists() && !is_current(path)? {
-            delete_files(path)?;
-        }
-        let mut conn = migrations::connect(path)?;
-        migrations::enable_foreign_keys(&conn)?;
-        let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if migrations::version(&tx)? == 0 {
-            tx.execute_batch(SCHEMA)?;
-            tx.pragma_update(None, "user_version", VERSION as u32)?;
-        }
-        tx.commit()?;
-        Ok(Self(Mutex::new(conn)))
+        Ok(Self(Mutex::new(open_rebuildable(path, SCHEMA, VERSION)?)))
     }
 
     /// Saves the text of a book, replacing the one it had.
@@ -154,9 +143,30 @@ impl Content {
     }
 }
 
-fn is_current(path: &Path) -> Result<bool, StoreError> {
+/// Opens a database that can always be built again: a damaged file, or one of another
+/// version, is deleted and starts empty.
+pub(super) fn open_rebuildable(
+    path: &Path,
+    schema: &str,
+    version: usize,
+) -> Result<Connection, StoreError> {
+    if path.exists() && !is_current(path, version)? {
+        delete_files(path)?;
+    }
+    let mut conn = migrations::connect(path)?;
+    migrations::enable_foreign_keys(&conn)?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    if migrations::version(&tx)? == 0 {
+        tx.execute_batch(schema)?;
+        tx.pragma_update(None, "user_version", version as u32)?;
+    }
+    tx.commit()?;
+    Ok(conn)
+}
+
+fn is_current(path: &Path, current: usize) -> Result<bool, StoreError> {
     match migrations::file_version(path) {
-        Ok(version) => Ok(version == VERSION),
+        Ok(version) => Ok(version == current),
         Err(error) if error.is_damaged_file() => Ok(false),
         Err(error) => Err(error),
     }
