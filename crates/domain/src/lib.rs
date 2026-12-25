@@ -6,6 +6,7 @@ mod book;
 mod book_parts;
 mod error;
 mod format;
+mod notebook;
 mod pages;
 mod reading;
 mod search;
@@ -34,6 +35,7 @@ pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
     pick_reader,
 };
+pub use notebook::{MAX_NOTEBOOK_UNITS, check_notebook};
 pub use pages::{PageMark, page_at};
 pub use reading::{
     Arrival, Columns, PageTheme, Progress, ReadingFont, ReadingSettings, ReadingSettingsInput,

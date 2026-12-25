@@ -12,6 +12,7 @@ pub enum DomainError {
     InvalidColor,
     EmptyNote,
     NoteTooLong,
+    NotebookTooLong,
     InvalidReadingSettings,
     /// A number out of its limits.
     InvalidValue,
@@ -45,6 +46,7 @@ impl DomainError {
             Self::InvalidColor => "invalid_color",
             Self::EmptyNote => "note_empty",
             Self::NoteTooLong => "note_too_long",
+            Self::NotebookTooLong => "notebook_too_long",
             Self::InvalidReadingSettings => "invalid_reading_settings",
             Self::InvalidValue => "invalid_value",
             Self::InvalidDailyGoal => "invalid_daily_goal",
