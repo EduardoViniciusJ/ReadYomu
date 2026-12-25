@@ -46,6 +46,7 @@
     "allow-edit-note",
     "allow-delete-note",
     "allow-export-notes-markdown",
+    "allow-export-notes-folder",
     "allow-get-notebook",
     "allow-set-notebook",
     "allow-record-reading",

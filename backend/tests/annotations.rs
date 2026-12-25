@@ -129,6 +129,7 @@ fn book_commands(book_id: &str) -> Vec<(&'static str, Value)> {
         ("list_notes", json!({ "bookId": book_id })),
         ("create_note", json!({ "bookId": book_id, "body": "nota" })),
         ("export_notes_markdown", json!({ "bookId": book_id })),
+        ("export_notes_folder", json!({ "bookIds": [book_id] })),
     ]
 }
 
@@ -165,7 +166,7 @@ fn only_the_local_main_window_may_call_the_commands() {
         note_commands(&id),
     ]
     .concat();
-    assert_eq!(commands.len(), 12);
+    assert_eq!(commands.len(), 13);
     for (cmd, body) in commands {
         for (url, window) in [(LOCAL_URL, &other), ("https://example.com", &setup.main)] {
             let error = call(url, window, cmd, body.clone()).expect_err(cmd);

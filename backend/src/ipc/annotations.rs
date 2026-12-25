@@ -8,6 +8,7 @@ use tauri_plugin_dialog::DialogExt;
 use super::{CommandError, Controller, authorize, store};
 use crate::annotations::{self, HighlightPlace, HighlightView, NotePlace, NoteView};
 use crate::notes_export;
+use crate::notes_folder::FolderExport;
 use crate::store::Database;
 
 /// The file was not written: the folder is read-only, the disk is full, and so on.
@@ -166,4 +167,16 @@ pub fn export_notes_markdown<R: Runtime>(
     let path = chosen.into_path().map_err(|_| NOTES_NOT_SAVED)?;
     fs::write(path, export.markdown).map_err(|_| NOTES_NOT_SAVED)?;
     Ok(true)
+}
+
+/// Asks the user for a folder and writes one Markdown file per book there. `None` when
+/// the user gave up. Not written yet: the tests come first.
+#[tauri::command(async)]
+pub fn export_notes_folder<R: Runtime>(
+    window: WebviewWindow<R>,
+    book_ids: Vec<String>,
+) -> Result<Option<FolderExport>, CommandError> {
+    authorize(window.label())?;
+    let _ = book_ids;
+    Ok(None)
 }
