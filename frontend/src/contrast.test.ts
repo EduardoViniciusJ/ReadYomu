@@ -36,7 +36,7 @@ const pairs = [
   ...fills.map((fill) => [`${fill}-foreground`, fill] as const),
 ];
 
-describe.each(["readyomu-dark", "readyomu-light"])("%s contrast (WCAG AA)", (theme) => {
+describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s contrast (WCAG AA)", (theme) => {
   const colors = tokens(theme);
   const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
 
@@ -45,7 +45,7 @@ describe.each(["readyomu-dark", "readyomu-light"])("%s contrast (WCAG AA)", (the
   });
 });
 
-describe.each(["readyomu-dark", "readyomu-light"])("%s marks", (theme) => {
+describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s marks", (theme) => {
   const colors = tokens(theme);
   const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
 
@@ -55,7 +55,7 @@ describe.each(["readyomu-dark", "readyomu-light"])("%s marks", (theme) => {
   });
 });
 
-describe.each(["readyomu-dark", "readyomu-light"])("%s reading board", (theme) => {
+describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s reading board", (theme) => {
   const colors = tokens(theme);
   const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
   /** The tile the board is on. */
@@ -125,7 +125,7 @@ describe("the border of the covers", () => {
     expect(rules[0]).not.toContain("box-shadow");
   });
 
-  it.each(["readyomu-dark", "readyomu-light"])("shows the edge of every cover in %s", (theme) => {
+  it.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("shows the edge of every cover in %s", (theme) => {
     const colors = tokens(theme);
     const line = colors.get("cover-line") ?? expect.fail("cover-line is missing");
     const shelf = colors.get("background") ?? expect.fail("background is missing");

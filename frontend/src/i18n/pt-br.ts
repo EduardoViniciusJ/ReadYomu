@@ -248,6 +248,7 @@ export const ptBR = {
   theme: "Tema",
   themeDark: "Escuro",
   themeLight: "Claro",
+  themeBlue: "Azul",
   readingBoard: "Dias de leitura",
   boardHelp: "Passe o mouse ou use as setas para ver cada dia.",
   boardLegend: "Minutos por dia",

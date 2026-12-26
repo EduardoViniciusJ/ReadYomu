@@ -46,7 +46,7 @@ describe("texts on a color", () => {
 
   it("read on a group of any color over the board of each theme", () => {
     const css = readFileSync("src/styles.css", "utf8");
-    for (const theme of ["readyomu-dark", "readyomu-light"]) {
+    for (const theme of ["readyomu-dark", "readyomu-light", "readyomu-blue"]) {
       const block = css.split(`:root[data-theme="${theme}"] {`)[1]?.split("}")[0] ?? "";
       const token = (name: string) => new RegExp(`--${name}: (#[0-9A-F]{6});`).exec(block)?.[1] ?? expect.fail(name);
       for (const paper of papers) expect(contrast(token("foreground"), mix(paper, token("card"), GROUP_SHARE)), `${theme} ${paper}`).toBeGreaterThanOrEqual(4.5);

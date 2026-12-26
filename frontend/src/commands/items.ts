@@ -93,7 +93,7 @@ function commandItems(sources: Sources): Item[] {
     );
   }
   items.push(
-    { id: "theme", label: theme === "dark" ? t.cmdLightTheme : t.cmdDarkTheme, icon: MoonIcon, action: sources.toggleTheme },
+    { id: "theme", label: theme === "light" ? t.cmdDarkTheme : t.cmdLightTheme, icon: MoonIcon, action: sources.toggleTheme },
     { id: "settings", label: t.settings, icon: SettingsIcon, action: sources.openSettings },
     { id: "shortcuts", label: t.shortcutsTitle, icon: KeyboardIcon, action: sources.openShortcuts },
   );

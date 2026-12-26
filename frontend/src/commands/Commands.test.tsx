@@ -109,6 +109,15 @@ describe("command palette in the library", () => {
     expect(document.documentElement.dataset.theme).toBe("readyomu-light");
   });
 
+  it("takes the blue theme as a dark one", async () => {
+    const backend = sampleBackend(8);
+    await backend.setUiTheme("blue");
+    await start(backend);
+    await openPalette();
+    await choose("tema claro");
+    expect(document.documentElement.dataset.theme).toBe("readyomu-light");
+  });
+
   it("goes to the settings", async () => {
     await start();
     await openPalette();

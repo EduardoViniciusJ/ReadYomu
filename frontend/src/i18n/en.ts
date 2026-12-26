@@ -249,6 +249,7 @@ export const en: Messages = {
   theme: "Theme",
   themeDark: "Dark",
   themeLight: "Light",
+  themeBlue: "Blue",
   readingBoard: "Reading days",
   boardHelp: "Hover or use the arrow keys to see each day.",
   boardLegend: "Minutes a day",

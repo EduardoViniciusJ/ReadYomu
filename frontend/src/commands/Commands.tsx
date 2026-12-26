@@ -107,7 +107,7 @@ function Palette({ backend, t, theme, onTheme, reading, onScreen, onRead, onSett
         books,
         theme,
         openBook,
-        toggleTheme: () => onTheme(theme === "dark" ? "light" : "dark"),
+        toggleTheme: () => onTheme(theme === "light" ? "dark" : "light"),
         openSettings: () => (shown?.kind === "library" ? shown.openSettings() : onSettings()),
         openShortcuts: onShortcuts,
       }}
