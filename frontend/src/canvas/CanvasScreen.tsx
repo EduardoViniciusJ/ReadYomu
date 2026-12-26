@@ -1,5 +1,6 @@
 import { ArrowLeftIcon, StickyNoteIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
+import { Button } from "../components/ui/button";
 import type { Backend, BookSummary } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
@@ -31,22 +32,22 @@ export function CanvasScreen({ backend, book, onGoTo, onClose, t }: CanvasScreen
   return (
     <div className="flex h-screen flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+        <Button variant="ghost" onClick={onClose}>
           <ArrowLeftIcon />
           {t.library}
-        </button>
+        </Button>
         <h1 className="min-w-0 flex-1 truncate px-2 text-sm font-medium" title={book.title}>
           {book.title} <span className="text-muted-foreground">· {t.canvas}</span>
         </h1>
-        <button
-          type="button"
-          className={`btn btn-ghost btn-sm ${notesOpen ? "btn-chosen" : ""}`}
+        <Button
+          variant="ghost"
+          chosen={notesOpen}
           aria-pressed={notesOpen}
           onClick={() => setNotesOpen(!notesOpen)}
         >
           <StickyNoteIcon />
           {t.tabNotes}
-        </button>
+        </Button>
       </header>
       {error && (
         <p role="alert" className="px-6 py-2 text-sm text-destructive">

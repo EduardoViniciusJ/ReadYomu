@@ -3,6 +3,7 @@ import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useS
 import { CanvasList } from "../canvas/CanvasList";
 import { CanvasScreen } from "../canvas/CanvasScreen";
 import { useScreenCommands } from "../commands/screen";
+import { Button } from "../components/ui/button";
 import type { Backend, BookSummary, Collection, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
@@ -186,16 +187,15 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   }
 
   const menu = (
-    <button
-      type="button"
-      className="btn btn-sm md:hidden"
+    <Button
+      className="md:hidden"
       aria-expanded={menuOpen}
       aria-controls="sidebar"
       onClick={() => setMenuOpen(!menuOpen)}
     >
       <MenuIcon />
       {t.menu}
-    </button>
+    </Button>
   );
 
   return (
@@ -265,10 +265,10 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
               </p>
               <div className="ml-auto flex gap-2">
                 {all.length > 0 && (
-                  <button type="button" className="btn btn-sm" onClick={() => setExporting(true)}>
+                  <Button onClick={() => setExporting(true)}>
                     <UploadIcon />
                     {t.exportNotes}…
-                  </button>
+                  </Button>
                 )}
                 <ImportButton onClick={choose} t={t} />
               </div>
@@ -307,10 +307,10 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           {all.length > 0 && onShelf.length === 0 && <Message title={t.emptyCollectionTitle} text={t.emptyCollectionText} />}
           {onShelf.length > 0 && found.length === 0 && (
             <Message title={t.notFoundTitle} text={t.notFoundText}>
-              <button type="button" className="btn btn-neutral order-last" onClick={() => setQuery({ ...DEFAULT_QUERY, sort: query.sort })}>
+              <Button variant="default" size="default" className="order-last" onClick={() => setQuery({ ...DEFAULT_QUERY, sort: query.sort })}>
                 <XIcon />
                 {t.clearFilters}
-              </button>
+              </Button>
             </Message>
           )}
           {found.length > 0 && (
@@ -390,10 +390,10 @@ function bookCount(count: number, language: UiLanguage, t: Messages): string {
 
 function ImportButton({ onClick, t }: { onClick: () => void; t: Messages }) {
   return (
-    <button type="button" className="btn btn-neutral btn-sm" onClick={onClick}>
+    <Button variant="default" onClick={onClick}>
       <DownloadIcon />
       {t.importBooks}
-    </button>
+    </Button>
   );
 }
 

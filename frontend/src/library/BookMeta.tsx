@@ -1,4 +1,6 @@
 import { BookOpenIcon, CheckIcon, CircleIcon } from "lucide-react";
+import { Badge } from "../components/ui/badge";
+import { Progress } from "../components/ui/progress";
 import type { BookStatus, BookSummary, UiLanguage } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
 import { languageName } from "./query";
@@ -25,8 +27,8 @@ export function BookProgress({ book, language, t }: BookProps) {
       <span className="whitespace-nowrap">{t[name]}</span>
       {book.status === "reading" && (
         <>
-          <progress
-            className="progress progress-primary h-1.5 min-w-4 flex-1"
+          <Progress
+            className="min-w-4 flex-1"
             aria-label={t.progress}
             value={book.progress}
             max={1}
@@ -49,11 +51,11 @@ export function dateOf(time: number, language: UiLanguage): string {
 export function BookTags({ book, language }: Omit<BookProps, "t">) {
   return (
     <div className="flex min-w-0 gap-1">
-      <span className="badge badge-sm shrink-0 uppercase">{book.format}</span>
+      <Badge className="uppercase">{book.format}</Badge>
       {book.language && (
-        <span className="badge badge-sm min-w-0 shrink">
+        <Badge className="min-w-0 shrink">
           <span className="truncate">{languageName(book.language, language)}</span>
-        </span>
+        </Badge>
       )}
     </div>
   );

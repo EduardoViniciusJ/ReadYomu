@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { Button } from "../components/ui/button";
 import type { Messages } from "../i18n";
 import { closedBoards } from "./saver";
 
@@ -9,13 +10,13 @@ export function ClosedBoardNotice({ t }: { t: Messages }) {
   return (
     <aside
       aria-label={t.canvas}
-      className="fixed bottom-4 left-4 z-40 flex w-80 animate-born flex-col gap-3 rounded-lg border border-input bg-background p-5 text-sm text-foreground"
+      className="fixed bottom-4 left-4 z-40 flex w-80 animate-born flex-col gap-3 rounded-lg border border-border bg-popover p-5 text-sm text-popover-foreground"
     >
       <p role="alert">{notice === "waiting" ? t.canvasStillSaving : t.canvasUndone}</p>
       {notice === "refused" && (
-        <button type="button" className="btn btn-ghost btn-sm self-end" onClick={closedBoards.dismiss}>
+        <Button variant="ghost" className="self-end" onClick={closedBoards.dismiss}>
           {t.close}
-        </button>
+        </Button>
       )}
     </aside>
   );

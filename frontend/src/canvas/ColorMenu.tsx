@@ -1,8 +1,12 @@
-import * as Popover from "@radix-ui/react-popover";
-import { PipetteIcon, type LucideIcon } from "lucide-react";
+import { type LucideIcon, PipetteIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { Button, buttonVariants } from "../components/ui/button";
+import { IconButton } from "../components/ui/icon-button";
+import { Input } from "../components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 import type { CanvasColor } from "../contracts";
 import type { Messages } from "../i18n";
+import { cn } from "../lib/utils";
 import { besideThemeColor, hexOf, PALETTE, parseHex, type ThemeColor } from "./paint";
 
 interface ColorMenuProps {
@@ -22,25 +26,25 @@ interface ColorMenuProps {
 /** A button that shows the color, with ready-made ones and any other. */
 export function ColorMenu({ name, Icon, color, ...choices }: ColorMenuProps) {
   return (
-    <Popover.Root>
-      <Popover.Trigger className="btn btn-ghost btn-sm btn-square relative" aria-label={name} title={name}>
-        <Icon />
-        {color && <span aria-hidden="true" className="absolute inset-x-1.5 bottom-0.5 h-1 rounded-full border border-foreground/25" style={{ background: hexOf(color) }} />}
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          aria-label={name}
-          align="start"
-          sideOffset={6}
-          collisionPadding={8}
-          className="z-20 w-64 animate-born rounded-lg border border-input bg-background p-3 text-sm text-foreground"
-          // The keys here are not the board's nor the reader's: Delete would remove the card.
-          onKeyDown={(event) => event.stopPropagation()}
-        >
-          <Choices name={name} color={color} {...choices} />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <Popover>
+      <PopoverTrigger asChild>
+        <IconButton className="relative" aria-label={name}>
+          <Icon />
+          {color && <span aria-hidden="true" className="absolute inset-x-1.5 bottom-0.5 h-1 rounded-full border border-foreground/25" style={{ background: hexOf(color) }} />}
+        </IconButton>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label={name}
+        align="start"
+        sideOffset={6}
+        collisionPadding={8}
+        className="w-64"
+        // The keys here are not the board's nor the reader's: Delete would remove the card.
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <Choices name={name} color={color} {...choices} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -74,7 +78,7 @@ function Choices({ name, color, themeColor, noneName, onColor, t }: Omit<ColorMe
       </div>
       <div className="flex items-center gap-2">
         {/* The system's own picker opens from the input, which covers the whole button. */}
-        <label className={`btn btn-sm relative min-w-0 flex-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring ${other ? "btn-chosen" : ""}`}>
+        <label className={cn(buttonVariants({ chosen: other }), "relative min-w-0 flex-1 hover:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring")}>
           <PipetteIcon />
           {t.anyColor}
           <input
@@ -89,9 +93,9 @@ function Choices({ name, color, themeColor, noneName, onColor, t }: Omit<ColorMe
         </label>
         <HexField hex={hex} onStart={startStep} onHex={onHex} t={t} />
       </div>
-      <button type="button" aria-pressed={color === null} className={`btn btn-ghost btn-sm ${color === null ? "btn-chosen" : ""}`} onClick={() => onColor(null)}>
+      <Button variant="ghost" chosen={color === null} aria-pressed={color === null} onClick={() => onColor(null)}>
         {noneName}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -100,7 +104,7 @@ function Choices({ name, color, themeColor, noneName, onColor, t }: Omit<ColorMe
 function HexField({ hex, onStart, onHex, t }: { hex: string | null; onStart: () => void; onHex: (text: string) => void; t: Messages }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <input
+    <Input
       type="text"
       aria-label={t.hexColor}
       title={t.hexColor}
@@ -109,7 +113,7 @@ function HexField({ hex, onStart, onHex, t }: { hex: string | null; onStart: () 
       spellCheck={false}
       autoComplete="off"
       aria-invalid={Boolean(draft) && !parseHex(draft ?? "")}
-      className="input input-sm w-24 font-mono"
+      className="w-24 font-mono"
       value={draft ?? hex ?? ""}
       onChange={(event) => {
         setDraft(event.target.value);

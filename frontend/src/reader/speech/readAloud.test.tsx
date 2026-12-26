@@ -124,7 +124,9 @@ describe("reading aloud", () => {
 
   it("looks off without a voice for the book's language, and says how to get one", async () => {
     const { said, open } = show({ shown: { language: "fr" } });
-    expect(button(t.readAloud).getAttribute("title")).toContain("French");
+    expect(button(t.readAloud).getAttribute("aria-description")).toContain("French");
+    fireEvent.pointerMove(button(t.readAloud), { pointerType: "mouse" });
+    expect((await screen.findByRole("tooltip")).textContent).toContain("French");
     await click(t.readAloud);
     expect(screen.getByRole("region", { name: t.readAloud }).textContent).toContain("French");
     expect(screen.queryByRole("button", { name: t.play })).toBeNull();

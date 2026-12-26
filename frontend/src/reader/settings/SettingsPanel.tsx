@@ -1,5 +1,6 @@
 import { ALargeSmallIcon, LayoutTemplateIcon, MouseIcon, PaletteIcon, XIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
+import { IconButton } from "../../components/ui/icon-button";
 import type { BookFormat, ReadingSettings } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
 import { BehaviorTab } from "./BehaviorTab";
@@ -42,9 +43,9 @@ export function SettingsPanel({ settings, format, onSettings, onClose, t }: Sett
         <h2 id={`${ids}title`} className="flex-1 font-medium">
           {t.readingSettings}
         </h2>
-        <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.close} title={t.close} onClick={onClose}>
+        <IconButton aria-label={t.close} onClick={onClose}>
           <XIcon />
-        </button>
+        </IconButton>
       </div>
       <div role="tablist" aria-label={t.readingSettings} className="flex shrink-0 gap-0.5 border-b border-border px-3 pb-2">
         {tabs.map(({ id, name, Icon }) => (

@@ -1,4 +1,6 @@
 import { XIcon } from "lucide-react";
+import { IconButton } from "../components/ui/icon-button";
+import { Progress } from "../components/ui/progress";
 import type { ImportProgress, ImportStatus, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
@@ -37,18 +39,16 @@ export function ImportPanel({ imports, language, t }: ImportPanelProps) {
         <p className="text-sm text-muted-foreground">
           {count(done)} {t.pageOf} {count(files.length)} {t.importDone}
         </p>
-        <button
-          type="button"
-          className="btn btn-square btn-ghost btn-sm ml-auto"
+        <IconButton
+          className="ml-auto"
           aria-label={t.close}
-          title={t.close}
           disabled={done < files.length}
           onClick={clear}
         >
           <XIcon />
-        </button>
+        </IconButton>
       </div>
-      <progress className="progress progress-primary mt-2 h-1.5 w-full" aria-label={t.importing} value={done} max={files.length} />
+      <Progress className="mt-2 w-full" aria-label={t.importing} value={done} max={files.length} />
       <ul tabIndex={0} aria-label={t.bookFiles} className="mt-3 flex max-h-40 flex-col gap-1 overflow-y-auto text-sm">
         {files.map((file) => (
           <li key={file.ticket} className="flex items-baseline justify-between gap-4">

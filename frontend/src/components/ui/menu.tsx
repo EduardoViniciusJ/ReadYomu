@@ -2,9 +2,11 @@ import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { CheckIcon, ChevronRightIcon, EllipsisVerticalIcon, type LucideIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
+import { cn } from "../../lib/utils";
+import { IconButton } from "./icon-button";
+import { FLOATING } from "./popover";
 
-const SURFACE =
-  "z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-lg border border-input bg-background p-1.5 text-sm text-foreground animate-born";
+const SURFACE = `${FLOATING} z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto p-1`;
 const ITEM =
   "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
@@ -53,22 +55,26 @@ interface MenuButtonProps {
   items: MenuItems;
   label: string;
   title: string;
-  className: string;
+  variant?: "ghost" | "outline";
+  className?: string;
 }
 
 /** The same menu on a button, for the keyboard and for who does not right click. */
-export function MenuButton({ items, label, title, className }: MenuButtonProps) {
+export function MenuButton({ items, label, title, variant = "ghost", className }: MenuButtonProps) {
   const { afterClose, onCloseAutoFocus } = useAfterClose();
   return (
     <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger
-        aria-label={label}
-        title={title}
-        className={`btn btn-square btn-sm ${className}`}
-        // Two quick clicks here are not a double click on what is behind.
-        onDoubleClick={(event) => event.stopPropagation()}
-      >
-        <EllipsisVerticalIcon />
+      <DropdownMenu.Trigger asChild>
+        <IconButton
+          variant={variant}
+          className={className}
+          aria-label={label}
+          hint={title}
+          // Two quick clicks here are not a double click on what is behind.
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          <EllipsisVerticalIcon />
+        </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -103,7 +109,7 @@ export function MenuItem({ menu: { Item }, Icon, children, ...props }: MenuItemP
 }
 
 export function MenuSeparator({ menu: { Separator } }: Parts) {
-  return <Separator className="my-1 h-px bg-border" />;
+  return <Separator className="-mx-1 my-1 h-px bg-border" />;
 }
 
 interface MenuCheckProps extends Parts {
@@ -138,7 +144,7 @@ export function SubMenu({ menu, Icon, name, children }: Parts & { Icon: LucideIc
   const { Sub, SubTrigger, SubContent, Portal } = menu;
   return (
     <Sub>
-      <SubTrigger className={`${ITEM} data-[state=open]:bg-accent data-[state=open]:text-accent-foreground`}>
+      <SubTrigger className={cn(ITEM, "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground")}>
         <Icon />
         <span className="flex-1">{name}</span>
         <ChevronRightIcon />

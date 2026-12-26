@@ -1,9 +1,11 @@
 import { InfoIcon, PaletteIcon, UploadIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { version } from "../../package.json";
+import { Button } from "../components/ui/button";
 import type { UiLanguage, UiTheme, UpdateInfo, Updates } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
 import { Appearance } from "./Appearance";
+import { SettingsCard, SettingsRow } from "./SettingsCard";
 import { UpdatesSection } from "./UpdatesSection";
 
 interface SettingsProps {
@@ -37,35 +39,26 @@ export function Settings({ backend, language, theme, onLanguage, onTheme, checkO
           {t[error]}
         </p>
       )}
-      <div className="flex max-w-2xl flex-col gap-3.5">
-        <section aria-labelledby="settings-appearance" className="tile flex flex-col gap-4">
-          <h2 id="settings-appearance" className="flex items-center gap-2.5 text-base font-medium">
-            <PaletteIcon />
-            {t.appearance}
-          </h2>
+      <div className="flex max-w-2xl flex-col gap-4">
+        <SettingsCard id="settings-appearance" Icon={PaletteIcon} title={t.appearance}>
           <Appearance language={language} theme={theme} onLanguage={onLanguage} onTheme={onTheme} t={t} />
-        </section>
-        <section aria-labelledby="settings-export" className="tile flex flex-col items-start gap-4">
-          <h2 id="settings-export" className="flex items-center gap-2.5 text-base font-medium">
-            <UploadIcon />
-            {t.exportNotes}
-          </h2>
-          <p className="text-sm text-muted-foreground">{t.exportHint}</p>
-          <button type="button" className="btn btn-sm" onClick={onExportNotes}>
-            <UploadIcon />
-            {t.exportNotes}…
-          </button>
-        </section>
+        </SettingsCard>
+        <SettingsCard id="settings-export" Icon={UploadIcon} title={t.exportNotes}>
+          <SettingsRow name={t.exportHint}>
+            <Button onClick={onExportNotes}>
+              <UploadIcon />
+              {t.exportNotes}…
+            </Button>
+          </SettingsRow>
+        </SettingsCard>
         <UpdatesSection backend={backend} checkOnOpen={checkOnOpen} onCheckOnOpen={onCheckOnOpen} checkNow={checkNow} t={t} />
-        <section aria-labelledby="settings-about" className="tile flex flex-col gap-4">
-          <h2 id="settings-about" className="flex items-center gap-2.5 text-base font-medium">
-            <InfoIcon />
-            {t.about}
-          </h2>
-          <p className="text-sm">
-            ReadYomu <span className="text-muted-foreground">{t.appVersion} {version}</span>
-          </p>
-        </section>
+        <SettingsCard id="settings-about" Icon={InfoIcon} title={t.about}>
+          <SettingsRow name="ReadYomu">
+            <span className="text-muted-foreground">
+              {t.appVersion} {version}
+            </span>
+          </SettingsRow>
+        </SettingsCard>
       </div>
     </main>
   );

@@ -1,9 +1,11 @@
 import { DownloadIcon, FolderIcon, LogInIcon, PlayIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { MenuButton, MenuItem } from "../../components/ui/menu";
 import type { AgentCommand, AgentState, AgentStatus, AiAction, AiAgent, AiAgents, AiSettings } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey, Messages } from "../../i18n";
-import { MenuButton, MenuItem } from "../../library/Menu";
 import { AgentMark } from "./AgentMark";
 
 interface AgentInfo {
@@ -98,10 +100,10 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
     <section aria-label={t.connectAi} className="flex flex-col gap-2 text-sm">
       <header className="flex items-center justify-between gap-2">
         <h3 className="font-medium">{t.connectAi}</h3>
-        <button type="button" className="btn btn-ghost btn-xs" disabled={checking} onClick={recheck}>
+        <Button variant="ghost" size="xs" disabled={checking} onClick={recheck}>
           <RefreshCwIcon />
           {checking ? t.aiChecking : t.aiRecheck}
-        </button>
+        </Button>
       </header>
       <ul className="flex flex-col gap-2">
         {AGENTS.map((info) => (
@@ -159,16 +161,15 @@ function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall,
   const runButton = (action: AiAction, main: boolean) => {
     const text = action === "login" ? t.aiLogin : t.aiStart;
     return (
-      <button
-        type="button"
-        className={`btn btn-sm ${main ? "btn-neutral" : ""}`}
+      <Button
+        variant={main ? "default" : "outline"}
         aria-label={`${text} ${name}`}
         disabled={!ready}
         onClick={() => onRun(action)}
       >
         {action === "login" ? <LogInIcon /> : <PlayIcon />}
         {starting && action === "start" ? t.aiStarting : text}
-      </button>
+      </Button>
     );
   };
   return (
@@ -189,10 +190,10 @@ function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall,
         </div>
         <div className="flex items-center gap-1">
           {(state === "notInstalled" || state === "failed") && (
-            <button type="button" className="btn btn-sm" aria-label={`${t.aiInstall} ${name}`} onClick={onInstall}>
+            <Button aria-label={`${t.aiInstall} ${name}`} onClick={onInstall}>
               <DownloadIcon />
               {t.aiInstall}
-            </button>
+            </Button>
           )}
           {/* Whether it has a login is not known: both steps show. */}
           {state === "installed" && runButton("login", false)}
@@ -201,7 +202,6 @@ function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall,
           <MenuButton
             label={`${t.aiMore} ${name}`}
             title={t.aiMore}
-            className="btn-ghost"
             items={({ menu, afterClose }) => (
               <>
                 {state === "ready" && (
@@ -271,8 +271,8 @@ function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
     >
       <span className="text-xs font-medium">{t.aiPath}</span>
       <div className="flex flex-wrap items-center gap-1">
-        <input
-          className="input input-sm min-w-0 flex-1"
+        <Input
+          className="min-w-0 flex-1"
           aria-label={`${t.aiPath} ${name}`}
           value={text}
           autoFocus={focus}
@@ -280,13 +280,13 @@ function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
           autoComplete="off"
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit" className="btn btn-sm" disabled={!path || path === given}>
+        <Button type="submit" disabled={!path || path === given}>
           {t.aiPathSave}
-        </button>
+        </Button>
         {given !== null && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onSave(null)}>
+          <Button variant="ghost" onClick={() => onSave(null)}>
             {t.aiPathClear}
-          </button>
+          </Button>
         )}
       </div>
       <p className="text-xs text-muted-foreground">{t.aiPathHint}</p>

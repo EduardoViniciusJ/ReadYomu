@@ -1,5 +1,7 @@
 import { SearchIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef } from "react";
+import { Button } from "../../components/ui/button";
+import { InputGroup } from "../../components/ui/input";
 import type { BookHits, BookSummary, SearchHit } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
 import { LIBRARY_KEYS, pressed } from "../../keys";
@@ -45,7 +47,7 @@ export function LibrarySearch({ search, onOpen, error, t, menu }: LibrarySearchP
         <h1 className="text-2xl font-semibold tracking-tight">{t.searchBooks}</h1>
       </div>
       <form role="search" onSubmit={submit} className="flex max-w-2xl gap-2">
-        <label className="input w-full text-muted-foreground focus-within:text-foreground">
+        <InputGroup className="w-full">
           <SearchIcon />
           <input
             ref={input}
@@ -58,10 +60,10 @@ export function LibrarySearch({ search, onOpen, error, t, menu }: LibrarySearchP
             value={search.query}
             onChange={(event) => search.setQuery(event.target.value)}
           />
-        </label>
-        <button type="submit" className="btn btn-neutral" disabled={!search.query.trim()}>
+        </InputGroup>
+        <Button variant="default" size="default" type="submit" disabled={!search.query.trim()}>
           {t.searchAction}
-        </button>
+        </Button>
       </form>
       {problem && (
         <p role="alert" className="text-destructive">
@@ -79,9 +81,9 @@ export function LibrarySearch({ search, onOpen, error, t, menu }: LibrarySearchP
         </ol>
       )}
       {found?.nextCursor && !loading && (
-        <button type="button" className="btn btn-sm self-start" onClick={search.more}>
+        <Button className="self-start" onClick={search.more}>
           {t.moreBooks}
-        </button>
+        </Button>
       )}
     </main>
   );
@@ -122,9 +124,9 @@ function BookResult({ item: { book, hits, nextCursor }, onOpen, onMore, t }: Boo
           ))}
         </ul>
         {nextCursor && (
-          <button type="button" className="btn btn-ghost btn-xs -ml-2 mt-1" onClick={onMore}>
+          <Button variant="ghost" size="xs" className="-ml-2 mt-1" onClick={onMore}>
             {t.moreInBook}
-          </button>
+          </Button>
         )}
       </div>
     </li>

@@ -1,5 +1,7 @@
 import { MinusIcon, MoveHorizontalIcon, MoveVerticalIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Button, ButtonGroup } from "../../components/ui/button";
+import { IconButton } from "../../components/ui/icon-button";
 import type { PdfFit } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { MAX_ZOOM, MIN_ZOOM } from "./layout";
@@ -20,40 +22,40 @@ export function PdfControls({ fit, scale, onFit, onZoom, onReset, t }: PdfContro
   const percent = Math.round(scale * 100);
   return (
     <div role="toolbar" aria-label={t.zoom} className="flex gap-2 text-sm">
-      <div className="join">
+      <ButtonGroup>
         <Fit name={t.fitPage} keys="Ctrl 0" chosen={fit === "page"} onChoose={() => onFit("page")}>
           <MoveVerticalIcon />
         </Fit>
         <Fit name={t.fitWidth} chosen={fit === "width"} onChoose={() => onFit("width")}>
           <MoveHorizontalIcon />
         </Fit>
-      </div>
-      <div className="join">
-        <button type="button" className="btn btn-sm join-item" aria-label={t.zoomOut} title={t.zoomOut} disabled={scale <= MIN_ZOOM} onClick={() => onZoom(-1)}>
+      </ButtonGroup>
+      <ButtonGroup>
+        <IconButton variant="outline" aria-label={t.zoomOut} disabled={scale <= MIN_ZOOM} onClick={() => onZoom(-1)}>
           <MinusIcon />
-        </button>
-        <button type="button" className="btn btn-sm join-item min-w-16 tabular-nums" aria-label={`${t.zoomReset} (${percent}%)`} title={t.zoomReset} onClick={onReset}>
+        </IconButton>
+        <Button className="min-w-16 tabular-nums" aria-label={`${t.zoomReset} (${percent}%)`} title={t.zoomReset} onClick={onReset}>
           {percent}%
-        </button>
-        <button type="button" className="btn btn-sm join-item" aria-label={t.zoomIn} title={t.zoomIn} disabled={scale >= MAX_ZOOM} onClick={() => onZoom(1)}>
+        </Button>
+        <IconButton variant="outline" aria-label={t.zoomIn} disabled={scale >= MAX_ZOOM} onClick={() => onZoom(1)}>
           <PlusIcon />
-        </button>
-      </div>
+        </IconButton>
+      </ButtonGroup>
     </div>
   );
 }
 
 function Fit({ name, keys, chosen, onChoose, children }: { name: string; keys?: string; chosen: boolean; onChoose: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      className={`btn btn-sm join-item ${chosen ? "btn-chosen" : ""}`}
+    <IconButton
+      variant="outline"
+      hint={keys ? `${name} (${keys})` : name}
+      chosen={chosen}
       aria-label={name}
-      title={keys ? `${name} (${keys})` : name}
       aria-pressed={chosen}
       onClick={onChoose}
     >
       {children}
-    </button>
+    </IconButton>
   );
 }

@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { NativeSelect } from "./components/ui/native-select";
 
 interface ChoiceProps<T extends string> {
   Icon: LucideIcon;
@@ -11,18 +12,18 @@ interface ChoiceProps<T extends string> {
 /** Labeled select with one text per value. */
 export function Choice<T extends string>({ Icon, label, value, options, onChoose }: ChoiceProps<T>) {
   return (
-    <label className="flex items-center justify-between gap-2">
+    <label className="flex items-center justify-between gap-2 py-1 in-[main]:py-2.5">
       <span className="flex items-center gap-2.5">
         <Icon />
         {label}
       </span>
-      <select className="select select-sm w-37 pl-2.5 pr-7" value={value} onChange={(event) => onChoose(event.target.value as T)}>
+      <NativeSelect className="w-37" value={value} onChange={(event) => onChoose(event.target.value as T)}>
         {Object.entries<string>(options).map(([option, text]) => (
           <option key={option} value={option}>
             {text}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }

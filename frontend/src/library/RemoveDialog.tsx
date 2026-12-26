@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Checkbox } from "../components/ui/checkbox";
 import type { BookSummary } from "../contracts";
 import type { Messages } from "../i18n";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -29,9 +30,7 @@ export function RemoveDialog({ book, t, remove, onRemoved, onClose }: RemoveDial
       onClose={onClose}
     >
       <label className="flex cursor-pointer items-start gap-3 text-sm">
-        <input
-          type="checkbox"
-          className="checkbox checkbox-primary checkbox-sm"
+        <Checkbox
           checked={keepNotes}
           onChange={(event) => setKeepNotes(event.target.checked)}
         />

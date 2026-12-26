@@ -1,4 +1,6 @@
 import { BookOpenIcon, PresentationIcon, Trash2Icon, UploadIcon, XIcon } from "lucide-react";
+import { Button } from "../components/ui/button";
+import { IconButton } from "../components/ui/icon-button";
 import type { Backend, BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import { BookTimeLeft } from "../stats/TimeLeft";
@@ -24,15 +26,13 @@ export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRem
       aria-label={t.details}
       className="flex w-76 shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-card p-6"
     >
-      <button
-        type="button"
-        className="btn btn-square btn-ghost btn-sm self-end"
+      <IconButton
+        className="self-end"
         aria-label={t.close}
-        title={t.close}
         onClick={onClose}
       >
         <XIcon />
-      </button>
+      </IconButton>
       <div className="mx-auto mb-2 w-36 shrink-0">
         <BookCover book={book} />
       </div>
@@ -57,22 +57,22 @@ export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRem
         </p>
       </div>
       <div className="flex flex-col gap-2">
-        <button type="button" className="btn btn-neutral text-sm" onClick={() => onOpen(book)}>
+        <Button variant="default" size="default" className="text-sm" onClick={() => onOpen(book)}>
           <BookOpenIcon />
           {t.openInReader}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={() => onCanvas(book)}>
+        </Button>
+        <Button onClick={() => onCanvas(book)}>
           <PresentationIcon />
           {t.openCanvas}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={() => onExportNotes(book)}>
+        </Button>
+        <Button onClick={() => onExportNotes(book)}>
           <UploadIcon />
           {t.exportNotes}…
-        </button>
-        <button type="button" className="btn btn-ghost btn-sm text-destructive" onClick={() => onRemove(book)}>
+        </Button>
+        <Button variant="ghost" className="text-destructive" onClick={() => onRemove(book)}>
           <Trash2Icon />
           {t.removeBook}…
-        </button>
+        </Button>
       </div>
     </aside>
   );

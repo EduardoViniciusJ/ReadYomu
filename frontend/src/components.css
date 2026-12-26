@@ -1,58 +1,8 @@
-/* daisyUI's parts, with the look of the app. daisyUI writes them inside the utilities
-   layer; this layer comes after its own there, and still before the utility classes. */
-@layer utilities.app {
-  /* Here --border is a color, and daisyUI reads it as a width. */
-  .btn, .input, .select, .textarea, .checkbox, .toggle, .kbd, .tab, .modal-box, .badge {
-    --border: 1px;
-  }
-  .btn {
-    font-weight: 500;
-    white-space: nowrap;
-    transition: background-color 0.2s, border-color 0.2s;
-  }
-  .btn:not(.btn-neutral, .btn-ghost, .btn-error, :disabled) {
-    border-color: var(--input);
-    background-color: var(--background);
-  }
-  .btn:not(.btn-neutral, .btn-error, :disabled):is(:hover, [data-state="open"]),
-  .btn.btn-chosen:not(:disabled) {
-    border-color: transparent;
-    background-color: var(--accent);
-    color: var(--accent-foreground);
-  }
-  .btn-neutral:not(:disabled):hover {
-    border-color: transparent;
-    background-color: color-mix(in srgb, var(--primary) 82%, var(--background));
-  }
-  .btn:active:not(:disabled) {
-    translate: none;
-  }
-  .input,
-  .select,
-  .textarea {
-    border-color: var(--input);
-    background-color: var(--background);
-  }
-  .badge {
-    border: 0;
-    border-radius: 9999px;
-    background-color: var(--accent);
-    color: var(--accent-foreground);
-  }
-  .progress::-webkit-progress-value {
-    transition: width 0.4s;
-  }
-  .tabs-border > .tab {
-    transition: color 0.2s;
-  }
-  .tabs-border > .tab-active::before {
-    border-color: var(--primary);
-  }
-}
-
+/* What is drawn by hand; the usual parts of the interface are in components/ui. */
 @layer components {
-  /* A block of a screen: filled, without a border. */
+  /* A block of a screen: filled, with a thin border. */
   .tile {
+    border: 1px solid var(--border);
     border-radius: 0.5rem;
     background: var(--card);
     padding: 1.25rem;
@@ -61,7 +11,7 @@
   /* Something to act on: a thin border, and a light background under the mouse. */
   .slip {
     border: 1px solid var(--border);
-    border-radius: 0.625rem;
+    border-radius: 0.5rem;
     background: var(--background);
     transition: background-color 0.15s;
   }

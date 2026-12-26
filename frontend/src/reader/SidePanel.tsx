@@ -1,5 +1,7 @@
 import { BookmarkIcon, type LucideIcon, NotebookPenIcon, SparklesIcon, StickyNoteIcon, TableOfContentsIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Badge } from "../components/ui/badge";
+import { IconButton } from "../components/ui/icon-button";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
 import { PanelEdge } from "./PanelEdge";
@@ -72,7 +74,7 @@ export function SidePanel({
       id={`tab-${name}`}
       aria-selected={tab === name}
       aria-controls={`panel-${name}`}
-      className={`tab gap-2 px-3 ${tab === name ? "tab-active" : ""}`}
+      className="-mb-px flex h-10 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
       title={label}
       onClick={() => onTab(name)}
     >
@@ -98,7 +100,7 @@ export function SidePanel({
       <div
         role="tablist"
         aria-label={t.sidePanel}
-        className="tabs tabs-border shrink-0 border-b border-border px-2 pt-1"
+        className="flex shrink-0 border-b border-border px-2"
       >
         {tabButton("ai", SparklesIcon, t.tabAi)}
         {tabButton(
@@ -108,7 +110,7 @@ export function SidePanel({
           noteCount > 0 && (
             <>
               {" "}
-              <span className="badge badge-sm tabular-nums">{noteCount}</span>
+              <Badge className="tabular-nums">{noteCount}</Badge>
             </>
           ),
         )}
@@ -212,15 +214,13 @@ function BookmarkList({
                 </span>
               )}
             </button>
-            <button
-              type="button"
-              className="btn btn-square btn-ghost btn-xs"
+            <IconButton
+              size="icon-xs"
               aria-label={t.removeBookmark}
-              title={t.removeBookmark}
               onClick={() => onRemove(bookmark.id)}
             >
               <XIcon />
-            </button>
+            </IconButton>
           </li>
         ))}
       </ul>

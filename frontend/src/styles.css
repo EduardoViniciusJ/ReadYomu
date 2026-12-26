@@ -4,9 +4,6 @@
 
 /* No theme is the default: App sets `data-theme` from the state, and until then
    the page stays transparent over the window color chosen by Rust. */
-@plugin "daisyui" {
-  themes: false;
-}
 
 /* The colors, by what they are for. contrast.test.ts measures both themes, and
    backend/src/window.rs repeats --background. Color only means something: green is
@@ -76,53 +73,6 @@
   --day-4: #1F2328;
 }
 
-/* daisyUI leaves screen by screen; until then it takes the same colors. */
-@plugin "daisyui/theme" {
-  name: "readyomu-dark";
-  default: false;
-  prefersdark: false;
-  --color-base-100: var(--background);
-  --color-base-200: var(--card);
-  --color-base-300: var(--accent);
-  --color-base-content: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-content: var(--primary-foreground);
-  --color-neutral: var(--primary);
-  --color-neutral-content: var(--primary-foreground);
-  --color-error: var(--destructive);
-  --color-error-content: var(--destructive-foreground);
-  --radius-selector: 0.375rem;
-  --radius-field: 0.375rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --depth: 0;
-  --noise: 0;
-}
-
-@plugin "daisyui/theme" {
-  name: "readyomu-light";
-  default: false;
-  prefersdark: false;
-  --color-base-100: var(--background);
-  --color-base-200: var(--card);
-  --color-base-300: var(--accent);
-  --color-base-content: var(--foreground);
-  --color-primary: var(--primary);
-  --color-primary-content: var(--primary-foreground);
-  --color-neutral: var(--primary);
-  --color-neutral-content: var(--primary-foreground);
-  --color-error: var(--destructive);
-  --color-error-content: var(--destructive-foreground);
-  --radius-selector: 0.375rem;
-  --radius-field: 0.375rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --depth: 0;
-  --noise: 0;
-}
-
 @custom-variant dark (&:is([data-theme="readyomu-dark"] *));
 
 @theme inline {
@@ -187,19 +137,14 @@
   }
 }
 
-/* daisyUI's texture is a `data:` image, which the CSP blocks. No theme uses it. */
-:root {
-  --fx-noise: none;
-}
-
-/* Keyboard focus, always visible. Outside the layers, so it beats daisyUI. */
+/* Keyboard focus, always visible. Outside the layers, so no class turns it off by accident. */
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
-/* daisyUI already draws the ring around the whole field. */
-.input input:focus-visible {
+/* The group around the field draws the ring. */
+[data-slot="input-group"] input:focus-visible {
   outline: none;
 }
 

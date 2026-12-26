@@ -1,8 +1,12 @@
 import { UploadIcon } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Button } from "../components/ui/button";
+import { Checkbox } from "../components/ui/checkbox";
+import { Dialog, DIALOG_BOX } from "../components/ui/dialog";
 import type { BookSummary, FolderExport } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
+import { cn } from "../lib/utils";
 
 interface ExportDialogProps {
   books: BookSummary[];
@@ -45,9 +49,9 @@ export function ExportDialog({ books, t, exportTo, onClose }: ExportDialogProps)
   };
 
   return (
-    <dialog ref={dialog} className="modal" aria-labelledby="export-title" onClose={onClose}>
-      <form className="modal-box flex max-w-md flex-col gap-4 border border-input bg-background" onSubmit={(event) => void submit(event)}>
-        <h2 id="export-title" className="text-xl font-medium tracking-tight">
+    <Dialog ref={dialog} aria-labelledby="export-title" onClose={onClose}>
+      <form className={cn(DIALOG_BOX, "flex flex-col gap-4 p-6")} onSubmit={(event) => void submit(event)}>
+        <h2 id="export-title" className="text-lg font-semibold tracking-tight">
           {t.exportNotes}
         </h2>
         {done ? (
@@ -58,18 +62,18 @@ export function ExportDialog({ books, t, exportTo, onClose }: ExportDialogProps)
             {books.length > 0 && (
               <>
                 <div className="flex gap-2">
-                  <button type="button" className="btn btn-ghost btn-xs" onClick={() => setLeft(new Set())}>
+                  <Button variant="ghost" size="xs" onClick={() => setLeft(new Set())}>
                     {t.selectAll}
-                  </button>
-                  <button type="button" className="btn btn-ghost btn-xs" onClick={() => setLeft(new Set(books.map(({ id }) => id)))}>
+                  </Button>
+                  <Button variant="ghost" size="xs" onClick={() => setLeft(new Set(books.map(({ id }) => id)))}>
                     {t.selectNone}
-                  </button>
+                  </Button>
                 </div>
                 <ul className="flex max-h-64 flex-col gap-2 overflow-y-auto">
                   {books.map((book) => (
                     <li key={book.id}>
                       <label className="flex items-center gap-3 text-sm">
-                        <input type="checkbox" className="checkbox checkbox-sm" checked={!left.has(book.id)} onChange={() => toggle(book.id)} />
+                        <Checkbox checked={!left.has(book.id)} onChange={() => toggle(book.id)} />
                         <span className="min-w-0 break-words">{book.title}</span>
                       </label>
                     </li>
@@ -85,18 +89,18 @@ export function ExportDialog({ books, t, exportTo, onClose }: ExportDialogProps)
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => dialog.current?.close()}>
+          <Button variant="ghost" onClick={() => dialog.current?.close()}>
             {done ? t.close : t.cancel}
-          </button>
+          </Button>
           {!done && (
-            <button type="submit" disabled={busy || chosen.length === 0} className="btn btn-neutral btn-sm">
+            <Button variant="default" type="submit" disabled={busy || chosen.length === 0}>
               <UploadIcon />
               {t.chooseFolder}…
-            </button>
+            </Button>
           )}
         </div>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 

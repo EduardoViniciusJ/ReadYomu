@@ -1,6 +1,7 @@
 import { BookAIcon, ChartColumnIcon, PresentationIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { version } from "../../package.json";
+import { InputGroup } from "../components/ui/input";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import { LogoIcon } from "./icons";
@@ -58,7 +59,7 @@ export function Sidebar({
   return (
     <aside
       id="sidebar"
-      className={`${open ? "flex" : "hidden"} max-h-[70vh] shrink-0 flex-col border-border bg-card text-secondary-content max-md:border-b md:flex md:max-h-none md:w-64 md:border-r`}
+      className={`${open ? "flex" : "hidden"} max-h-[70vh] shrink-0 flex-col border-border bg-card text-card-foreground max-md:border-b md:flex md:max-h-none md:w-64 md:border-r`}
     >
       <div className="p-3">
         <p className="mb-3 flex items-center gap-2.5 px-1 pt-1 text-lg font-semibold tracking-tight">
@@ -68,7 +69,7 @@ export function Sidebar({
             {t.appVersion} {version}
           </span>
         </p>
-        <label className="input input-sm w-full text-muted-foreground focus-within:text-foreground">
+        <InputGroup className="w-full">
           <SearchIcon />
           <input
             type="search"
@@ -78,7 +79,7 @@ export function Sidebar({
             value={query.text}
             onChange={(event) => onQuery({ text: event.target.value })}
           />
-        </label>
+        </InputGroup>
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pt-1" aria-label={t.library}>

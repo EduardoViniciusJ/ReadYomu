@@ -1,5 +1,7 @@
 import { ALargeSmallIcon, ArrowLeftIcon, BookmarkIcon, GlassesIcon, LanguagesIcon, MaximizeIcon, PanelRightIcon, PresentationIcon, SearchIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Button } from "../components/ui/button";
+import { IconButton } from "../components/ui/icon-button";
 import type { Messages } from "../i18n";
 
 interface TopBarProps {
@@ -37,10 +39,10 @@ export function TopBar(props: TopBarProps) {
   const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen, canvasOpen, onToggleCanvas } = props;
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+      <Button variant="ghost" onClick={onClose}>
         <ArrowLeftIcon />
         {t.library}
-      </button>
+      </Button>
       <div className="flex min-w-0 flex-1 items-baseline gap-2 px-2">
         <h1 className="truncate text-sm font-medium" title={title}>
           {title}
@@ -63,30 +65,28 @@ export function TopBar(props: TopBarProps) {
         <LanguagesIcon />
       </Soon>
       {/* Not `disabled`: it still opens, to say how to get a voice. */}
-      <button
-        type="button"
-        className={`btn btn-square btn-ghost btn-sm ${readingAloud ? "btn-chosen" : ""} ${noVoice ? "opacity-40" : ""}`}
+      <IconButton
+        hint={noVoice ?? t.readAloud}
+        chosen={readingAloud}
+        className={noVoice ? "opacity-50" : undefined}
         aria-label={t.readAloud}
         aria-description={noVoice ?? undefined}
-        title={noVoice ?? t.readAloud}
         aria-pressed={readingAloud}
         onClick={onToggleReadAloud}
       >
         <Volume2Icon />
-      </button>
+      </IconButton>
       <Toggle name={t.bookmark} keys="Ctrl+D" pressed={bookmarked} onClick={onToggleBookmark}>
         <BookmarkIcon />
       </Toggle>
-      <button
-        type="button"
-        className="btn btn-square btn-ghost btn-sm"
+      <IconButton
+        hint={`${t.noteHere} (Ctrl+M)`}
         aria-label={t.noteHere}
-        title={`${t.noteHere} (Ctrl+M)`}
         aria-keyshortcuts="Control+M"
         onClick={onAddNote}
       >
         <StickyNoteIcon />
-      </button>
+      </IconButton>
       <span aria-hidden="true" className="mx-1 h-6 border-l border-border" />
       <Toggle name={t.canvas} pressed={canvasOpen} onClick={onToggleCanvas}>
         <PresentationIcon />
@@ -117,26 +117,25 @@ interface ToggleProps {
 
 function Toggle({ name, keys, panel, pressed, onClick, children }: ToggleProps) {
   return (
-    <button
-      type="button"
-      className={`btn btn-square btn-ghost btn-sm ${pressed ? "btn-chosen" : ""}`}
+    <IconButton
+      hint={keys ? `${name} (${keys})` : name}
+      chosen={pressed}
       aria-label={name}
-      title={keys ? `${name} (${keys})` : name}
       aria-keyshortcuts={keys?.replace("Ctrl", "Control")}
       aria-pressed={pressed}
       aria-controls={panel ? "reader-panel" : undefined}
       onClick={onClick}
     >
       {children}
-    </button>
+    </IconButton>
   );
 }
 
 /** A tool that exists in the layout but not yet in the app. */
 function Soon({ name, t, children }: { name: string; t: Messages; children: ReactNode }) {
   return (
-    <button type="button" disabled className="btn btn-square btn-ghost btn-sm" aria-label={name} title={`${name} · ${t.comingSoon}`}>
+    <IconButton hint={`${name} · ${t.comingSoon}`} disabled aria-label={name}>
       {children}
-    </button>
+    </IconButton>
   );
 }

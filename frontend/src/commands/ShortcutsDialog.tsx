@@ -1,5 +1,7 @@
 import { XIcon } from "lucide-react";
 import { useRef } from "react";
+import { Button } from "../components/ui/button";
+import { Kbd } from "../components/ui/kbd";
 import type { Messages } from "../i18n";
 import { GENERAL_KEYS, SHORTCUT_GROUPS } from "../keys";
 import { Modal, type ModalHandle } from "./Modal";
@@ -10,10 +12,10 @@ export function ShortcutsDialog({ onClose, t }: { onClose: () => void; t: Messag
   return (
     <Modal ref={modal} label={t.shortcutsTitle} toggle={GENERAL_KEYS.shortcuts} onClose={onClose} className="max-w-xl">
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-border pr-3 pl-6">
-        <h2 className="text-lg font-medium tracking-tight">{t.shortcutsTitle}</h2>
-        <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.close} title={t.close} onClick={() => modal.current?.close()}>
+        <h2 className="text-lg font-semibold tracking-tight">{t.shortcutsTitle}</h2>
+        <Button variant="ghost" size="icon" aria-label={t.close} title={t.close} onClick={() => modal.current?.close()}>
           <XIcon />
-        </button>
+        </Button>
       </div>
       {/* Focused, so the arrows scroll the list. */}
       <div tabIndex={0} data-autofocus className="min-h-0 flex-1 overflow-y-auto px-6 pb-4 focus-visible:-outline-offset-2!">
@@ -25,7 +27,7 @@ export function ShortcutsDialog({ onClose, t }: { onClose: () => void; t: Messag
                 <div key={item.label} className="flex items-center justify-between gap-4 py-1 text-sm">
                   <dt>{t[item.label]}</dt>
                   <dd>
-                    <kbd className="kbd kbd-sm whitespace-nowrap">{item.shown}</kbd>
+                    <Kbd>{item.shown}</Kbd>
                   </dd>
                 </div>
               ))}

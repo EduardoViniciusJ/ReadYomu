@@ -1,4 +1,5 @@
 import { Component, type ReactNode, useLayoutEffect } from "react";
+import { Button } from "./components/ui/button";
 import { DEFAULT_LANGUAGE, messages } from "./i18n";
 
 interface ErrorBoundaryProps {
@@ -34,9 +35,9 @@ function ErrorScreen({ reload }: { reload: () => void }) {
       <div role="alert" className="flex max-w-md flex-col items-center gap-4 text-center">
         <h1 className="text-3xl font-medium tracking-tight">{t.crashTitle}</h1>
         <p className="text-muted-foreground">{t.crashText}</p>
-        <button type="button" autoFocus className="btn btn-neutral" onClick={reload}>
+        <Button variant="default" size="default" autoFocus onClick={reload}>
           {t.reload}
-        </button>
+        </Button>
       </div>
     </main>
   );

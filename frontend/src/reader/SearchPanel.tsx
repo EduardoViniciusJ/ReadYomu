@@ -1,5 +1,8 @@
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { Button } from "../components/ui/button";
+import { IconButton } from "../components/ui/icon-button";
+import { Input } from "../components/ui/input";
 import type { Backend, BookSummary, SearchHit } from "../contracts";
 import type { Messages } from "../i18n";
 import { occurrenceOf, useSearch } from "./useSearch";
@@ -58,21 +61,21 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
     >
       <div className="flex shrink-0 items-center gap-2 h-14 border-b border-border px-3">
         <form role="search" onSubmit={submit} className="min-w-0 flex-1">
-          <input
+          <Input
             type="search"
             // The user just asked to search.
             autoFocus
             maxLength={MAX_QUERY}
             aria-label={t.searchBook}
             placeholder={t.searchBook}
-            className="input input-sm w-full"
+            className="w-full"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         </form>
-        <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.closeSearch} title={t.closeSearch} onClick={onClose}>
+        <IconButton aria-label={t.closeSearch} onClick={onClose}>
           <XIcon />
-        </button>
+        </IconButton>
       </div>
       {hits.length > 0 && (
         <div className="flex shrink-0 items-center gap-1 px-3 py-1 text-sm text-muted-foreground">
@@ -80,26 +83,20 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
             {current + 1} {t.pageOf} {hits.length}
             {found?.nextCursor && "+"}
           </span>
-          <button
-            type="button"
-            className="btn btn-square btn-ghost btn-sm"
+          <IconButton
             aria-label={t.previousResult}
-            title={t.previousResult}
             disabled={current <= 0}
             onClick={() => show(current - 1)}
           >
             <ChevronUpIcon />
-          </button>
-          <button
-            type="button"
-            className="btn btn-square btn-ghost btn-sm"
+          </IconButton>
+          <IconButton
             aria-label={t.nextResult}
-            title={t.nextResult}
             disabled={loading || (current + 1 >= hits.length && !found?.nextCursor)}
             onClick={() => void next()}
           >
             <ChevronDownIcon />
-          </button>
+          </IconButton>
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
@@ -135,9 +132,9 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
           ))}
         </ol>
         {found?.nextCursor && (
-          <button type="button" className="btn btn-ghost btn-sm mt-2 w-full" disabled={loading} onClick={() => void more()}>
+          <Button variant="ghost" className="mt-2 w-full" disabled={loading} onClick={() => void more()}>
             {t.moreResults}
-          </button>
+          </Button>
         )}
       </div>
     </aside>

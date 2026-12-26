@@ -1,4 +1,5 @@
 import { PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
+import { IconButton } from "../../components/ui/icon-button";
 import type { Messages } from "../../i18n";
 import { AgentMark } from "./AgentMark";
 import { AGENTS } from "./ConnectAi";
@@ -54,30 +55,28 @@ export function ChatTabs({ chats, list, t }: { chats: Chats; list: ChatList; t: 
                 )}
                 {chat.number > 1 && <span> {chat.number}</span>}
               </button>
-              <button
-                type="button"
-                className="btn btn-square btn-ghost btn-xs mx-0.5"
+              <IconButton
+                size="icon-xs"
+                hint={t.closeChat}
+                className="mx-0.5"
                 aria-label={`${t.closeChat} ${name}`}
-                title={t.closeChat}
                 onClick={() => chats.close(chat)}
               >
                 <XIcon />
-              </button>
+              </IconButton>
             </li>
           );
         })}
       </ul>
-      <button
-        type="button"
-        className={`btn btn-square btn-ghost btn-sm ${list.shown ? "" : "btn-chosen"}`}
+      <IconButton
+        chosen={!list.shown}
         aria-label={newChat}
-        title={newChat}
         aria-pressed={list.shown === null}
         disabled={full}
         onClick={() => chats.show(null)}
       >
         <PlusIcon />
-      </button>
+      </IconButton>
     </div>
   );
 }

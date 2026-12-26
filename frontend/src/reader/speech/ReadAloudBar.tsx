@@ -1,4 +1,6 @@
 import { PauseIcon, PlayIcon, SquareIcon, XIcon } from "lucide-react";
+import { IconButton } from "../../components/ui/icon-button";
+import { NativeSelect } from "../../components/ui/native-select";
 import type { Messages } from "../../i18n";
 import type { ReadingStatus } from "./useReadAloud";
 
@@ -32,26 +34,26 @@ export function ReadAloudBar(props: ReadAloudBarProps) {
         <p className="text-sm">{missing}</p>
       ) : (
         <>
-          <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={playing ? t.pause : t.play} title={playing ? t.pause : t.play} onClick={playing ? onPause : onPlay}>
+          <IconButton aria-label={playing ? t.pause : t.play} onClick={playing ? onPause : onPlay}>
             {playing ? <PauseIcon /> : <PlayIcon />}
-          </button>
-          <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.stop} title={t.stop} disabled={status === "idle"} onClick={onStop}>
+          </IconButton>
+          <IconButton aria-label={t.stop} disabled={status === "idle"} onClick={onStop}>
             <SquareIcon />
-          </button>
-          <select className="select select-sm w-auto" aria-label={t.speed} title={t.speed} value={rate} onChange={(event) => onRate(Number(event.target.value))}>
+          </IconButton>
+          <NativeSelect aria-label={t.speed} title={t.speed} value={rate} onChange={(event) => onRate(Number(event.target.value))}>
             {rates.map((percent) => (
               <option key={percent} value={percent}>
                 {percent / 100}×
               </option>
             ))}
-          </select>
-          <select className="select select-sm w-auto max-w-72 min-w-0" aria-label={t.voice} title={t.voice} value={voice ?? ""} onChange={(event) => onVoice(event.target.value)}>
+          </NativeSelect>
+          <NativeSelect className="max-w-72 min-w-0" aria-label={t.voice} title={t.voice} value={voice ?? ""} onChange={(event) => onVoice(event.target.value)}>
             {voices.map(({ name, lang }) => (
               <option key={name} value={name}>
                 {name} ({lang})
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </>
       )}
       {notice && (
@@ -59,9 +61,9 @@ export function ReadAloudBar(props: ReadAloudBarProps) {
           {notice}
         </p>
       )}
-      <button type="button" className="btn btn-square btn-ghost btn-sm ml-auto" aria-label={t.close} title={t.close} onClick={onClose}>
+      <IconButton className="ml-auto" aria-label={t.close} onClick={onClose}>
         <XIcon />
-      </button>
+      </IconButton>
     </section>
   );
 }

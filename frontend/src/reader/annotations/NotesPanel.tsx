@@ -1,5 +1,9 @@
 import { PlusIcon, UploadIcon } from "lucide-react";
 import { type PointerEvent, useState } from "react";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
+import { IconButton } from "../../components/ui/icon-button";
 import { errorKey } from "../../errors";
 import type { BookFormat, BookLocator, BookNote, Highlight, HighlightColor } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
@@ -40,10 +44,10 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddC
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 px-2">
-        <button type="button" className="btn btn-sm" onClick={exportNotes}>
+        <Button onClick={exportNotes}>
           <UploadIcon />
           {t.exportMarkdown}
-        </button>
+        </Button>
         {exported && (
           <p role={exported === "notesExported" ? "status" : "alert"} className={`text-xs ${exported === "notesExported" ? "text-muted-foreground" : "text-destructive"}`}>
             {t[exported]}
@@ -51,9 +55,9 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddC
         )}
       </div>
       <div role="group" aria-label={t.filterByColor} className="flex flex-wrap items-center gap-1.5 px-2">
-        <button type="button" aria-pressed={color === null} className={`btn btn-ghost btn-xs ${color === null ? "btn-chosen" : ""}`} onClick={() => setColor(null)}>
+        <Button variant="ghost" size="xs" chosen={color === null} aria-pressed={color === null} onClick={() => setColor(null)}>
           {t.allColors}
-        </button>
+        </Button>
         {COLORS.map(({ color: each, name }) => (
           <button
             key={each}
@@ -68,7 +72,7 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddC
         ))}
       </div>
       <label className="flex items-center gap-2 px-2 text-sm">
-        <input type="checkbox" className="checkbox checkbox-sm" checked={withNote} onChange={(event) => setWithNote(event.target.checked)} />
+        <Checkbox checked={withNote} onChange={(event) => setWithNote(event.target.checked)} />
         {t.onlyWithNote}
       </label>
       {all.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t.noAnnotations}</p>}
@@ -78,15 +82,15 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddC
           <li key={`${entry.kind}-${entry.item.id}`} className={onAddCard && "flex items-start gap-1"}>
             <Entry entry={entry} format={format} onGoTo={onGoTo} onAddCard={onAddCard} t={t} />
             {onAddCard && (
-              <button
-                type="button"
-                className="btn btn-square btn-ghost btn-xs mt-1"
+              <IconButton
+                size="icon-xs"
+                hint={t.addToCanvas}
+                className="mt-1"
                 aria-label={`${t.addToCanvas}: ${textOf(entry).slice(0, 60)}`}
-                title={t.addToCanvas}
                 onClick={() => onAddCard({ kind: entry.kind, id: entry.item.id })}
               >
                 <PlusIcon />
-              </button>
+              </IconButton>
             )}
           </li>
         ))}
@@ -107,9 +111,9 @@ function Entry({ entry, format, onGoTo, onAddCard, t }: { entry: Item } & Pick<N
       {note && <span className={`line-clamp-4 block whitespace-pre-line ${highlight ? "mt-1 text-muted-foreground" : ""}`}>{note}</span>}
       <span className="mt-1 block text-xs text-muted-foreground">
         {entry.item.source === "ai" && (
-          <span className="badge badge-sm mr-1.5" title={t.madeByAi}>
+          <Badge className="mr-1.5" title={t.madeByAi}>
             {t.madeByAiShort}
-          </span>
+          </Badge>
         )}
         {where(entry.item, format, t)}
       </span>

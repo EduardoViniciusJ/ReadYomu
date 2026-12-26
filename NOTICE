@@ -100,3 +100,17 @@ unchanged, downloaded on 2026-12-22.
 - OpenCode wordmark, trademark of Anomaly
   "opencode-wordmark-transparent-light.svg" and "-dark.svg"
   https://opencode.ai/brand
+
+------------------------------------------------------------------------
+shadcn/ui
+  https://github.com/shadcn-ui/ui
+  MIT License, Copyright (c) 2023 shadcn
+  The parts in frontend/src/components/ui follow its shape and its color names.
+
+Shipped together with them:
+- lucide-react 1.96.0, the icons. ISC License, Copyright (c) 2026 Lucide Icons
+  and Contributors
+- class-variance-authority 0.7.1, Apache License, Version 2.0, Joe Bell
+- clsx 2.1.1, MIT License, Copyright (c) Luke Edwards
+- tailwind-merge 3.7.3, MIT License, Copyright (c) 2021 Dany Castillo
+- @radix-ui/react-tooltip 1.4.4, MIT License, Copyright (c) 2022 WorkOS

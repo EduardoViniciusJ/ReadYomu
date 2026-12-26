@@ -1,5 +1,7 @@
 import { CheckIcon, RefreshCwIcon, SquareTerminalIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "../../components/ui/button";
+import { IconButton } from "../../components/ui/icon-button";
 import type { AiChats, AiSettings, Terminals } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { canAdoptStyles } from "./adoptedStyle";
@@ -57,10 +59,10 @@ export function TerminalPanel({ chats, backend, bookId, ai, noticeSeen, onDismis
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
           <ConnectAi backend={backend} bookId={bookId} ai={ai} ready={canStart} onStart={(agent, action, command) => chats?.start(agent, action, command)} t={t} />
-          <button type="button" className="btn btn-ghost btn-sm self-start" disabled={!canStart} onClick={() => chats?.startShell()}>
+          <Button variant="ghost" className="self-start" disabled={!canStart} onClick={() => chats?.startShell()}>
             <SquareTerminalIcon />
             {t.onlyTerminal}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -71,10 +73,10 @@ function Notice({ onDismiss, t }: { onDismiss: () => void; t: Messages }) {
   return (
     <div role="note" className="flex flex-col gap-2 border-b border-border p-3 text-sm">
       <p>{t.terminalNotice}</p>
-      <button type="button" className="btn btn-sm self-end" onClick={onDismiss}>
+      <Button className="self-end" onClick={onDismiss}>
         <CheckIcon />
         {t.terminalNoticeOk}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -88,15 +90,14 @@ function ChatPane({ chats, chat, t }: { chats: Chats; chat: Chat; t: Messages })
       {chat.notice && (
         <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-sm">
           <p role="status">{t[chat.notice]}</p>
-          <button
-            type="button"
-            className="btn btn-square btn-ghost btn-xs ml-auto"
+          <IconButton
+            size="icon-xs"
+            className="ml-auto"
             aria-label={t.chatDismissNotice}
-            title={t.chatDismissNotice}
             onClick={() => chats.dismissNotice(chat)}
           >
             <XIcon />
-          </button>
+          </IconButton>
         </div>
       )}
       {chat.error && (
@@ -135,10 +136,10 @@ function ChatView({ session, busy, onRestart, t }: ChatViewProps) {
           ) : (
             <p role="status">{t.terminalEnded}</p>
           )}
-          <button type="button" className="btn btn-ghost btn-xs ml-auto" disabled={busy} onClick={onRestart}>
+          <Button variant="ghost" size="xs" className="ml-auto" disabled={busy} onClick={onRestart}>
             <RefreshCwIcon />
             {busy ? t.aiStarting : t.terminalRestart}
-          </button>
+          </Button>
         </div>
       )}
       <div ref={place} role="group" aria-label={t.terminal} className="min-h-0 flex-1 overflow-hidden" />

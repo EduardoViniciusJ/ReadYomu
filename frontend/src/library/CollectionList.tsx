@@ -1,7 +1,7 @@
 import { FolderIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { MenuButton, MenuItem, type MenuItems, RightClickMenu } from "../components/ui/menu";
 import type { Collection, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
-import { MenuButton, MenuItem, type MenuItems, RightClickMenu } from "./Menu";
 import { NavButton, Section } from "./Nav";
 
 export interface CollectionActions {
@@ -49,7 +49,6 @@ export function CollectionList({ collections, shownId, actions, language, t }: C
               items={itemsOf(collection)}
               label={`${t.collectionMenu} ${collection.name}`}
               title={t.menu}
-              className="btn-ghost"
             />
           </li>
         </RightClickMenu>

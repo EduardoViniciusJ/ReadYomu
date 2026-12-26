@@ -1,5 +1,6 @@
 import { MaximizeIcon, PanelLeftIcon, XIcon } from "lucide-react";
 import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "../components/ui/button";
 import type {
   AiSettings,
   Backend,
@@ -414,13 +415,13 @@ export function Reader({
               className="flex items-center gap-2 px-6 pt-2 text-sm"
             >
               {t.highlightLost}
-              <button
-                type="button"
-                className="btn btn-ghost btn-xs"
+              <Button
+                variant="ghost"
+                size="xs"
                 onClick={() => setLost(false)}
               >
                 {t.close}
-              </button>
+              </Button>
             </p>
           )}
           {!toc && !error && (

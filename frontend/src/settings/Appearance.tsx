@@ -11,12 +11,12 @@ interface AppearanceProps {
   t: Messages;
 }
 
-/** Language and theme: in the sidebar and on the settings screen. */
+/** Language and theme, one row each: in the sidebar and on the settings screen. */
 export function Appearance({ language, theme, onLanguage, onTheme, t }: AppearanceProps) {
   return (
-    <div className="flex flex-col gap-2 text-sm">
+    <>
       <Choice Icon={GlobeIcon} label={t.language} value={language} options={LANGUAGE_NAMES} onChoose={onLanguage} />
       <Choice Icon={MoonIcon} label={t.theme} value={theme} options={{ dark: t.themeDark, light: t.themeLight }} onChoose={onTheme} />
-    </div>
+    </>
   );
 }

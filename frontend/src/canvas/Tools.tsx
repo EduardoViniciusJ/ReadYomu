@@ -1,5 +1,7 @@
-import { ArrowRightIcon, GroupIcon, PaintBucketIcon, PaletteIcon, PencilIcon, Redo2Icon, Trash2Icon, TypeIcon, Undo2Icon, type LucideIcon } from "lucide-react";
+import { ArrowRightIcon, GroupIcon, type LucideIcon, PaintBucketIcon, PaletteIcon, PencilIcon, Redo2Icon, Trash2Icon, TypeIcon, Undo2Icon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Button } from "../components/ui/button";
+import { IconButton } from "../components/ui/icon-button";
 import type { CanvasColor, HexColor } from "../contracts";
 import type { Messages } from "../i18n";
 import { ColorMenu } from "./ColorMenu";
@@ -57,7 +59,7 @@ export function SelectionTools({ color, onColor, onEdit, onConnect, onRemove, t 
     <div
       role="group"
       aria-label={t.selectionTools}
-      className="absolute top-3 left-3 z-10 flex animate-born items-center gap-1 rounded-md border border-input bg-background p-1"
+      className="absolute top-3 left-3 z-10 flex animate-born items-center gap-1 rounded-md border border-border bg-popover p-1"
     >
       {onColor && <ColorMenu name={t.cardColor} Icon={PaletteIcon} color={color} themeColor="--background" noneName={t.noColor} onColor={onColor} t={t} />}
       {onEdit && <Tool name={t.editText} Icon={PencilIcon} onClick={onEdit} />}
@@ -77,18 +79,19 @@ interface ToolProps {
 }
 
 export function Tool({ name, keys, Icon, onClick, withName = false }: ToolProps) {
+  const parts = { "aria-label": name, "aria-keyshortcuts": keys?.replace("Ctrl", "Control"), disabled: !onClick, onClick: onClick ?? undefined };
+  const hint = keys ? `${name} (${keys})` : name;
+  if (withName) {
+    return (
+      <Button variant="ghost" title={hint} {...parts}>
+        <Icon />
+        {name}
+      </Button>
+    );
+  }
   return (
-    <button
-      type="button"
-      className={`btn btn-ghost btn-sm ${withName ? "" : "btn-square"}`}
-      aria-label={name}
-      title={keys ? `${name} (${keys})` : name}
-      aria-keyshortcuts={keys?.replace("Ctrl", "Control")}
-      disabled={!onClick}
-      onClick={onClick ?? undefined}
-    >
+    <IconButton hint={hint} {...parts}>
       <Icon />
-      {withName && name}
-    </button>
+    </IconButton>
   );
 }

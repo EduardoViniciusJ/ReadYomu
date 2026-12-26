@@ -1,4 +1,5 @@
 import { FilesIcon, ScrollTextIcon } from "lucide-react";
+import { Kbd } from "../../components/ui/kbd";
 import type { Flow } from "../../contracts";
 import type { MessageKey } from "../../i18n";
 import { PDF_KEYS, READER_KEYS, type Shortcut } from "../../keys";
@@ -40,9 +41,9 @@ export function BehaviorTab({ settings, format, change, t }: TabProps) {
               <dt>{t[name]}</dt>
               <dd className="flex shrink-0 gap-1">
                 {keys.map(({ shown }) => (
-                  <kbd key={shown} className="kbd kbd-sm whitespace-nowrap">
+                  <Kbd key={shown}>
                     {shown}
-                  </kbd>
+                  </Kbd>
                 ))}
               </dd>
             </div>

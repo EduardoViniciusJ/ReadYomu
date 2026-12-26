@@ -1,5 +1,6 @@
 import * as AlertDialog from "@radix-ui/react-alert-dialog";
 import { type ReactNode, useState } from "react";
+import { Button } from "../components/ui/button";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 
@@ -42,9 +43,9 @@ export function ConfirmDialog({ title, name, text, action, t, onConfirm, onClose
         <div className="fixed inset-0 z-50 bg-black/50" />
         <AlertDialog.Content
           onCloseAutoFocus={() => opener instanceof HTMLElement && opener.focus()}
-          className="fixed inset-0 z-50 m-auto flex h-fit w-[calc(100%-2rem)] max-w-md flex-col gap-4 rounded-lg border border-input bg-background p-6 text-foreground animate-born"
+          className="fixed inset-0 z-50 m-auto flex h-fit w-[calc(100%-2rem)] max-w-md flex-col gap-4 rounded-lg border border-border bg-background p-6 text-foreground animate-born"
         >
-          <AlertDialog.Title className="text-xl font-medium tracking-tight">{title}</AlertDialog.Title>
+          <AlertDialog.Title className="text-lg font-semibold tracking-tight">{title}</AlertDialog.Title>
           <p className="line-clamp-2 font-medium break-words">{name}</p>
           <AlertDialog.Description className="text-sm">{text}</AlertDialog.Description>
           <fieldset disabled={busy} className="contents">
@@ -56,12 +57,12 @@ export function ConfirmDialog({ title, name, text, action, t, onConfirm, onClose
             </p>
           )}
           <div className="flex justify-end gap-2">
-            <AlertDialog.Cancel disabled={busy} className="btn btn-sm">
-              {t.cancel}
+            <AlertDialog.Cancel asChild>
+              <Button disabled={busy}>{t.cancel}</Button>
             </AlertDialog.Cancel>
-            <button type="button" disabled={busy} className="btn btn-error btn-sm" onClick={() => void confirm()}>
+            <Button variant="destructive" disabled={busy} onClick={() => void confirm()}>
               {action}
-            </button>
+            </Button>
           </div>
         </AlertDialog.Content>
       </AlertDialog.Portal>

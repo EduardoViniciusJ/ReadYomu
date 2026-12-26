@@ -1,8 +1,8 @@
 import { BookOpenIcon, FolderIcon, PlusIcon, PresentationIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { MenuButton, MenuCheck, MenuItem, type MenuParts, MenuSeparator, RightClickMenu, SubMenu } from "../components/ui/menu";
 import type { BookSummary, Collection } from "../contracts";
 import type { Messages } from "../i18n";
-import { MenuButton, MenuCheck, MenuItem, type MenuParts, MenuSeparator, RightClickMenu, SubMenu } from "./Menu";
 
 export interface BookActions {
   onSelect(book: BookSummary): void;
@@ -29,13 +29,14 @@ export function BookContextMenu({ children, ...props }: BookMenuProps & { childr
   return <RightClickMenu items={(parts) => <Items {...parts} {...props} />}>{children}</RightClickMenu>;
 }
 
-export function BookMenuButton({ className, ...props }: BookMenuProps & { className: string }) {
+export function BookMenuButton({ variant, className, ...props }: BookMenuProps & { variant?: "ghost" | "outline"; className: string }) {
   const { book, t } = props;
   return (
     <MenuButton
       items={(parts) => <Items {...parts} {...props} />}
       label={`${t.bookMenu} ${book.title}`}
       title={t.menu}
+      variant={variant}
       className={className}
     />
   );

@@ -17,7 +17,7 @@ A desktop study reader: import your books (PDF, EPUB, TXT), translate by hoverin
 
 ## Stack
 - **App:** Tauri 2 with a Rust backend.
-- **Interface:** React 19 + TypeScript + Vite, Tailwind 4 + daisyUI 5 + Radix.
+- **Interface:** React 19 + TypeScript + Vite, Tailwind 4 + shadcn/ui + Radix.
 - **Data:** SQLite (rusqlite, FTS5).
 - **Reading:** pdf.js, foliate-js, PDFium.
 - **Translation:** CTranslate2 with OPUS-MT and M2M100.
