@@ -1,9 +1,9 @@
+import { BookAIcon, ChartColumnIcon, PresentationIcon, SearchIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { version } from "../../package.json";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
-import { CanvasIcon } from "../reader/icons";
-import { GearIcon, LogoIcon, SearchIcon, StatisticsIcon, VocabularyIcon } from "./icons";
+import { LogoIcon } from "./icons";
 import { NAV_LINE, NavButton, Section } from "./Nav";
 import { countByStatus, type Query } from "./query";
 import { SHELF_ICONS, SHELVES } from "./shelves";
@@ -97,17 +97,17 @@ export function Sidebar({
         <Section title={t.study}>
           <li>
             <button type="button" disabled title={t.comingSoon} className={`${NAV_LINE} text-muted-foreground opacity-50`}>
-              <VocabularyIcon />
+              <BookAIcon />
               {t.vocabulary}
             </button>
           </li>
           <li>
-            <NavButton Icon={CanvasIcon} current={inCanvases} onClick={onCanvases}>
+            <NavButton Icon={PresentationIcon} current={inCanvases} onClick={onCanvases}>
               {t.canvas}
             </NavButton>
           </li>
           <li>
-            <NavButton Icon={StatisticsIcon} current={inStatistics} onClick={onStatistics}>
+            <NavButton Icon={ChartColumnIcon} current={inStatistics} onClick={onStatistics}>
               {t.statistics}
             </NavButton>
           </li>
@@ -116,7 +116,7 @@ export function Sidebar({
       </nav>
 
       <div className="flex flex-col gap-2 border-t border-border p-3">
-        <NavButton Icon={GearIcon} current={inSettings} onClick={onSettings}>
+        <NavButton Icon={SettingsIcon} current={inSettings} onClick={onSettings}>
           {t.settings}
         </NavButton>
         <div className="pl-2.5 text-sm">{children}</div>

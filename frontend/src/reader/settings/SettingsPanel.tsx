@@ -1,7 +1,7 @@
+import { ALargeSmallIcon, LayoutTemplateIcon, MouseIcon, PaletteIcon, XIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
 import type { BookFormat, ReadingSettings } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
-import { CloseIcon, LayoutIcon, MouseIcon, PaletteIcon, SettingsIcon } from "../icons";
 import { BehaviorTab } from "./BehaviorTab";
 import { FontTab } from "./FontTab";
 import { LayoutTab } from "./LayoutTab";
@@ -24,8 +24,8 @@ export interface TabProps {
 }
 
 const TABS: { id: string; name: MessageKey; Icon: ComponentType; Tab: ComponentType<TabProps>; notPdf?: boolean }[] = [
-  { id: "font", name: "font", Icon: SettingsIcon, Tab: FontTab, notPdf: true },
-  { id: "layout", name: "tabLayout", Icon: LayoutIcon, Tab: LayoutTab },
+  { id: "font", name: "font", Icon: ALargeSmallIcon, Tab: FontTab, notPdf: true },
+  { id: "layout", name: "tabLayout", Icon: LayoutTemplateIcon, Tab: LayoutTab },
   { id: "theme", name: "tabTheme", Icon: PaletteIcon, Tab: ThemeTab },
   { id: "behavior", name: "tabBehavior", Icon: MouseIcon, Tab: BehaviorTab },
 ];
@@ -43,7 +43,7 @@ export function SettingsPanel({ settings, format, onSettings, onClose, t }: Sett
           {t.readingSettings}
         </h2>
         <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.close} title={t.close} onClick={onClose}>
-          <CloseIcon />
+          <XIcon />
         </button>
       </div>
       <div role="tablist" aria-label={t.readingSettings} className="flex shrink-0 gap-0.5 border-b border-border px-3 pb-2">

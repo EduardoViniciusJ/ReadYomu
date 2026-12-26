@@ -1,5 +1,5 @@
+import { PauseIcon, PlayIcon, SquareIcon, XIcon } from "lucide-react";
 import type { Messages } from "../../i18n";
-import { CloseIcon, PauseIcon, PlayIcon, StopIcon } from "../icons";
 import type { ReadingStatus } from "./useReadAloud";
 
 const RATES = [50, 75, 100, 125, 150, 200, 250, 300];
@@ -36,7 +36,7 @@ export function ReadAloudBar(props: ReadAloudBarProps) {
             {playing ? <PauseIcon /> : <PlayIcon />}
           </button>
           <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.stop} title={t.stop} disabled={status === "idle"} onClick={onStop}>
-            <StopIcon />
+            <SquareIcon />
           </button>
           <select className="select select-sm w-auto" aria-label={t.speed} title={t.speed} value={rate} onChange={(event) => onRate(Number(event.target.value))}>
             {rates.map((percent) => (
@@ -60,7 +60,7 @@ export function ReadAloudBar(props: ReadAloudBarProps) {
         </p>
       )}
       <button type="button" className="btn btn-square btn-ghost btn-sm ml-auto" aria-label={t.close} title={t.close} onClick={onClose}>
-        <CloseIcon />
+        <XIcon />
       </button>
     </section>
   );

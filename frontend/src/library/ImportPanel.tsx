@@ -1,7 +1,7 @@
+import { XIcon } from "lucide-react";
 import type { ImportProgress, ImportStatus, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
-import { CloseIcon } from "./icons";
 import { type Imports, isDone } from "./useImports";
 
 const STEPS: Record<Exclude<ImportStatus, "failed">, MessageKey> = {
@@ -45,7 +45,7 @@ export function ImportPanel({ imports, language, t }: ImportPanelProps) {
           disabled={done < files.length}
           onClick={clear}
         >
-          <CloseIcon />
+          <XIcon />
         </button>
       </div>
       <progress className="progress progress-primary mt-2 h-1.5 w-full" aria-label={t.importing} value={done} max={files.length} />

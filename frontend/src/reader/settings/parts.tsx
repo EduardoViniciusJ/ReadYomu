@@ -1,6 +1,6 @@
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import type { MessageKey, Messages } from "../../i18n";
-import { MinusIcon, PlusIcon } from "../../library/icons";
 
 /** Settings that go together, with their name above. */
 export function Group({ title, children }: { title: string; children: ReactNode }) {

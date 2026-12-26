@@ -1,11 +1,9 @@
 // What the palette lists, for the screen below it and for what was typed.
+import { BookOpenIcon, KeyboardIcon, type LucideIcon, MoonIcon, SearchIcon, SettingsIcon, SparklesIcon, StickyNoteIcon, TableOfContentsIcon } from "lucide-react";
 import type { BookSummary, UiTheme } from "../contracts";
 import type { Messages } from "../i18n";
-import { GearIcon, type IconType, ListIcon, ReadingIcon, SearchIcon, SparkIcon, ThemeIcon } from "../library/icons";
 import { plain } from "../library/query";
-import { NoteIcon } from "../reader/icons";
 import type { TocItem } from "../reader/types";
-import { KeyboardIcon } from "./icons";
 import type { Screen } from "./screen";
 
 /** `books` and `chapters` list only those. */
@@ -16,7 +14,7 @@ export interface Item {
   label: string;
   /** The author of a book, or the page of a chapter. */
   hint?: string;
-  icon: IconType;
+  icon: LucideIcon;
   /** A list the palette goes into, what to do after it closes, or what to wait for before it closes. */
   action: Mode | (() => void) | Waited;
 }
@@ -85,18 +83,18 @@ const wasOpened = (book: BookSummary) => book.lastOpenedAt !== null;
 
 function commandItems(sources: Sources): Item[] {
   const { t, screen, theme } = sources;
-  const items: Item[] = [{ id: "open-book", label: t.cmdOpenBook, icon: ReadingIcon, action: "books" }];
+  const items: Item[] = [{ id: "open-book", label: t.cmdOpenBook, icon: BookOpenIcon, action: "books" }];
   if (screen?.kind === "reader") {
-    if (screen.toc.length > 0) items.push({ id: "chapter", label: t.cmdChapter, icon: ListIcon, action: "chapters" });
+    if (screen.toc.length > 0) items.push({ id: "chapter", label: t.cmdChapter, icon: TableOfContentsIcon, action: "chapters" });
     items.push(
       { id: "search", label: t.cmdSearchBook, icon: SearchIcon, action: () => screen.search("") },
-      { id: "notes", label: t.cmdOpenNotes, icon: NoteIcon, action: () => screen.openTab("notes") },
-      { id: "chat", label: t.cmdOpenChat, icon: SparkIcon, action: () => screen.openTab("ai") },
+      { id: "notes", label: t.cmdOpenNotes, icon: StickyNoteIcon, action: () => screen.openTab("notes") },
+      { id: "chat", label: t.cmdOpenChat, icon: SparklesIcon, action: () => screen.openTab("ai") },
     );
   }
   items.push(
-    { id: "theme", label: theme === "dark" ? t.cmdLightTheme : t.cmdDarkTheme, icon: ThemeIcon, action: sources.toggleTheme },
-    { id: "settings", label: t.settings, icon: GearIcon, action: sources.openSettings },
+    { id: "theme", label: theme === "dark" ? t.cmdLightTheme : t.cmdDarkTheme, icon: MoonIcon, action: sources.toggleTheme },
+    { id: "settings", label: t.settings, icon: SettingsIcon, action: sources.openSettings },
     { id: "shortcuts", label: t.shortcutsTitle, icon: KeyboardIcon, action: sources.openShortcuts },
   );
   return items;
@@ -113,7 +111,7 @@ function bookItems({ books, openBook }: Sources, match: (text: string) => boolea
     .filter((book) => match(book.title))
     .sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0) || a.title.localeCompare(b.title))
     .slice(0, most)
-    .map((book) => ({ id: `book-${book.id}`, label: book.title, hint: book.author ?? undefined, icon: ReadingIcon, action: { wait: () => openBook(book) } }));
+    .map((book) => ({ id: `book-${book.id}`, label: book.title, hint: book.author ?? undefined, icon: BookOpenIcon, action: { wait: () => openBook(book) } }));
 }
 
 function chapterItems({ screen, t }: Sources): Item[] {
@@ -123,7 +121,7 @@ function chapterItems({ screen, t }: Sources): Item[] {
     id: `chapter-${index}`,
     label: chapter.label.trim() || "…",
     hint: chapter.page ? `${t.page} ${chapter.page}` : undefined,
-    icon: ListIcon,
+    icon: TableOfContentsIcon,
     action: () => screen.goTo(chapter.href),
   }));
 }

@@ -1,8 +1,8 @@
+import { LayoutGridIcon, ListIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { BookFormat, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import type { CoverSize, View } from "./BookShelf";
-import { GridIcon, ListIcon } from "./icons";
 import { languageName, type Query, type Sort } from "./query";
 
 interface ToolbarProps {
@@ -45,7 +45,7 @@ export function Toolbar({ query, onQuery, view, onView, languages, language, t }
         )}
         <div role="group" aria-label={t.layout} className="join">
           <LayoutButton name={t.layoutGrid} active={view.layout === "grid"} onClick={() => onView({ layout: "grid" })}>
-            <GridIcon />
+            <LayoutGridIcon />
           </LayoutButton>
           <LayoutButton name={t.layoutList} active={view.layout === "list"} onClick={() => onView({ layout: "list" })}>
             <ListIcon />

@@ -1,6 +1,6 @@
+import { FolderIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import type { Collection, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
-import { EditIcon, FolderIcon, PlusIcon, TrashIcon } from "./icons";
 import { MenuButton, MenuItem, type MenuItems, RightClickMenu } from "./Menu";
 import { NavButton, Section } from "./Nav";
 
@@ -26,10 +26,10 @@ export function CollectionList({ collections, shownId, actions, language, t }: C
     (collection: Collection): MenuItems =>
     ({ menu, afterClose }) => (
       <>
-        <MenuItem Icon={EditIcon} menu={menu} onSelect={() => afterClose(() => actions.onRename(collection))}>
+        <MenuItem Icon={PencilIcon} menu={menu} onSelect={() => afterClose(() => actions.onRename(collection))}>
           {t.rename}…
         </MenuItem>
-        <MenuItem Icon={TrashIcon} menu={menu} onSelect={() => afterClose(() => actions.onDelete(collection))}>
+        <MenuItem Icon={Trash2Icon} menu={menu} onSelect={() => afterClose(() => actions.onDelete(collection))}>
           {t.deleteCollection}…
         </MenuItem>
       </>

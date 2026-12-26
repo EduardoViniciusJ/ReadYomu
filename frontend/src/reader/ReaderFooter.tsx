@@ -1,7 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
+import { CheckIcon } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import type { UiLanguage } from "../contracts";
-import { FinishedIcon } from "../library/icons";
 import type { Messages } from "../i18n";
 import { duration } from "../stats/days";
 import type { BookLocation, BookPage } from "./types";
@@ -85,7 +85,7 @@ export function ReaderFooter(props: ReaderFooterProps) {
         disabled={marked}
         onClick={() => void mark()}
       >
-        <FinishedIcon />
+        <CheckIcon />
         {marked ? t.readUntilHereDone : t.readUntilHere}
       </button>
     </footer>

@@ -1,8 +1,7 @@
+import { MinusIcon, MoveHorizontalIcon, MoveVerticalIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { PdfFit } from "../../contracts";
 import type { Messages } from "../../i18n";
-import { MinusIcon, PlusIcon } from "../../library/icons";
-import { FitPageIcon, FitWidthIcon } from "../icons";
 import { MAX_ZOOM, MIN_ZOOM } from "./layout";
 
 interface PdfControlsProps {
@@ -23,10 +22,10 @@ export function PdfControls({ fit, scale, onFit, onZoom, onReset, t }: PdfContro
     <div role="toolbar" aria-label={t.zoom} className="flex gap-2 text-sm">
       <div className="join">
         <Fit name={t.fitPage} keys="Ctrl 0" chosen={fit === "page"} onChoose={() => onFit("page")}>
-          <FitPageIcon />
+          <MoveVerticalIcon />
         </Fit>
         <Fit name={t.fitWidth} chosen={fit === "width"} onChoose={() => onFit("width")}>
-          <FitWidthIcon />
+          <MoveHorizontalIcon />
         </Fit>
       </div>
       <div className="join">

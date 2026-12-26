@@ -1,8 +1,7 @@
+import { BookOpenIcon, FolderIcon, PlusIcon, PresentationIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { BookSummary, Collection } from "../contracts";
 import type { Messages } from "../i18n";
-import { ExportIcon, FolderIcon, PlusIcon, ReadingIcon, TrashIcon } from "./icons";
-import { CanvasIcon } from "../reader/icons";
 import { MenuButton, MenuCheck, MenuItem, type MenuParts, MenuSeparator, RightClickMenu, SubMenu } from "./Menu";
 
 export interface BookActions {
@@ -45,13 +44,13 @@ export function BookMenuButton({ className, ...props }: BookMenuProps & { classN
 function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts) {
   return (
     <>
-      <MenuItem Icon={ReadingIcon} menu={menu} onSelect={() => actions.onOpen(book)}>
+      <MenuItem Icon={BookOpenIcon} menu={menu} onSelect={() => actions.onOpen(book)}>
         {t.openBook}
       </MenuItem>
-      <MenuItem Icon={CanvasIcon} menu={menu} onSelect={() => actions.onCanvas(book)}>
+      <MenuItem Icon={PresentationIcon} menu={menu} onSelect={() => actions.onCanvas(book)}>
         {t.openCanvas}
       </MenuItem>
-      <MenuItem Icon={ExportIcon} menu={menu} onSelect={() => afterClose(() => actions.onExportNotes(book))}>
+      <MenuItem Icon={UploadIcon} menu={menu} onSelect={() => afterClose(() => actions.onExportNotes(book))}>
         {t.exportNotes}…
       </MenuItem>
       <SubMenu Icon={FolderIcon} menu={menu} name={t.addToCollection}>
@@ -71,7 +70,7 @@ function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts
         </MenuItem>
       </SubMenu>
       <MenuSeparator menu={menu} />
-      <MenuItem Icon={TrashIcon} menu={menu} onSelect={() => afterClose(() => actions.onRemove(book))}>
+      <MenuItem Icon={Trash2Icon} menu={menu} onSelect={() => afterClose(() => actions.onRemove(book))}>
         {t.removeBook}…
       </MenuItem>
     </>

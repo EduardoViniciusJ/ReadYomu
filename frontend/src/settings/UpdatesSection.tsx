@@ -1,9 +1,9 @@
+import { RefreshCwIcon, SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { version } from "../../package.json";
 import type { UpdateInfo, Updates } from "../contracts";
 import { errorKey } from "../errors";
 import type { Messages } from "../i18n";
-import { RefreshIcon, SearchIcon } from "../library/icons";
 
 interface UpdatesSectionProps {
   backend: Pick<Updates, "updatesEnabled">;
@@ -53,7 +53,7 @@ export function UpdatesSection({ backend, checkOnOpen, onCheckOnOpen, checkNow, 
   return (
     <section aria-labelledby="settings-updates" className="tile flex flex-col gap-4">
       <h2 id="settings-updates" className="flex items-center gap-2.5 text-base font-medium">
-        <RefreshIcon />
+        <RefreshCwIcon />
         {t.updates}
       </h2>
       <label className="flex items-center justify-between gap-4 text-sm">

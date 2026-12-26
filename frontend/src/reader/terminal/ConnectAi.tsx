@@ -1,8 +1,8 @@
+import { DownloadIcon, FolderIcon, LogInIcon, PlayIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentCommand, AgentState, AgentStatus, AiAction, AiAgent, AiAgents, AiSettings } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey, Messages } from "../../i18n";
-import { FolderIcon, ImportIcon, PlayIcon, RefreshIcon, SignInIcon } from "../../library/icons";
 import { MenuButton, MenuItem } from "../../library/Menu";
 import { AgentMark } from "./AgentMark";
 
@@ -99,7 +99,7 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
       <header className="flex items-center justify-between gap-2">
         <h3 className="font-medium">{t.connectAi}</h3>
         <button type="button" className="btn btn-ghost btn-xs" disabled={checking} onClick={recheck}>
-          <RefreshIcon />
+          <RefreshCwIcon />
           {checking ? t.aiChecking : t.aiRecheck}
         </button>
       </header>
@@ -166,7 +166,7 @@ function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall,
         disabled={!ready}
         onClick={() => onRun(action)}
       >
-        {action === "login" ? <SignInIcon /> : <PlayIcon />}
+        {action === "login" ? <LogInIcon /> : <PlayIcon />}
         {starting && action === "start" ? t.aiStarting : text}
       </button>
     );
@@ -190,7 +190,7 @@ function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall,
         <div className="flex items-center gap-1">
           {(state === "notInstalled" || state === "failed") && (
             <button type="button" className="btn btn-sm" aria-label={`${t.aiInstall} ${name}`} onClick={onInstall}>
-              <ImportIcon />
+              <DownloadIcon />
               {t.aiInstall}
             </button>
           )}
@@ -205,7 +205,7 @@ function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall,
             items={({ menu, afterClose }) => (
               <>
                 {state === "ready" && (
-                  <MenuItem Icon={SignInIcon} menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("login"))}>
+                  <MenuItem Icon={LogInIcon} menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("login"))}>
                     {t.aiLogin}
                   </MenuItem>
                 )}

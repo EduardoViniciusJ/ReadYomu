@@ -1,7 +1,7 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { CheckIcon, ChevronRightIcon, EllipsisVerticalIcon, type LucideIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
-import { ChevronIcon, FinishedIcon, type IconType, MoreIcon } from "./icons";
 
 const SURFACE =
   "z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-lg border border-input bg-background p-1.5 text-sm text-foreground animate-born";
@@ -68,7 +68,7 @@ export function MenuButton({ items, label, title, className }: MenuButtonProps) 
         // Two quick clicks here are not a double click on what is behind.
         onDoubleClick={(event) => event.stopPropagation()}
       >
-        <MoreIcon />
+        <EllipsisVerticalIcon />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -87,7 +87,7 @@ export function MenuButton({ items, label, title, className }: MenuButtonProps) 
 type Parts = Pick<MenuParts, "menu">;
 
 interface MenuItemProps extends Parts {
-  Icon: IconType;
+  Icon: LucideIcon;
   disabled?: boolean;
   onSelect?: () => void;
   children: ReactNode;
@@ -123,7 +123,7 @@ export function MenuCheck({ menu: { CheckboxItem, ItemIndicator }, checked, onCh
     >
       <span className="w-4 shrink-0">
         <ItemIndicator>
-          <FinishedIcon />
+          <CheckIcon />
         </ItemIndicator>
       </span>
       <span className="truncate" title={children}>
@@ -134,14 +134,14 @@ export function MenuCheck({ menu: { CheckboxItem, ItemIndicator }, checked, onCh
 }
 
 /** An item that opens another menu on the side. */
-export function SubMenu({ menu, Icon, name, children }: Parts & { Icon: IconType; name: string; children: ReactNode }) {
+export function SubMenu({ menu, Icon, name, children }: Parts & { Icon: LucideIcon; name: string; children: ReactNode }) {
   const { Sub, SubTrigger, SubContent, Portal } = menu;
   return (
     <Sub>
       <SubTrigger className={`${ITEM} data-[state=open]:bg-accent data-[state=open]:text-accent-foreground`}>
         <Icon />
         <span className="flex-1">{name}</span>
-        <ChevronIcon />
+        <ChevronRightIcon />
       </SubTrigger>
       <Portal>
         <SubContent className={SURFACE}>{children}</SubContent>

@@ -1,9 +1,8 @@
+import { InfoIcon, PaletteIcon, UploadIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { version } from "../../package.json";
 import type { UiLanguage, UiTheme, UpdateInfo, Updates } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
-import { ExportIcon, InfoIcon } from "../library/icons";
-import { PaletteIcon } from "../reader/icons";
 import { Appearance } from "./Appearance";
 import { UpdatesSection } from "./UpdatesSection";
 
@@ -48,12 +47,12 @@ export function Settings({ backend, language, theme, onLanguage, onTheme, checkO
         </section>
         <section aria-labelledby="settings-export" className="tile flex flex-col items-start gap-4">
           <h2 id="settings-export" className="flex items-center gap-2.5 text-base font-medium">
-            <ExportIcon />
+            <UploadIcon />
             {t.exportNotes}
           </h2>
           <p className="text-sm text-muted-foreground">{t.exportHint}</p>
           <button type="button" className="btn btn-sm" onClick={onExportNotes}>
-            <ExportIcon />
+            <UploadIcon />
             {t.exportNotes}…
           </button>
         </section>

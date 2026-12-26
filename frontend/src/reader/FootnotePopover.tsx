@@ -1,7 +1,7 @@
 import * as Popover from "@radix-ui/react-popover";
+import { ChevronDownIcon } from "lucide-react";
 import { useMemo } from "react";
 import type { Messages } from "../i18n";
-import { NextIcon } from "./icons";
 import type { ShownFootnote } from "./types";
 import { useCloseOnBlur } from "./useCloseOnBlur";
 
@@ -53,7 +53,7 @@ export function FootnotePopover({ note, onClose, t }: FootnotePopoverProps) {
                 go();
               }}
             >
-              <NextIcon />
+              <ChevronDownIcon />
               {t.goToNote}
             </button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>

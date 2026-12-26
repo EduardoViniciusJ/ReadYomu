@@ -1,5 +1,5 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { IconType } from "./icons";
 
 /** A titled group of the sidebar. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -15,7 +15,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
 export const NAV_LINE = "flex min-h-8.5 w-full min-w-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm";
 
 interface NavButtonProps {
-  Icon: IconType;
+  Icon: LucideIcon;
   current: boolean;
   onClick: () => void;
   children: ReactNode;

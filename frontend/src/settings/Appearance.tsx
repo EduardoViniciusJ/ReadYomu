@@ -1,7 +1,7 @@
+import { GlobeIcon, MoonIcon } from "lucide-react";
 import { Choice } from "../Choice";
 import type { UiLanguage, UiTheme } from "../contracts";
 import { LANGUAGE_NAMES, type Messages } from "../i18n";
-import { GlobeIcon, ThemeIcon } from "../library/icons";
 
 interface AppearanceProps {
   language: UiLanguage;
@@ -16,7 +16,7 @@ export function Appearance({ language, theme, onLanguage, onTheme, t }: Appearan
   return (
     <div className="flex flex-col gap-2 text-sm">
       <Choice Icon={GlobeIcon} label={t.language} value={language} options={LANGUAGE_NAMES} onChoose={onLanguage} />
-      <Choice Icon={ThemeIcon} label={t.theme} value={theme} options={{ dark: t.themeDark, light: t.themeLight }} onChoose={onTheme} />
+      <Choice Icon={MoonIcon} label={t.theme} value={theme} options={{ dark: t.themeDark, light: t.themeLight }} onChoose={onTheme} />
     </div>
   );
 }

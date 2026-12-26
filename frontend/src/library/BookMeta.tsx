@@ -1,12 +1,12 @@
+import { BookOpenIcon, CheckIcon, CircleIcon } from "lucide-react";
 import type { BookStatus, BookSummary, UiLanguage } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
-import { FinishedIcon, ReadingIcon, UnreadIcon } from "./icons";
 import { languageName } from "./query";
 
-const STATUS: Record<BookStatus, { name: MessageKey; Icon: typeof ReadingIcon }> = {
-  reading: { name: "statusReading", Icon: ReadingIcon },
-  unread: { name: "statusUnread", Icon: UnreadIcon },
-  finished: { name: "statusFinished", Icon: FinishedIcon },
+const STATUS: Record<BookStatus, { name: MessageKey; Icon: typeof BookOpenIcon }> = {
+  reading: { name: "statusReading", Icon: BookOpenIcon },
+  unread: { name: "statusUnread", Icon: CircleIcon },
+  finished: { name: "statusFinished", Icon: CheckIcon },
 };
 
 export interface BookProps {

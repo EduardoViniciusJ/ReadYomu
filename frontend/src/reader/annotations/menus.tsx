@@ -1,8 +1,8 @@
+import { CopyIcon, HighlighterIcon, StickyNoteIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { Highlight, HighlightColor } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookSelection } from "../types";
-import { CopyIcon, DeleteIcon, HighlightIcon, NoteIcon } from "../icons";
 import { COLORS, lastColor } from "./colors";
 
 interface SelectionMenuProps {
@@ -24,10 +24,10 @@ export function SelectionMenu({ selection, onPaint, onWrite, onDone, t }: Select
       <div className="flex flex-wrap items-center gap-1">
         {selection.place && (
           <>
-            <Action icon={<HighlightIcon />} label={t.highlight} title={`${t.highlight}: ${t[nameOf(last)]}`} onClick={() => onPaint(last)} />
+            <Action icon={<HighlighterIcon />} label={t.highlight} title={`${t.highlight}: ${t[nameOf(last)]}`} onClick={() => onPaint(last)} />
             <Swatches chosen={null} onPaint={onPaint} t={t} />
             <Line />
-            <Action icon={<NoteIcon />} label={t.note} name={t.writeNote} title={`${t.writeNote} (N)`} onClick={onWrite} />
+            <Action icon={<StickyNoteIcon />} label={t.note} name={t.writeNote} title={`${t.writeNote} (N)`} onClick={onWrite} />
           </>
         )}
         {selection.text && <Action icon={<CopyIcon />} label={t.copy} title={`${t.copy} (Ctrl+C)`} onClick={() => void copy()} />}
@@ -116,8 +116,8 @@ function Buttons({ onWrite, writeName, onDelete, deleteName, question, children,
   return (
     <div className="flex flex-wrap items-center gap-1">
       {children}
-      <Action icon={<NoteIcon />} label={t.note} name={writeName} title={`${writeName} (N)`} onClick={onWrite} />
-      <Action icon={<DeleteIcon />} label={t.delete} name={deleteName} title={deleteName} onClick={question ? () => setAsking(true) : onDelete} />
+      <Action icon={<StickyNoteIcon />} label={t.note} name={writeName} title={`${writeName} (N)`} onClick={onWrite} />
+      <Action icon={<Trash2Icon />} label={t.delete} name={deleteName} title={deleteName} onClick={question ? () => setAsking(true) : onDelete} />
     </div>
   );
 }

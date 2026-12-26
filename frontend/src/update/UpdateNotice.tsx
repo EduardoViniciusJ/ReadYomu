@@ -1,5 +1,5 @@
+import { DownloadIcon } from "lucide-react";
 import type { Messages } from "../i18n";
-import { ImportIcon } from "../library/icons";
 import type { Update } from "./useUpdate";
 
 /** A small card in a corner of the library. It never takes the focus. */
@@ -27,7 +27,7 @@ export function UpdateNotice({ update, t }: { update: Update; t: Messages }) {
             {t.updateLater}
           </button>
           <button type="button" className="btn btn-neutral btn-sm" onClick={() => void install()}>
-            <ImportIcon />
+            <DownloadIcon />
             {state.kind === "failed" ? t.updateRetry : t.updateInstall}
           </button>
         </div>

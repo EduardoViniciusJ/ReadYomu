@@ -1,10 +1,10 @@
+import { ArrowLeftIcon, StickyNoteIcon } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import type { Backend, BookSummary } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { NotesPanel } from "../reader/annotations/NotesPanel";
 import { useAnnotations } from "../reader/annotations/useAnnotations";
-import { BackIcon, NoteIcon } from "../reader/icons";
 import type { BookPlace } from "../reader/types";
 import type { BoardHandle } from "./Board";
 import { CanvasPane } from "./CanvasPane";
@@ -32,7 +32,7 @@ export function CanvasScreen({ backend, book, onGoTo, onClose, t }: CanvasScreen
     <div className="flex h-screen flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-          <BackIcon />
+          <ArrowLeftIcon />
           {t.library}
         </button>
         <h1 className="min-w-0 flex-1 truncate px-2 text-sm font-medium" title={book.title}>
@@ -44,7 +44,7 @@ export function CanvasScreen({ backend, book, onGoTo, onClose, t }: CanvasScreen
           aria-pressed={notesOpen}
           onClick={() => setNotesOpen(!notesOpen)}
         >
-          <NoteIcon />
+          <StickyNoteIcon />
           {t.tabNotes}
         </button>
       </header>

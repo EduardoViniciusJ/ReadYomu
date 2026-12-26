@@ -1,13 +1,13 @@
 import * as Popover from "@radix-ui/react-popover";
-import { type ReactNode, useRef, useState } from "react";
+import { PipetteIcon, type LucideIcon } from "lucide-react";
+import { useRef, useState } from "react";
 import type { CanvasColor } from "../contracts";
 import type { Messages } from "../i18n";
-import { PipetteIcon } from "./icons";
 import { besideThemeColor, hexOf, PALETTE, parseHex, type ThemeColor } from "./paint";
 
 interface ColorMenuProps {
   name: string;
-  Icon: () => ReactNode;
+  Icon: LucideIcon;
   /** Null: none of its own. `undefined`: the selected cards do not have the same. */
   color: CanvasColor | null | undefined;
   /** What shows without a color. */

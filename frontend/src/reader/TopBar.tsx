@@ -1,18 +1,6 @@
+import { ALargeSmallIcon, ArrowLeftIcon, BookmarkIcon, GlassesIcon, LanguagesIcon, MaximizeIcon, PanelRightIcon, PresentationIcon, SearchIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Messages } from "../i18n";
-import { SearchIcon } from "../library/icons";
-import {
-  BackIcon,
-  BookmarkIcon,
-  CanvasIcon,
-  FocusIcon,
-  FullScreenIcon,
-  LanguagesIcon,
-  NoteIcon,
-  PanelIcon,
-  SettingsIcon,
-  SpeakerIcon,
-} from "./icons";
 
 interface TopBarProps {
   title: string;
@@ -50,7 +38,7 @@ export function TopBar(props: TopBarProps) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-        <BackIcon />
+        <ArrowLeftIcon />
         {t.library}
       </button>
       <div className="flex min-w-0 flex-1 items-baseline gap-2 px-2">
@@ -69,7 +57,7 @@ export function TopBar(props: TopBarProps) {
         <SearchIcon />
       </Toggle>
       <Toggle name={t.readingSettings} panel pressed={settingsOpen} onClick={onToggleSettings}>
-        <SettingsIcon />
+        <ALargeSmallIcon />
       </Toggle>
       <Soon name={t.languagePair} t={t}>
         <LanguagesIcon />
@@ -84,7 +72,7 @@ export function TopBar(props: TopBarProps) {
         aria-pressed={readingAloud}
         onClick={onToggleReadAloud}
       >
-        <SpeakerIcon />
+        <Volume2Icon />
       </button>
       <Toggle name={t.bookmark} keys="Ctrl+D" pressed={bookmarked} onClick={onToggleBookmark}>
         <BookmarkIcon />
@@ -97,20 +85,20 @@ export function TopBar(props: TopBarProps) {
         aria-keyshortcuts="Control+M"
         onClick={onAddNote}
       >
-        <NoteIcon />
+        <StickyNoteIcon />
       </button>
       <span aria-hidden="true" className="mx-1 h-6 border-l border-border" />
       <Toggle name={t.canvas} pressed={canvasOpen} onClick={onToggleCanvas}>
-        <CanvasIcon />
+        <PresentationIcon />
       </Toggle>
       <Toggle name={t.sidePanel} panel pressed={panelOpen} onClick={onTogglePanel}>
-        <PanelIcon />
+        <PanelRightIcon />
       </Toggle>
       <Toggle name={t.focusMode} pressed={focusMode} onClick={onToggleFocusMode}>
-        <FocusIcon />
+        <GlassesIcon />
       </Toggle>
       <Toggle name={t.fullScreen} keys="F11" pressed={fullScreen} onClick={onToggleFullScreen}>
-        <FullScreenIcon />
+        <MaximizeIcon />
       </Toggle>
     </header>
   );

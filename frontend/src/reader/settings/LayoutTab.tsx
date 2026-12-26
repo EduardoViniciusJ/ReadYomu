@@ -1,5 +1,6 @@
+import { MoveHorizontalIcon, MoveVerticalIcon, ZoomInIcon } from "lucide-react";
 import type { Columns, PdfFit } from "../../contracts";
-import { ColumnsIcon, FitPageIcon, FitWidthIcon, LinesIcon, ZoomIcon } from "../icons";
+import { ColumnsIcon, LinesIcon } from "../icons";
 import { type Card, Cards, closest, Group, Steps } from "./parts";
 import type { TabProps } from "./SettingsPanel";
 
@@ -14,9 +15,9 @@ const COLUMNS: Card<Columns>[] = [
   { value: "auto", name: "columnsAuto", icon: <ColumnsIcon count="auto" /> },
 ];
 const FITS: Card<PdfFit>[] = [
-  { value: "page", name: "fitPageShort", icon: <FitPageIcon /> },
-  { value: "width", name: "fitWidthShort", icon: <FitWidthIcon /> },
-  { value: "zoom", name: "zoom", icon: <ZoomIcon /> },
+  { value: "page", name: "fitPageShort", icon: <MoveVerticalIcon /> },
+  { value: "width", name: "fitWidthShort", icon: <MoveHorizontalIcon /> },
+  { value: "zoom", name: "zoom", icon: <ZoomInIcon /> },
 ];
 
 export function LayoutTab({ settings, format, change, t }: TabProps) {

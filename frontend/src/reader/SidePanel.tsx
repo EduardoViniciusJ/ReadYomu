@@ -1,8 +1,7 @@
+import { BookmarkIcon, type LucideIcon, NotebookPenIcon, SparklesIcon, StickyNoteIcon, TableOfContentsIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
-import { type IconType, ListIcon, SparkIcon } from "../library/icons";
-import { BookmarkIcon, CloseIcon, NotebookIcon, NoteIcon } from "./icons";
 import { PanelEdge } from "./PanelEdge";
 import type { TocItem } from "./types";
 
@@ -66,7 +65,7 @@ export function SidePanel({
   });
   // Four names do not fit a narrow panel: there, only the open tab shows its own.
   const narrow = width < ALL_NAMES_WIDTH;
-  const tabButton = (name: SideTab, Icon: IconType, label: string, badge?: ReactNode) => (
+  const tabButton = (name: SideTab, Icon: LucideIcon, label: string, badge?: ReactNode) => (
     <button
       type="button"
       role="tab"
@@ -101,10 +100,10 @@ export function SidePanel({
         aria-label={t.sidePanel}
         className="tabs tabs-border shrink-0 border-b border-border px-2 pt-1"
       >
-        {tabButton("ai", SparkIcon, t.tabAi)}
+        {tabButton("ai", SparklesIcon, t.tabAi)}
         {tabButton(
           "notes",
-          NoteIcon,
+          StickyNoteIcon,
           t.tabNotes,
           noteCount > 0 && (
             <>
@@ -113,8 +112,8 @@ export function SidePanel({
             </>
           ),
         )}
-        {tabButton("notebook", NotebookIcon, t.tabNotebook)}
-        {tabButton("toc", ListIcon, t.tabToc)}
+        {tabButton("notebook", NotebookPenIcon, t.tabNotebook)}
+        {tabButton("toc", TableOfContentsIcon, t.tabToc)}
       </div>
       {tab === "ai" && (
         <div
@@ -220,7 +219,7 @@ function BookmarkList({
               title={t.removeBookmark}
               onClick={() => onRemove(bookmark.id)}
             >
-              <CloseIcon />
+              <XIcon />
             </button>
           </li>
         ))}

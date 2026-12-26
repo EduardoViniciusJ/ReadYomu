@@ -1,7 +1,7 @@
+import { XIcon } from "lucide-react";
 import { useRef } from "react";
 import type { Messages } from "../i18n";
 import { GENERAL_KEYS, SHORTCUT_GROUPS } from "../keys";
-import { CloseIcon } from "../library/icons";
 import { Modal, type ModalHandle } from "./Modal";
 
 /** Every shortcut of the app, from the table the handlers use. */
@@ -12,7 +12,7 @@ export function ShortcutsDialog({ onClose, t }: { onClose: () => void; t: Messag
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-border pr-3 pl-6">
         <h2 className="text-lg font-medium tracking-tight">{t.shortcutsTitle}</h2>
         <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.close} title={t.close} onClick={() => modal.current?.close()}>
-          <CloseIcon />
+          <XIcon />
         </button>
       </div>
       {/* Focused, so the arrows scroll the list. */}

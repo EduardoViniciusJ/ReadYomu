@@ -1,14 +1,13 @@
+import { FilesIcon, ScrollTextIcon } from "lucide-react";
 import type { Flow } from "../../contracts";
 import type { MessageKey } from "../../i18n";
 import { PDF_KEYS, READER_KEYS, type Shortcut } from "../../keys";
-import { PagesIcon } from "../../library/icons";
-import { ScrollIcon } from "../icons";
 import { type Card, Cards, Group, Switch } from "./parts";
 import type { TabProps } from "./SettingsPanel";
 
 const FLOWS: Card<Flow>[] = [
-  { value: "pages", name: "flowPages", icon: <PagesIcon /> },
-  { value: "scroll", name: "flowScroll", icon: <ScrollIcon /> },
+  { value: "pages", name: "flowPages", icon: <FilesIcon /> },
+  { value: "scroll", name: "flowScroll", icon: <ScrollTextIcon /> },
 ];
 
 /** Only to look up: they cannot be changed. The keys come from the table in keys.ts. */

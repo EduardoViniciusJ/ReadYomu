@@ -1,7 +1,7 @@
+import { CheckIcon, RefreshCwIcon, SquareTerminalIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AiChats, AiSettings, Terminals } from "../../contracts";
 import type { Messages } from "../../i18n";
-import { CloseIcon, FinishedIcon, RefreshIcon, TerminalIcon } from "../../library/icons";
 import { canAdoptStyles } from "./adoptedStyle";
 import { ChatTabs, nameOf } from "./ChatTabs";
 import { type Chat, type ChatList, Chats, MAX_CHATS } from "./chats";
@@ -58,7 +58,7 @@ export function TerminalPanel({ chats, backend, bookId, ai, noticeSeen, onDismis
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
           <ConnectAi backend={backend} bookId={bookId} ai={ai} ready={canStart} onStart={(agent, action, command) => chats?.start(agent, action, command)} t={t} />
           <button type="button" className="btn btn-ghost btn-sm self-start" disabled={!canStart} onClick={() => chats?.startShell()}>
-            <TerminalIcon />
+            <SquareTerminalIcon />
             {t.onlyTerminal}
           </button>
         </div>
@@ -72,7 +72,7 @@ function Notice({ onDismiss, t }: { onDismiss: () => void; t: Messages }) {
     <div role="note" className="flex flex-col gap-2 border-b border-border p-3 text-sm">
       <p>{t.terminalNotice}</p>
       <button type="button" className="btn btn-sm self-end" onClick={onDismiss}>
-        <FinishedIcon />
+        <CheckIcon />
         {t.terminalNoticeOk}
       </button>
     </div>
@@ -95,7 +95,7 @@ function ChatPane({ chats, chat, t }: { chats: Chats; chat: Chat; t: Messages })
             title={t.chatDismissNotice}
             onClick={() => chats.dismissNotice(chat)}
           >
-            <CloseIcon />
+            <XIcon />
           </button>
         </div>
       )}
@@ -136,7 +136,7 @@ function ChatView({ session, busy, onRestart, t }: ChatViewProps) {
             <p role="status">{t.terminalEnded}</p>
           )}
           <button type="button" className="btn btn-ghost btn-xs ml-auto" disabled={busy} onClick={onRestart}>
-            <RefreshIcon />
+            <RefreshCwIcon />
             {busy ? t.aiStarting : t.terminalRestart}
           </button>
         </div>

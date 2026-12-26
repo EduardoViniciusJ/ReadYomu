@@ -1,5 +1,5 @@
+import { StickyNoteIcon } from "lucide-react";
 import type { Messages } from "../../i18n";
-import { NoteIcon } from "../icons";
 import type { Notebook } from "./useNotebook";
 
 /** The same limit Rust checks, in UTF-16 units. */
@@ -20,7 +20,7 @@ export function NotebookPanel({ notebook, onAllNotes, t }: { notebook: Notebook;
         onBlur={notebook.flush}
       />
       <button type="button" className="btn btn-ghost btn-sm self-start" onClick={onAllNotes}>
-        <NoteIcon />
+        <StickyNoteIcon />
         {t.allNotes}
       </button>
     </div>

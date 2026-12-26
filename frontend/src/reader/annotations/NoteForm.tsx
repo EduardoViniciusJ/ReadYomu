@@ -1,5 +1,5 @@
+import { CheckIcon } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
-import { FinishedIcon } from "../../library/icons";
 import type { Messages } from "../../i18n";
 import { NOTE_KEYS, pressed } from "../../keys";
 
@@ -57,7 +57,7 @@ export function NoteForm({ text, canBeEmpty, onChanged, onSave, onCancel, t }: N
           {t.cancel}
         </button>
         <button type="submit" className="btn btn-neutral btn-sm" disabled={!ready} title={`${t.save} (Ctrl+Enter)`}>
-          <FinishedIcon />
+          <CheckIcon />
           {t.save}
         </button>
       </div>

@@ -1,6 +1,6 @@
+import { TargetIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import type { Messages } from "../i18n";
-import { TargetIcon } from "../library/icons";
 
 /** What the goal starts with when the user turns it on. */
 const FIRST_GOAL = 15;

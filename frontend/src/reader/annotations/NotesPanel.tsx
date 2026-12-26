@@ -1,10 +1,10 @@
+import { PlusIcon, UploadIcon } from "lucide-react";
 import { type PointerEvent, useState } from "react";
 import { errorKey } from "../../errors";
 import type { BookFormat, BookLocator, BookNote, Highlight, HighlightColor } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
 import { dragCard } from "../../canvas/dragCard";
 import type { CardSource, Point } from "../../canvas/model";
-import { ExportIcon, PlusIcon } from "../../library/icons";
 import type { BookPlace } from "../types";
 import { COLORS } from "./colors";
 
@@ -41,7 +41,7 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddC
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 px-2">
         <button type="button" className="btn btn-sm" onClick={exportNotes}>
-          <ExportIcon />
+          <UploadIcon />
           {t.exportMarkdown}
         </button>
         {exported && (

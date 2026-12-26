@@ -1,3 +1,4 @@
+import { DownloadIcon, LibraryIcon, MenuIcon, UploadIcon, XIcon } from "lucide-react";
 import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { CanvasList } from "../canvas/CanvasList";
 import { CanvasScreen } from "../canvas/CanvasScreen";
@@ -16,7 +17,6 @@ import { CollectionList } from "./CollectionList";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ContinueReading } from "./ContinueReading";
 import { ExportDialog } from "./ExportDialog";
-import { BooksIcon, CloseIcon, ExportIcon, ImportIcon, ListIcon } from "./icons";
 import { ImportPanel } from "./ImportPanel";
 import { bookToContinue, DEFAULT_QUERY, languagesOf, type Query, selectBooks, showsAll } from "./query";
 import { RemoveDialog } from "./RemoveDialog";
@@ -193,7 +193,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       aria-controls="sidebar"
       onClick={() => setMenuOpen(!menuOpen)}
     >
-      <ListIcon />
+      <MenuIcon />
       {t.menu}
     </button>
   );
@@ -266,7 +266,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
               <div className="ml-auto flex gap-2">
                 {all.length > 0 && (
                   <button type="button" className="btn btn-sm" onClick={() => setExporting(true)}>
-                    <ExportIcon />
+                    <UploadIcon />
                     {t.exportNotes}…
                   </button>
                 )}
@@ -296,7 +296,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           {books?.length === 0 && (
             <Message title={t.emptyTitle} text={t.emptyText}>
               <div className="text-muted-foreground [&_svg]:size-12 [&_svg]:stroke-1">
-                <BooksIcon />
+                <LibraryIcon />
               </div>
               <div className="order-last flex flex-col items-center gap-3">
                 <ImportButton onClick={choose} t={t} />
@@ -308,7 +308,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           {onShelf.length > 0 && found.length === 0 && (
             <Message title={t.notFoundTitle} text={t.notFoundText}>
               <button type="button" className="btn btn-neutral order-last" onClick={() => setQuery({ ...DEFAULT_QUERY, sort: query.sort })}>
-                <CloseIcon />
+                <XIcon />
                 {t.clearFilters}
               </button>
             </Message>
@@ -391,7 +391,7 @@ function bookCount(count: number, language: UiLanguage, t: Messages): string {
 function ImportButton({ onClick, t }: { onClick: () => void; t: Messages }) {
   return (
     <button type="button" className="btn btn-neutral btn-sm" onClick={onClick}>
-      <ImportIcon />
+      <DownloadIcon />
       {t.importBooks}
     </button>
   );

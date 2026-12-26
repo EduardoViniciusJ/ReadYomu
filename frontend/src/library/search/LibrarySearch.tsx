@@ -1,3 +1,4 @@
+import { SearchIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef } from "react";
 import type { BookHits, BookSummary, SearchHit } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
@@ -5,7 +6,6 @@ import { LIBRARY_KEYS, pressed } from "../../keys";
 import type { StartAt } from "../../reader/types";
 import { occurrenceOf } from "../../reader/useSearch";
 import { BookCover } from "../BookCover";
-import { SearchIcon } from "../icons";
 import type { LibrarySearch as Search } from "./useLibrarySearch";
 
 /** Rust refuses longer ones. */

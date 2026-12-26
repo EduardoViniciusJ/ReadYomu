@@ -1,10 +1,9 @@
+import { BookOpenIcon, PresentationIcon, Trash2Icon, UploadIcon, XIcon } from "lucide-react";
 import type { Backend, BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import { BookTimeLeft } from "../stats/TimeLeft";
 import { BookCover } from "./BookCover";
 import { BookProgress, BookTags, dateOf, lastRead } from "./BookMeta";
-import { CanvasIcon } from "../reader/icons";
-import { CloseIcon, ExportIcon, ReadingIcon, TrashIcon } from "./icons";
 
 interface BookDetailProps {
   backend: Pick<Backend, "getReadingStats">;
@@ -32,7 +31,7 @@ export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRem
         title={t.close}
         onClick={onClose}
       >
-        <CloseIcon />
+        <XIcon />
       </button>
       <div className="mx-auto mb-2 w-36 shrink-0">
         <BookCover book={book} />
@@ -59,19 +58,19 @@ export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRem
       </div>
       <div className="flex flex-col gap-2">
         <button type="button" className="btn btn-neutral text-sm" onClick={() => onOpen(book)}>
-          <ReadingIcon />
+          <BookOpenIcon />
           {t.openInReader}
         </button>
         <button type="button" className="btn btn-sm" onClick={() => onCanvas(book)}>
-          <CanvasIcon />
+          <PresentationIcon />
           {t.openCanvas}
         </button>
         <button type="button" className="btn btn-sm" onClick={() => onExportNotes(book)}>
-          <ExportIcon />
+          <UploadIcon />
           {t.exportNotes}…
         </button>
         <button type="button" className="btn btn-ghost btn-sm text-destructive" onClick={() => onRemove(book)}>
-          <TrashIcon />
+          <Trash2Icon />
           {t.removeBook}…
         </button>
       </div>

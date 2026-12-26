@@ -1,3 +1,4 @@
+import { MaximizeIcon, PanelLeftIcon, XIcon } from "lucide-react";
 import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
 import type {
   AiSettings,
@@ -16,10 +17,8 @@ import type { BoardHandle } from "../canvas/Board";
 import { BoardEdge } from "../canvas/BoardEdge";
 import { boardWidth, MIN_BOARD, MIN_BOOK } from "../canvas/boardWidth";
 import { CanvasPane } from "../canvas/CanvasPane";
-import { SideIcon } from "../canvas/icons";
 import { Tool } from "../canvas/Tools";
 import { useCanvas } from "../canvas/useCanvas";
-import { CloseIcon, FullScreenIcon } from "./icons";
 import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
 import { NotesPanel } from "./annotations/NotesPanel";
 import { useAnnotations } from "./annotations/useAnnotations";
@@ -492,10 +491,10 @@ export function Reader({
               >
                 <Tool
                   name={covered ? t.canvasSide : t.canvasFull}
-                  Icon={covered ? SideIcon : FullScreenIcon}
+                  Icon={covered ? PanelLeftIcon : MaximizeIcon}
                   onClick={() => showCanvas(covered ? "side" : "full")}
                 />
-                <Tool name={t.closeCanvas} Icon={CloseIcon} onClick={() => showCanvas(null)} />
+                <Tool name={t.closeCanvas} Icon={XIcon} onClick={() => showCanvas(null)} />
               </CanvasPane>
             </div>
           </section>

@@ -1,7 +1,7 @@
+import { PlayIcon } from "lucide-react";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import { BookCover } from "./BookCover";
-import { PlayIcon } from "./icons";
 
 interface ContinueReadingProps {
   book: BookSummary;

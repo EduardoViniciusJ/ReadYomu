@@ -1,5 +1,5 @@
+import { PlayIcon } from "lucide-react";
 import type { Messages } from "../../i18n";
-import { PlayIcon } from "../../library/icons";
 import { AgentMark } from "./AgentMark";
 import type { Chat } from "./chats";
 

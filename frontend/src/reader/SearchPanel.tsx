@@ -1,7 +1,7 @@
+import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import type { Backend, BookSummary, SearchHit } from "../contracts";
 import type { Messages } from "../i18n";
-import { CloseIcon, NextIcon, PreviousIcon } from "./icons";
 import { occurrenceOf, useSearch } from "./useSearch";
 
 /** Rust refuses longer ones. */
@@ -71,7 +71,7 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
           />
         </form>
         <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.closeSearch} title={t.closeSearch} onClick={onClose}>
-          <CloseIcon />
+          <XIcon />
         </button>
       </div>
       {hits.length > 0 && (
@@ -88,7 +88,7 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
             disabled={current <= 0}
             onClick={() => show(current - 1)}
           >
-            <PreviousIcon />
+            <ChevronUpIcon />
           </button>
           <button
             type="button"
@@ -98,7 +98,7 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
             disabled={loading || (current + 1 >= hits.length && !found?.nextCursor)}
             onClick={() => void next()}
           >
-            <NextIcon />
+            <ChevronDownIcon />
           </button>
         </div>
       )}

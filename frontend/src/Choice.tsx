@@ -1,7 +1,7 @@
-import type { IconType } from "./library/icons";
+import type { LucideIcon } from "lucide-react";
 
 interface ChoiceProps<T extends string> {
-  Icon: IconType;
+  Icon: LucideIcon;
   label: string;
   value: T;
   options: Record<T, string>;

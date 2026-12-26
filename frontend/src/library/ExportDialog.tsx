@@ -1,8 +1,8 @@
+import { UploadIcon } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import type { BookSummary, FolderExport } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
-import { ExportIcon } from "./icons";
 
 interface ExportDialogProps {
   books: BookSummary[];
@@ -90,7 +90,7 @@ export function ExportDialog({ books, t, exportTo, onClose }: ExportDialogProps)
           </button>
           {!done && (
             <button type="submit" disabled={busy || chosen.length === 0} className="btn btn-neutral btn-sm">
-              <ExportIcon />
+              <UploadIcon />
               {t.chooseFolder}…
             </button>
           )}

@@ -1,8 +1,8 @@
+import { SearchIcon } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { GENERAL_KEYS } from "../keys";
-import { SearchIcon } from "../library/icons";
 import { groupsFor, type Item, type Mode, type Sources } from "./items";
 import { Modal, type ModalHandle } from "./Modal";
 
