@@ -195,6 +195,47 @@ describe("editing the board", () => {
     await vi.waitFor(() => expect(saveCanvas.mock.lastCall?.[1].nodes).toEqual([textCard(1, { color: "#a0b1c2" })]));
   });
 
+  it("undoes each drag in the picker and each typed color by itself", async () => {
+    await show(two);
+    select("Cartão de texto: Texto 1");
+    const colors = openColors("Cor do cartão");
+    const picker = colors.getByLabelText("Qualquer cor");
+    const field = colors.getByRole("textbox", { name: "Código da cor (hex)" });
+    const drag = (...values: string[]) => {
+      fireEvent.pointerDown(picker);
+      values.forEach((value) => fireEvent.change(picker, { target: { value } }));
+    };
+    drag("#102030", "#102040");
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "#a0b1c2" } });
+    fireEvent.blur(field);
+    drag("#203040", "#203050");
+    drag("#304050");
+    const undone = ["#203050", "#a0b1c2", "#102040"].map((expected) => {
+      fireEvent.click(button("Desfazer"));
+      return [painted().getPropertyValue("--paper"), expected];
+    });
+    for (const [paper, expected] of undone) expect(paper).toBe(expected);
+    fireEvent.click(button("Desfazer"));
+    expect(document.querySelector(".canvas-paint")).toBeNull();
+  });
+
+  it.each(["#ffffff", "#121212"])("takes %s from the picker when there is no color yet, or not the same", async (theme) => {
+    document.documentElement.style.setProperty("--color-base-100", theme);
+    try {
+      await show(board([textCard(1), textCard(2, { color: "#102030" })]));
+      select("Cartão de texto: Texto 1");
+      fireEvent.change(openColors("Cor do cartão").getByLabelText("Qualquer cor"), { target: { value: theme } });
+      expect(painted().getPropertyValue("--paper")).toBe(theme);
+      fireEvent.click(button("Desfazer"));
+      select("Cartão de texto: Texto 1", "Cartão de texto: Texto 2");
+      fireEvent.change(screen.getByLabelText("Qualquer cor"), { target: { value: theme } });
+      expect([...document.querySelectorAll<HTMLElement>(".canvas-paint")].map(({ style }) => style.getPropertyValue("--paper"))).toEqual([theme, theme]);
+    } finally {
+      document.documentElement.removeAttribute("style");
+    }
+  });
+
   it("keeps the card when Delete is pressed among the colors", async () => {
     await show(two);
     select("Cartão de texto: Texto 1");

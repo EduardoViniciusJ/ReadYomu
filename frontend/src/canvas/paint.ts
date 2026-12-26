@@ -38,6 +38,21 @@ export function parseHex(text: string): HexColor | null {
 
 export const hexOf = (color: CanvasColor): HexColor => parseHex(color) ?? (HIGHLIGHTS[color as HighlightColor].toLowerCase() as HexColor);
 
+export type ThemeColor = "--color-base-100" | "--color-base-200";
+
+/**
+ * Where the system's picker starts when there is no color to show: the one on screen, a step
+ * of blue away. The picker says nothing when its own first color is chosen, and that very
+ * color, white on a white card, must be possible to choose.
+ */
+export function besideThemeColor(name: ThemeColor): HexColor {
+  const text = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  // The build may shorten #ffffff.
+  const shown = parseHex(text.replace(/^#(.)(.)(.)$/, "#$1$1$2$2$3$3")) ?? "#808080";
+  const blue = Number.parseInt(shown.slice(5), 16);
+  return `#${shown.slice(1, 5)}${(blue === 0 ? 1 : blue - 1).toString(16).padStart(2, "0")}`;
+}
+
 /** Dark or light, whichever reads better; pure black or white where the softer ones would not do. */
 export function inkOn(paper: string): string {
   const best = (dark: string, light: string) => (contrast(dark, paper) >= contrast(light, paper) ? dark : light);

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { messages } from "../i18n";
 import { contrast } from "../reader/epub/pageColors";
-import { boardPaint, cardPaint, GROUP_SHARE, groupPaint, hexOf, mix, PALETTE, parseHex } from "./paint";
+import { besideThemeColor, boardPaint, cardPaint, GROUP_SHARE, groupPaint, hexOf, mix, PALETTE, parseHex } from "./paint";
 
 /** Every sixth step of each channel, and the ready-made ones. */
 const steps = [0, 51, 102, 119, 153, 204, 255].map((value) => value.toString(16).padStart(2, "0"));
@@ -15,6 +15,14 @@ describe("what the user types as a color", () => {
     expect(parseHex("#A0B1C2")).toBe("#a0b1c2");
     expect(parseHex(" a0b1c2 ")).toBe("#a0b1c2");
     for (const bad of ["", "#", "#fff", "#12345g", "#1234567", "red", "#123456; color: red"]) expect(parseHex(bad), bad).toBeNull();
+  });
+});
+
+describe("the first color of the picker", () => {
+  it.each([["#FFFFFF", "#fffffe"], ["#fff", "#fffffe"], ["#121212", "#121211"], ["#000000", "#000001"], ["", "#80807f"]])("is next to the one of the theme: %s", (theme, first) => {
+    document.documentElement.style.setProperty("--color-base-200", theme);
+    expect(besideThemeColor("--color-base-200")).toBe(first);
+    document.documentElement.removeAttribute("style");
   });
 });
 

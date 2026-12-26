@@ -1,15 +1,17 @@
 import * as Popover from "@radix-ui/react-popover";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { CanvasColor } from "../contracts";
 import type { Messages } from "../i18n";
 import { PipetteIcon } from "./icons";
-import { hexOf, PALETTE, parseHex } from "./paint";
+import { besideThemeColor, hexOf, PALETTE, parseHex, type ThemeColor } from "./paint";
 
 interface ColorMenuProps {
   name: string;
   Icon: () => ReactNode;
   /** Null: none of its own. `undefined`: the selected cards do not have the same. */
   color: CanvasColor | null | undefined;
+  /** What shows without a color. */
+  themeColor: ThemeColor;
   /** What choosing none is called. */
   noneName: string;
   /** `mark`: the many colors of one drag in the picker are one step to undo. */
@@ -42,13 +44,17 @@ export function ColorMenu({ name, Icon, color, ...choices }: ColorMenuProps) {
   );
 }
 
-function Choices({ name, color, noneName, onColor, t }: Omit<ColorMenuProps, "Icon">) {
-  const [mark] = useState(() => crypto.randomUUID());
+function Choices({ name, color, themeColor, noneName, onColor, t }: Omit<ColorMenuProps, "Icon">) {
+  // One for each drag in the picker and each visit to the field: each is undone by itself.
+  const mark = useRef("");
+  const startStep = () => {
+    mark.current = crypto.randomUUID();
+  };
   const hex = color ? hexOf(color) : null;
   const other = hex !== null && !PALETTE.some((ready) => hexOf(ready.color) === hex);
   const onHex = (text: string) => {
     const parsed = parseHex(text);
-    if (parsed && parsed !== hex) onColor(parsed, mark);
+    if (parsed && parsed !== hex) onColor(parsed, mark.current);
   };
   return (
     <div role="group" aria-label={name} className="flex flex-col gap-3">
@@ -75,11 +81,13 @@ function Choices({ name, color, noneName, onColor, t }: Omit<ColorMenuProps, "Ic
             type="color"
             aria-label={t.anyColor}
             className="absolute inset-0 size-full cursor-pointer opacity-0"
-            value={hex ?? "#ffffff"}
+            value={hex ?? besideThemeColor(themeColor)}
+            onPointerDown={startStep}
+            onFocus={startStep}
             onChange={(event) => onHex(event.target.value)}
           />
         </label>
-        <HexField hex={hex} onHex={onHex} t={t} />
+        <HexField hex={hex} onStart={startStep} onHex={onHex} t={t} />
       </div>
       <button type="button" aria-pressed={color === null} className={`btn btn-ghost btn-sm ${color === null ? "btn-chosen" : ""}`} onClick={() => onColor(null)}>
         {noneName}
@@ -89,7 +97,7 @@ function Choices({ name, color, noneName, onColor, t }: Omit<ColorMenuProps, "Ic
 }
 
 /** The color changes as soon as what is typed is one. */
-function HexField({ hex, onHex, t }: { hex: string | null; onHex: (text: string) => void; t: Messages }) {
+function HexField({ hex, onStart, onHex, t }: { hex: string | null; onStart: () => void; onHex: (text: string) => void; t: Messages }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <input
@@ -107,6 +115,7 @@ function HexField({ hex, onHex, t }: { hex: string | null; onHex: (text: string)
         setDraft(event.target.value);
         onHex(event.target.value);
       }}
+      onFocus={onStart}
       onBlur={() => setDraft(null)}
     />
   );
