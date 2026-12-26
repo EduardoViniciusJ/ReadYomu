@@ -27,7 +27,7 @@ export function ReadAloudBar(props: ReadAloudBarProps) {
   const playing = status === "playing";
   const rates = RATES.includes(rate) ? RATES : [...RATES, rate].sort((a, b) => a - b);
   return (
-    <section aria-label={t.readAloud} className="flex shrink-0 flex-wrap items-center gap-2 border-t border-base-300 px-3 py-2">
+    <section aria-label={t.readAloud} className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-3 py-2">
       {missing ? (
         <p className="text-sm">{missing}</p>
       ) : (

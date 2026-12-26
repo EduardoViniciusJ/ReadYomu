@@ -227,7 +227,7 @@ async function loadFont(): Promise<void> {
 function themeFrom(root: HTMLElement): ITheme {
   const style = getComputedStyle(root);
   const color = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
-  const background = color("--color-secondary", "#181818");
-  const foreground = color("--color-base-content", "#ffffff");
-  return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: color("--control-line", "#3a3a3a") };
+  const background = color("--card", "#181818");
+  const foreground = color("--foreground", "#ffffff");
+  return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: color("--input", "#3a3a3a") };
 }

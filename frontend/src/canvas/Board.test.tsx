@@ -221,7 +221,7 @@ describe("editing the board", () => {
   });
 
   it.each(["#ffffff", "#121212"])("takes %s from the picker when there is no color yet, or not the same", async (theme) => {
-    document.documentElement.style.setProperty("--color-base-100", theme);
+    document.documentElement.style.setProperty("--background", theme);
     try {
       await show(board([textCard(1), textCard(2, { color: "#102030" })]));
       select("Cartão de texto: Texto 1");

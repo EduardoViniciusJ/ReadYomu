@@ -42,7 +42,7 @@ export function ConfirmDialog({ title, name, text, action, t, onConfirm, onClose
         <div className="fixed inset-0 z-50 bg-black/50" />
         <AlertDialog.Content
           onCloseAutoFocus={() => opener instanceof HTMLElement && opener.focus()}
-          className="fixed inset-0 z-50 m-auto flex h-fit w-[calc(100%-2rem)] max-w-md flex-col gap-4 rounded-box border border-control bg-base-100 p-6 text-base-content animate-born"
+          className="fixed inset-0 z-50 m-auto flex h-fit w-[calc(100%-2rem)] max-w-md flex-col gap-4 rounded-lg border border-input bg-background p-6 text-foreground animate-born"
         >
           <AlertDialog.Title className="text-xl font-medium tracking-tight">{title}</AlertDialog.Title>
           <p className="line-clamp-2 font-medium break-words">{name}</p>
@@ -51,7 +51,7 @@ export function ConfirmDialog({ title, name, text, action, t, onConfirm, onClose
             {children}
           </fieldset>
           {error && (
-            <p role="alert" className="text-sm text-error">
+            <p role="alert" className="text-sm text-destructive">
               {t[error]}
             </p>
           )}

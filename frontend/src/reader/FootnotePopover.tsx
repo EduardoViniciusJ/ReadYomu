@@ -26,7 +26,7 @@ export function FootnotePopover({ note, onClose, t }: FootnotePopoverProps) {
           side="bottom"
           sideOffset={8}
           collisionPadding={12}
-          className="z-20 flex max-h-80 w-96 max-w-[calc(100vw-2rem)] animate-born flex-col rounded-box border border-control bg-base-100 text-base-content"
+          className="z-20 flex max-h-80 w-96 max-w-[calc(100vw-2rem)] animate-born flex-col rounded-lg border border-input bg-background text-foreground"
           onEscapeKeyDown={(event) => {
             event.preventDefault();
             onClose();

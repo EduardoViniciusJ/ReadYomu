@@ -4,9 +4,9 @@ import { type ReactNode, useRef } from "react";
 import { ChevronIcon, FinishedIcon, type IconType, MoreIcon } from "./icons";
 
 const SURFACE =
-  "z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-box border border-control bg-base-100 p-1.5 text-sm text-base-content animate-born";
+  "z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-lg border border-input bg-background p-1.5 text-sm text-foreground animate-born";
 const ITEM =
-  "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-field px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-selected data-highlighted:text-selected-text";
+  "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 export interface MenuParts {
   /** The same parts exist in both menus. */
@@ -103,7 +103,7 @@ export function MenuItem({ menu: { Item }, Icon, children, ...props }: MenuItemP
 }
 
 export function MenuSeparator({ menu: { Separator } }: Parts) {
-  return <Separator className="my-1 h-px bg-base-300" />;
+  return <Separator className="my-1 h-px bg-border" />;
 }
 
 interface MenuCheckProps extends Parts {
@@ -138,7 +138,7 @@ export function SubMenu({ menu, Icon, name, children }: Parts & { Icon: IconType
   const { Sub, SubTrigger, SubContent, Portal } = menu;
   return (
     <Sub>
-      <SubTrigger className={`${ITEM} data-[state=open]:bg-selected data-[state=open]:text-selected-text`}>
+      <SubTrigger className={`${ITEM} data-[state=open]:bg-accent data-[state=open]:text-accent-foreground`}>
         <Icon />
         <span className="flex-1">{name}</span>
         <ChevronIcon />

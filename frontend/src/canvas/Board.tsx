@@ -271,7 +271,7 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
             t={t}
           />
         )}
-        {canvas.nodes.length === 0 && <p style={paint && { color: paint["--mark"] }} className="pointer-events-none absolute inset-x-8 top-1/3 z-10 text-center text-sm text-muted">{t.canvasEmpty}</p>}
+        {canvas.nodes.length === 0 && <p style={paint && { color: paint["--mark"] }} className="pointer-events-none absolute inset-x-8 top-1/3 z-10 text-center text-sm text-muted-foreground">{t.canvasEmpty}</p>}
         <p role="status" className="sr-only" key={added}>
           {added > 0 && t.addedToCanvas}
         </p>

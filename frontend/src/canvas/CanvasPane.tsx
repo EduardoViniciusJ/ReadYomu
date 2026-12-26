@@ -10,14 +10,14 @@ export function CanvasPane({ state, t, children, ...board }: Omit<BoardProps, "s
   const { canvas, problem } = state;
   const waiting = (
     <>
-      <div className="flex min-h-12 shrink-0 items-center justify-end gap-1 border-b border-base-300 bg-secondary px-2 py-1.5">{children}</div>
-      {!problem && <p className="p-6 text-sm text-muted">{t.loadingCanvas}</p>}
+      <div className="flex min-h-12 shrink-0 items-center justify-end gap-1 border-b border-border bg-card px-2 py-1.5">{children}</div>
+      {!problem && <p className="p-6 text-sm text-muted-foreground">{t.loadingCanvas}</p>}
     </>
   );
   return (
     <>
       {problem && (
-        <p role="alert" className="shrink-0 px-4 py-2 text-sm text-error">
+        <p role="alert" className="shrink-0 px-4 py-2 text-sm text-destructive">
           {problem.kind === "save" && `${t.canvasNotSaved} `}
           {t[problem.key]}
         </p>

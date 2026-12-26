@@ -54,9 +54,9 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
     <aside
       id="reader-panel"
       aria-label={t.searchBook}
-      className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-secondary"
+      className="flex w-90 shrink-0 flex-col border-l border-border bg-card"
     >
-      <div className="flex shrink-0 items-center gap-2 h-14 border-b border-base-300 px-3">
+      <div className="flex shrink-0 items-center gap-2 h-14 border-b border-border px-3">
         <form role="search" onSubmit={submit} className="min-w-0 flex-1">
           <input
             type="search"
@@ -75,7 +75,7 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
         </button>
       </div>
       {hits.length > 0 && (
-        <div className="flex shrink-0 items-center gap-1 px-3 py-1 text-sm text-muted">
+        <div className="flex shrink-0 items-center gap-1 px-3 py-1 text-sm text-muted-foreground">
           <span role="status" className="flex-1 tabular-nums">
             {current + 1} {t.pageOf} {hits.length}
             {found?.nextCursor && "+"}
@@ -104,12 +104,12 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
       )}
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {error && (
-          <p role="alert" className="p-2 text-sm text-error">
+          <p role="alert" className="p-2 text-sm text-destructive">
             {t[error]}
           </p>
         )}
         {found && hits.length === 0 && (
-          <p role="status" className="p-2 text-sm text-muted">
+          <p role="status" className="p-2 text-sm text-muted-foreground">
             {t.noResults}
           </p>
         )}
@@ -119,11 +119,11 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
               <button
                 type="button"
                 aria-current={index === current || undefined}
-                className="w-full rounded-field px-2 py-1.5 text-left text-sm hover:bg-selected/60 aria-[current]:bg-selected"
+                className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60 aria-[current]:bg-accent"
                 onClick={() => show(index)}
               >
                 {book.format === "pdf" && (
-                  <span className="block text-xs text-muted">
+                  <span className="block text-xs text-muted-foreground">
                     {t.page} {hit.locator.segment + 1}
                   </span>
                 )}

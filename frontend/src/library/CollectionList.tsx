@@ -43,7 +43,7 @@ export function CollectionList({ collections, shownId, actions, language, t }: C
               <span className="truncate" title={collection.name}>
                 {collection.name}
               </span>{" "}
-              <span className="ml-auto pl-2 text-xs text-muted">{collection.bookIds.length.toLocaleString(language)}</span>
+              <span className="ml-auto pl-2 text-xs text-muted-foreground">{collection.bookIds.length.toLocaleString(language)}</span>
             </NavButton>
             <MenuButton
               items={itemsOf(collection)}

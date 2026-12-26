@@ -45,7 +45,7 @@ export function LibrarySearch({ search, onOpen, error, t, menu }: LibrarySearchP
         <h1 className="text-2xl font-semibold tracking-tight">{t.searchBooks}</h1>
       </div>
       <form role="search" onSubmit={submit} className="flex max-w-2xl gap-2">
-        <label className="input w-full text-muted focus-within:text-base-content">
+        <label className="input w-full text-muted-foreground focus-within:text-foreground">
           <SearchIcon />
           <input
             ref={input}
@@ -64,11 +64,11 @@ export function LibrarySearch({ search, onOpen, error, t, menu }: LibrarySearchP
         </button>
       </form>
       {problem && (
-        <p role="alert" className="text-error">
+        <p role="alert" className="text-destructive">
           {t[problem]}
         </p>
       )}
-      <p role="status" className="text-sm text-muted empty:hidden">
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {statusOf(search, t)}
       </p>
       {found && found.books.length > 0 && (
@@ -113,7 +113,7 @@ function BookResult({ item: { book, hits, nextCursor }, onOpen, onMore, t }: Boo
       </div>
       <div className="min-w-0 flex-1">
         <h2 className="font-medium break-words">{book.title}</h2>
-        <p className="text-sm text-muted">{book.author ?? t.unknownAuthor}</p>
+        <p className="text-sm text-muted-foreground">{book.author ?? t.unknownAuthor}</p>
         <ul aria-label={book.title} className="mt-1 -ml-2 flex flex-col gap-0.5">
           {hits.map((hit, index) => (
             <li key={index}>
@@ -133,9 +133,9 @@ function BookResult({ item: { book, hits, nextCursor }, onOpen, onMore, t }: Boo
 
 function Hit({ book, hit, onClick, t }: { book: BookSummary; hit: SearchHit; onClick: () => void; t: Messages }) {
   return (
-    <button type="button" className="w-full cursor-pointer rounded-field px-2 py-1.5 text-left text-sm hover:bg-selected/60" onClick={onClick}>
+    <button type="button" className="w-full cursor-pointer rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60" onClick={onClick}>
       {book.format === "pdf" && (
-        <span className="block text-xs text-muted">
+        <span className="block text-xs text-muted-foreground">
           {t.page} {hit.locator.segment + 1}
         </span>
       )}

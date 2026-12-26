@@ -283,7 +283,7 @@ export function PdfScroller(props: PdfScrollerProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       {doc && (
-        <div className="flex shrink-0 justify-center border-b border-base-300 px-2 py-1 in-data-focus-mode:hidden">
+        <div className="flex shrink-0 justify-center border-b border-border px-2 py-1 in-data-focus-mode:hidden">
           <PdfControls fit={fit} scale={scale} onFit={(pdfFit) => onSettings({ pdfFit })} onZoom={(direction) => navigation.current?.zoom(direction)} onReset={() => onSettings({ pdfFit: "zoom", pdfZoom: 100 })} t={t} />
         </div>
       )}
@@ -293,7 +293,7 @@ export function PdfScroller(props: PdfScrollerProps) {
         aria-label={t.pdfPages}
         // The highlights of a dark page need the colors of a dark page.
         data-page-theme={dark ? "dark" : undefined}
-        className={`flex min-h-0 flex-1 overflow-auto ${dark ? "pdf-dark" : "bg-base-200"} ${paged ? "" : "[scrollbar-gutter:stable]"}`}
+        className={`flex min-h-0 flex-1 overflow-auto ${dark ? "pdf-dark" : "bg-card"} ${paged ? "" : "[scrollbar-gutter:stable]"}`}
         onScroll={onScroll}
         onWheel={turns.onWheel}
         onClick={onClick}

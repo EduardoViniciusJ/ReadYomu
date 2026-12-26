@@ -62,8 +62,8 @@ export function Card({ id, data: { node, shown }, selected }: NodeProps<FlowNode
           // A wheel over a card zooms the board, unless the card is selected: then its text scrolls.
           <div className={`min-h-0 flex-1 ${selected ? "nowheel overflow-y-auto" : "overflow-hidden"}`}>
             {quote && <p className="font-serif whitespace-pre-line wrap-anywhere">{quote}</p>}
-            {note && <p className={`whitespace-pre-line wrap-anywhere ${quote ? "mt-1 text-muted" : ""}`}>{note}</p>}
-            {node.kind === "text" && <p className={`whitespace-pre-line wrap-anywhere ${node.body ? "" : "text-muted"}`}>{node.body || t.textCardHint}</p>}
+            {note && <p className={`whitespace-pre-line wrap-anywhere ${quote ? "mt-1 text-muted-foreground" : ""}`}>{note}</p>}
+            {node.kind === "text" && <p className={`whitespace-pre-line wrap-anywhere ${node.body ? "" : "text-muted-foreground"}`}>{node.body || t.textCardHint}</p>}
           </div>
         )}
         {shown && <Passage node={node} shown={shown} />}
@@ -79,7 +79,7 @@ function Passage({ node, shown }: { node: CanvasNode; shown: Highlight | BookNot
   const lost = "orphan" in shown && shown.orphan;
   const text = where(shown, format, t);
   return (
-    <div className="shrink-0 text-xs text-muted">
+    <div className="shrink-0 text-xs text-muted-foreground">
       {placeOf(shown) ? (
         <button type="button" className="nodrag nopan max-w-full cursor-pointer truncate underline-offset-2 hover:underline" title={t.goToPassage} onClick={() => onGoTo(node)}>
           {text || t.goToPassage}
@@ -106,7 +106,7 @@ export function Frame({ id, data: { node }, selected }: NodeProps<FlowNode>) {
         {editing === id ? (
           <Field label={t.groupTitle} text={node.body} onText={(text, mark) => onText(id, text, mark)} onDone={() => onEdit(null)} />
         ) : (
-          <p className={`truncate text-sm font-medium ${node.body ? "" : "text-muted"}`}>{node.body || t.group}</p>
+          <p className={`truncate text-sm font-medium ${node.body ? "" : "text-muted-foreground"}`}>{node.body || t.group}</p>
         )}
       </div>
       {points}

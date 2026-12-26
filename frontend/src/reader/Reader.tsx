@@ -357,7 +357,7 @@ export function Reader({
   return (
     <div
       data-focus-mode={focusMode || undefined}
-      className="relative flex h-screen flex-col overflow-hidden bg-base-100 text-base-content"
+      className="relative flex h-screen flex-col overflow-hidden bg-background text-foreground"
     >
       <div className={focusMode ? "hidden-bar" : "shrink-0"}>
         <TopBar
@@ -405,7 +405,7 @@ export function Reader({
           onWheel={(event) => !event.ctrlKey && readAloud.moved()}
         >
           {shownError && (
-            <p role="alert" className="px-6 pt-4 text-error">
+            <p role="alert" className="px-6 pt-4 text-destructive">
               {t[shownError]}
             </p>
           )}
@@ -425,7 +425,7 @@ export function Reader({
             </p>
           )}
           {!toc && !error && (
-            <p className="absolute inset-x-0 top-4 text-center text-sm text-muted">
+            <p className="absolute inset-x-0 top-4 text-center text-sm text-muted-foreground">
               {t.openingBook}
             </p>
           )}
@@ -476,7 +476,7 @@ export function Reader({
           // In full it only grows over the book, which keeps its width and its pages.
           <section aria-label={t.canvas} className={`shrink-0 ${covered ? "" : "relative"}`} style={{ width: canvasWidth }}>
             <div
-              className={`absolute inset-y-0 left-0 flex flex-col bg-base-100 ${covered ? "z-10" : "right-0 border-l border-base-300"}`}
+              className={`absolute inset-y-0 left-0 flex flex-col bg-background ${covered ? "z-10" : "right-0 border-l border-border"}`}
               style={covered ? { right: besidePanel } : undefined}
             >
               {!covered && <BoardEdge width={canvasWidth} space={space} onWidth={setWantedBoard} t={t} />}

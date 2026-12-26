@@ -23,7 +23,7 @@ export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRem
   return (
     <aside
       aria-label={t.details}
-      className="flex w-76 shrink-0 flex-col gap-4 overflow-y-auto border-l border-base-300 bg-secondary p-6"
+      className="flex w-76 shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-card p-6"
     >
       <button
         type="button"
@@ -39,14 +39,14 @@ export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRem
       </div>
       <div>
         <h2 className="text-xl leading-snug font-medium tracking-tight wrap-anywhere">{book.title}</h2>
-        <p className="mt-1 text-sm text-muted wrap-anywhere">{book.author ?? t.unknownAuthor}</p>
+        <p className="mt-1 text-sm text-muted-foreground wrap-anywhere">{book.author ?? t.unknownAuthor}</p>
       </div>
       <BookTags book={book} language={language} />
       <div className="flex flex-col gap-2">
         <BookProgress book={book} language={language} t={t} />
         {book.status === "reading" && <BookTimeLeft backend={backend} bookId={book.id} t={t} />}
       </div>
-      <div className="flex flex-col gap-1 border-t border-base-300 pt-4 text-xs text-muted">
+      <div className="flex flex-col gap-1 border-t border-border pt-4 text-xs text-muted-foreground">
         {book.pageCount !== null && (
           <p>
             {book.pageCount.toLocaleString(language)} {t.pages}
@@ -70,7 +70,7 @@ export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRem
           <ExportIcon />
           {t.exportNotes}…
         </button>
-        <button type="button" className="btn btn-ghost btn-sm text-error" onClick={() => onRemove(book)}>
+        <button type="button" className="btn btn-ghost btn-sm text-destructive" onClick={() => onRemove(book)}>
           <TrashIcon />
           {t.removeBook}…
         </button>

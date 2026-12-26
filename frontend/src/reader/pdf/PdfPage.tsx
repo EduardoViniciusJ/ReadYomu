@@ -129,7 +129,7 @@ export function PdfPage(props: PdfPageProps) {
       role="region"
       aria-label={label}
       data-page={index}
-      className={`absolute ${outlined ? "outline" : ""} ${dark ? "bg-black outline-white/15" : "bg-white outline-base-300"}`}
+      className={`absolute ${outlined ? "outline" : ""} ${dark ? "bg-black outline-white/15" : "bg-white outline-border"}`}
       style={box}
     >
       <canvas ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full ${dark ? "pdf-inverted" : ""}`} />
@@ -142,7 +142,7 @@ export function PdfPage(props: PdfPageProps) {
           type="button"
           aria-label={typeof target === "string" ? target : t.link}
           title={typeof target === "string" ? target : undefined}
-          className="absolute cursor-pointer hover:bg-info/15"
+          className="absolute cursor-pointer hover:bg-page-hover"
           style={{ left: percent(area.left), top: percent(area.top), width: percent(area.width), height: percent(area.height) }}
           onClick={() => onLink(target)}
         />

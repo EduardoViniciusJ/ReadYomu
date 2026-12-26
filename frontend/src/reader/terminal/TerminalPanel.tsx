@@ -37,7 +37,7 @@ export function TerminalPanel({ chats, backend, bookId, ai, noticeSeen, onDismis
   const list = useSyncExternalStore(chats?.subscribe ?? noSubscription, chats?.getList ?? noChats);
   if (!canAdoptStyles(document)) {
     return (
-      <p role="alert" className="p-4 text-sm text-error">
+      <p role="alert" className="p-4 text-sm text-destructive">
         {t.terminalUnsupported}
       </p>
     );
@@ -48,7 +48,7 @@ export function TerminalPanel({ chats, backend, bookId, ai, noticeSeen, onDismis
       {chats && list.chats.length > 0 && <ChatTabs chats={chats} list={list} t={t} />}
       {!noticeSeen && <Notice onDismiss={onDismissNotice} t={t} />}
       {list.error && (
-        <p role="alert" className="border-b border-base-300 px-3 py-1.5 text-sm text-error">
+        <p role="alert" className="border-b border-border px-3 py-1.5 text-sm text-destructive">
           {t[list.error]}
         </p>
       )}
@@ -69,7 +69,7 @@ export function TerminalPanel({ chats, backend, bookId, ai, noticeSeen, onDismis
 
 function Notice({ onDismiss, t }: { onDismiss: () => void; t: Messages }) {
   return (
-    <div role="note" className="flex flex-col gap-2 border-b border-base-300 p-3 text-sm">
+    <div role="note" className="flex flex-col gap-2 border-b border-border p-3 text-sm">
       <p>{t.terminalNotice}</p>
       <button type="button" className="btn btn-sm self-end" onClick={onDismiss}>
         <FinishedIcon />
@@ -86,7 +86,7 @@ function ChatPane({ chats, chat, t }: { chats: Chats; chat: Chat; t: Messages })
   return (
     <>
       {chat.notice && (
-        <div className="flex items-center gap-2 border-b border-base-300 px-3 py-1.5 text-sm">
+        <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-sm">
           <p role="status">{t[chat.notice]}</p>
           <button
             type="button"
@@ -100,7 +100,7 @@ function ChatPane({ chats, chat, t }: { chats: Chats; chat: Chat; t: Messages })
         </div>
       )}
       {chat.error && (
-        <p role="alert" className="border-b border-base-300 px-3 py-1.5 text-sm text-error">
+        <p role="alert" className="border-b border-border px-3 py-1.5 text-sm text-destructive">
           {t[chat.error]}
         </p>
       )}
@@ -127,9 +127,9 @@ function ChatView({ session, busy, onRestart, t }: ChatViewProps) {
   return (
     <>
       {(status.kind === "ended" || status.kind === "failed") && (
-        <div className="flex items-center gap-2 border-b border-base-300 px-3 py-1.5 text-sm">
+        <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 text-sm">
           {status.kind === "failed" ? (
-            <p role="alert" className="text-error">
+            <p role="alert" className="text-destructive">
               {t[status.error]}
             </p>
           ) : (

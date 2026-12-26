@@ -42,7 +42,7 @@ export function CollectionDialog({ title, action, name, t, save, onClose }: Coll
 
   return (
     <dialog ref={dialog} className="modal" aria-labelledby="collection-title" onClose={onClose}>
-      <form className="modal-box flex max-w-md flex-col gap-4 border border-control bg-base-100" onSubmit={(event) => void submit(event)}>
+      <form className="modal-box flex max-w-md flex-col gap-4 border border-input bg-background" onSubmit={(event) => void submit(event)}>
         <h2 id="collection-title" className="text-xl font-medium tracking-tight">
           {title}
         </h2>
@@ -60,7 +60,7 @@ export function CollectionDialog({ title, action, name, t, save, onClose }: Coll
           />
         </label>
         {error && (
-          <p id="collection-error" role="alert" className="text-sm text-error">
+          <p id="collection-error" role="alert" className="text-sm text-destructive">
             {t[error]}
           </p>
         )}

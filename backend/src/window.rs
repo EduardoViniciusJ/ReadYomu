@@ -1,8 +1,8 @@
 use readyomu_domain::UiTheme;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindowBuilder, window::Color};
 
-/// Same as `--color-base-100` of each theme in `frontend/src/styles.css`.
-const DARK_BACKGROUND: Color = Color(0x12, 0x12, 0x12, 0xFF);
+/// Same as `--background` of each theme in `frontend/src/styles.css`.
+const DARK_BACKGROUND: Color = Color(0x0D, 0x11, 0x17, 0xFF);
 const LIGHT_BACKGROUND: Color = Color(0xFF, 0xFF, 0xFF, 0xFF);
 
 /// Opens the window described in `tauri.conf.json`. The page has no background
@@ -40,7 +40,7 @@ mod tests {
         let css = include_str!("../../frontend/src/styles.css");
         for theme in [UiTheme::Dark, UiTheme::Light] {
             let Color(r, g, b, _) = background(theme);
-            let token = format!("--color-base-100: #{r:02X}{g:02X}{b:02X};");
+            let token = format!("--background: #{r:02X}{g:02X}{b:02X};");
             assert!(css.contains(&token), "{token} is not in styles.css");
         }
     }

@@ -58,21 +58,21 @@ export function Sidebar({
   return (
     <aside
       id="sidebar"
-      className={`${open ? "flex" : "hidden"} max-h-[70vh] shrink-0 flex-col border-base-300 bg-secondary text-secondary-content max-md:border-b md:flex md:max-h-none md:w-64 md:border-r`}
+      className={`${open ? "flex" : "hidden"} max-h-[70vh] shrink-0 flex-col border-border bg-card text-secondary-content max-md:border-b md:flex md:max-h-none md:w-64 md:border-r`}
     >
       <div className="p-3">
         <p className="mb-3 flex items-center gap-2.5 px-1 pt-1 text-lg font-semibold tracking-tight">
           <LogoIcon />
           ReadYomu
-          <span className="ml-auto text-xs font-normal tracking-normal text-muted">
+          <span className="ml-auto text-xs font-normal tracking-normal text-muted-foreground">
             {t.appVersion} {version}
           </span>
         </p>
-        <label className="input input-sm w-full text-muted focus-within:text-base-content">
+        <label className="input input-sm w-full text-muted-foreground focus-within:text-foreground">
           <SearchIcon />
           <input
             type="search"
-            className="placeholder:text-muted placeholder:opacity-100"
+            className="placeholder:text-muted-foreground placeholder:opacity-100"
             aria-label={t.search}
             placeholder={t.search}
             value={query.text}
@@ -96,7 +96,7 @@ export function Sidebar({
         />
         <Section title={t.study}>
           <li>
-            <button type="button" disabled title={t.comingSoon} className={`${NAV_LINE} text-muted opacity-50`}>
+            <button type="button" disabled title={t.comingSoon} className={`${NAV_LINE} text-muted-foreground opacity-50`}>
               <VocabularyIcon />
               {t.vocabulary}
             </button>
@@ -115,7 +115,7 @@ export function Sidebar({
         {collections}
       </nav>
 
-      <div className="flex flex-col gap-2 border-t border-base-300 p-3">
+      <div className="flex flex-col gap-2 border-t border-border p-3">
         <NavButton Icon={GearIcon} current={inSettings} onClick={onSettings}>
           {t.settings}
         </NavButton>
@@ -139,7 +139,7 @@ function Shelves({ books, shown, onQuery, language, t }: ShelvesProps) {
         <li key={shelf}>
           <NavButton Icon={SHELF_ICONS[shelf]} current={shown === shelf} onClick={() => onQuery({ status: shelf })}>
             {t[name]}{" "}
-            <span className="ml-auto text-xs text-muted">{counts[shelf].toLocaleString(language)}</span>
+            <span className="ml-auto text-xs text-muted-foreground">{counts[shelf].toLocaleString(language)}</span>
           </NavButton>
         </li>
       ))}

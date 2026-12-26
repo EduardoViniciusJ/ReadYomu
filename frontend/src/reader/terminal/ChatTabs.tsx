@@ -26,7 +26,7 @@ export function ChatTabs({ chats, list, t }: { chats: Chats; list: ChatList; t: 
   const full = list.chats.length >= MAX_CHATS;
   const newChat = full ? t.chatLimit : t.newChat;
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b border-base-300 p-1.5">
+    <div className="flex shrink-0 items-center gap-1 border-b border-border p-1.5">
       {/* `relative` keeps the hidden names of the logos in the strip: out of it, they stretch the page. */}
       <ul aria-label={t.chats} className="relative flex min-w-0 gap-1 overflow-x-auto">
         {list.chats.map((chat) => {
@@ -36,7 +36,7 @@ export function ChatTabs({ chats, list, t }: { chats: Chats; list: ChatList; t: 
             <li
               key={chat.key}
               ref={shown ? keepInView : undefined}
-              className={`flex shrink-0 items-center rounded-field ${shown ? "bg-selected text-selected-text" : "text-muted hover:bg-selected/60"}`}
+              className={`flex shrink-0 items-center rounded-md ${shown ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/60"}`}
             >
               <button
                 type="button"

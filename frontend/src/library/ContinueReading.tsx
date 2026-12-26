@@ -20,12 +20,12 @@ export function ContinueReading({ book, onOpen, language, t }: ContinueReadingPr
         <BookCover book={book} blank />
       </div>
       <div className="min-w-0 flex-1">
-        <h2 className="text-xs font-medium text-muted">{t.continueReading}</h2>
+        <h2 className="text-xs font-medium text-muted-foreground">{t.continueReading}</h2>
         <p className="truncate font-medium" title={book.title}>
           {book.title}
         </p>
-        {book.author && <p className="truncate text-sm text-muted">{book.author}</p>}
-        <div className="mt-1.5 flex max-w-md items-center gap-2 text-xs text-muted tabular-nums">
+        {book.author && <p className="truncate text-sm text-muted-foreground">{book.author}</p>}
+        <div className="mt-1.5 flex max-w-md items-center gap-2 text-xs text-muted-foreground tabular-nums">
           <progress className="progress progress-primary h-1.5 min-w-4 flex-1" aria-label={t.progress} value={book.progress} max={1} />
           <span>{percent}</span>
         </div>

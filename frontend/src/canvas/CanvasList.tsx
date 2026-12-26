@@ -33,14 +33,14 @@ export function CanvasList({ backend, books, error, onOpen, language, t, menu }:
         <h1 className="text-2xl font-semibold tracking-tight">{t.canvas}</h1>
       </header>
       {problem && (
-        <p role="alert" className="px-6 pb-4 text-error">
+        <p role="alert" className="px-6 pb-4 text-destructive">
           {t[problem]}
         </p>
       )}
       {items && shown.length === 0 && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
           <h2 className="text-2xl font-medium tracking-tight">{t.canvasListEmptyTitle}</h2>
-          <p className="text-muted">{t.canvasListEmptyText}</p>
+          <p className="text-muted-foreground">{t.canvasListEmptyText}</p>
         </div>
       )}
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3 px-6 pb-6">
@@ -52,7 +52,7 @@ export function CanvasList({ backend, books, error, onOpen, language, t, menu }:
               </span>
               <span className="min-w-0">
                 <span className="line-clamp-2 text-sm font-medium wrap-anywhere">{book.title}</span>
-                <span className="mt-1 block text-xs text-muted">
+                <span className="mt-1 block text-xs text-muted-foreground">
                   {cards.toLocaleString(language)} {cards === 1 ? t.cardOne : t.cardMany}
                 </span>
               </span>

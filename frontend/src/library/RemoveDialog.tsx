@@ -37,7 +37,7 @@ export function RemoveDialog({ book, t, remove, onRemoved, onClose }: RemoveDial
         />
         <span>
           {t.keepNotes}
-          <span className="block text-xs text-muted">{t.keepNotesHint}</span>
+          <span className="block text-xs text-muted-foreground">{t.keepNotesHint}</span>
         </span>
       </label>
     </ConfirmDialog>

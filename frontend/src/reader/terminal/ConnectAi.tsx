@@ -121,7 +121,7 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
         ))}
       </ul>
       {error && (
-        <p role="alert" className="text-error">
+        <p role="alert" className="text-destructive">
           {t[error]}
         </p>
       )}
@@ -146,9 +146,9 @@ const STATE_COLOR: Record<RowState, string> = {
   ready: "text-success",
   installed: "text-success",
   needsLogin: "text-warning",
-  notInstalled: "text-muted",
-  checking: "text-muted",
-  failed: "text-error",
+  notInstalled: "text-muted-foreground",
+  checking: "text-muted-foreground",
+  failed: "text-destructive",
 };
 
 /** One main button, for the next step; the rest is in the menu. */
@@ -178,7 +178,7 @@ function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall,
           <p className="flex h-10 items-center">
             <AgentMark agent={agent} name={name} />
           </p>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             <span className={`flex items-center gap-1.5 ${STATE_COLOR[state]}`}>
               <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
               <span>{stateText}</span>
@@ -263,7 +263,7 @@ function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
   const path = text.trim();
   return (
     <form
-      className="flex animate-born flex-col gap-1.5 border-t border-base-300 pt-3"
+      className="flex animate-born flex-col gap-1.5 border-t border-border pt-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (path) onSave(path);
@@ -289,7 +289,7 @@ function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
           </button>
         )}
       </div>
-      <p className="text-xs text-muted">{t.aiPathHint}</p>
+      <p className="text-xs text-muted-foreground">{t.aiPathHint}</p>
     </form>
   );
 }

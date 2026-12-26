@@ -91,7 +91,7 @@ export function CommandPalette({ sources, error, onClose }: CommandPaletteProps)
   let index = 0;
   return (
     <Modal ref={modal} label={t.paletteTitle} toggle={GENERAL_KEYS.palette} onClose={onClose} onKeyDown={keyDown} className="h-[28rem] max-w-xl">
-      <label className="flex h-14 shrink-0 items-center gap-3 border-b border-base-300 px-4 text-muted">
+      <label className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 text-muted-foreground">
         <SearchIcon />
         <input
           type="text"
@@ -104,7 +104,7 @@ export function CommandPalette({ sources, error, onClose }: CommandPaletteProps)
           aria-expanded="true"
           aria-controls={`${id}-list`}
           aria-activedescendant={items.length > 0 ? optionId(current) : undefined}
-          className="min-w-0 flex-1 bg-transparent text-base-content outline-hidden"
+          className="min-w-0 flex-1 bg-transparent text-foreground outline-hidden"
           placeholder={t[PLACEHOLDER[mode]]}
           value={typed}
           onChange={(event) => {
@@ -114,14 +114,14 @@ export function CommandPalette({ sources, error, onClose }: CommandPaletteProps)
         />
       </label>
       {(failed ?? error) && (
-        <p role="alert" className="px-4 pt-2 text-sm text-error">
+        <p role="alert" className="px-4 pt-2 text-sm text-destructive">
           {t[(failed ?? error) as MessageKey]}
         </p>
       )}
       <div id={`${id}-list`} role="listbox" aria-label={t.paletteTitle} className="min-h-0 flex-1 overflow-y-auto p-2">
         {groups.map((group, groupIndex) => (
           <div key={group.title} role="group" aria-labelledby={`${id}-group-${groupIndex}`}>
-            <div id={`${id}-group-${groupIndex}`} role="presentation" className="px-2 pt-2 pb-1 text-xs font-medium text-muted">
+            <div id={`${id}-group-${groupIndex}`} role="presentation" className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">
               {group.title}
             </div>
             {group.items.map((item) => {
@@ -132,7 +132,7 @@ export function CommandPalette({ sources, error, onClose }: CommandPaletteProps)
                   id={optionId(at)}
                   role="option"
                   aria-selected={at === current}
-                  className="flex cursor-pointer items-center gap-3 rounded-field px-2 py-2 text-sm aria-selected:bg-selected aria-selected:text-selected-text"
+                  className="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm aria-selected:bg-accent aria-selected:text-accent-foreground"
                   onMouseMove={() => setActive(at)}
                   // Keeps the focus in the search field.
                   onMouseDown={(event) => event.preventDefault()}
@@ -140,7 +140,7 @@ export function CommandPalette({ sources, error, onClose }: CommandPaletteProps)
                 >
                   <item.icon />
                   <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {item.hint && <span className="shrink-0 truncate text-xs text-muted tabular-nums">{item.hint}</span>}
+                  {item.hint && <span className="shrink-0 truncate text-xs text-muted-foreground tabular-nums">{item.hint}</span>}
                 </div>
               );
             })}
@@ -148,7 +148,7 @@ export function CommandPalette({ sources, error, onClose }: CommandPaletteProps)
         ))}
       </div>
       {items.length === 0 && (
-        <p role="status" className="absolute inset-x-0 top-24 text-center text-sm text-muted">
+        <p role="status" className="absolute inset-x-0 top-24 text-center text-sm text-muted-foreground">
           {t.paletteEmpty}
         </p>
       )}

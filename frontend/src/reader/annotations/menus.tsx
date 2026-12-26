@@ -32,9 +32,9 @@ export function SelectionMenu({ selection, onPaint, onWrite, onDone, t }: Select
         )}
         {selection.text && <Action icon={<CopyIcon />} label={t.copy} title={`${t.copy} (Ctrl+C)`} onClick={() => void copy()} />}
       </div>
-      {!selection.place && <p className="px-2 pb-1 text-xs text-muted">{t[selection.whyNot ?? "fixedLayoutNoHighlight"]}</p>}
+      {!selection.place && <p className="px-2 pb-1 text-xs text-muted-foreground">{t[selection.whyNot ?? "fixedLayoutNoHighlight"]}</p>}
       {copyFailed && (
-        <p role="alert" className="px-2 pb-1 text-xs text-error">
+        <p role="alert" className="px-2 pb-1 text-xs text-destructive">
           {t.copyFailed}
         </p>
       )}
@@ -149,7 +149,7 @@ function Action({ icon, label, name, title, onClick }: ActionProps) {
 }
 
 function Line() {
-  return <span aria-hidden="true" className="mx-1 h-8 border-l border-base-300" />;
+  return <span aria-hidden="true" className="mx-1 h-8 border-l border-border" />;
 }
 
 const nameOf = (color: HighlightColor) => COLORS.find((each) => each.color === color)?.name ?? "colorYellow";

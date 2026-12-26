@@ -20,8 +20,8 @@ describe("what the user types as a color", () => {
 
 describe("the first color of the picker", () => {
   it.each([["#FFFFFF", "#fffffe"], ["#fff", "#fffffe"], ["#121212", "#121211"], ["#000000", "#000001"], ["", "#80807f"]])("is next to the one of the theme: %s", (theme, first) => {
-    document.documentElement.style.setProperty("--color-base-200", theme);
-    expect(besideThemeColor("--color-base-200")).toBe(first);
+    document.documentElement.style.setProperty("--card", theme);
+    expect(besideThemeColor("--card")).toBe(first);
     document.documentElement.removeAttribute("style");
   });
 });
@@ -31,7 +31,7 @@ describe("texts on a color", () => {
     for (const paper of papers) {
       const paint = cardPaint(paper);
       expect(value(paint, "--paper")).toBe(paper);
-      for (const ink of ["--ink", "--text-secondary", "--color-warning"]) expect(contrast(value(paint, ink), paper), `${ink} ${paper}`).toBeGreaterThanOrEqual(4.5);
+      for (const ink of ["--ink", "--muted-foreground", "--warning"]) expect(contrast(value(paint, ink), paper), `${ink} ${paper}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
@@ -40,16 +40,16 @@ describe("texts on a color", () => {
     for (const board of some)
       for (const color of [null, ...some]) {
         const paint = groupPaint(color, board);
-        expect(contrast(value(paint, "--text-secondary"), value(paint, "--paper")), `${color} ${board}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(value(paint, "--muted-foreground"), value(paint, "--paper")), `${color} ${board}`).toBeGreaterThanOrEqual(4.5);
       }
   });
 
   it("read on a group of any color over the board of each theme", () => {
     const css = readFileSync("src/styles.css", "utf8");
     for (const theme of ["readyomu-dark", "readyomu-light"]) {
-      const block = css.split('@plugin "daisyui/theme"').find((part) => part.includes(`"${theme}"`)) ?? "";
+      const block = css.split(`:root[data-theme="${theme}"] {`)[1]?.split("}")[0] ?? "";
       const token = (name: string) => new RegExp(`--${name}: (#[0-9A-F]{6});`).exec(block)?.[1] ?? expect.fail(name);
-      for (const paper of papers) expect(contrast(token("color-base-content"), mix(paper, token("color-base-200"), GROUP_SHARE)), `${theme} ${paper}`).toBeGreaterThanOrEqual(4.5);
+      for (const paper of papers) expect(contrast(token("foreground"), mix(paper, token("card"), GROUP_SHARE)), `${theme} ${paper}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

@@ -29,7 +29,7 @@ export function Toolbar({ query, onQuery, view, onView, languages, language, t }
       />
       <Filter label={t.filterFormat} value={query.format} options={options.format} onChoose={(format) => onQuery({ format })} />
       <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="text-sm whitespace-nowrap text-muted">
+        <span aria-hidden="true" className="text-sm whitespace-nowrap text-muted-foreground">
           {t.sortBy}
         </span>
         <Filter label={t.sortBy} value={query.sort} options={options.sort} onChoose={(sort) => onQuery({ sort })} />

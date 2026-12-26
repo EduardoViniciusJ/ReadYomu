@@ -22,7 +22,7 @@ interface ToolsProps {
 /** The bar over the board. */
 export function Tools({ onText, onGroup, onUndo, onRedo, background, onBackground, t, children }: ToolsProps) {
   return (
-    <div role="toolbar" aria-label={t.canvasTools} className="flex min-h-12 shrink-0 flex-wrap items-center gap-1 border-b border-base-300 bg-secondary px-2 py-1.5">
+    <div role="toolbar" aria-label={t.canvasTools} className="flex min-h-12 shrink-0 flex-wrap items-center gap-1 border-b border-border bg-card px-2 py-1.5">
       <Tool name={t.addTextCard} Icon={TextIcon} onClick={onText} withName />
       <Tool name={t.groupCards} Icon={GroupIcon} onClick={onGroup} withName />
       <Tool name={t.undo} keys="Ctrl+Z" Icon={UndoIcon} onClick={onUndo} />
@@ -31,7 +31,7 @@ export function Tools({ onText, onGroup, onUndo, onRedo, background, onBackgroun
         name={t.canvasBackground}
         Icon={FillIcon}
         color={background}
-        themeColor="--color-base-200"
+        themeColor="--card"
         noneName={t.defaultBackground}
         onColor={(color, mark) => onBackground(color && hexOf(color), mark)}
         t={t}
@@ -59,9 +59,9 @@ export function SelectionTools({ color, onColor, onEdit, onConnect, onRemove, t 
     <div
       role="group"
       aria-label={t.selectionTools}
-      className="absolute top-3 left-3 z-10 flex animate-born items-center gap-1 rounded-field border border-control bg-base-100 p-1"
+      className="absolute top-3 left-3 z-10 flex animate-born items-center gap-1 rounded-md border border-input bg-background p-1"
     >
-      {onColor && <ColorMenu name={t.cardColor} Icon={PaletteIcon} color={color} themeColor="--color-base-100" noneName={t.noColor} onColor={onColor} t={t} />}
+      {onColor && <ColorMenu name={t.cardColor} Icon={PaletteIcon} color={color} themeColor="--background" noneName={t.noColor} onColor={onColor} t={t} />}
       {onEdit && <Tool name={t.editText} Icon={EditIcon} onClick={onEdit} />}
       {onConnect && <Tool name={t.connectCards} Icon={ArrowIcon} onClick={onConnect} />}
       <Tool name={t.delete} keys="Delete" Icon={TrashIcon} onClick={onRemove} />

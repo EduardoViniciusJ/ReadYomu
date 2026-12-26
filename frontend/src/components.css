@@ -1,24 +1,28 @@
 /* daisyUI's parts, with the look of the app. daisyUI writes them inside the utilities
    layer; this layer comes after its own there, and still before the utility classes. */
 @layer utilities.app {
+  /* Here --border is a color, and daisyUI reads it as a width. */
+  .btn, .input, .select, .textarea, .checkbox, .toggle, .kbd, .tab, .modal-box, .badge {
+    --border: 1px;
+  }
   .btn {
     font-weight: 500;
     white-space: nowrap;
     transition: background-color 0.2s, border-color 0.2s;
   }
   .btn:not(.btn-neutral, .btn-ghost, .btn-error, :disabled) {
-    border-color: var(--control-line);
-    background-color: var(--color-base-100);
+    border-color: var(--input);
+    background-color: var(--background);
   }
   .btn:not(.btn-neutral, .btn-error, :disabled):is(:hover, [data-state="open"]),
   .btn.btn-chosen:not(:disabled) {
     border-color: transparent;
-    background-color: var(--selected);
-    color: var(--selected-text);
+    background-color: var(--accent);
+    color: var(--accent-foreground);
   }
   .btn-neutral:not(:disabled):hover {
     border-color: transparent;
-    background-color: color-mix(in srgb, var(--color-neutral) 82%, var(--color-base-100));
+    background-color: color-mix(in srgb, var(--primary) 82%, var(--background));
   }
   .btn:active:not(:disabled) {
     translate: none;
@@ -26,14 +30,14 @@
   .input,
   .select,
   .textarea {
-    border-color: var(--control-line);
-    background-color: var(--color-base-100);
+    border-color: var(--input);
+    background-color: var(--background);
   }
   .badge {
     border: 0;
     border-radius: 9999px;
-    background-color: var(--selected);
-    color: var(--selected-text);
+    background-color: var(--accent);
+    color: var(--accent-foreground);
   }
   .progress::-webkit-progress-value {
     transition: width 0.4s;
@@ -42,27 +46,27 @@
     transition: color 0.2s;
   }
   .tabs-border > .tab-active::before {
-    border-color: var(--color-primary);
+    border-color: var(--primary);
   }
 }
 
 @layer components {
   /* A block of a screen: filled, without a border. */
   .tile {
-    border-radius: var(--radius-box);
-    background: var(--color-base-200);
+    border-radius: 0.5rem;
+    background: var(--card);
     padding: 1.25rem;
   }
 
   /* Something to act on: a thin border, and a light background under the mouse. */
   .slip {
-    border: 1px solid var(--color-base-300);
+    border: 1px solid var(--border);
     border-radius: 0.625rem;
-    background: var(--color-base-100);
+    background: var(--background);
     transition: background-color 0.15s;
   }
   .slip:hover {
-    background: var(--color-base-200);
+    background: var(--card);
   }
 
   /* Drawn book covers: author and title above, a simple geometric drawing below
@@ -141,8 +145,8 @@
   /* The days in a row up to now. */
   .board-day[data-streak] {
     box-shadow:
-      0 0 0 1px var(--color-base-200),
-      0 0 0 2.5px var(--color-base-content);
+      0 0 0 1px var(--card),
+      0 0 0 2.5px var(--foreground);
   }
 
   /* A highlight color in the menu over the book. */
@@ -150,14 +154,14 @@
     width: 1.5rem;
     height: 1.5rem;
     border-radius: 9999px;
-    border: 1px solid color-mix(in srgb, var(--color-base-content) 25%, transparent);
+    border: 1px solid color-mix(in srgb, var(--foreground) 25%, transparent);
     background: var(--swatch);
     cursor: pointer;
   }
   .swatch[aria-pressed="true"] {
     box-shadow:
-      0 0 0 2px var(--color-base-200),
-      0 0 0 4px var(--color-base-content);
+      0 0 0 2px var(--card),
+      0 0 0 4px var(--foreground);
   }
   .swatch[data-color="yellow"],
   .note-color[data-color="yellow"] { --swatch: var(--highlight-yellow); }
@@ -192,9 +196,9 @@
     -webkit-line-clamp: 3;
     overflow: hidden;
     width: 14rem;
-    border: 1px solid var(--color-accent);
+    border: 1px solid var(--ring);
     border-radius: 0.625rem;
-    background: var(--color-base-100);
+    background: var(--background);
     padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
     pointer-events: none;

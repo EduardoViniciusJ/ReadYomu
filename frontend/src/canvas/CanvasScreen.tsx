@@ -29,14 +29,14 @@ export function CanvasScreen({ backend, book, onGoTo, onClose, t }: CanvasScreen
   const [notesOpen, setNotesOpen] = useState(true);
   const goTo = useCallback((place: Omit<BookPlace, "quote">) => onGoTo(book, place), [book, onGoTo]);
   return (
-    <div className="flex h-screen flex-col bg-base-100 text-base-content">
-      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-base-300 bg-secondary px-3">
+    <div className="flex h-screen flex-col bg-background text-foreground">
+      <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
           <BackIcon />
           {t.library}
         </button>
         <h1 className="min-w-0 flex-1 truncate px-2 text-sm font-medium" title={book.title}>
-          {book.title} <span className="text-muted">· {t.canvas}</span>
+          {book.title} <span className="text-muted-foreground">· {t.canvas}</span>
         </h1>
         <button
           type="button"
@@ -49,7 +49,7 @@ export function CanvasScreen({ backend, book, onGoTo, onClose, t }: CanvasScreen
         </button>
       </header>
       {error && (
-        <p role="alert" className="px-6 py-2 text-sm text-error">
+        <p role="alert" className="px-6 py-2 text-sm text-destructive">
           {t[error]}
         </p>
       )}
@@ -67,7 +67,7 @@ export function CanvasScreen({ backend, book, onGoTo, onClose, t }: CanvasScreen
           />
         </main>
         {notesOpen && (
-          <aside aria-label={t.tabNotes} className="w-90 shrink-0 overflow-y-auto border-l border-base-300 bg-secondary p-3">
+          <aside aria-label={t.tabNotes} className="w-90 shrink-0 overflow-y-auto border-l border-border bg-card p-3">
             <NotesPanel
               format={book.format}
               highlights={highlights}

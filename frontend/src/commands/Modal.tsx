@@ -49,7 +49,7 @@ export function Modal({ ref, label, toggle, onClose, onKeyDown, className = "", 
       // A click outside the box.
       onClick={(event) => event.target === dialog.current && close()}
     >
-      <div className={`modal-box flex flex-col border border-control p-0 ${className}`}>{children}</div>
+      <div className={`modal-box flex flex-col border border-input p-0 ${className}`}>{children}</div>
     </dialog>
   );
 }

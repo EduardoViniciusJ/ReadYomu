@@ -63,7 +63,7 @@ export function UpdatesSection({ backend, checkOnOpen, onCheckOnOpen, checkNow, 
       <p className="text-sm">
         {t.currentVersion} <strong>{version}</strong>
       </p>
-      {enabled === false && <p className="text-sm text-muted">{t.updatesOff}</p>}
+      {enabled === false && <p className="text-sm text-muted-foreground">{t.updatesOff}</p>}
       <div className="flex items-center gap-3">
         <button type="button" className="btn btn-sm" disabled={!enabled || checking} onClick={() => void search()}>
           <SearchIcon />
@@ -76,10 +76,10 @@ export function UpdatesSection({ backend, checkOnOpen, onCheckOnOpen, checkNow, 
 }
 
 function Outcome({ result, checking, t }: { result: Result | null; checking: boolean; t: Messages }) {
-  if (checking) return <p role="status" className="text-sm text-muted">{t.checking}</p>;
+  if (checking) return <p role="status" className="text-sm text-muted-foreground">{t.checking}</p>;
   if (result === null) return null;
   if (result === "none") return <p role="status" className="text-sm">{t.upToDate}</p>;
-  if ("error" in result) return <p role="alert" className="text-sm text-error">{t[result.error]}</p>;
+  if ("error" in result) return <p role="alert" className="text-sm text-destructive">{t[result.error]}</p>;
   return (
     <p role="status" className="text-sm">
       {t.updateAvailable} <strong>{result.version}</strong>

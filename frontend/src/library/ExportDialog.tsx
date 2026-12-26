@@ -46,7 +46,7 @@ export function ExportDialog({ books, t, exportTo, onClose }: ExportDialogProps)
 
   return (
     <dialog ref={dialog} className="modal" aria-labelledby="export-title" onClose={onClose}>
-      <form className="modal-box flex max-w-md flex-col gap-4 border border-control bg-base-100" onSubmit={(event) => void submit(event)}>
+      <form className="modal-box flex max-w-md flex-col gap-4 border border-input bg-background" onSubmit={(event) => void submit(event)}>
         <h2 id="export-title" className="text-xl font-medium tracking-tight">
           {t.exportNotes}
         </h2>
@@ -54,7 +54,7 @@ export function ExportDialog({ books, t, exportTo, onClose }: ExportDialogProps)
           <Summary done={done} t={t} />
         ) : (
           <>
-            <p className="text-sm text-muted">{books.length > 0 ? t.exportHint : t.emptyTitle}</p>
+            <p className="text-sm text-muted-foreground">{books.length > 0 ? t.exportHint : t.emptyTitle}</p>
             {books.length > 0 && (
               <>
                 <div className="flex gap-2">
@@ -80,7 +80,7 @@ export function ExportDialog({ books, t, exportTo, onClose }: ExportDialogProps)
           </>
         )}
         {error && (
-          <p role="alert" className="text-sm text-error">
+          <p role="alert" className="text-sm text-destructive">
             {t[error]}
           </p>
         )}
@@ -122,7 +122,7 @@ function Names({ title, names }: { title: string; names: string[] }) {
   return (
     <div>
       <p>{title}</p>
-      <ul className="max-h-32 list-disc overflow-y-auto pl-5 break-words text-muted">
+      <ul className="max-h-32 list-disc overflow-y-auto pl-5 break-words text-muted-foreground">
         {names.map((name, index) => (
           <li key={index}>{name}</li>
         ))}

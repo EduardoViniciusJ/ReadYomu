@@ -45,7 +45,7 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddC
           {t.exportMarkdown}
         </button>
         {exported && (
-          <p role={exported === "notesExported" ? "status" : "alert"} className={`text-xs ${exported === "notesExported" ? "text-muted" : "text-error"}`}>
+          <p role={exported === "notesExported" ? "status" : "alert"} className={`text-xs ${exported === "notesExported" ? "text-muted-foreground" : "text-destructive"}`}>
             {t[exported]}
           </p>
         )}
@@ -71,8 +71,8 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddC
         <input type="checkbox" className="checkbox checkbox-sm" checked={withNote} onChange={(event) => setWithNote(event.target.checked)} />
         {t.onlyWithNote}
       </label>
-      {all.length === 0 && <p className="p-2 text-sm text-muted">{t.noAnnotations}</p>}
-      {all.length > 0 && shown.length === 0 && <p className="p-2 text-sm text-muted">{t.noAnnotationsFiltered}</p>}
+      {all.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t.noAnnotations}</p>}
+      {all.length > 0 && shown.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t.noAnnotationsFiltered}</p>}
       <ul className="flex flex-col gap-2">
         {shown.map((entry) => (
           <li key={`${entry.kind}-${entry.item.id}`} className={onAddCard && "flex items-start gap-1"}>
@@ -104,8 +104,8 @@ function Entry({ entry, format, onGoTo, onAddCard, t }: { entry: Item } & Pick<N
   const content = (
     <>
       {highlight && <span className="line-clamp-3 block font-serif">{highlight.quote}</span>}
-      {note && <span className={`line-clamp-4 block whitespace-pre-line ${highlight ? "mt-1 text-muted" : ""}`}>{note}</span>}
-      <span className="mt-1 block text-xs text-muted">
+      {note && <span className={`line-clamp-4 block whitespace-pre-line ${highlight ? "mt-1 text-muted-foreground" : ""}`}>{note}</span>}
+      <span className="mt-1 block text-xs text-muted-foreground">
         {entry.item.source === "ai" && (
           <span className="badge badge-sm mr-1.5" title={t.madeByAi}>
             {t.madeByAiShort}

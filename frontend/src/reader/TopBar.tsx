@@ -48,7 +48,7 @@ export function TopBar(props: TopBarProps) {
   const { readingAloud, noVoice, onToggleReadAloud } = props;
   const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen, canvasOpen, onToggleCanvas } = props;
   return (
-    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-base-300 bg-secondary px-3">
+    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
       <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
         <BackIcon />
         {t.library}
@@ -58,7 +58,7 @@ export function TopBar(props: TopBarProps) {
           {title}
         </h1>
         {chapter && (
-          <p className="truncate text-sm text-muted" title={chapter}>
+          <p className="truncate text-sm text-muted-foreground" title={chapter}>
             <span aria-hidden="true">· </span>
             {chapter}
           </p>
@@ -99,7 +99,7 @@ export function TopBar(props: TopBarProps) {
       >
         <NoteIcon />
       </button>
-      <span aria-hidden="true" className="mx-1 h-6 border-l border-base-300" />
+      <span aria-hidden="true" className="mx-1 h-6 border-l border-border" />
       <Toggle name={t.canvas} pressed={canvasOpen} onClick={onToggleCanvas}>
         <CanvasIcon />
       </Toggle>

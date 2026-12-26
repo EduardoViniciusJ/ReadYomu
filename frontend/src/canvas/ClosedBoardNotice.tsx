@@ -9,7 +9,7 @@ export function ClosedBoardNotice({ t }: { t: Messages }) {
   return (
     <aside
       aria-label={t.canvas}
-      className="fixed bottom-4 left-4 z-40 flex w-80 animate-born flex-col gap-3 rounded-box border border-control bg-base-100 p-5 text-sm text-base-content"
+      className="fixed bottom-4 left-4 z-40 flex w-80 animate-born flex-col gap-3 rounded-lg border border-input bg-background p-5 text-sm text-foreground"
     >
       <p role="alert">{notice === "waiting" ? t.canvasStillSaving : t.canvasUndone}</p>
       {notice === "refused" && (

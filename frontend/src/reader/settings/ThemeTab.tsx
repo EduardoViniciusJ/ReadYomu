@@ -66,7 +66,7 @@ function Tiles<T extends ReadingSettings["pageTheme"] | PdfTheme>({ title, tiles
           <input type="radio" name={name} className="peer sr-only" checked={value === chosen} onChange={() => onChoose(value)} />
           <span
             aria-hidden="true"
-            className="grid h-14 w-full place-items-center rounded-lg border border-base-content/30 font-serif text-xl ring-offset-2 ring-offset-base-100 peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary"
+            className="grid h-14 w-full place-items-center rounded-lg border border-foreground/30 font-serif text-xl ring-offset-2 ring-offset-background peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
             style={{ background: colors.background, color: colors.text }}
           >
             Aa
@@ -89,15 +89,15 @@ function ColorPicker({ color, onColor, t }: { color: string; onColor: (color: st
           <input type="radio" name={name} className="peer sr-only" aria-label={preset} checked={preset === color} onChange={() => onColor(preset)} />
           <span
             aria-hidden="true"
-            className="block size-7 rounded-full border border-base-content/30 ring-offset-2 ring-offset-base-100 peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-primary"
+            className="block size-7 rounded-full border border-foreground/30 ring-offset-2 ring-offset-background peer-checked:ring-2 peer-checked:ring-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-ring"
             style={{ background: preset }}
           />
         </label>
       ))}
-      <label className={`flex cursor-pointer items-center gap-2 rounded-field px-2 py-1 text-xs ${other ? "bg-selected text-selected-text" : "hover:bg-selected/60"}`}>
+      <label className={`flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs ${other ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"}`}>
         <input
           type="color"
-          className="size-7 cursor-pointer rounded-full border border-base-content/30 bg-transparent"
+          className="size-7 cursor-pointer rounded-full border border-foreground/30 bg-transparent"
           value={color}
           onChange={(event) => onColor(event.target.value)}
         />

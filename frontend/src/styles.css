@@ -8,51 +8,94 @@
   themes: false;
 }
 
-/* The tokens. contrast.test.ts measures both themes, and backend/src/window.rs
-   repeats --color-base-100. The last ones are the app's own: the chosen item, the
-   border of controls and the days of the reading board. Everything is flat: no
-   shadow, no gradient, nothing that rises. */
+/* The colors, by what they are for. contrast.test.ts measures both themes, and
+   backend/src/window.rs repeats --background. Color only means something: green is
+   done, red is an error; what is chosen is neutral. Everything is flat: no shadow,
+   no gradient, nothing that rises. */
+:root[data-theme="readyomu-dark"] {
+  color-scheme: dark;
+  --background: #0D1117;
+  --foreground: #E6EDF3;
+  --card: #161B22;
+  --card-foreground: #E6EDF3;
+  --popover: #161B22;
+  --popover-foreground: #E6EDF3;
+  --muted: #161B22;
+  --muted-foreground: #9198A1;
+  --accent: #21262D;
+  --accent-foreground: #E6EDF3;
+  --primary: #E6EDF3;
+  --primary-foreground: #0D1117;
+  --success: #3FB950;
+  --success-solid: #238636;
+  --warning: #D29922;
+  --destructive: #F85149;
+  --destructive-foreground: #0D1117;
+  --border: #30363D;
+  --input: #30363D;
+  --ring: #9198A1;
+  --brand: #2F62E8;
+  --brand-foreground: #FFFFFF;
+  --cover-line: #5C5C5C;
+  --day-0: #21262D;
+  --day-1: #656C76;
+  --day-2: #9198A1;
+  --day-3: #C0C7CF;
+  --day-4: #F0F6FC;
+}
+
+:root[data-theme="readyomu-light"] {
+  color-scheme: light;
+  --background: #FFFFFF;
+  --foreground: #1F2328;
+  --card: #F6F8FA;
+  --card-foreground: #1F2328;
+  --popover: #F6F8FA;
+  --popover-foreground: #1F2328;
+  --muted: #F6F8FA;
+  --muted-foreground: #59636E;
+  --accent: #EAEEF2;
+  --accent-foreground: #1F2328;
+  --primary: #1F2328;
+  --primary-foreground: #FFFFFF;
+  --success: #1A7F37;
+  --success-solid: #1F883D;
+  --warning: #9A6700;
+  --destructive: #D1242F;
+  --destructive-foreground: #FFFFFF;
+  --border: #D0D7DE;
+  --input: #D0D7DE;
+  --ring: #59636E;
+  --brand: #1D4FD7;
+  --brand-foreground: #FFFFFF;
+  --cover-line: #BDBDBD;
+  --day-0: #D0D7DE;
+  --day-1: #818B98;
+  --day-2: #59636E;
+  --day-3: #393F46;
+  --day-4: #1F2328;
+}
+
+/* daisyUI leaves screen by screen; until then it takes the same colors. */
 @plugin "daisyui/theme" {
   name: "readyomu-dark";
   default: false;
   prefersdark: false;
-  color-scheme: dark;
-  --color-base-100: #121212;
-  --color-base-200: #1C1C1C;
-  --color-base-300: #2A2A2A;
-  --color-base-content: #F5F5F5;
-  --color-primary: #2F62E8;
-  --color-primary-content: #FFFFFF;
-  --color-secondary: #181818;
-  --color-secondary-content: #F5F5F5;
-  --color-accent: #8FB0FF;
-  --color-accent-content: #121212;
-  --color-neutral: #F2F2F2;
-  --color-neutral-content: #121212;
-  --color-info: #8FB0FF;
-  --color-info-content: #121212;
-  --color-success: #22C55E;
-  --color-success-content: #121212;
-  --color-warning: #F5B700;
-  --color-warning-content: #121212;
-  --color-error: #F87171;
-  --color-error-content: #121212;
-  --text-secondary: #A6A6A6;
-  --selected: #2C2C2C;
-  --selected-text: #FFFFFF;
-  --control-line: #3A3A3A;
-  --cover-line: #5C5C5C;
-  --day-0: #2C2C2C;
-  --day-1: #2F62E8;
-  --day-2: #6E97FF;
-  --day-3: #A8C3FF;
-  --day-4: #EAF0FF;
+  --color-base-100: var(--background);
+  --color-base-200: var(--card);
+  --color-base-300: var(--accent);
+  --color-base-content: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-content: var(--primary-foreground);
+  --color-neutral: var(--primary);
+  --color-neutral-content: var(--primary-foreground);
+  --color-error: var(--destructive);
+  --color-error-content: var(--destructive-foreground);
   --radius-selector: 0.375rem;
-  --radius-field: 0.5rem;
-  --radius-box: 0.75rem;
+  --radius-field: 0.375rem;
+  --radius-box: 0.5rem;
   --size-selector: 0.25rem;
-  --size-field: 0.28125rem;
-  --border: 1px;
+  --size-field: 0.25rem;
   --depth: 0;
   --noise: 0;
 }
@@ -61,56 +104,70 @@
   name: "readyomu-light";
   default: false;
   prefersdark: false;
-  color-scheme: light;
-  --color-base-100: #FFFFFF;
-  --color-base-200: #F5F5F5;
-  --color-base-300: #E4E4E4;
-  --color-base-content: #141414;
-  --color-primary: #1D4FD7;
-  --color-primary-content: #FFFFFF;
-  --color-secondary: #FAFAFA;
-  --color-secondary-content: #141414;
-  --color-accent: #1D4FD7;
-  --color-accent-content: #FFFFFF;
-  --color-neutral: #141414;
-  --color-neutral-content: #FFFFFF;
-  --color-info: #1D4FD7;
-  --color-info-content: #FFFFFF;
-  --color-success: #15803D;
-  --color-success-content: #FFFFFF;
-  --color-warning: #8A5200;
-  --color-warning-content: #FFFFFF;
-  --color-error: #B91C1C;
-  --color-error-content: #FFFFFF;
-  --text-secondary: #5A5A5A;
-  --selected: #EAEAEA;
-  --selected-text: #141414;
-  --control-line: #D2D2D2;
-  --cover-line: #BDBDBD;
-  --day-0: #E2E2E2;
-  --day-1: #5383F2;
-  --day-2: #1D4FD7;
-  --day-3: #163CA6;
-  --day-4: #0C2263;
+  --color-base-100: var(--background);
+  --color-base-200: var(--card);
+  --color-base-300: var(--accent);
+  --color-base-content: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-content: var(--primary-foreground);
+  --color-neutral: var(--primary);
+  --color-neutral-content: var(--primary-foreground);
+  --color-error: var(--destructive);
+  --color-error-content: var(--destructive-foreground);
   --radius-selector: 0.375rem;
-  --radius-field: 0.5rem;
-  --radius-box: 0.75rem;
+  --radius-field: 0.375rem;
+  --radius-box: 0.5rem;
   --size-selector: 0.25rem;
-  --size-field: 0.28125rem;
-  --border: 1px;
+  --size-field: 0.25rem;
   --depth: 0;
   --noise: 0;
 }
 
+@custom-variant dark (&:is([data-theme="readyomu-dark"] *));
+
 @theme inline {
-  --color-muted: var(--text-secondary);
-  --color-selected: var(--selected);
-  --color-selected-text: var(--selected-text);
-  --color-control: var(--control-line);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-success: var(--success);
+  --color-success-solid: var(--success-solid);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-page-hover: var(--page-hover);
   --font-sans: Inter, "Segoe UI", system-ui, sans-serif;
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
   --font-mono: "Fira Code", Consolas, monospace;
   --animate-born: born 0.15s ease-out backwards;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+  /* The icons are as big as the text they go with, unless a class says otherwise. */
+  .lucide {
+    flex-shrink: 0;
+    width: 1rem;
+    height: 1rem;
+    stroke-width: 1.75;
+  }
 }
 
 /* Something that has just come: a menu, a dialog, a card. */
@@ -137,7 +194,7 @@
 
 /* Keyboard focus, always visible. Outside the layers, so it beats daisyUI. */
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
@@ -165,7 +222,7 @@
 }
 
 .hidden-bar > * {
-  background: var(--color-base-100);
+  background: var(--background);
   transition: translate 150ms;
 }
 
@@ -197,6 +254,8 @@
 /* Highlights, on white paper (a PDF page too). The sepia and dark pages need other
    values to keep the text at 4.5:1 and the colors apart; contrast.test.ts measures them. */
 :root {
+  /* A link under the mouse, over a page of any color. */
+  --page-hover: rgb(128 128 128 / 0.2);
   --highlight-yellow: #F5D90A;
   --highlight-green: #4ADE80;
   --highlight-blue: #60A5FA;

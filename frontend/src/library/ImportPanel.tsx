@@ -15,7 +15,7 @@ const COLORS: Partial<Record<ImportStatus, string>> = {
   imported: "text-success",
   restored: "text-success",
   already_there: "text-warning",
-  failed: "text-error",
+  failed: "text-destructive",
 };
 
 interface ImportPanelProps {
@@ -34,7 +34,7 @@ export function ImportPanel({ imports, language, t }: ImportPanelProps) {
     <section aria-label={t.importing} className="tile mx-6 mt-4 animate-born">
       <div className="flex items-center gap-3">
         <h2 className="text-sm font-medium">{t.importing}</h2>
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           {count(done)} {t.pageOf} {count(files.length)} {t.importDone}
         </p>
         <button
@@ -55,7 +55,7 @@ export function ImportPanel({ imports, language, t }: ImportPanelProps) {
             <span className="min-w-24 flex-1 truncate" title={file.fileName}>
               {file.fileName}
             </span>
-            <span className={`min-w-0 text-right text-xs ${COLORS[file.status] ?? "text-muted"}`}>{t[stepOf(file)]}</span>
+            <span className={`min-w-0 text-right text-xs ${COLORS[file.status] ?? "text-muted-foreground"}`}>{t[stepOf(file)]}</span>
           </li>
         ))}
       </ul>

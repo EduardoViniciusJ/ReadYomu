@@ -39,7 +39,7 @@ export function ReaderFooter(props: ReaderFooterProps) {
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(progress);
   const pageName = page?.approximate ? t.approximatePage : t.page;
   return (
-    <footer className="flex h-11 items-center gap-3 border-t border-base-300 bg-secondary px-3 text-xs text-muted">
+    <footer className="flex h-11 items-center gap-3 border-t border-border bg-card px-3 text-xs text-muted-foreground">
       <Popover.Root open={goToOpen} onOpenChange={onGoToOpen} modal={false}>
         <Popover.Trigger asChild>
           <button
@@ -58,7 +58,7 @@ export function ReaderFooter(props: ReaderFooterProps) {
             aria-label={t.goTo}
             side="top"
             sideOffset={4}
-            className="z-10 animate-born rounded-box border border-control bg-base-100 p-3 text-sm text-base-content"
+            className="z-10 animate-born rounded-lg border border-input bg-background p-3 text-sm text-foreground"
           >
             <GoToForm
               page={page}
@@ -172,18 +172,18 @@ function GoToForm({ page, progress, onGoToPage, onGoToProgress, onDone, t }: GoT
             setWrong(false);
           }}
         />
-        <span className="text-muted tabular-nums">{unit === "page" ? `${t.pageOf} ${page?.last ?? ""}` : "%"}</span>
+        <span className="text-muted-foreground tabular-nums">{unit === "page" ? `${t.pageOf} ${page?.last ?? ""}` : "%"}</span>
         <button type="submit" className="btn btn-neutral btn-sm">
           {t.go}
         </button>
       </div>
       {unit === "page" && page?.approximate && (
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted-foreground">
           {t.approximatePage}. {t.approximatePageHint}.
         </p>
       )}
       {wrong && (
-        <p id={errorId} role="alert" className="text-xs text-error">
+        <p id={errorId} role="alert" className="text-xs text-destructive">
           {unit === "page" ? t.noSuchPage : t.noSuchPercentage}
         </p>
       )}

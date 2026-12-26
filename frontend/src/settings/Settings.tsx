@@ -34,7 +34,7 @@ export function Settings({ backend, language, theme, onLanguage, onTheme, checkO
         <h1 className="text-2xl font-semibold tracking-tight">{t.settings}</h1>
       </div>
       {error && (
-        <p role="alert" className="text-error">
+        <p role="alert" className="text-destructive">
           {t[error]}
         </p>
       )}
@@ -51,7 +51,7 @@ export function Settings({ backend, language, theme, onLanguage, onTheme, checkO
             <ExportIcon />
             {t.exportNotes}
           </h2>
-          <p className="text-sm text-muted">{t.exportHint}</p>
+          <p className="text-sm text-muted-foreground">{t.exportHint}</p>
           <button type="button" className="btn btn-sm" onClick={onExportNotes}>
             <ExportIcon />
             {t.exportNotes}…
@@ -64,7 +64,7 @@ export function Settings({ backend, language, theme, onLanguage, onTheme, checkO
             {t.about}
           </h2>
           <p className="text-sm">
-            ReadYomu <span className="text-muted">{t.appVersion} {version}</span>
+            ReadYomu <span className="text-muted-foreground">{t.appVersion} {version}</span>
           </p>
         </section>
       </div>

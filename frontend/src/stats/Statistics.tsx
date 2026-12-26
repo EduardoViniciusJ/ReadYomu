@@ -36,11 +36,11 @@ export function Statistics({ backend, goal, onGoal, error, language, t, menu }: 
         <h1 className="text-2xl font-semibold tracking-tight">{t.statistics}</h1>
       </div>
       {problem && (
-        <p role="alert" className="text-error">
+        <p role="alert" className="text-destructive">
           {t[problem]}
         </p>
       )}
-      {!loaded && !loadError && <p className="text-muted">{t.loadingStats}</p>}
+      {!loaded && !loadError && <p className="text-muted-foreground">{t.loadingStats}</p>}
       {loaded && <Loaded {...loaded} goal={goal} onGoal={onGoal} language={language} t={t} />}
     </main>
   );
@@ -87,7 +87,7 @@ function Loaded({ stats, books, goal, onGoal, language, t }: LoadedProps) {
       </dl>
       <DailyGoal goal={goal} secondsToday={secondsToday} onGoal={onGoal} t={t} />
       <Section Icon={CalendarIcon} title={t.readingBoard}>
-        {stats.longestStreak === 0 && <p className="mb-3 text-muted">{t.noStats}</p>}
+        {stats.longestStreak === 0 && <p className="mb-3 text-muted-foreground">{t.noStats}</p>}
         <HabitBoard days={days} streak={stats.currentStreak} today={today} language={language} t={t} />
       </Section>
       <Section Icon={StatisticsIcon} title={t.lastDays}>
@@ -101,7 +101,7 @@ function Loaded({ stats, books, goal, onGoal, language, t }: LoadedProps) {
 function Figure({ Icon, name, value }: { Icon: IconType; name: string; value: string }) {
   return (
     <div className="tile flex flex-col-reverse gap-1">
-      <dt className="flex items-center gap-2 text-sm text-muted">
+      <dt className="flex items-center gap-2 text-sm text-muted-foreground">
         <Icon />
         {name}
       </dt>
@@ -132,7 +132,7 @@ function ReadingNow({ stats, books, language, t }: Omit<LoadedProps, "goal" | "o
   if (reading.length === 0) return null;
   return (
     <Section Icon={ReadingIcon} title={t.readingNow}>
-      <ul className="flex max-w-2xl flex-col divide-y divide-base-300">
+      <ul className="flex max-w-2xl flex-col divide-y divide-border">
         {reading.map((book) => (
           <li key={book.id} className="flex flex-col gap-1 py-3">
             <span className="font-medium wrap-anywhere">{book.title}</span>

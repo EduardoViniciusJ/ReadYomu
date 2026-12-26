@@ -7,8 +7,8 @@ import { measure, pageColors } from "./reader/epub/pageColors";
 const css = ["styles", "components"].map((name) => readFileSync(`src/${name}.css`, "utf8")).join("\n");
 
 function tokens(theme: string): Map<string, string> {
-  const block = css.split('@plugin "daisyui/theme"').find((part) => part.includes(`"${theme}"`));
-  const pairs = [...(block ?? "").matchAll(/--([\w-]+):\s*(#[0-9A-F]{6});/gi)];
+  const block = css.split(`:root[data-theme="${theme}"] {`)[1]?.split("}")[0] ?? "";
+  const pairs = [...block.matchAll(/--([\w-]+):\s*(#[0-9A-F]{6});/gi)];
   return new Map(pairs.map(([, name = "", hex = ""]) => [name, hex]));
 }
 
@@ -26,15 +26,14 @@ function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
-const surfaces = ["color-base-100", "color-base-200"];
-const texts = ["color-base-content", "text-secondary", "color-info", "color-success", "color-warning", "color-error"];
-const fills = ["primary", "secondary", "accent", "neutral", "info", "success", "warning", "error"];
+const surfaces = ["background", "card", "popover", "muted"];
+const texts = ["foreground", "muted-foreground", "success", "warning", "destructive"];
+const fills = ["card", "popover", "accent", "primary", "destructive", "brand"];
 
 const pairs = [
   ...texts.flatMap((text) => surfaces.map((surface) => [text, surface] as const)),
-  ...["text-secondary", "color-info", "color-success", "color-warning", "color-error"].map((text) => [text, "color-secondary"] as const),
-  ...["text-secondary", "color-base-content", "selected-text"].map((text) => [text, "selected"] as const),
-  ...fills.map((fill) => [`color-${fill}-content`, `color-${fill}`] as const),
+  ...["muted-foreground", "foreground"].map((text) => [text, "accent"] as const),
+  ...fills.map((fill) => [`${fill}-foreground`, fill] as const),
 ];
 
 describe.each(["readyomu-dark", "readyomu-light"])("%s contrast (WCAG AA)", (theme) => {
@@ -46,11 +45,21 @@ describe.each(["readyomu-dark", "readyomu-light"])("%s contrast (WCAG AA)", (the
   });
 });
 
+describe.each(["readyomu-dark", "readyomu-light"])("%s marks", (theme) => {
+  const colors = tokens(theme);
+  const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
+
+  // The ring of the focus and the dot of what is ready are not text.
+  it.each(["ring", "success-solid"])("shows %s at 3:1 or more", (mark) => {
+    for (const surface of surfaces) expect(contrast(color(mark), color(surface)), surface).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe.each(["readyomu-dark", "readyomu-light"])("%s reading board", (theme) => {
   const colors = tokens(theme);
   const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
   /** The tile the board is on. */
-  const tile = color("color-base-200");
+  const tile = color("card");
 
   it("shows the weakest mark at 3:1 or more", () => {
     expect(contrast(color("day-1"), tile)).toBeGreaterThanOrEqual(3);
@@ -119,7 +128,7 @@ describe("the border of the covers", () => {
   it.each(["readyomu-dark", "readyomu-light"])("shows the edge of every cover in %s", (theme) => {
     const colors = tokens(theme);
     const line = colors.get("cover-line") ?? expect.fail("cover-line is missing");
-    const shelf = colors.get("color-base-100") ?? expect.fail("color-base-100 is missing");
+    const shelf = colors.get("background") ?? expect.fail("background is missing");
     expect(line.slice(1, 3) === line.slice(3, 5) && line.slice(3, 5) === line.slice(5)).toBe(true);
     // The line or the paper itself stands out from the shelf.
     for (const paper of papers) expect(Math.max(contrast(line, shelf), contrast(paper, shelf))).toBeGreaterThanOrEqual(1.8);

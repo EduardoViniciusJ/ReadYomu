@@ -141,8 +141,8 @@ export function App({ backend, startBook }: AppProps) {
 
 function StartError({ text }: { text: string }) {
   return (
-    <main className="grid min-h-screen place-content-center bg-base-100 p-6 text-base-content">
-      <p role="alert" className="max-w-md text-center text-error">
+    <main className="grid min-h-screen place-content-center bg-background p-6 text-foreground">
+      <p role="alert" className="max-w-md text-center text-destructive">
         {text}
       </p>
     </main>

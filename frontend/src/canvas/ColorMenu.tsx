@@ -25,7 +25,7 @@ export function ColorMenu({ name, Icon, color, ...choices }: ColorMenuProps) {
     <Popover.Root>
       <Popover.Trigger className="btn btn-ghost btn-sm btn-square relative" aria-label={name} title={name}>
         <Icon />
-        {color && <span aria-hidden="true" className="absolute inset-x-1.5 bottom-0.5 h-1 rounded-full border border-base-content/25" style={{ background: hexOf(color) }} />}
+        {color && <span aria-hidden="true" className="absolute inset-x-1.5 bottom-0.5 h-1 rounded-full border border-foreground/25" style={{ background: hexOf(color) }} />}
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
@@ -33,7 +33,7 @@ export function ColorMenu({ name, Icon, color, ...choices }: ColorMenuProps) {
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          className="z-20 w-64 animate-born rounded-box border border-control bg-base-100 p-3 text-sm text-base-content"
+          className="z-20 w-64 animate-born rounded-lg border border-input bg-background p-3 text-sm text-foreground"
           // The keys here are not the board's nor the reader's: Delete would remove the card.
           onKeyDown={(event) => event.stopPropagation()}
         >
@@ -74,7 +74,7 @@ function Choices({ name, color, themeColor, noneName, onColor, t }: Omit<ColorMe
       </div>
       <div className="flex items-center gap-2">
         {/* The system's own picker opens from the input, which covers the whole button. */}
-        <label className={`btn btn-sm relative min-w-0 flex-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${other ? "btn-chosen" : ""}`}>
+        <label className={`btn btn-sm relative min-w-0 flex-1 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring ${other ? "btn-chosen" : ""}`}>
           <PipetteIcon />
           {t.anyColor}
           <input

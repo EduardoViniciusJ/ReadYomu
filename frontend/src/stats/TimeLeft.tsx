@@ -6,7 +6,7 @@ import { duration } from "./days";
 /** `undefined` while there is too little reading to tell. */
 export function TimeLeft({ seconds, t }: { seconds: number | undefined; t: Messages }) {
   return (
-    <p className="text-xs text-muted">
+    <p className="text-xs text-muted-foreground">
       {seconds === undefined ? t.noEstimate : `${t.timeLeft} ${duration(Math.max(seconds, 60))}`}
     </p>
   );

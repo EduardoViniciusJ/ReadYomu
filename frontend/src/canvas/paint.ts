@@ -38,7 +38,7 @@ export function parseHex(text: string): HexColor | null {
 
 export const hexOf = (color: CanvasColor): HexColor => parseHex(color) ?? (HIGHLIGHTS[color as HighlightColor].toLowerCase() as HexColor);
 
-export type ThemeColor = "--color-base-100" | "--color-base-200";
+export type ThemeColor = "--background" | "--card";
 
 /**
  * Where the system's picker starts when there is no color to show: the one on screen, a step
@@ -81,9 +81,9 @@ const paint = (paper: string, line: string): Variables => ({
   "--paper": paper,
   "--ink": inkOn(paper),
   "--line": line,
-  "--text-secondary": mutedInkOn(paper),
-  "--color-warning": inkOn(paper),
-  "--color-accent": inkOn(paper),
+  "--muted-foreground": mutedInkOn(paper),
+  "--warning": inkOn(paper),
+  "--ring": inkOn(paper),
 });
 
 /** The whole card in its color. */
@@ -105,10 +105,10 @@ export function groupPaint(color: CanvasColor | null, background: HexColor | und
   if (!color) return undefined;
   // Over the board of the theme, its own text reads on any color this weak.
   return {
-    "--paper": `color-mix(in srgb, ${hexOf(color)} ${GROUP_SHARE * 100}%, var(--color-base-200))`,
-    "--ink": "var(--color-base-content)",
+    "--paper": `color-mix(in srgb, ${hexOf(color)} ${GROUP_SHARE * 100}%, var(--card))`,
+    "--ink": "var(--foreground)",
     "--line": hexOf(color),
-    "--text-secondary": "var(--color-base-content)",
+    "--muted-foreground": "var(--foreground)",
   };
 }
 

@@ -20,7 +20,7 @@ export function BookProgress({ book, language, t }: BookProps) {
   const { name, Icon } = STATUS[book.status];
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(book.progress);
   return (
-    <div className="flex items-center gap-1.5 text-xs text-muted">
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
       <Icon />
       <span className="whitespace-nowrap">{t[name]}</span>
       {book.status === "reading" && (

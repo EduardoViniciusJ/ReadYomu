@@ -10,14 +10,14 @@ export function UpdateNotice({ update, t }: { update: Update; t: Messages }) {
   return (
     <aside
       aria-label={t.updateAvailable}
-      className="fixed right-4 bottom-4 z-30 flex w-80 flex-col gap-3 animate-born rounded-box border border-control bg-base-100 p-5 text-sm text-base-content"
+      className="fixed right-4 bottom-4 z-30 flex w-80 flex-col gap-3 animate-born rounded-lg border border-input bg-background p-5 text-sm text-foreground"
     >
       <p role="status">
         {t.updateAvailable} <strong>{state.info.version}</strong>
       </p>
       {busy && <Progress percent={state.percent} t={t} />}
       {state.kind === "failed" && (
-        <p role="alert" className="text-error">
+        <p role="alert" className="text-destructive">
           {t[state.error]}
         </p>
       )}

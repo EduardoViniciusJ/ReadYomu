@@ -20,14 +20,14 @@ export function LinkDialog({ url, text, onOpen, onClose, t }: LinkDialogProps) {
   }, []);
   return (
     <dialog ref={dialog} className="modal" aria-labelledby="link-title" aria-describedby="link-text" onClose={onClose}>
-      <div className="modal-box border border-control flex flex-col gap-4">
+      <div className="modal-box border border-input flex flex-col gap-4">
         <h2 id="link-title" className="text-xl font-medium tracking-tight">
           {t.openLinkTitle}
         </h2>
-        <p id="link-text" className="text-sm text-muted">
+        <p id="link-text" className="text-sm text-muted-foreground">
           {text ?? t.openLinkText}
         </p>
-        <p className="max-h-40 overflow-y-auto rounded-field bg-base-200 p-3 text-sm break-all" dir="ltr">
+        <p className="max-h-40 overflow-y-auto rounded-md bg-card p-3 text-sm break-all" dir="ltr">
           {url}
         </p>
         <div className="flex justify-end gap-2">

@@ -199,7 +199,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   );
 
   return (
-    <div className="flex h-screen flex-col bg-base-100 text-base-content md:flex-row">
+    <div className="flex h-screen flex-col bg-background text-foreground md:flex-row">
       <Sidebar
         books={all}
         query={query}
@@ -260,7 +260,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
               <h1 className="line-clamp-2 min-w-0 text-2xl font-semibold tracking-tight break-words">
                 {collection?.name ?? t[SHELVES[query.status]]}
               </h1>
-              <p role="status" className="shrink-0 text-sm text-muted">
+              <p role="status" className="shrink-0 text-sm text-muted-foreground">
                 {books && bookCount(found.length, language, t)}
               </p>
               <div className="ml-auto flex gap-2">
@@ -286,21 +286,21 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
             )}
           </header>
           {problem && (
-            <p role="alert" className="px-6 pt-4 text-error">
+            <p role="alert" className="px-6 pt-4 text-destructive">
               {t[problem]}
             </p>
           )}
           {!collection && showsAll(query) && inProgress && <ContinueReading book={inProgress} onOpen={(book) => open(book)} language={language} t={t} />}
           <ImportPanel imports={imports} language={language} t={t} />
-          {!books && !booksError && <p className="p-6 text-muted">{t.loadingBooks}</p>}
+          {!books && !booksError && <p className="p-6 text-muted-foreground">{t.loadingBooks}</p>}
           {books?.length === 0 && (
             <Message title={t.emptyTitle} text={t.emptyText}>
-              <div className="text-muted [&_svg]:size-12 [&_svg]:stroke-1">
+              <div className="text-muted-foreground [&_svg]:size-12 [&_svg]:stroke-1">
                 <BooksIcon />
               </div>
               <div className="order-last flex flex-col items-center gap-3">
                 <ImportButton onClick={choose} t={t} />
-                <p className="text-sm text-muted">{t.dropHint}</p>
+                <p className="text-sm text-muted-foreground">{t.dropHint}</p>
               </div>
             </Message>
           )}
@@ -400,9 +400,9 @@ function ImportButton({ onClick, t }: { onClick: () => void; t: Messages }) {
 /** Covers the window while files are over it. The drop itself comes from the system, with the paths. */
 function DropOverlay({ t }: { t: Messages }) {
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 grid place-content-center m-4 animate-born rounded-box border-2 border-dashed border-primary bg-selected/95 text-center">
+    <div className="pointer-events-none fixed inset-0 z-50 grid place-content-center m-4 animate-born rounded-lg border-2 border-dashed border-primary bg-accent/95 text-center">
       <p className="text-2xl font-semibold tracking-tight">{t.dropTitle}</p>
-      <p className="mt-2 text-muted">{t.dropText}</p>
+      <p className="mt-2 text-muted-foreground">{t.dropText}</p>
     </div>
   );
 }
@@ -412,7 +412,7 @@ function Message({ title, text, children }: { title: string; text: string; child
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
       {children}
       <h2 className="text-2xl font-medium tracking-tight">{title}</h2>
-      <p className="text-muted">{text}</p>
+      <p className="text-muted-foreground">{text}</p>
     </div>
   );
 }
