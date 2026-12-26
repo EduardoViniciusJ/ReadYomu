@@ -3,8 +3,10 @@
 //! Sizes and places are in the board's own pixels, whatever the zoom. Text limits
 //! count UTF-16 units, like the ones of the notes.
 
-use crate::DomainError;
+use std::fmt;
+
 use crate::annotation::units;
+use crate::{Color, DomainError, HighlightColor};
 
 /// The longest highlight with the longest note fits: a card keeps both as text when
 /// the highlight is deleted.
@@ -57,6 +59,28 @@ impl CanvasNodeKind {
             Self::Highlight | Self::Note => Ok(()),
             Self::Text => fits(body, MAX_CARD_UNITS),
             Self::Group => check_canvas_label(body),
+        }
+    }
+}
+
+/// The color of a node: one of the highlights', or any other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasColor {
+    Highlight(HighlightColor),
+    Custom(Color),
+}
+
+impl CanvasColor {
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        HighlightColor::from_tag(tag).map(Self::Highlight)
+    }
+}
+
+impl fmt::Display for CanvasColor {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Highlight(color) => f.write_str(color.tag()),
+            Self::Custom(color) => color.fmt(f),
         }
     }
 }

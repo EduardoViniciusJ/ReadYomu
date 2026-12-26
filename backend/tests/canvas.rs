@@ -220,6 +220,77 @@ fn a_save_changes_only_what_it_carries() {
 }
 
 #[test]
+fn a_card_takes_any_color() {
+    let board = Board::new("any-color");
+    let card = with(&text("a"), json!({ "color": "#A0B1C2" }));
+    board.save(json!({ "nodes": [card] })).unwrap();
+    let saved = with(&card, json!({ "color": "#a0b1c2" }));
+    assert_eq!(board.get()["nodes"], json!([saved]));
+}
+
+#[test]
+fn each_board_keeps_its_own_background() {
+    let board = Board::new("background");
+    let other = add_book(&board.app, "Outro");
+    let card = text("a");
+    board
+        .save(json!({ "nodes": [card], "background": "#1E2A3B" }))
+        .unwrap();
+    assert_eq!(board.get()["background"], "#1e2a3b");
+    // A save that says nothing about it leaves it there.
+    board
+        .save(json!({ "nodes": [with(&card, json!({ "x": 5.0 }))] }))
+        .unwrap();
+    assert_eq!(board.get()["background"], "#1e2a3b");
+    board.save(json!({ "background": "#ffffff" })).unwrap();
+    let theirs = json!({ "bookId": other });
+    let theirs = board.app.invoke("get_canvas", theirs).unwrap();
+    assert_eq!(theirs["background"], Value::Null);
+
+    let Board { app, dir, book } = board;
+    drop(app);
+    let app = TestApp::start(&dir);
+    let board = Board { app, dir, book };
+    assert_eq!(board.get()["background"], "#ffffff");
+    // Null: the one of the theme again.
+    board.save(json!({ "background": null })).unwrap();
+    assert_eq!(board.get()["background"], Value::Null);
+}
+
+#[test]
+fn a_bad_background_is_refused_with_the_whole_save() {
+    let board = Board::new("bad-background");
+    board.save(json!({ "background": "#1e2a3b" })).unwrap();
+    for bad in ["", "yellow", "#fff", "#12345g", "#123456; color: red"] {
+        let result = board.save(json!({ "nodes": [text("a")], "background": bad }));
+        assert_eq!(result, code("invalid_color"), "{bad}");
+    }
+    assert_eq!(board.get()["nodes"], json!([]));
+    assert_eq!(board.get()["background"], "#1e2a3b");
+}
+
+#[test]
+fn a_bad_change_leaves_the_background_too() {
+    let board = Board::new("background-undone");
+    let lost = node(json!({ "groupId": new_id() }));
+    let result = board.save(json!({ "nodes": [lost], "background": "#1e2a3b" }));
+    assert_eq!(result, code("not_found"));
+    assert_eq!(board.get()["background"], Value::Null);
+}
+
+#[test]
+fn the_background_goes_and_stays_with_its_book() {
+    let board = Board::new("background-book");
+    board.save(json!({ "background": "#1e2a3b" })).unwrap();
+    board.remove_book(true);
+    let again = store(&board.app).library.add_book(&new_book("Livro"));
+    assert_eq!(again.unwrap(), Added::Restored(board.book.clone()));
+    assert_eq!(board.get()["background"], "#1e2a3b");
+    board.remove_book(false);
+    assert_eq!(board.rows("canvas_backgrounds"), 0);
+}
+
+#[test]
 fn deleting_a_card_takes_its_arrows() {
     let board = Board::new("delete-card");
     let (a, b, c) = (text("a"), text("b"), text("c"));
@@ -277,6 +348,8 @@ fn bad_nodes_are_refused() {
         (json!({ "id": "x" }), "invalid_value"),
         (json!({ "kind": "image" }), "invalid_value"),
         (json!({ "color": "red" }), "invalid_color"),
+        (json!({ "color": "#fff" }), "invalid_color"),
+        (json!({ "color": "#123456; color: red" }), "invalid_color"),
         (json!({ "x": 2_000_000.0 }), "invalid_value"),
         (json!({ "w": 1.0 }), "invalid_value"),
         (

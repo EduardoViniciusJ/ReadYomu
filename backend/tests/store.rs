@@ -267,7 +267,7 @@ fn version_7_library_gets_the_canvas_with_a_backup() {
     drop(store);
     let conn = Connection::open(&path).unwrap();
     assert_eq!(user_version(&conn), 8);
-    for table in ["canvas_nodes", "canvas_edges"] {
+    for table in ["canvas_nodes", "canvas_edges", "canvas_backgrounds"] {
         assert!(has_column(&conn, table, "book_id"), "{table}");
     }
     let backup = Connection::open(dir.join("backups/readyomu-v7.db")).unwrap();

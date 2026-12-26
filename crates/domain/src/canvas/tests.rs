@@ -23,6 +23,27 @@ fn every_kind_is_read_back_from_its_tag() {
 }
 
 #[test]
+fn a_color_is_one_of_the_highlights_or_any_hex_in_small_letters() {
+    let read = |tag: &str| CanvasColor::from_tag(tag).map(|color| color.to_string());
+    for tag in ["yellow", "green", "blue", "pink", "orange", "#a0b1c2"] {
+        assert_eq!(read(tag).as_deref(), Some(tag));
+    }
+    assert_eq!(read("#A0B1C2").as_deref(), Some("#a0b1c2"));
+    for bad in [
+        "",
+        "red",
+        "Yellow",
+        "#fff",
+        "#12345g",
+        "123456",
+        "#123456; color: red",
+        "url(https://example.com)",
+    ] {
+        assert_eq!(read(bad), None, "{bad}");
+    }
+}
+
+#[test]
 fn a_text_card_has_a_limit_in_utf16_units() {
     let check = |text: &str| CanvasNodeKind::Text.check_body(text);
     assert_eq!(check(""), Ok(()));

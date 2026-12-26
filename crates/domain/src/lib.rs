@@ -34,8 +34,8 @@ pub use book_parts::{
     read_fraction, slice_units,
 };
 pub use canvas::{
-    CanvasNodeKind, CanvasRect, MAX_CANVAS_EDGES, MAX_CANVAS_LABEL_UNITS, MAX_CANVAS_NODES,
-    MAX_CARD_UNITS, check_canvas_label, check_canvas_size,
+    CanvasColor, CanvasNodeKind, CanvasRect, MAX_CANVAS_EDGES, MAX_CANVAS_LABEL_UNITS,
+    MAX_CANVAS_NODES, MAX_CARD_UNITS, check_canvas_label, check_canvas_size,
 };
 pub use color::Color;
 pub use error::DomainError;
