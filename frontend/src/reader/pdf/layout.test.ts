@@ -95,13 +95,19 @@ describe("two pages side by side", () => {
 
   it("leaves the first one alone, as a cover, and pairs the others", () => {
     expect(layout.rows.map(({ first, last }) => [first, last])).toEqual([[0, 0], [1, 2], [3, 4], [5, 5]]);
-    expect(layout.width).toBe(200 + PAGE_GAP);
+    expect(layout.width).toBe(200);
     expect(layout.total).toBe(4 * 200 + 5 * PAGE_GAP);
   });
 
-  it("centres a page alone and makes a pair meet at the middle", () => {
-    expect(layout.lefts).toEqual([56, 0, 100 + PAGE_GAP, 0, 100 + PAGE_GAP, 56]);
+  it("centres a page alone and makes a pair touch at the middle, like an open book", () => {
+    expect(layout.lefts).toEqual([50, 0, 100, 0, 100, 50]);
     expect(layout.tops[1]).toBe(layout.tops[2]);
+  });
+
+  it("touches at the middle also with pages of different sizes", () => {
+    const { lefts, widths, width } = buildLayout([page, { width: 60, height: 200 }, page], 1.5, true);
+    expect((lefts[1] ?? 0) + (widths[1] ?? 0)).toBe(lefts[2]);
+    expect(lefts[2]).toBe(width / 2);
   });
 
   it("draws both pages of every row on screen", () => {

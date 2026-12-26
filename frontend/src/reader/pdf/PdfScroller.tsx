@@ -260,6 +260,7 @@ export function PdfScroller(props: PdfScrollerProps) {
         doc={doc}
         index={index}
         box={{ top, left, width: layout.widths[index] ?? 0, height: layout.heights[index] ?? 0 }}
+        outlined={!spread}
         scale={layout.scales[index] ?? 1}
         resizing={resizing}
         dark={dark}

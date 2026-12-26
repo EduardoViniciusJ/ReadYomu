@@ -19,9 +19,16 @@ describe("fit", () => {
 
   it("fills the width, for one page and for two", () => {
     expect(layoutIn({ width: 1224, height: 500 }, { fit: "width", pages: "one" }).widths[0]).toBeCloseTo(1200);
-    const two = layoutIn({ width: 1236, height: 500 }, { fit: "width", pages: "two" });
+    const two = layoutIn({ width: 1224, height: 500 }, { fit: "width", pages: "two" });
     expect(two.widths).toEqual([600, 600, 600]);
-    expect(two.width).toBeCloseTo(1236 - 2 * PAGE_GAP);
+    expect(two.width).toBeCloseTo(1224 - 2 * PAGE_GAP);
+  });
+
+  it("shows the whole pair, whichever side is the short one", () => {
+    const wide = layoutIn({ width: 2000, height: 424 }, { pages: "two" });
+    expect(wide.rows[1]).toMatchObject({ height: 400, width: 600 });
+    const tall = layoutIn({ width: 624, height: 2000 }, { pages: "two" });
+    expect(tall.rows[1]).toMatchObject({ height: 400, width: 600 });
   });
 
   it("fits each page of another size on its own", () => {
@@ -47,7 +54,7 @@ describe("two pages by the width of the window", () => {
   it("goes from one to two as the window grows", () => {
     expect([600, 800, 1236, 1920].map((width) => spreadAt(width))).toEqual([false, false, true, true]);
     expect([800, 1100, 1300].map((width) => spreadAt(width, { fit: "width" }))).toEqual([false, false, true]);
-    expect([1200, 1240].map((width) => spreadAt(width, { fit: "zoom" }))).toEqual([false, true]);
+    expect([1200, 1224].map((width) => spreadAt(width, { fit: "zoom" }))).toEqual([false, true]);
   });
 
   it("keeps wide pages, such as slides, alone", () => {

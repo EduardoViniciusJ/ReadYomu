@@ -23,7 +23,7 @@ const SPREAD_SHARE = 0.9;
 const SPREAD_WIDTH_SCALE = 0.9;
 
 function widthScale({ width }: Viewport, slots: number, page: number): number {
-  return (width - (slots + 1) * PAGE_GAP) / (slots * page);
+  return (width - 2 * PAGE_GAP) / (slots * page);
 }
 
 function heightScale({ height }: Viewport, page: number): number {
