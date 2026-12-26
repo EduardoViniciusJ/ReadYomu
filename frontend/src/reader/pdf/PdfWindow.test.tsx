@@ -123,6 +123,12 @@ describe("the PDF in the window", () => {
     expect(new Set(outlined())).toEqual(new Set([true]));
   });
 
+  it("covers the middle of a pair, where half a pixel would show the background", async () => {
+    await show({ pdfPages: "two" }, { page: 5 });
+    const covers = Object.fromEntries(pages().map((page) => [page.dataset.page, page.classList.contains("-ml-px")]));
+    expect(covers).toMatchObject({ 5: false, 6: true });
+  });
+
   it("draws the pages again only when the window stops", async () => {
     const { draw } = await show();
     vi.useFakeTimers();

@@ -254,6 +254,7 @@ export function PdfScroller(props: PdfScrollerProps) {
     const [top, left] = [layout.tops[index], layout.lefts[index]];
     // While turning pages, only the ones of this screen have a place.
     if (top === undefined || left === undefined) continue;
+    const row = layout.rows[rowOf(layout, index)];
     pages.push(
       <PdfPage
         key={index}
@@ -261,6 +262,7 @@ export function PdfScroller(props: PdfScrollerProps) {
         index={index}
         box={{ top, left, width: layout.widths[index] ?? 0, height: layout.heights[index] ?? 0 }}
         outlined={!spread}
+        rightOfPair={spread && index === row?.last && index !== row.first}
         scale={layout.scales[index] ?? 1}
         resizing={resizing}
         dark={dark}

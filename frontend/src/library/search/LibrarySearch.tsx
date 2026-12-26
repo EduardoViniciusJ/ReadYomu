@@ -61,7 +61,7 @@ export function LibrarySearch({ search, onOpen, error, t, menu }: LibrarySearchP
             onChange={(event) => search.setQuery(event.target.value)}
           />
         </InputGroup>
-        <Button variant="default" size="default" type="submit" disabled={!search.query.trim()}>
+        <Button variant="default" type="submit" disabled={!search.query.trim()}>
           {t.searchAction}
         </Button>
       </form>
