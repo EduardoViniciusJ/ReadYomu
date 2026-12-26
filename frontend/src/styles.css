@@ -153,38 +153,6 @@
   }
 }
 
-/* Focus mode: the bar waits above the screen; the mouse at the top, the keyboard
-   or an open popover brings it back. */
-.hidden-bar {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 10;
-  height: 0.75rem;
-}
-
-.hidden-bar > * {
-  background: var(--background);
-  transition: translate 150ms;
-}
-
-.hidden-bar:not(:hover, :focus-within, :has([data-state="open"])) > * {
-  translate: 0 -100%;
-}
-
-/* The footer waits below the screen in the same way. */
-.hidden-bar.hidden-bar-bottom {
-  inset: auto 0 0;
-}
-
-.hidden-bar-bottom > * {
-  position: absolute;
-  inset: auto 0 0;
-}
-
-.hidden-bar-bottom:not(:hover, :focus-within, :has([data-state="open"])) > * {
-  translate: 0 100%;
-}
-
 /* The book: foliate-js fills the reading column. */
 .reader-view foliate-view {
   display: block;

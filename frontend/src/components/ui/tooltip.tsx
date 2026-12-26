@@ -10,7 +10,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactEleme
   useEffect(() => {
     if (!open) return;
     // Any key closes it. Before the library sees it: an Escape would stop there, and
-    // the first one must already close the panel or leave the focus mode.
+    // the first one must already close the panel or leave the full screen.
     const close = () => flushSync(() => setOpen(false));
     window.addEventListener("keydown", close, { capture: true });
     return () => window.removeEventListener("keydown", close, { capture: true });

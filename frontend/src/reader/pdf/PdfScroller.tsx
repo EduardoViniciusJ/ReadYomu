@@ -285,7 +285,7 @@ export function PdfScroller(props: PdfScrollerProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       {doc && (
-        <div className="flex shrink-0 justify-center border-b border-border px-2 py-1 in-data-focus-mode:hidden">
+        <div className="flex shrink-0 justify-center border-b border-border px-2 py-1">
           <PdfControls fit={fit} scale={scale} onFit={(pdfFit) => onSettings({ pdfFit })} onZoom={(direction) => navigation.current?.zoom(direction)} onReset={() => onSettings({ pdfFit: "zoom", pdfZoom: 100 })} t={t} />
         </div>
       )}

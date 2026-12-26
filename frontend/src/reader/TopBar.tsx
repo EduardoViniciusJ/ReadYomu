@@ -1,4 +1,4 @@
-import { ALargeSmallIcon, ArrowLeftIcon, BookmarkIcon, GlassesIcon, LanguagesIcon, MaximizeIcon, PanelRightIcon, PresentationIcon, SearchIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
+import { ALargeSmallIcon, ArrowLeftIcon, BookmarkIcon, LanguagesIcon, MaximizeIcon, PanelRightIcon, PresentationIcon, SearchIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../components/ui/button";
 import { IconButton } from "../components/ui/icon-button";
@@ -19,8 +19,6 @@ interface TopBarProps {
   bookmarked: boolean;
   onToggleBookmark: () => void;
   onAddNote: () => void;
-  focusMode: boolean;
-  onToggleFocusMode: () => void;
   fullScreen: boolean;
   onToggleFullScreen: () => void;
   /** The bar to read aloud. */
@@ -36,7 +34,7 @@ interface TopBarProps {
 export function TopBar(props: TopBarProps) {
   const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, settingsOpen, onToggleSettings, onClose, t } = props;
   const { readingAloud, noVoice, onToggleReadAloud } = props;
-  const { bookmarked, onToggleBookmark, onAddNote, focusMode, onToggleFocusMode, fullScreen, onToggleFullScreen, canvasOpen, onToggleCanvas } = props;
+  const { bookmarked, onToggleBookmark, onAddNote, fullScreen, onToggleFullScreen, canvasOpen, onToggleCanvas } = props;
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
       <Button variant="ghost" onClick={onClose}>
@@ -93,9 +91,6 @@ export function TopBar(props: TopBarProps) {
       </Toggle>
       <Toggle name={t.sidePanel} panel pressed={panelOpen} onClick={onTogglePanel}>
         <PanelRightIcon />
-      </Toggle>
-      <Toggle name={t.focusMode} pressed={focusMode} onClick={onToggleFocusMode}>
-        <GlassesIcon />
       </Toggle>
       <Toggle name={t.fullScreen} keys="F11" pressed={fullScreen} onClick={onToggleFullScreen}>
         <MaximizeIcon />

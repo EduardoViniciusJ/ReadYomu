@@ -140,7 +140,6 @@ export function Reader({
   const { bookmarks, add, remove } = useBookmarks(backend, book.id, failed);
   const notebook = useNotebook(backend, book.id, failed);
   const tellAi = useAiSelection(backend, book.id, book.format);
-  const [focusMode, setFocusMode] = useState(false);
   const [fullScreen, setFullScreen] = useFullScreen(backend, failed);
   const [goToOpen, setGoToOpen] = useState(false);
   const [link, setLink] = useState<string | null>(null);
@@ -231,7 +230,6 @@ export function Reader({
   const showCanvas = (next: typeof canvasView) => {
     setCanvasView(next);
     if (next === null) return;
-    setFocusMode(false);
     if (canvasView === null && windowWidth - MIN_PANEL_WIDTH < least) showPanel(null);
   };
   /** Whatever happens in the book has to be seen: the board stops covering it. */
@@ -246,9 +244,8 @@ export function Reader({
   // "Aa" covers the panel for a moment: closing it brings that one back.
   const underSettings = useRef<Panel | null>(null);
   const toggleSettings = () => {
-    setFocusMode(false);
     if (panel === "settings") return showPanel(underSettings.current);
-    underSettings.current = focusMode ? null : panel;
+    underSettings.current = panel;
     showPanel("settings");
   };
   const showHit = (hit: SearchHit, occurrence: number) => {
@@ -274,13 +271,6 @@ export function Reader({
       return false;
     }
   };
-  const toggleFocusMode = () => {
-    if (!focusMode && (panel === "search" || panel === "settings"))
-      showPanel(null);
-    // Only the book.
-    if (!focusMode) setCanvasView(null);
-    setFocusMode(!focusMode);
-  };
   // Links of other kinds (mail, files) do nothing.
   const onExternalLink = useCallback(
     (href: string) => setLink(webLink(href)),
@@ -300,7 +290,6 @@ export function Reader({
   });
 
   const openTab = (tab: SideTab) => {
-    setFocusMode(false);
     showPanel("toc");
     setSideTab(tab);
   };
@@ -346,8 +335,7 @@ export function Reader({
       else if (startMarked) {
         controls.current?.clearMark();
         setStartMarked(false);
-      } else if (focusMode) setFocusMode(false);
-      else if (covered) setCanvasView("side");
+      } else if (covered) setCanvasView("side");
       else if (fullScreen) setFullScreen(false);
       else return false;
       return true;
@@ -355,21 +343,16 @@ export function Reader({
   });
 
   return (
-    <div
-      data-focus-mode={focusMode || undefined}
-      className="relative flex h-screen flex-col overflow-hidden bg-background text-foreground"
-    >
-      <div className={focusMode ? "hidden-bar" : "shrink-0"}>
+    <div className="relative flex h-screen flex-col overflow-hidden bg-background text-foreground">
+      <div className="shrink-0">
         <TopBar
           title={book.title}
           chapter={location?.chapter ?? null}
           canvasOpen={canvasView !== null}
           onToggleCanvas={() => showCanvas(canvasView === null ? "side" : null)}
-          panelOpen={panel === "toc" && !focusMode}
+          panelOpen={panel === "toc"}
           onTogglePanel={() => {
-            // The panel would not show in focus mode.
-            setFocusMode(false);
-            showPanel(panel === "toc" && !focusMode ? null : "toc");
+            showPanel(panel === "toc" ? null : "toc");
             // There it is to take highlights and notes to the board.
             if (panelOver && panel !== "toc") setSideTab("notes");
           }}
@@ -383,8 +366,6 @@ export function Reader({
             uncover();
             addNote();
           }}
-          focusMode={focusMode}
-          onToggleFocusMode={toggleFocusMode}
           fullScreen={fullScreen}
           onToggleFullScreen={() => setFullScreen(!fullScreen)}
           readingAloud={readAloud.open}
@@ -453,8 +434,7 @@ export function Reader({
             onHighlightLost={onHighlightLost}
           />
           {readAloud.bar}
-          {/* In focus mode it covers the book: taking its space would lay the page out again. */}
-          <div className={focusMode ? "hidden-bar hidden-bar-bottom" : "shrink-0"}>
+          <div className="shrink-0">
             <ReaderFooter
               location={location}
               chapterSeconds={chapterSeconds}
@@ -520,7 +500,7 @@ export function Reader({
             t={t}
           />
         )}
-        {panel === "toc" && !focusMode && (
+        {panel === "toc" && (
           <SidePanel
             tab={sideTab}
             onTab={setSideTab}
