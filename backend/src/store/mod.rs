@@ -54,6 +54,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v7.sql"),
     include_str!("library_v8.sql"),
     include_str!("library_v9.sql"),
+    include_str!("library_v10.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
