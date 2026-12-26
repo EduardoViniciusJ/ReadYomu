@@ -4,7 +4,7 @@ use serde::de::value::{Error as ValueError, StringDeserializer};
 use serde::de::{DeserializeOwned, IntoDeserializer};
 use serde::{Deserialize, Serialize};
 
-use crate::{BookFormat, DomainError, Location};
+use crate::{BookFormat, Color, DomainError, Location};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -109,36 +109,8 @@ pub enum PdfTheme {
     Dark,
 }
 
-/// A color as `#rrggbb`, always in small letters. It ends up in a style sheet,
-/// so nothing else gets through.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Color([u8; 3]);
-
-impl Color {
-    fn from_hex(text: &str) -> Result<Self, DomainError> {
-        let digits = text
-            .strip_prefix('#')
-            .filter(|digits| {
-                digits.len() == 6 && digits.bytes().all(|byte| byte.is_ascii_hexdigit())
-            })
-            .ok_or(DomainError::InvalidReadingSettings)?;
-        let channel = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16);
-        match (channel(0), channel(2), channel(4)) {
-            (Ok(red), Ok(green), Ok(blue)) => Ok(Self([red, green, blue])),
-            _ => Err(DomainError::InvalidReadingSettings),
-        }
-    }
-}
-
-impl Serialize for Color {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let [red, green, blue] = self.0;
-        serializer.serialize_str(&format!("#{red:02x}{green:02x}{blue:02x}"))
-    }
-}
-
 /// A soft blue: the first custom color, before the user picks one.
-const DEFAULT_CUSTOM_COLOR: Color = Color([0xdb, 0xe7, 0xf0]);
+const DEFAULT_CUSTOM_COLOR: Color = Color::new(0xdb, 0xe7, 0xf0);
 
 /// CSS pixels.
 const DEFAULT_SIDE_PANEL_WIDTH: u16 = 360;
@@ -262,7 +234,7 @@ impl TryFrom<ReadingSettingsInput> for ReadingSettings {
             column_width: within(input.column_width, 480, 960)?,
             page_theme: PageTheme::from_tag(&input.page_theme)?,
             custom_color: match input.custom_color {
-                Some(text) => Color::from_hex(&text)?,
+                Some(text) => Color::from_hex(&text).ok_or(DomainError::InvalidReadingSettings)?,
                 None => DEFAULT_CUSTOM_COLOR,
             },
             columns: match input.columns {

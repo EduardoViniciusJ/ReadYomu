@@ -5,6 +5,7 @@ mod annotation;
 mod book;
 mod book_parts;
 mod canvas;
+mod color;
 mod error;
 mod format;
 mod notebook;
@@ -36,6 +37,7 @@ pub use canvas::{
     CanvasNodeKind, CanvasRect, MAX_CANVAS_EDGES, MAX_CANVAS_LABEL_UNITS, MAX_CANVAS_NODES,
     MAX_CARD_UNITS, check_canvas_label, check_canvas_size,
 };
+pub use color::Color;
 pub use error::DomainError;
 pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
