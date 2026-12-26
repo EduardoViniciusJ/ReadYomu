@@ -58,8 +58,11 @@
 .canvas-paint .canvas-field {
   background: transparent;
 }
+/* A ring with the board between it and the card: it shows whatever the color of the card. */
 .canvas-board .react-flow__node.selected > :is(.canvas-card, .canvas-frame) {
-  border-color: var(--mark);
+  box-shadow:
+    0 0 0 3px var(--xy-background-color),
+    0 0 0 5px var(--mark);
 }
 /* The chosen card comes to the front, over the other cards. */
 .canvas-board .react-flow__node-card.selected {
