@@ -23,7 +23,7 @@ mod window;
 
 use std::{path::Path, sync::Arc, thread};
 
-use tauri::{AppHandle, Manager, RunEvent, Runtime, webview::PageLoadEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime, webview::PageLoadEvent};
 
 use current_book::CurrentBook;
 use mcp_bridge::{Handler, McpBridge};
@@ -123,13 +123,24 @@ fn start_mcp_bridge<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) {
     }
 }
 
-/// Runs off the async threads: the tools read the databases.
+/// The AI changed the notes or the highlights of a book. The payload says which one.
+const ANNOTATIONS_EVENT: &str = "annotations-changed";
+
+/// Runs off the async threads: the tools use the databases. The window hears of a
+/// change only after it is saved.
 fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
     let app = app.clone();
     Arc::new(move |tool| {
         let database = app.state::<store::Database>();
         let store = database.store().map_err(|error| error.code())?;
-        mcp_bridge::tools::answer(store, &app.state::<CurrentBook>(), tool)
+        let changed = mcp_bridge::writing::changed_book(&tool).map(str::to_owned);
+        let answer = mcp_bridge::tools::answer(store, &app.state::<CurrentBook>(), tool)?;
+        let nothing = mcp_bridge::writing::changed_nothing(&answer);
+        if let Some(book_id) = changed.filter(|_| !nothing) {
+            let change = serde_json::json!({ "bookId": book_id });
+            let _ = app.emit_to("main", ANNOTATIONS_EVENT, change);
+        }
+        Ok(answer)
     })
 }
 

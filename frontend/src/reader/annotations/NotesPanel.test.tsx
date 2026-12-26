@@ -21,6 +21,7 @@ function highlight(id: string, segment: number, offset: number, more: Partial<Hi
     color: "yellow",
     note: null,
     orphan: false,
+    source: "user",
     chapter: "Capítulo 1",
     page: 3,
     createdAt: 0,
@@ -70,6 +71,13 @@ describe("the notes panel", () => {
       "Trecho h3Trecho não encontrado no livro",
       "SoltaCapítulo 2 · p. ≈9",
     ]);
+  });
+
+  it("marks what the AI made", () => {
+    const made = { ...note("n1", { segment: 4, offset: 0 }, "Solta"), source: "ai" as const };
+    show("epub", { highlights: [highlight("h1", 1, 10), highlight("h2", 2, 0, { source: "ai" })], notes: [made] });
+    expect(items()).toEqual(["Trecho h1Capítulo 1 · p. ≈3", "Trecho h2IACapítulo 1 · p. ≈3", "SoltaIACapítulo 2 · p. ≈9"]);
+    expect(screen.getAllByTitle("Feito pela IA")).toHaveLength(2);
   });
 
   it("shows the exact page of a PDF", () => {

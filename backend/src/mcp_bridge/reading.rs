@@ -9,7 +9,7 @@ use super::context::{Answer, Reading, content, join, short};
 use crate::current_book::Span;
 
 /// Nothing is selected in the reader.
-const NO_SELECTION: &str = "no_selection";
+pub const NO_SELECTION: &str = "no_selection";
 /// No chapter has this number.
 const CHAPTER_NOT_FOUND: &str = "chapter_not_found";
 /// Chapters listed by `get_current_position`.
@@ -78,6 +78,7 @@ pub fn selection(reading: &Reading) -> Answer<Value> {
     let start = piece(&text, 0, MAX_RESPONSE_CHARS);
     Ok(json!({
         "context": reading.context(),
+        "bookId": reading.book.id,
         "place": { "start": selected.span.start, "end": selected.span.end },
         "bookContent": content(json!({ "text": start.text })),
         "truncated": cut || start.next.is_some(),

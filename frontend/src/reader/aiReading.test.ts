@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiReading, HighlightPlace } from "../contracts";
-import { MAX_SELECTION_CHARS, SELECTION_DELAY_MS, readerSelection, selectionSpan, useAiSelection } from "./aiReading";
+import { MAX_SELECTION_CHARS, SELECTION_DELAY_MS, readerSelection, selectionSpan, useAiPanelEntry, useAiSelection } from "./aiReading";
 import type { BookSelection } from "./types";
 
 const epub: HighlightPlace = { segment: 2, offset: 10, anchor: { cfi: "epubcfi(/6/4)" }, quote: "a 😀", prefix: "", suffix: "" };
@@ -10,7 +10,10 @@ function backend(overrides: Partial<AiReading> = {}): AiReading {
   return { setReaderSelection: vi.fn(async () => {}), ...overrides };
 }
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  document.body.innerHTML = "";
+});
 
 const pdfPlace: HighlightPlace = {
   ...epub,
@@ -46,7 +49,7 @@ describe("readerSelection", () => {
   it("sends the real end of an EPUB or TXT selection and no text: Rust reads it from the book", () => {
     // The quote has collapsed spaces: its size (4) would end the selection too early.
     const selection = { place: epub, end: { segment: 2, offset: 21 }, text: "a 😀", rect: new DOMRect() } as BookSelection;
-    const sent = { start: { segment: 2, offset: 10 }, end: { segment: 2, offset: 21 }, text: "", truncated: false };
+    const sent = { start: { segment: 2, offset: 10 }, end: { segment: 2, offset: 21 }, text: "", truncated: false, place: epub };
     expect(readerSelection(selection, "epub")).toEqual(sent);
     expect(readerSelection(selection, "txt")).toEqual(sent);
   });
@@ -58,7 +61,7 @@ describe("readerSelection", () => {
 
   it("sends the text the window saw only for a PDF", () => {
     const selection = { place: pdfPlace, text: "a 😀", rect: new DOMRect() } as BookSelection;
-    expect(readerSelection(selection, "pdf")).toEqual({ ...selectionSpan(pdfPlace), text: "a 😀", truncated: false });
+    expect(readerSelection(selection, "pdf")).toEqual({ ...selectionSpan(pdfPlace), text: "a 😀", truncated: false, place: pdfPlace });
   });
 
   it("cuts a long PDF text at the limit, between whole characters, and says so", () => {
@@ -95,6 +98,61 @@ describe("useAiSelection", () => {
     expect(ai.setReaderSelection).toHaveBeenCalledWith("b1", null);
   });
 
+  describe("when the user goes to the terminal to type", () => {
+    const selection = { place: pdfPlace, text: "", rect: new DOMRect() } as BookSelection;
+
+    const press = (selector: string) => act(() => void document.querySelector(selector)?.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+
+    /** Selects, then goes to a field of the AI panel. The browser drops a PDF's selection on the press, before the focus moves. */
+    function goToTerminal(format: "pdf" | "epub", by: "pointer" | "keyboard" = "pointer") {
+      vi.useFakeTimers();
+      document.body.innerHTML = '<div id="panel-ai"><textarea></textarea><button></button></div><main tabindex="0"></main>';
+      const ai = backend();
+      const { result } = renderHook(() => useAiSelection(ai, "b1", format));
+      act(() => result.current(selection));
+      if (by === "pointer") press("textarea");
+      else act(() => document.querySelector("textarea")?.focus());
+      act(() => result.current(null));
+      act(() => document.querySelector("textarea")?.focus());
+      act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
+      return ai;
+    }
+
+    it.each(["pointer", "keyboard"] as const)("keeps the selection of a PDF while the user stays there (%s)", (by) => {
+      const ai = goToTerminal("pdf", by);
+      act(() => document.querySelector("button")?.focus());
+      act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
+      expect(ai.setReaderSelection).toHaveBeenCalledExactlyOnceWith("b1", readerSelection(selection, "pdf"));
+    });
+
+    it("forgets it when the user goes back to the book", () => {
+      const ai = goToTerminal("pdf");
+      press("main");
+      act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
+      expect(ai.setReaderSelection).toHaveBeenLastCalledWith("b1", null);
+      act(() => document.querySelector("main")?.focus());
+      act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
+      expect(ai.setReaderSelection).toHaveBeenCalledTimes(2);
+    });
+
+    it("forgets a selection dropped by a press in the book, though the terminal still has the focus", () => {
+      vi.useFakeTimers();
+      document.body.innerHTML = '<div id="panel-ai"><textarea></textarea></div><main></main>';
+      const ai = backend();
+      const { result } = renderHook(() => useAiSelection(ai, "b1", "pdf"));
+      act(() => document.querySelector("textarea")?.focus());
+      act(() => result.current(selection));
+      press("main");
+      act(() => result.current(null));
+      act(() => vi.advanceTimersByTime(SELECTION_DELAY_MS));
+      expect(ai.setReaderSelection).toHaveBeenLastCalledWith("b1", null);
+    });
+
+    it("trusts an EPUB, which is in a frame and keeps its own", () => {
+      expect(goToTerminal("epub").setReaderSelection).toHaveBeenLastCalledWith("b1", null);
+    });
+  });
+
   it("is quiet when the app refuses", async () => {
     vi.useFakeTimers();
     const ai = backend({ setReaderSelection: vi.fn(() => Promise.reject({ code: "invalid_value" })) });
@@ -102,5 +160,23 @@ describe("useAiSelection", () => {
     act(() => result.current(null));
     await act(async () => vi.advanceTimersByTime(SELECTION_DELAY_MS));
     expect(ai.setReaderSelection).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useAiPanelEntry", () => {
+  it("tells of a press, the focus and a key in the AI panel, and of nothing outside it", () => {
+    document.body.innerHTML = '<div id="panel-ai"><textarea></textarea></div><main></main>';
+    const entered = vi.fn();
+    const { unmount } = renderHook(() => useAiPanelEntry(entered));
+    const send = (selector: string) => {
+      for (const type of ["pointerdown", "focusin", "keydown"]) document.querySelector(selector)?.dispatchEvent(new Event(type, { bubbles: true }));
+    };
+    send("main");
+    expect(entered).not.toHaveBeenCalled();
+    send("textarea");
+    expect(entered).toHaveBeenCalledTimes(3);
+    unmount();
+    send("textarea");
+    expect(entered).toHaveBeenCalledTimes(3);
   });
 });

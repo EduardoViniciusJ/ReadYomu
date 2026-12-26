@@ -53,6 +53,8 @@ fn highlight_item(
     let note = highlight.note.as_deref();
     let room = room_for_each(highlight, room);
     json!({
+        "id": highlight.id,
+        "source": highlight.source.tag(),
         "color": highlight.color.tag(),
         "quote": cut(&passage.quote, room),
         "note": note.map(|note| cut(note, room)),
@@ -106,6 +108,7 @@ fn written_item(reading: &Reading, chapters: &[Chapter], written: &Written, room
     match written {
         Written::Note(note) => json!({
             "kind": "note",
+            "id": note.id,
             "body": cut(&note.body, room),
             "source": note.source.tag(),
             "place": place,
@@ -115,6 +118,8 @@ fn written_item(reading: &Reading, chapters: &[Chapter], written: &Written, room
             let room = room_for_each(highlight, room);
             json!({
                 "kind": "highlight",
+                "id": highlight.id,
+                "source": highlight.source.tag(),
                 "body": highlight.note.as_deref().map(|note| cut(note, room)),
                 "quote": cut(&highlight.passage.quote, room),
                 "place": place,
@@ -162,6 +167,7 @@ fn paged<T>(
     }
     Ok(json!({
         "context": reading.context(),
+        "bookId": reading.book.id,
         "bookContent": content(json!({ field: page })),
         "next": next,
     }))

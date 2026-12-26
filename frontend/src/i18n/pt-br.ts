@@ -168,6 +168,8 @@ export const ptBR = {
   noAnnotations: "Nenhum destaque ou nota neste livro. Selecione um trecho para destacar.",
   noAnnotationsFiltered: "Nada com este filtro.",
   wholeBook: "Livro inteiro",
+  madeByAiShort: "IA",
+  madeByAi: "Feito pela IA",
   textNotFound: "Trecho não encontrado no livro",
   pageShort: "p.",
   exportMarkdown: "Exportar .md",

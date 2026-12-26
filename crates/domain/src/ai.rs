@@ -19,7 +19,7 @@ pub const MCP_SERVER: &str = "readyomu";
 
 /// The ReadYomu tools that only read the user's own data. They are approved when
 /// the program starts, by name, because the session folder (and so the program's
-/// own "always allow") is new for every book. Tools that write still ask.
+/// own "always allow") is new for every book.
 pub const READ_TOOLS: [&str; 8] = [
     "get_current_book",
     "get_current_position",
@@ -29,6 +29,15 @@ pub const READ_TOOLS: [&str; 8] = [
     "read_chapter",
     "list_highlights",
     "list_notes",
+];
+
+/// The ReadYomu tools that write, approved the same way: they only create and edit
+/// notes and highlights of the open book. None of them deletes.
+pub const WRITE_TOOLS: [&str; 4] = [
+    "create_note",
+    "edit_note",
+    "create_highlight",
+    "edit_highlight",
 ];
 
 /// Longest path to a program, in bytes.

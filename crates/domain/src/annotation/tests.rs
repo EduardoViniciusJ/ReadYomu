@@ -270,3 +270,10 @@ fn notes_have_text_and_a_limit_in_utf16_units() {
     assert_eq!(check(&"📚".repeat(5_000)), "ok");
     assert_eq!(check(&"📚".repeat(5_001)), "note_too_long");
 }
+
+#[test]
+fn the_same_text_may_have_other_white_space() {
+    assert!(same_text("a\n b\u{a0}c", "a b\u{feff} c"));
+    assert!(!same_text("a b", "a B"));
+    assert!(!same_text("a b", "a b c"));
+}

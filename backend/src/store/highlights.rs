@@ -1,5 +1,5 @@
-use readyomu_domain::{HighlightAnchor, HighlightColor, Location};
-use rusqlite::{Row, params};
+use readyomu_domain::{HighlightAnchor, HighlightColor, Location, NoteSource, PagePart, same_text};
+use rusqlite::{Connection, Row, params};
 
 use super::{Library, StoreError, found, new_id, now, read_json, read_tag, to_json};
 
@@ -15,6 +15,30 @@ pub struct Passage {
     pub suffix: String,
 }
 
+impl Passage {
+    /// The same text in the same place. The rectangles of a PDF, and so its location,
+    /// change a little with the zoom: there the units of the page's text tell.
+    fn is_same_as(&self, other: &Self) -> bool {
+        let same_place = match (&self.anchor, &other.anchor) {
+            (HighlightAnchor::Pdf { parts: a }, HighlightAnchor::Pdf { parts: b }) => {
+                let units = |part: &PagePart| (part.page, part.start, part.end);
+                a.iter().map(units).eq(b.iter().map(units))
+            }
+            _ => self.location == other.location,
+        };
+        same_place && same_text(&self.quote, &other.quote)
+    }
+}
+
+/// What came of a highlight the AI asked for.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AiHighlight {
+    /// Its id.
+    Created(String),
+    /// That text was already highlighted; nothing changed.
+    Existing(Box<Highlight>),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Highlight {
     pub id: String,
@@ -24,12 +48,13 @@ pub struct Highlight {
     pub note: Option<String>,
     /// The quote was not found in the book.
     pub orphan: bool,
+    pub source: NoteSource,
     pub created_at: i64,
     pub updated_at: i64,
 }
 
 impl Library {
-    /// Returns the id of the new highlight.
+    /// Adds a highlight the user made and returns its id.
     pub fn add_highlight(
         &self,
         book_id: &str,
@@ -37,26 +62,34 @@ impl Library {
         color: HighlightColor,
         note: Option<&str>,
     ) -> Result<String, StoreError> {
-        let id = new_id();
-        self.conn().execute(
-            "INSERT INTO highlights (id, book_id, segment, offset, anchor, quote, prefix,
-                suffix, color, note, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11)",
-            params![
-                id,
-                book_id,
-                passage.location.segment,
-                passage.location.offset,
-                to_json(&passage.anchor)?,
-                passage.quote,
-                passage.prefix,
-                passage.suffix,
-                color.tag(),
-                note,
-                now(),
-            ],
-        )?;
-        Ok(id)
+        insert(
+            &self.conn(),
+            book_id,
+            passage,
+            color,
+            note,
+            NoteSource::User,
+        )
+    }
+
+    /// The same for a highlight the AI made, unless one already shows there. The lock
+    /// is held all along: two calls at once make only one.
+    pub fn add_ai_highlight(
+        &self,
+        book_id: &str,
+        passage: &Passage,
+        color: HighlightColor,
+        note: Option<&str>,
+    ) -> Result<AiHighlight, StoreError> {
+        let conn = self.conn();
+        let same = list(&conn, book_id)?
+            .into_iter()
+            .find(|highlight| !highlight.orphan && highlight.passage.is_same_as(passage));
+        if let Some(highlight) = same {
+            return Ok(AiHighlight::Existing(Box::new(highlight)));
+        }
+        let id = insert(&conn, book_id, passage, color, note, NoteSource::Ai)?;
+        Ok(AiHighlight::Created(id))
     }
 
     pub fn highlight(&self, id: &str) -> Result<Highlight, StoreError> {
@@ -66,11 +99,7 @@ impl Library {
 
     /// The highlights of a book, in reading order.
     pub fn highlights(&self, book_id: &str) -> Result<Vec<Highlight>, StoreError> {
-        let conn = self.conn();
-        let mut statement = conn
-            .prepare("SELECT * FROM highlights WHERE book_id = ?1 ORDER BY segment, offset, id")?;
-        let highlights = statement.query_map([book_id], read)?;
-        Ok(highlights.collect::<Result<_, _>>()?)
+        list(&self.conn(), book_id)
     }
 
     pub fn set_highlight_color(&self, id: &str, color: HighlightColor) -> Result<(), StoreError> {
@@ -84,6 +113,21 @@ impl Library {
         found(self.conn().execute(
             "UPDATE highlights SET note = ?2, updated_at = ?3 WHERE id = ?1",
             params![id, note, now()],
+        )?)
+    }
+
+    /// Both at once; `None` leaves the color or the note as it is.
+    pub fn edit_highlight(
+        &self,
+        id: &str,
+        color: Option<HighlightColor>,
+        note: Option<&str>,
+    ) -> Result<(), StoreError> {
+        found(self.conn().execute(
+            "UPDATE highlights SET color = coalesce(?2, color), note = coalesce(?3, note),
+                updated_at = ?4
+             WHERE id = ?1",
+            params![id, color.map(HighlightColor::tag), note, now()],
         )?)
     }
 
@@ -119,6 +163,44 @@ impl Library {
     }
 }
 
+fn insert(
+    conn: &Connection,
+    book_id: &str,
+    passage: &Passage,
+    color: HighlightColor,
+    note: Option<&str>,
+    source: NoteSource,
+) -> Result<String, StoreError> {
+    let id = new_id();
+    conn.execute(
+        "INSERT INTO highlights (id, book_id, segment, offset, anchor, quote, prefix,
+            suffix, color, note, source, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?12)",
+        params![
+            id,
+            book_id,
+            passage.location.segment,
+            passage.location.offset,
+            to_json(&passage.anchor)?,
+            passage.quote,
+            passage.prefix,
+            passage.suffix,
+            color.tag(),
+            note,
+            source.tag(),
+            now(),
+        ],
+    )?;
+    Ok(id)
+}
+
+fn list(conn: &Connection, book_id: &str) -> Result<Vec<Highlight>, StoreError> {
+    let mut statement =
+        conn.prepare("SELECT * FROM highlights WHERE book_id = ?1 ORDER BY segment, offset, id")?;
+    let highlights = statement.query_map([book_id], read)?;
+    Ok(highlights.collect::<Result<_, _>>()?)
+}
+
 fn read(row: &Row) -> rusqlite::Result<Highlight> {
     Ok(Highlight {
         id: row.get("id")?,
@@ -136,6 +218,7 @@ fn read(row: &Row) -> rusqlite::Result<Highlight> {
         color: read_tag(row, "color", HighlightColor::from_tag)?,
         note: row.get("note")?,
         orphan: row.get("orphan")?,
+        source: read_tag(row, "source", NoteSource::from_tag)?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
     })

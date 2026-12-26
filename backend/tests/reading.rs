@@ -393,7 +393,7 @@ fn updated(dir: &Path) -> Store {
     let store = Store::open(dir).unwrap();
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
     let version = conn.query_row("PRAGMA user_version", [], |row| row.get::<_, u32>(0));
-    assert_eq!(version.unwrap(), 5);
+    assert_eq!(version.unwrap(), 6);
     let book = store.library.book("book").unwrap();
     assert_eq!((book.title.as_str(), book.progress), ("Antigo", 0.5));
     assert_eq!(book.status, BookStatus::Unread);
@@ -433,4 +433,9 @@ fn a_version_2_library_goes_to_version_3_with_its_highlights_and_notes() {
     let highlight = text("SELECT quote || '|' || color || '|' || note FROM highlights");
     assert_eq!(highlight.unwrap(), "It was|yellow|Start");
     assert_eq!(text("SELECT body FROM notes").unwrap(), "Read again");
+    // Everything written before the AI could write is the user's.
+    for table in ["highlights", "notes"] {
+        let source = text(&format!("SELECT source FROM {table}"));
+        assert_eq!(source.unwrap(), "user", "{table}");
+    }
 }

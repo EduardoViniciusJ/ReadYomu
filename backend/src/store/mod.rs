@@ -28,7 +28,7 @@ pub use books::{Added, Annotations, Book, NewBook};
 pub use collections::Collection;
 pub use content::{Content, Segment, TocEntry};
 pub use error::StoreError;
-pub use highlights::{Highlight, Passage};
+pub use highlights::{AiHighlight, Highlight, Passage};
 pub use notes::{Note, NotePoint};
 pub use pages::PublisherPages;
 pub use positions::{Position, SavedPosition};
@@ -41,6 +41,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v3.sql"),
     include_str!("library_v4.sql"),
     include_str!("library_v5.sql"),
+    include_str!("library_v6.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,

@@ -127,6 +127,10 @@ fn the_tools_are_listed_even_with_the_app_closed() {
     assert_eq!(
         names,
         [
+            "create_highlight",
+            "create_note",
+            "edit_highlight",
+            "edit_note",
             "get_current_book",
             "get_current_position",
             "get_selection",
@@ -210,6 +214,53 @@ fn messages_of_the_reading_tools_tell_the_ai_what_to_do() {
     assert!(none.starts_with("Nothing is selected"), "{none}");
     let chapter = message("chapter_not_found");
     assert!(chapter.contains("get_current_position"), "{chapter}");
+}
+
+#[test]
+fn messages_of_the_writing_tools_tell_the_ai_what_to_do() {
+    for (code, hint) in [
+        ("another_book_open", "get_current_book"),
+        ("not_found", "list_notes"),
+        ("place_unknown", "page"),
+        ("selection_not_highlightable", "select"),
+        ("nothing_to_change", "color"),
+        ("invalid_color", "yellow, green, blue, pink, orange"),
+        ("note_empty", "cannot delete"),
+        ("note_too_long", "10,000"),
+    ] {
+        let text = message(code);
+        assert!(text.contains(hint), "{text}");
+        assert!(text.ends_with(&format!("({code})")), "{text}");
+    }
+}
+
+#[test]
+fn the_arguments_of_the_writing_tools_are_described() {
+    let mut sidecar = Sidecar::start(&data_dir("write-schemas"));
+    let list = sidecar.request(2, "tools/list", json!({}));
+    let tools = list["result"]["tools"].as_array().expect("a list of tools");
+    for (name, required, all) in [
+        ("create_note", vec!["body", "book_id"], 2),
+        ("edit_note", vec!["body", "book_id", "id"], 3),
+        ("create_highlight", vec!["book_id", "color"], 3),
+        ("edit_highlight", vec!["book_id", "id"], 4),
+    ] {
+        let tool = tools.iter().find(|tool| tool["name"] == name);
+        let schema = &tool.unwrap_or_else(|| panic!("{name} is listed"))["inputSchema"];
+        let mut given: Vec<&str> = schema["required"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        given.sort_unstable();
+        assert_eq!(given, required, "{name}");
+        let properties = schema["properties"].as_object().unwrap();
+        assert_eq!(properties.len(), all, "{name}: {schema}");
+        for (field, about) in properties {
+            assert!(about["description"].is_string(), "{name}.{field}");
+        }
+    }
 }
 
 #[test]
@@ -347,6 +398,17 @@ fn the_arguments_reach_the_app_and_its_answer_comes_back() {
             "list_notes",
             json!({ "cursor": 3 }),
             json!({ "name": "list_notes", "args": { "cursor": 3 } }),
+        ),
+        (
+            "create_note",
+            json!({ "book_id": "b", "body": "x" }),
+            json!({ "name": "create_note", "args": { "book_id": "b", "body": "x" } }),
+        ),
+        (
+            "edit_highlight",
+            json!({ "book_id": "b", "id": "h", "color": "blue" }),
+            json!({ "name": "edit_highlight",
+                "args": { "book_id": "b", "id": "h", "color": "blue", "note": null } }),
         ),
     ];
     for (id, (name, arguments, expected)) in (10..).zip(calls) {

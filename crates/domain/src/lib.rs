@@ -16,12 +16,13 @@ mod terminal;
 pub use ai::{
     AiAction, AiAgent, AiPaths, AiSettings, CLAUDE_CONFIG_FILE, CLAUDE_GUIDE, CLAUDE_GUIDE_FILE,
     ClaudeServer, GUIDE_FILE, MAX_PROGRAM_PATH, MCP_SERVER, McpConfig, McpPaths,
-    OPENCODE_CONFIG_FILE, OpencodeServer, ProgramRef, READ_TOOLS, Shell, assistant_guide,
-    check_program_name, check_program_path, login_line, mcp_config, quote, start_line,
+    OPENCODE_CONFIG_FILE, OpencodeServer, ProgramRef, READ_TOOLS, Shell, WRITE_TOOLS,
+    assistant_guide, check_program_name, check_program_path, login_line, mcp_config, quote,
+    start_line,
 };
 pub use annotation::{
     HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_NOTE_UNITS, MAX_QUOTE_UNITS,
-    NoteAnchor, NoteSource, PagePart, Rect, check_note, check_quote,
+    NoteAnchor, NoteSource, PagePart, Rect, check_note, check_quote, same_text,
 };
 pub use book::{BookFormat, BookStatus, Location, sort_key};
 pub use book_parts::{

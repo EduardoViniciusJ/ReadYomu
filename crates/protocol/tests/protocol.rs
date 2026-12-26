@@ -367,3 +367,50 @@ fn unknown_tools_and_arguments_are_refused() {
         );
     }
 }
+
+/// The writing tools, as the sidecar sends them.
+fn writes() -> [serde_json::Value; 5] {
+    [
+        json!({ "name": "create_note", "args": { "book_id": "b", "body": "x" } }),
+        json!({ "name": "edit_note", "args": { "book_id": "b", "id": "n", "body": "x" } }),
+        json!({ "name": "create_highlight",
+            "args": { "book_id": "b", "color": "blue", "note": null } }),
+        json!({ "name": "edit_highlight",
+            "args": { "book_id": "b", "id": "h", "color": "blue", "note": null } }),
+        json!({ "name": "edit_highlight",
+            "args": { "book_id": "b", "id": "h", "color": null, "note": "x" } }),
+    ]
+}
+
+#[test]
+fn the_writing_tools_have_a_stable_wire_format() {
+    for tool in writes() {
+        let line = json!({ "call": { "id": 1, "tool": tool } });
+        let call = decode::<ToApp>(line.to_string().as_bytes());
+        let call = call.unwrap_or_else(|error| panic!("{error}: {tool}"));
+        assert_eq!(serde_json::to_value(&call).unwrap(), line);
+    }
+}
+
+#[test]
+fn a_writing_tool_takes_only_its_own_arguments() {
+    for tool in writes() {
+        for field in ["path", "source", "place"] {
+            let mut extra = tool.clone();
+            extra["args"][field] = json!("x");
+            let line = json!({ "call": { "id": 1, "tool": extra } }).to_string();
+            let decoded = decode::<ToApp>(line.as_bytes());
+            assert_eq!(decoded, Err(ProtocolError::Malformed), "{line}");
+        }
+    }
+}
+
+#[test]
+fn there_is_no_message_to_delete() {
+    for name in ["delete_note", "delete_highlight"] {
+        let tool = json!({ "name": name, "args": { "book_id": "b", "id": "x" } });
+        let line = json!({ "call": { "id": 1, "tool": tool } }).to_string();
+        let decoded = decode::<ToApp>(line.as_bytes());
+        assert_eq!(decoded, Err(ProtocolError::Malformed), "{line}");
+    }
+}

@@ -31,6 +31,26 @@ impl Library {
         point: Option<&NotePoint>,
         body: &str,
     ) -> Result<String, StoreError> {
+        self.insert_note(book_id, point, body, NoteSource::User)
+    }
+
+    /// The same for a note the AI wrote, always at a point of the book.
+    pub fn add_ai_note(
+        &self,
+        book_id: &str,
+        point: &NotePoint,
+        body: &str,
+    ) -> Result<String, StoreError> {
+        self.insert_note(book_id, Some(point), body, NoteSource::Ai)
+    }
+
+    fn insert_note(
+        &self,
+        book_id: &str,
+        point: Option<&NotePoint>,
+        body: &str,
+        source: NoteSource,
+    ) -> Result<String, StoreError> {
         let id = new_id();
         self.conn().execute(
             "INSERT INTO notes (id, book_id, segment, offset, anchor, body, source,
@@ -43,7 +63,7 @@ impl Library {
                 point.map(|point| point.location.offset),
                 point.map(|point| to_json(&point.anchor)).transpose()?,
                 body,
-                NoteSource::User.tag(),
+                source.tag(),
                 now(),
             ],
         )?;

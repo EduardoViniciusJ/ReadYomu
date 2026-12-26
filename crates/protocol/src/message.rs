@@ -51,6 +51,30 @@ pub enum Tool {
     ListNotes {
         cursor: Option<u32>,
     },
+    /// A tool that writes names the book it means: the user may have opened another
+    /// one since. Nothing deletes.
+    CreateNote {
+        book_id: String,
+        body: String,
+    },
+    EditNote {
+        book_id: String,
+        id: String,
+        body: String,
+    },
+    /// Of the text selected in the reader.
+    CreateHighlight {
+        book_id: String,
+        color: String,
+        note: Option<String>,
+    },
+    /// `None` leaves the color or the note as it is.
+    EditHighlight {
+        book_id: String,
+        id: String,
+        color: Option<String>,
+        note: Option<String>,
+    },
 }
 
 /// What the app sends.

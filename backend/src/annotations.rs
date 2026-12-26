@@ -49,6 +49,7 @@ pub struct HighlightView {
     note: Option<String>,
     /// The text was not found in the book.
     orphan: bool,
+    source: &'static str,
     chapter: Option<String>,
     /// Estimated in an EPUB or a TXT.
     page: Option<u32>,
@@ -92,6 +93,7 @@ impl HighlightView {
             color: highlight.color.tag(),
             note: highlight.note,
             orphan: highlight.orphan,
+            source: highlight.source.tag(),
             chapter: place.chapter,
             page: place.page,
             publisher_page: place.publisher_page,
@@ -233,7 +235,8 @@ fn check_noted_book(store: &Store, id: &str) -> Result<()> {
     find(store, &note.book_id).map(drop)
 }
 
-fn passage(place: HighlightPlace, book: &Book) -> Result<Passage> {
+/// The place of a highlight, checked.
+pub fn passage(place: HighlightPlace, book: &Book) -> Result<Passage> {
     let location = location(place.segment, place.offset)?;
     let anchor: HighlightAnchor = read_anchor(place.anchor)?;
     let fits = anchor.check(book.format, location, book.page_count);
@@ -272,7 +275,7 @@ fn read_anchor<T: DeserializeOwned>(anchor: Value) -> Result<T> {
     serde_json::from_value(anchor).map_err(|_| invalid)
 }
 
-fn parse_color(color: &str) -> Result<HighlightColor> {
+pub fn parse_color(color: &str) -> Result<HighlightColor> {
     HighlightColor::from_tag(color).ok_or(DomainError::InvalidColor.code())
 }
 

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, BookFormat, BookNote, Highlight, HighlightPlace } from "../../contracts";
 import { sampleAnnotations } from "../../dev/sampleAnnotations";
@@ -6,11 +6,12 @@ import { DEFAULT_READING_SETTINGS, sampleBackend } from "../../dev/sampleBackend
 import { messages } from "../../i18n";
 import { Reader } from "../Reader";
 import type { BookViewControls, BookViewProps } from "../types";
+import { useAnnotations } from "./useAnnotations";
 
 const t = messages("pt-BR");
 const rect = { left: 100, top: 100, width: 80, height: 20, right: 180, bottom: 120 } as DOMRect;
 const place: HighlightPlace = { segment: 1, offset: 4, anchor: { cfi: "epubcfi(/6/4!/4/2,/1:4,/1:9)" }, quote: "coração", prefix: "o ", suffix: " 😀" };
-const saved: Highlight = { ...place, id: "h1", color: "green", note: null, orphan: false, chapter: null, page: null, createdAt: 0, updatedAt: 0 };
+const saved: Highlight = { ...place, id: "h1", color: "green", note: null, orphan: false, source: "user", chapter: null, page: null, createdAt: 0, updatedAt: 0 };
 const note: BookNote = { id: "n1", segment: 1, offset: 0, anchor: { cfi: "epubcfi(/6/4)" }, body: "solta <b>x</b>", source: "user", chapter: null, page: null, createdAt: 0, updatedAt: 0 };
 
 beforeEach(() => {
@@ -266,6 +267,88 @@ describe("loose notes", () => {
     await press("Apagar nota");
     await press("Apagar");
     expect(view().notes).toEqual([]);
+  });
+});
+
+describe("what the AI writes while the book is open", () => {
+  const byAi: BookNote = { ...note, id: "n2", body: "da IA", source: "ai" };
+
+  function listening(overrides: Partial<Backend> = {}) {
+    const highlights: Highlight[] = [];
+    const notes: BookNote[] = [note];
+    let tell = (_bookId: string) => {};
+    const unsubscribe = vi.fn();
+    const store = sampleAnnotations(highlights, notes);
+    const subscribeAnnotations = async (listener: (bookId: string) => void) => {
+      tell = listener;
+      return unsubscribe;
+    };
+    const backend: Backend = { ...sampleBackend(0), ...store, subscribeAnnotations, ...overrides };
+    const onError = vi.fn();
+    const hook = renderHook(() => useAnnotations(backend, "b1", onError));
+    return { ...hook, highlights, notes, store, unsubscribe, onError, tell: (bookId: string) => act(async () => tell(bookId)) };
+  }
+
+  it("shows at once, and an edit too", async () => {
+    const { result, notes, highlights, tell } = listening();
+    await act(async () => {});
+    notes[0] = { ...note, body: "editada" };
+    notes.push(byAi);
+    highlights.push({ ...saved, source: "ai" });
+    expect(result.current.notes).toEqual([note]);
+    await tell("b1");
+    expect(result.current.notes.map(({ body }) => body)).toEqual(["editada", "da IA"]);
+    expect(result.current.highlights).toEqual([{ ...saved, source: "ai" }]);
+  });
+
+  it("does not list again for another book", async () => {
+    const { result, notes, tell } = listening();
+    await act(async () => {});
+    notes.push(byAi);
+    await tell("b2");
+    expect(result.current.notes).toEqual([note]);
+  });
+
+  it("does not lose what the user saved while an older list was on its way", async () => {
+    const lists: ((notes: BookNote[]) => void)[] = [];
+    const listNotes = vi.fn(() => new Promise<BookNote[]>((resolve) => lists.push(resolve)));
+    const { result, tell } = listening({ listNotes });
+    await act(async () => lists.shift()?.([note]));
+    await tell("b1");
+    await act(async () => void (await result.current.addNote({ segment: 1, offset: 0, anchor: { cfi: "epubcfi(/6/4)" } }, "minha")));
+    const mine = result.current.notes[1] as BookNote;
+    expect(mine.body).toBe("minha");
+    // The old list, without it, is not shown: it is asked for again.
+    await act(async () => lists.shift()?.([note, byAi]));
+    expect(result.current.notes).toEqual([note, mine]);
+    await act(async () => lists.shift()?.([note, byAi, mine]));
+    expect(result.current.notes).toEqual([note, byAi, mine]);
+  });
+
+  it("does not show twice a note that a list brought before its own answer", async () => {
+    let answer = (_added: BookNote) => {};
+    const createNote = () => new Promise<BookNote>((resolve) => (answer = resolve));
+    const { result, notes, tell } = listening({ createNote });
+    await act(async () => {});
+    const mine: BookNote = { ...note, id: "n3", body: "minha" };
+    const adding = result.current.addNote({ segment: 1, offset: 0, anchor: { cfi: "epubcfi(/6/4)" } }, "minha");
+    notes.push(mine);
+    await tell("b1");
+    await act(async () => {
+      answer(mine);
+      await adding;
+    });
+    expect(result.current.notes).toEqual([note, mine]);
+  });
+
+  it("stops listening when the book closes, and is quiet if it never could", async () => {
+    const { unmount, unsubscribe } = listening();
+    await act(async () => unmount());
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    const failing = listening({ subscribeAnnotations: () => Promise.reject(new Error("no")) });
+    await act(async () => {});
+    expect(failing.result.current.notes).toEqual([note]);
+    expect(failing.onError).not.toHaveBeenCalled();
   });
 });
 

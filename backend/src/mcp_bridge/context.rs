@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::current_book::{CurrentBook, OpenBook, Span};
 use crate::library;
-use crate::store::{Book, Store};
+use crate::store::{Book, Position, Store};
 
 /// Every failure is a stable code; the sidecar turns it into a message.
 pub type Answer<T> = Result<T, &'static str>;
@@ -29,8 +29,8 @@ pub struct Reading<'a> {
     pub store: &'a Store,
     pub book: Book,
     pub open: OpenBook,
-    /// Where the reading stopped, as saved; the start of the book if never opened.
-    saved: Option<Location>,
+    /// Where the reading stopped, as saved; `None` if never opened.
+    pub saved: Option<Position>,
     /// How far the user has read.
     reached: Location,
     /// Characters of each segment.
@@ -46,7 +46,7 @@ impl<'a> Reading<'a> {
         let lengths = store.content.lengths(&book.id).map_err(|e| e.code())?;
         Ok(Self {
             store,
-            saved: position.map(|p| p.position.location),
+            saved: position.map(|p| p.position),
             book,
             open,
             reached,
@@ -75,7 +75,8 @@ impl<'a> Reading<'a> {
     /// Where the reader is: what it shows, or else where the reading stopped.
     pub fn here(&self) -> Location {
         let shown = self.open.view.map(|view| view.start);
-        shown.or(self.saved).unwrap_or_default()
+        let saved = self.saved.as_ref().map(|position| position.location);
+        shown.or(saved).unwrap_or_default()
     }
 
     pub fn chapters(&self) -> Answer<Vec<Chapter>> {

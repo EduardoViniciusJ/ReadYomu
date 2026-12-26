@@ -5,6 +5,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use readyomu_domain::Location;
 
+use crate::store::Passage;
+
 /// A place in the book, from `start` to `end`, already checked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Span {
@@ -13,16 +15,18 @@ pub struct Span {
 }
 
 /// What the user selected. `text` is what the window saw: only a PDF uses it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Selection {
     pub span: Span,
     pub text: String,
     /// The window left out the end of a long text.
     pub truncated: bool,
+    /// What a highlight of it would be, already checked; `None` if it cannot be one.
+    pub passage: Option<Passage>,
 }
 
 /// The open book as the AI tools see it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct OpenBook {
     pub id: String,
     /// What the reader shows; `None` until it tells.

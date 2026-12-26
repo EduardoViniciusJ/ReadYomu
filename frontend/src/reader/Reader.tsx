@@ -27,7 +27,7 @@ import { ReaderFooter } from "./ReaderFooter";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./SettingsPanel";
 import { type SideTab, SidePanel } from "./SidePanel";
-import { useAiSelection } from "./aiReading";
+import { useAiPanelEntry, useAiSelection } from "./aiReading";
 import { TerminalPanel, useChats } from "./terminal/TerminalPanel";
 import { TopBar } from "./TopBar";
 import type {
@@ -108,6 +108,8 @@ export function Reader({
   const [link, setLink] = useState<string | null>(null);
   const shownError = error ?? settingsError ?? actionError;
   const controls = useRef<BookViewControls | null>(null);
+  // A failure is already told by the view.
+  useAiPanelEntry(() => void controls.current?.savePosition().catch(() => {}));
   const page = useRef<HTMLElement>(null);
   const View = views[book.format];
   const annotations = useAnnotations(backend, book.id, failed);
