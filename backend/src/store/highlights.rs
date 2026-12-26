@@ -1,6 +1,7 @@
 use readyomu_domain::{HighlightAnchor, HighlightColor, Location, NoteSource, PagePart, same_text};
 use rusqlite::{Connection, Row, params};
 
+use super::canvas::keep_highlight_as_text;
 use super::{Library, StoreError, found, new_id, now, read_json, read_tag, to_json};
 
 /// The highlighted text and where it is.
@@ -157,9 +158,13 @@ impl Library {
         )?)
     }
 
+    /// Its cards on the canvas become text.
     pub fn delete_highlight(&self, id: &str) -> Result<(), StoreError> {
-        let sql = "DELETE FROM highlights WHERE id = ?1";
-        found(self.conn().execute(sql, [id])?)
+        let mut conn = self.conn();
+        let tx = conn.transaction()?;
+        keep_highlight_as_text(&tx, id)?;
+        found(tx.execute("DELETE FROM highlights WHERE id = ?1", [id])?)?;
+        Ok(tx.commit()?)
     }
 }
 

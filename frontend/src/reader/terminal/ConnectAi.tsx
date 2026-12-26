@@ -1,9 +1,11 @@
+import { DownloadIcon, FolderIcon, LogInIcon, PlayIcon, RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AgentState, AgentStatus, AiAction, AiAgent, AiAgents, AiSettings } from "../../contracts";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { MenuButton, MenuItem } from "../../components/ui/menu";
+import type { AgentCommand, AgentState, AgentStatus, AiAction, AiAgent, AiAgents, AiSettings } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey, Messages } from "../../i18n";
-import { FolderIcon, ImportIcon, PlayIcon, RefreshIcon, SignInIcon } from "../../library/icons";
-import { MenuButton, MenuItem } from "../../library/Menu";
 import { AgentMark } from "./AgentMark";
 
 interface AgentInfo {
@@ -41,7 +43,7 @@ interface ConnectAiProps {
   /** There is room for one more chat. */
   ready: boolean;
   /** Opens a chat that types the line. Only ever called from a click. */
-  onStart: (agent: AiAgent, line: string) => void;
+  onStart: (agent: AiAgent, action: AiAction, command: AgentCommand) => void;
   t: Messages;
 }
 
@@ -53,6 +55,8 @@ interface ConnectAiProps {
 export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiProps) {
   const [check, setCheck] = useState<Check>({ kind: "checking" });
   const [error, setError] = useState<MessageKey | null>(null);
+  /** The program whose line Rust is making: Codex takes a few seconds. */
+  const [starting, setStarting] = useState<AiAgent | null>(null);
   const fail = (reason: unknown) => setError(errorKey(reason));
   /** Only the answer of the latest check counts; none after the list closed. */
   const latest = useRef(0);
@@ -81,7 +85,11 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
 
   const run = (agent: AiAgent, action: AiAction) => {
     setError(null);
-    backend.aiAgentCommand(bookId, agent, action).then((line) => onStart(agent, line), fail);
+    setStarting(agent);
+    backend
+      .aiAgentCommand(bookId, agent, action)
+      .then((command) => onStart(agent, action, command), fail)
+      .finally(() => setStarting(null));
   };
   const savePath = (agent: AiAgent, path: string | null) => {
     setError(null);
@@ -92,10 +100,10 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
     <section aria-label={t.connectAi} className="flex flex-col gap-2 text-sm">
       <header className="flex items-center justify-between gap-2">
         <h3 className="font-medium">{t.connectAi}</h3>
-        <button type="button" className="btn btn-ghost btn-xs" disabled={checking} onClick={recheck}>
-          <RefreshIcon />
+        <Button variant="ghost" size="xs" disabled={checking} onClick={recheck}>
+          <RefreshCwIcon />
           {checking ? t.aiChecking : t.aiRecheck}
-        </button>
+        </Button>
       </header>
       <ul className="flex flex-col gap-2">
         {AGENTS.map((info) => (
@@ -105,7 +113,8 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
             state={rowState(info.agent)}
             last={ai.last === info.agent}
             given={ai.paths[info.agent]}
-            ready={ready}
+            ready={ready && starting === null}
+            starting={starting === info.agent}
             onRun={(action) => run(info.agent, action)}
             onInstall={() => void backend.openExternalLink(info.install).catch(fail)}
             onPath={(path) => savePath(info.agent, path)}
@@ -114,7 +123,7 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
         ))}
       </ul>
       {error && (
-        <p role="alert" className="text-error">
+        <p role="alert" className="text-destructive">
           {t[error]}
         </p>
       )}
@@ -128,6 +137,7 @@ interface AgentRowProps {
   last: boolean;
   given: string | null;
   ready: boolean;
+  starting: boolean;
   onRun: (action: AiAction) => void;
   onInstall: () => void;
   onPath: (path: string | null) => void;
@@ -138,29 +148,28 @@ const STATE_COLOR: Record<RowState, string> = {
   ready: "text-success",
   installed: "text-success",
   needsLogin: "text-warning",
-  notInstalled: "text-muted",
-  checking: "text-muted",
-  failed: "text-error",
+  notInstalled: "text-muted-foreground",
+  checking: "text-muted-foreground",
+  failed: "text-destructive",
 };
 
 /** One main button, for the next step; the rest is in the menu. */
-function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t }: AgentRowProps) {
+function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall, onPath, t }: AgentRowProps) {
   const [editingPath, setEditingPath] = useState(false);
   const { agent, name } = info;
   const stateText = state === "checking" ? t.aiChecking : state === "failed" ? t.aiCheckFailed : t[STATE_TEXT[state]];
   const runButton = (action: AiAction, main: boolean) => {
     const text = action === "login" ? t.aiLogin : t.aiStart;
     return (
-      <button
-        type="button"
-        className={`btn btn-sm ${main ? "btn-neutral" : ""}`}
+      <Button
+        variant={main ? "default" : "outline"}
         aria-label={`${text} ${name}`}
         disabled={!ready}
         onClick={() => onRun(action)}
       >
-        {action === "login" ? <SignInIcon /> : <PlayIcon />}
-        {text}
-      </button>
+        {action === "login" ? <LogInIcon /> : <PlayIcon />}
+        {starting && action === "start" ? t.aiStarting : text}
+      </Button>
     );
   };
   return (
@@ -170,7 +179,7 @@ function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t
           <p className="flex h-10 items-center">
             <AgentMark agent={agent} name={name} />
           </p>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             <span className={`flex items-center gap-1.5 ${STATE_COLOR[state]}`}>
               <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
               <span>{stateText}</span>
@@ -181,10 +190,10 @@ function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t
         </div>
         <div className="flex items-center gap-1">
           {(state === "notInstalled" || state === "failed") && (
-            <button type="button" className="btn btn-sm" aria-label={`${t.aiInstall} ${name}`} onClick={onInstall}>
-              <ImportIcon />
+            <Button aria-label={`${t.aiInstall} ${name}`} onClick={onInstall}>
+              <DownloadIcon />
               {t.aiInstall}
-            </button>
+            </Button>
           )}
           {/* Whether it has a login is not known: both steps show. */}
           {state === "installed" && runButton("login", false)}
@@ -193,11 +202,10 @@ function AgentRow({ info, state, last, given, ready, onRun, onInstall, onPath, t
           <MenuButton
             label={`${t.aiMore} ${name}`}
             title={t.aiMore}
-            className="btn-ghost"
             items={({ menu, afterClose }) => (
               <>
                 {state === "ready" && (
-                  <MenuItem Icon={SignInIcon} menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("login"))}>
+                  <MenuItem Icon={LogInIcon} menu={menu} disabled={!ready} onSelect={() => afterClose(() => onRun("login"))}>
                     {t.aiLogin}
                   </MenuItem>
                 )}
@@ -255,7 +263,7 @@ function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
   const path = text.trim();
   return (
     <form
-      className="flex animate-born flex-col gap-1.5 border-t border-base-300 pt-3"
+      className="flex animate-born flex-col gap-1.5 border-t border-border pt-3"
       onSubmit={(event) => {
         event.preventDefault();
         if (path) onSave(path);
@@ -263,8 +271,8 @@ function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
     >
       <span className="text-xs font-medium">{t.aiPath}</span>
       <div className="flex flex-wrap items-center gap-1">
-        <input
-          className="input input-sm min-w-0 flex-1"
+        <Input
+          className="min-w-0 flex-1"
           aria-label={`${t.aiPath} ${name}`}
           value={text}
           autoFocus={focus}
@@ -272,16 +280,16 @@ function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
           autoComplete="off"
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="submit" className="btn btn-sm" disabled={!path || path === given}>
+        <Button type="submit" disabled={!path || path === given}>
           {t.aiPathSave}
-        </button>
+        </Button>
         {given !== null && (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => onSave(null)}>
+          <Button variant="ghost" onClick={() => onSave(null)}>
             {t.aiPathClear}
-          </button>
+          </Button>
         )}
       </div>
-      <p className="text-xs text-muted">{t.aiPathHint}</p>
+      <p className="text-xs text-muted-foreground">{t.aiPathHint}</p>
     </form>
   );
 }

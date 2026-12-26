@@ -63,6 +63,16 @@ describe("settings screen", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Appearance" })).toBeTruthy();
   });
 
+  it("offers the three themes, and blue changes the colors", async () => {
+    const backend = open();
+    const settings = await goToSettings();
+    const select = settings.getByLabelText("Tema") as HTMLSelectElement;
+    expect([...select.options].map(({ text }) => text)).toEqual(["Claro", "Escuro", "Azul"]);
+    fireEvent.change(select, { target: { value: "blue" } });
+    await waitFor(() => expect(backend.setUiTheme).toHaveBeenCalledWith("blue"));
+    await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("readyomu-blue"));
+  });
+
   it("turns the check on open off and on", async () => {
     const backend = open();
     const settings = await goToSettings();

@@ -11,9 +11,12 @@ import type {
   ReadingPosition,
   ReadingSettings,
   ReadingStats,
+  SearchHit,
 } from "../contracts";
 import { sampleAnnotations } from "./sampleAnnotations";
 import { sampleNotebook } from "./sampleNotebook";
+import { sampleCanvas } from "./sampleCanvas";
+import { sampleChats } from "./sampleChats";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
 import { sampleTerminal } from "./sampleTerminal";
@@ -105,6 +108,7 @@ export function sampleBackend(count: number): Backend {
     readingSettings: DEFAULT_READING_SETTINGS,
     dailyGoalMinutes: null,
     terminalNoticeSeen: false,
+    speech: { rate: 100, voices: {} },
     checkUpdates: true,
     ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
   };
@@ -126,6 +130,7 @@ export function sampleBackend(count: number): Backend {
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
     setUiTheme: async (uiTheme) => change({ uiTheme }),
     setReadingSettings: async (readingSettings) => change({ readingSettings }),
+    setSpeechSettings: async (speech) => change({ speech }),
     listBooks: async () => books,
     openBook: async (id) => {
       const book = books.find((candidate) => candidate.id === id);
@@ -162,10 +167,7 @@ export function sampleBackend(count: number): Backend {
       { agent: "codex", state: "needsLogin", path: "C:\\Users\\you\\bin\\codex.exe" },
       { agent: "opencode", state: state.ai.paths.opencode ? "installed" : "notInstalled", path: state.ai.paths.opencode },
     ],
-    aiAgentCommand: async (_bookId, agent, action) => {
-      if (action === "start") change({ ai: { ...state.ai, last: agent } });
-      return action === "login" ? `${agent} login` : agent;
-    },
+    ...sampleChats((agent) => change({ ai: { ...state.ai, last: agent } })),
     setAiAgentPath: async (agent, path) => change({ ai: { ...state.ai, paths: { ...state.ai.paths, [agent]: path } } }),
     listBookmarks: async (bookId) => bookmarks.get(bookId) ?? [],
     addBookmark: async (bookId, bookmark) => {
@@ -178,12 +180,21 @@ export function sampleBackend(count: number): Backend {
     },
     ...sampleAnnotations(),
     ...sampleNotebook(),
+    ...sampleCanvas(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),
     searchBook: async () => ({ hits: [], nextCursor: null }),
+    searchLibrary: async (query) => ({
+      books: books.slice(0, 5).map((book) => ({ book, hits: [sampleHit(query)], nextCursor: null })),
+      nextCursor: null,
+    }),
     recordReading: async () => {},
     getReadingStats: async () => sampleStats(),
     setDailyGoal: async (dailyGoalMinutes) => change({ dailyGoalMinutes }),
     subscribe: async () => () => {},
   };
+}
+
+function sampleHit(query: string): SearchHit {
+  return { locator: { segment: 0, offset: 0 }, snippet: { before: "… before ", match: query, after: " after …" } };
 }

@@ -1,9 +1,9 @@
+import { BookOpenIcon, CalendarIcon, ChartColumnIcon, ClockIcon, FilesIcon, FlameIcon, type LucideIcon, TrophyIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import type { Backend, BookSummary, ReadingStats, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { BookProgress } from "../library/BookMeta";
-import { CalendarIcon, ClockIcon, type IconType, PagesIcon, ReadingIcon, StatisticsIcon, StreakIcon, TrophyIcon } from "../library/icons";
 import { DailyBars } from "./DailyBars";
 import { DailyGoal } from "./DailyGoal";
 import { duration } from "./days";
@@ -36,11 +36,11 @@ export function Statistics({ backend, goal, onGoal, error, language, t, menu }: 
         <h1 className="text-2xl font-semibold tracking-tight">{t.statistics}</h1>
       </div>
       {problem && (
-        <p role="alert" className="text-error">
+        <p role="alert" className="text-destructive">
           {t[problem]}
         </p>
       )}
-      {!loaded && !loadError && <p className="text-muted">{t.loadingStats}</p>}
+      {!loaded && !loadError && <p className="text-muted-foreground">{t.loadingStats}</p>}
       {loaded && <Loaded {...loaded} goal={goal} onGoal={onGoal} language={language} t={t} />}
     </main>
   );
@@ -80,17 +80,17 @@ function Loaded({ stats, books, goal, onGoal, language, t }: LoadedProps) {
   return (
     <>
       <dl className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <Figure Icon={StreakIcon} name={t.currentStreak} value={inDays(stats.currentStreak)} />
+        <Figure Icon={FlameIcon} name={t.currentStreak} value={inDays(stats.currentStreak)} />
         <Figure Icon={TrophyIcon} name={t.longestStreak} value={inDays(stats.longestStreak)} />
         <Figure Icon={ClockIcon} name={t.readToday} value={duration(secondsToday)} />
-        <Figure Icon={PagesIcon} name={t.weekPages} value={Math.round(stats.weekPages).toLocaleString(language)} />
+        <Figure Icon={FilesIcon} name={t.weekPages} value={Math.round(stats.weekPages).toLocaleString(language)} />
       </dl>
       <DailyGoal goal={goal} secondsToday={secondsToday} onGoal={onGoal} t={t} />
       <Section Icon={CalendarIcon} title={t.readingBoard}>
-        {stats.longestStreak === 0 && <p className="mb-3 text-muted">{t.noStats}</p>}
+        {stats.longestStreak === 0 && <p className="mb-3 text-muted-foreground">{t.noStats}</p>}
         <HabitBoard days={days} streak={stats.currentStreak} today={today} language={language} t={t} />
       </Section>
-      <Section Icon={StatisticsIcon} title={t.lastDays}>
+      <Section Icon={ChartColumnIcon} title={t.lastDays}>
         <DailyBars days={days} today={today} language={language} t={t} />
       </Section>
       <ReadingNow stats={stats} books={books} language={language} t={t} />
@@ -98,10 +98,10 @@ function Loaded({ stats, books, goal, onGoal, language, t }: LoadedProps) {
   );
 }
 
-function Figure({ Icon, name, value }: { Icon: IconType; name: string; value: string }) {
+function Figure({ Icon, name, value }: { Icon: LucideIcon; name: string; value: string }) {
   return (
     <div className="tile flex flex-col-reverse gap-1">
-      <dt className="flex items-center gap-2 text-sm text-muted">
+      <dt className="flex items-center gap-2 text-sm text-muted-foreground">
         <Icon />
         {name}
       </dt>
@@ -110,7 +110,7 @@ function Figure({ Icon, name, value }: { Icon: IconType; name: string; value: st
   );
 }
 
-function Section({ Icon, title, children }: { Icon: IconType; title: string; children: ReactNode }) {
+function Section({ Icon, title, children }: { Icon: LucideIcon; title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="tile">
       <h2 className="mb-4 flex items-center gap-2.5 text-base font-medium">
@@ -131,8 +131,8 @@ function ReadingNow({ stats, books, language, t }: Omit<LoadedProps, "goal" | "o
     .slice(0, MAX_BOOKS);
   if (reading.length === 0) return null;
   return (
-    <Section Icon={ReadingIcon} title={t.readingNow}>
-      <ul className="flex max-w-2xl flex-col divide-y divide-base-300">
+    <Section Icon={BookOpenIcon} title={t.readingNow}>
+      <ul className="flex max-w-2xl flex-col divide-y divide-border">
         {reading.map((book) => (
           <li key={book.id} className="flex flex-col gap-1 py-3">
             <span className="font-medium wrap-anywhere">{book.title}</span>

@@ -1,0 +1,127 @@
+//! The canvas of a book: cards, arrows and groups on an endless board.
+//!
+//! Sizes and places are in the board's own pixels, whatever the zoom. Text limits
+//! count UTF-16 units, like the ones of the notes.
+
+use std::fmt;
+
+use crate::annotation::units;
+use crate::{Color, DomainError, HighlightColor};
+
+/// The longest highlight with the longest note fits: a card keeps both as text when
+/// the highlight is deleted.
+pub const MAX_CARD_UNITS: usize = 32_000;
+/// UTF-16 units of the title of a group and of the text of an arrow.
+pub const MAX_CANVAS_LABEL_UNITS: usize = 200;
+/// Cards and groups of one book.
+pub const MAX_CANVAS_NODES: usize = 2_000;
+/// Arrows of one book.
+pub const MAX_CANVAS_EDGES: usize = 4_000;
+/// How far from the center of the board a node may be.
+const MAX_PLACE: f64 = 1_000_000.0;
+const MIN_SIDE: f64 = 40.0;
+const MAX_SIDE: f64 = 10_000.0;
+
+/// What a node of the board is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasNodeKind {
+    /// Shows a highlight of the book.
+    Highlight,
+    /// Shows a note of the book.
+    Note,
+    /// The user's own text, only on the board.
+    Text,
+    /// A frame with a title, around other cards.
+    Group,
+}
+
+impl CanvasNodeKind {
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::Highlight => "highlight",
+            Self::Note => "note",
+            Self::Text => "text",
+            Self::Group => "group",
+        }
+    }
+
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        [Self::Highlight, Self::Note, Self::Text, Self::Group]
+            .into_iter()
+            .find(|kind| kind.tag() == tag)
+    }
+
+    /// The text a node of this kind may hold. A highlight and a note show the
+    /// book's, so they hold none.
+    pub fn check_body(self, body: &str) -> Result<(), DomainError> {
+        match self {
+            Self::Highlight | Self::Note if !body.is_empty() => Err(DomainError::InvalidValue),
+            Self::Highlight | Self::Note => Ok(()),
+            Self::Text => fits(body, MAX_CARD_UNITS),
+            Self::Group => check_canvas_label(body),
+        }
+    }
+}
+
+/// The color of a node: one of the highlights', or any other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasColor {
+    Highlight(HighlightColor),
+    Custom(Color),
+}
+
+impl CanvasColor {
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        let custom = || Color::from_hex(tag).map(Self::Custom);
+        HighlightColor::from_tag(tag)
+            .map(Self::Highlight)
+            .or_else(custom)
+    }
+}
+
+impl fmt::Display for CanvasColor {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::Highlight(color) => f.write_str(color.tag()),
+            Self::Custom(color) => color.fmt(f),
+        }
+    }
+}
+
+/// Where a node is and how big. The place does not depend on its group.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CanvasRect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl CanvasRect {
+    pub fn check(self) -> Result<(), DomainError> {
+        // Not a number is in no range.
+        let on_board = |place: f64| (-MAX_PLACE..=MAX_PLACE).contains(&place);
+        let side = |length: f64| (MIN_SIDE..=MAX_SIDE).contains(&length);
+        let fits = on_board(self.x) && on_board(self.y) && side(self.w) && side(self.h);
+        fits.then_some(()).ok_or(DomainError::InvalidValue)
+    }
+}
+
+/// The text of an arrow. It may be empty.
+pub fn check_canvas_label(label: &str) -> Result<(), DomainError> {
+    fits(label, MAX_CANVAS_LABEL_UNITS)
+}
+
+fn fits(text: &str, limit: usize) -> Result<(), DomainError> {
+    let fits = units(text) <= limit;
+    fits.then_some(()).ok_or(DomainError::CanvasTextTooLong)
+}
+
+/// Whether a board with this many nodes and arrows is still allowed.
+pub fn check_canvas_size(nodes: usize, edges: usize) -> Result<(), DomainError> {
+    let fits = nodes <= MAX_CANVAS_NODES && edges <= MAX_CANVAS_EDGES;
+    fits.then_some(()).ok_or(DomainError::CanvasFull)
+}
+
+#[cfg(test)]
+mod tests;

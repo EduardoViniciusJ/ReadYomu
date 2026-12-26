@@ -1,5 +1,7 @@
 import { type KeyboardEvent, type ReactNode, type Ref, useEffect, useImperativeHandle, useRef } from "react";
+import { Dialog, DIALOG_BOX } from "../components/ui/dialog";
 import { pressed, type Shortcut } from "../keys";
+import { cn } from "../lib/utils";
 
 export interface ModalHandle {
   /** Closes the dialog, which gives the focus back to where it was. */
@@ -18,7 +20,7 @@ interface ModalProps {
 }
 
 /** A native modal dialog. No key pressed in it reaches the shortcuts of the screen below. */
-export function Modal({ ref, label, toggle, onClose, onKeyDown, className = "", children }: ModalProps) {
+export function Modal({ ref, label, toggle, onClose, onKeyDown, className, children }: ModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -40,16 +42,15 @@ export function Modal({ ref, label, toggle, onClose, onKeyDown, className = "", 
     } else onKeyDown?.(event);
   };
   return (
-    <dialog
+    <Dialog
       ref={dialog}
-      className="modal"
       aria-label={label}
       onClose={onClose}
       onKeyDown={keyDown}
       // A click outside the box.
       onClick={(event) => event.target === dialog.current && close()}
     >
-      <div className={`modal-box flex flex-col border border-control p-0 ${className}`}>{children}</div>
-    </dialog>
+      <div className={cn(DIALOG_BOX, "relative flex max-h-[85vh] flex-col overflow-hidden", className)}>{children}</div>
+    </Dialog>
   );
 }

@@ -1,6 +1,10 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Button } from "../components/ui/button";
+import { Dialog, DIALOG_BOX } from "../components/ui/dialog";
+import { Input } from "../components/ui/input";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
+import { cn } from "../lib/utils";
 
 /** Rust refuses longer names. */
 const MAX_NAME = 100;
@@ -41,18 +45,18 @@ export function CollectionDialog({ title, action, name, t, save, onClose }: Coll
   };
 
   return (
-    <dialog ref={dialog} className="modal" aria-labelledby="collection-title" onClose={onClose}>
-      <form className="modal-box flex max-w-md flex-col gap-4 border border-control bg-base-100" onSubmit={(event) => void submit(event)}>
-        <h2 id="collection-title" className="text-xl font-medium tracking-tight">
+    <Dialog ref={dialog} aria-labelledby="collection-title" onClose={onClose}>
+      <form className={cn(DIALOG_BOX, "flex flex-col gap-4 p-6")} onSubmit={(event) => void submit(event)}>
+        <h2 id="collection-title" className="text-lg font-semibold tracking-tight">
           {title}
         </h2>
         <label className="flex flex-col gap-2 text-sm">
           {t.collectionName}
-          <input
+          <Input
             type="text"
             autoFocus
             maxLength={MAX_NAME}
-            className="input w-full"
+            className="w-full"
             aria-invalid={error !== null}
             aria-describedby={error ? "collection-error" : undefined}
             value={value}
@@ -60,19 +64,19 @@ export function CollectionDialog({ title, action, name, t, save, onClose }: Coll
           />
         </label>
         {error && (
-          <p id="collection-error" role="alert" className="text-sm text-error">
+          <p id="collection-error" role="alert" className="text-sm text-destructive">
             {t[error]}
           </p>
         )}
         <div className="flex justify-end gap-2">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => dialog.current?.close()}>
+          <Button variant="ghost" onClick={() => dialog.current?.close()}>
             {t.cancel}
-          </button>
-          <button type="submit" disabled={busy || !value.trim()} className="btn btn-neutral btn-sm">
+          </Button>
+          <Button variant="default" type="submit" disabled={busy || !value.trim()}>
             {action}
-          </button>
+          </Button>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   );
 }

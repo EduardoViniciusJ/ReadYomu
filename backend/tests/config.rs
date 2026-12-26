@@ -61,8 +61,10 @@ fn main_capability_is_local_and_minimal() {
         "allow-set-ui-language",
         "allow-set-ui-theme",
         "allow-set-reading-settings",
+        "allow-set-speech-settings",
         "allow-import-files",
         "allow-search-book",
+        "allow-search-library",
         "allow-list-books",
         "allow-open-book",
         "allow-close-book",
@@ -98,6 +100,9 @@ fn main_capability_is_local_and_minimal() {
         "allow-export-notes-folder",
         "allow-get-notebook",
         "allow-set-notebook",
+        "allow-list-canvases",
+        "allow-get-canvas",
+        "allow-save-canvas",
         "allow-record-reading",
         "allow-get-reading-stats",
         "allow-set-daily-goal",
@@ -113,6 +118,8 @@ fn main_capability_is_local_and_minimal() {
         "allow-ai-agents-status",
         "allow-ai-agent-command",
         "allow-set-ai-agent-path",
+        "allow-list-ai-chats",
+        "allow-forget-ai-chat",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);

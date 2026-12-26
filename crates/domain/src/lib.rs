@@ -4,22 +4,25 @@ mod ai;
 mod annotation;
 mod book;
 mod book_parts;
+mod canvas;
+mod color;
 mod error;
 mod format;
 mod notebook;
 mod pages;
 mod reading;
 mod search;
+mod speech;
 mod state;
 pub mod stats;
 mod terminal;
 
 pub use ai::{
     AiAction, AiAgent, AiPaths, AiSettings, CLAUDE_CONFIG_FILE, CLAUDE_GUIDE, CLAUDE_GUIDE_FILE,
-    ClaudeServer, GUIDE_FILE, MAX_PROGRAM_PATH, MCP_SERVER, McpConfig, McpPaths,
-    OPENCODE_CONFIG_FILE, OpencodeServer, ProgramRef, READ_TOOLS, Shell, WRITE_TOOLS,
-    assistant_guide, check_program_name, check_program_path, login_line, mcp_config, quote,
-    start_line,
+    Chat, ClaudeServer, Conversation, GUIDE_FILE, MAX_PROGRAM_PATH, MCP_SERVER, McpConfig,
+    McpPaths, OPENCODE_CONFIG_FILE, OpencodeServer, ProgramRef, READ_TOOLS, Shell, WRITE_TOOLS,
+    assistant_guide, chat_line, check_program_name, check_program_path, login_line, mcp_config,
+    quote, start_line,
 };
 pub use annotation::{
     HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_NOTE_UNITS, MAX_QUOTE_UNITS,
@@ -30,6 +33,11 @@ pub use book_parts::{
     Chapter, PDF_PAGE_END, PDF_PAGES_PER_CHAPTER, chapter_of, chapters, context_line,
     read_fraction, slice_units,
 };
+pub use canvas::{
+    CanvasColor, CanvasNodeKind, CanvasRect, MAX_CANVAS_EDGES, MAX_CANVAS_LABEL_UNITS,
+    MAX_CANVAS_NODES, MAX_CARD_UNITS, check_canvas_label, check_canvas_size,
+};
+pub use color::Color;
 pub use error::DomainError;
 pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
@@ -42,8 +50,12 @@ pub use reading::{
     Visible, reached,
 };
 pub use search::{
-    BookSearch, MAX_QUERY_CHARS, PAGE_SIZE, SearchCursor, SearchHit, SearchPage, SearchQuery,
-    Snippet,
+    BLOCK_CHARS, Block, BookSearch, MAX_QUERY_CHARS, OVERLAP_CHARS, PAGE_SIZE, SearchCursor,
+    SearchHit, SearchPage, SearchQuery, Snippet, blocks,
+};
+pub use speech::{
+    MAX_SPEECH_RATE, MAX_SPEECH_VOICES, MAX_VOICE_BYTES, MIN_SPEECH_RATE, SpeechSettings,
+    SpeechSettingsInput,
 };
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
 pub use terminal::{MAX_TERMINAL_INPUT, TerminalSize, terminal_input};

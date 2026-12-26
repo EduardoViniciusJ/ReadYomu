@@ -24,8 +24,8 @@ export function AgentMark({ agent, name, small = false }: { agent: AiAgent; name
   const size = `h-auto max-w-none ${small ? logo.small : logo.size}`;
   return (
     <>
-      <img src={logo.onLight} alt="" draggable={false} className={`${size} in-data-[theme=readyomu-dark]:hidden`} />
-      <img src={logo.onDark} alt="" draggable={false} className={`${size} not-in-data-[theme=readyomu-dark]:hidden`} />
+      <img src={logo.onLight} alt="" draggable={false} className={`${size} not-in-data-[theme=readyomu-light]:hidden`} />
+      <img src={logo.onDark} alt="" draggable={false} className={`${size} in-data-[theme=readyomu-light]:hidden`} />
       <span className="sr-only">{name}</span>
     </>
   );

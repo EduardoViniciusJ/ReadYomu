@@ -184,9 +184,7 @@ describe("Reader", () => {
 
   it("has the tools of the bar in place, disabled until they exist", () => {
     show();
-    for (const name of ["Par de idiomas", "Canvas"]) {
-      expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
-    }
+    expect(screen.getByRole("button", { name: "Par de idiomas" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("turns the page with the arrow keys", async () => {
@@ -580,20 +578,6 @@ describe("going around", () => {
     expect(screen.getByRole("radio", { name: "Página" })).toBeTruthy();
   });
 
-  it("works in focus mode without taking space from the book", () => {
-    const { ready, move, controls } = show();
-    ready();
-    move({ ...here, page: estimated });
-    fireEvent.click(button("Modo foco"));
-    key("g", { ctrlKey: true });
-    // Over the book, and an open field keeps it on screen (styles.css).
-    expect(document.querySelector(".hidden-bar-bottom footer [data-state=open]")).toBeTruthy();
-    type("Página", "3");
-    fireEvent.submit(field("Página"));
-    expect(controls.goToPage).toHaveBeenCalledExactlyOnceWith("3");
-    expect(document.querySelector(".hidden-bar-bottom [data-state=open]")).toBeNull();
-  });
-
   it("closes the field when the click lands in the book, so Ctrl+G works again", () => {
     const { ready, move } = show();
     ready();
@@ -656,8 +640,8 @@ describe("the AI panel", () => {
   });
 });
 
-describe("focus mode and full screen", () => {
-  it("hides the panel and the footer, and Escape closes one thing at a time", async () => {
+describe("full screen", () => {
+  it("is the last thing Escape closes", async () => {
     const backend = sampleBackend(0);
     const full = vi.spyOn(backend, "setFullScreen").mockResolvedValue();
     const { ready, move } = show("pt-BR", backend);
@@ -665,20 +649,11 @@ describe("focus mode and full screen", () => {
     move(here);
     await act(async () => void key("F11"));
     expect(full).toHaveBeenLastCalledWith(true);
-    fireEvent.click(button("Modo foco"));
-    expect(panel()).toBeNull();
-    // Both bars wait out of the screen for the mouse or the keyboard.
-    expect(document.querySelector(".hidden-bar header")).toBeTruthy();
-    expect(document.querySelector(".hidden-bar-bottom footer")).toBeTruthy();
     key("f", { ctrlKey: true });
     expect(screen.getByRole("searchbox")).toBeTruthy();
 
     key("Escape");
     expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(button("Modo foco").getAttribute("aria-pressed")).toBe("true");
-    key("Escape");
-    expect(button("Modo foco").getAttribute("aria-pressed")).toBe("false");
-    expect(document.querySelector(".hidden-bar")).toBeNull();
     expect(full).toHaveBeenCalledTimes(1);
     await act(async () => void key("Escape"));
     expect(full).toHaveBeenLastCalledWith(false);

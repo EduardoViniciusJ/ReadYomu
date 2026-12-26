@@ -1,7 +1,9 @@
 //! The only door between the interface and the app state.
 
 pub mod agents;
+pub mod ai_chats;
 pub mod annotations;
+pub mod canvas;
 pub mod collections;
 pub mod notebook;
 pub mod reader;
@@ -13,7 +15,9 @@ use crate::book_files::{self, BookFile};
 use crate::bookmarks::{self, BookmarkInput, BookmarkSummary};
 use crate::current_book::{CurrentBook, Span};
 use crate::import::{self, Importer, library_dir};
+use crate::indexer::Indexer;
 use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
+use crate::library_search::{self, LibraryPage};
 use crate::links;
 use crate::preferences::{Preferences, PreferencesFile};
 use crate::reading::{self, ReadingStats};
@@ -22,7 +26,8 @@ use crate::store::{Database, Store, now};
 use crate::update::{self, UpdateInfo};
 use readyomu_domain::stats::daily_goal;
 use readyomu_domain::{
-    AppSnapshot, AppState, DomainError, ReadingSettingsInput, SearchPage, UiLanguage, UiTheme,
+    AppSnapshot, AppState, DomainError, ReadingSettingsInput, SearchPage, SpeechSettingsInput,
+    UiLanguage, UiTheme,
 };
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow, ipc::Response};
@@ -78,6 +83,7 @@ impl Controller {
                     .with_daily_goal(goal)
                     .with_terminal_notice_seen(saved.terminal_notice_seen)
                     .with_check_updates(saved.check_updates)
+                    .with_speech(saved.speech.clone())
                     .with_ai(saved.ai.clone(), cfg!(windows)),
             ),
             preferences,
@@ -192,6 +198,21 @@ pub fn set_reading_settings<R: Runtime>(
     )
 }
 
+/// Replaces the speed and the voices to read aloud.
+#[tauri::command(async)]
+pub fn set_speech_settings<R: Runtime>(
+    window: WebviewWindow<R>,
+    controller: State<'_, Controller>,
+    settings: SpeechSettingsInput,
+) -> Result<AppSnapshot, CommandError> {
+    authorize(window.label())?;
+    let settings = settings.try_into()?;
+    controller.update(
+        |state| state.set_speech(settings),
+        |snapshot| emit_state(&window, snapshot),
+    )
+}
+
 /// Queues files to import and returns one ticket per file. The work goes on in
 /// the background and reports through `import-progress` events.
 #[tauri::command]
@@ -224,6 +245,20 @@ pub fn search_book<R: Runtime>(
         &query,
         cursor.as_deref(),
     )?)
+}
+
+/// One page of the books that have `query` in their text. Off the main thread, like
+/// `search_book`.
+#[tauri::command(async)]
+pub fn search_library<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    query: String,
+    cursor: Option<String>,
+) -> Result<LibraryPage, CommandError> {
+    authorize(window.label())?;
+    let store = store(&database)?;
+    Ok(library_search::search(store, &query, cursor.as_deref())?)
 }
 
 // The commands below use the disk, so they run off the main thread.
@@ -271,16 +306,19 @@ pub fn close_book<R: Runtime>(
 pub fn remove_book<R: Runtime>(
     window: WebviewWindow<R>,
     database: State<'_, Database>,
+    indexer: State<'_, Indexer>,
     book_id: String,
     keep_notes: bool,
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
-    Ok(library::remove(
+    library::remove(
         store(&database)?,
         &library_dir(database.dir()),
         &book_id,
         keep_notes,
-    )?)
+    )?;
+    indexer.wake();
+    Ok(())
 }
 
 /// The files inside an EPUB; empty for the other formats.

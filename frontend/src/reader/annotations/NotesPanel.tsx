@@ -1,8 +1,14 @@
-import { useState } from "react";
+import { PlusIcon, UploadIcon } from "lucide-react";
+import { type PointerEvent, useState } from "react";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
+import { IconButton } from "../../components/ui/icon-button";
 import { errorKey } from "../../errors";
 import type { BookFormat, BookLocator, BookNote, Highlight, HighlightColor } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
-import { ExportIcon } from "../../library/icons";
+import { dragCard } from "../../canvas/dragCard";
+import type { CardSource, Point } from "../../canvas/model";
 import type { BookPlace } from "../types";
 import { COLORS } from "./colors";
 
@@ -16,11 +22,13 @@ interface NotesPanelProps {
   onGoTo: (place: Omit<BookPlace, "quote">) => void;
   /** Resolves to false when the user gave up. */
   onExport: () => Promise<boolean>;
+  /** With the board open: puts the entry on it, where it was dropped or in the middle. */
+  onAddCard?: (source: CardSource, at?: Point) => void;
   t: Messages;
 }
 
 /** Everything the user marked in the book, in the order of the book. */
-export function NotesPanel({ format, highlights, notes, onGoTo, onExport, t }: NotesPanelProps) {
+export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddCard, t }: NotesPanelProps) {
   const [color, setColor] = useState<HighlightColor | null>(null);
   const [withNote, setWithNote] = useState(false);
   const [exported, setExported] = useState<MessageKey | null>(null);
@@ -36,20 +44,20 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, t }: N
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 px-2">
-        <button type="button" className="btn btn-sm" onClick={exportNotes}>
-          <ExportIcon />
+        <Button onClick={exportNotes}>
+          <UploadIcon />
           {t.exportMarkdown}
-        </button>
+        </Button>
         {exported && (
-          <p role={exported === "notesExported" ? "status" : "alert"} className={`text-xs ${exported === "notesExported" ? "text-muted" : "text-error"}`}>
+          <p role={exported === "notesExported" ? "status" : "alert"} className={`text-xs ${exported === "notesExported" ? "text-muted-foreground" : "text-destructive"}`}>
             {t[exported]}
           </p>
         )}
       </div>
       <div role="group" aria-label={t.filterByColor} className="flex flex-wrap items-center gap-1.5 px-2">
-        <button type="button" aria-pressed={color === null} className={`btn btn-ghost btn-xs ${color === null ? "btn-chosen" : ""}`} onClick={() => setColor(null)}>
+        <Button variant="ghost" size="xs" chosen={color === null} aria-pressed={color === null} onClick={() => setColor(null)}>
           {t.allColors}
-        </button>
+        </Button>
         {COLORS.map(({ color: each, name }) => (
           <button
             key={each}
@@ -64,15 +72,26 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, t }: N
         ))}
       </div>
       <label className="flex items-center gap-2 px-2 text-sm">
-        <input type="checkbox" className="checkbox checkbox-sm" checked={withNote} onChange={(event) => setWithNote(event.target.checked)} />
+        <Checkbox checked={withNote} onChange={(event) => setWithNote(event.target.checked)} />
         {t.onlyWithNote}
       </label>
-      {all.length === 0 && <p className="p-2 text-sm text-muted">{t.noAnnotations}</p>}
-      {all.length > 0 && shown.length === 0 && <p className="p-2 text-sm text-muted">{t.noAnnotationsFiltered}</p>}
+      {all.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t.noAnnotations}</p>}
+      {all.length > 0 && shown.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t.noAnnotationsFiltered}</p>}
       <ul className="flex flex-col gap-2">
         {shown.map((entry) => (
-          <li key={`${entry.kind}-${entry.item.id}`}>
-            <Entry entry={entry} format={format} onGoTo={onGoTo} t={t} />
+          <li key={`${entry.kind}-${entry.item.id}`} className={onAddCard && "flex items-start gap-1"}>
+            <Entry entry={entry} format={format} onGoTo={onGoTo} onAddCard={onAddCard} t={t} />
+            {onAddCard && (
+              <IconButton
+                size="icon-xs"
+                hint={t.addToCanvas}
+                className="mt-1"
+                aria-label={`${t.addToCanvas}: ${textOf(entry).slice(0, 60)}`}
+                onClick={() => onAddCard({ kind: entry.kind, id: entry.item.id })}
+              >
+                <PlusIcon />
+              </IconButton>
+            )}
           </li>
         ))}
       </ul>
@@ -80,19 +99,21 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, t }: N
   );
 }
 
-function Entry({ entry, format, onGoTo, t }: { entry: Item; format: BookFormat; onGoTo: NotesPanelProps["onGoTo"]; t: Messages }) {
-  const target = placeOf(entry);
+const textOf = (entry: Item) => (entry.kind === "highlight" ? entry.item.quote : entry.item.body);
+
+function Entry({ entry, format, onGoTo, onAddCard, t }: { entry: Item } & Pick<NotesPanelProps, "format" | "onGoTo" | "onAddCard" | "t">) {
+  const target = placeOf(entry.item);
   const highlight = entry.kind === "highlight" ? entry.item : null;
   const note = highlight ? highlight.note : (entry.item as BookNote).body;
   const content = (
     <>
       {highlight && <span className="line-clamp-3 block font-serif">{highlight.quote}</span>}
-      {note && <span className={`line-clamp-4 block whitespace-pre-line ${highlight ? "mt-1 text-muted" : ""}`}>{note}</span>}
-      <span className="mt-1 block text-xs text-muted">
+      {note && <span className={`line-clamp-4 block whitespace-pre-line ${highlight ? "mt-1 text-muted-foreground" : ""}`}>{note}</span>}
+      <span className="mt-1 block text-xs text-muted-foreground">
         {entry.item.source === "ai" && (
-          <span className="badge badge-sm mr-1.5" title={t.madeByAi}>
+          <Badge className="mr-1.5" title={t.madeByAi}>
             {t.madeByAiShort}
-          </span>
+          </Badge>
         )}
         {where(entry.item, format, t)}
       </span>
@@ -103,17 +124,20 @@ function Entry({ entry, format, onGoTo, t }: { entry: Item; format: BookFormat; 
       )}
     </>
   );
-  const look = "slip block w-full px-3 py-2.5 text-left text-sm leading-normal";
+  const look = `slip block w-full px-3 py-2.5 text-left text-sm leading-normal ${onAddCard ? "min-w-0 flex-1 select-none" : ""}`;
+  const drag = onAddCard && {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => dragCard(event, { kind: entry.kind, id: entry.item.id }, textOf(entry), onAddCard),
+  };
   const color = highlight ? { "data-color": highlight.color } : {};
   if (!target) {
     return (
-      <div className={`${look} ${highlight ? "note-color" : ""}`} {...color}>
+      <div className={`${look} ${highlight ? "note-color" : ""}`} {...color} {...drag}>
         {content}
       </div>
     );
   }
   return (
-    <button type="button" className={`${look} cursor-pointer ${highlight ? "note-color" : ""}`} {...color} onClick={() => onGoTo(target)}>
+    <button type="button" className={`${look} cursor-pointer ${highlight ? "note-color" : ""}`} {...color} {...drag} onClick={() => onGoTo(target)}>
       {content}
     </button>
   );
@@ -126,13 +150,13 @@ function pageName(item: Highlight | BookNote, format: BookFormat, t: Messages): 
 }
 
 /** The chapter and the page; a note of the whole book says so. */
-function where(item: Highlight | BookNote, format: BookFormat, t: Messages): string {
+export function where(item: Highlight | BookNote, format: BookFormat, t: Messages): string {
   if (item.segment === null) return t.wholeBook;
   return [item.chapter, pageName(item, format, t)].filter(Boolean).join(" · ");
 }
 
 /** Where a click takes the reader; null for a note of the whole book. */
-function placeOf({ item }: Item): Omit<BookPlace, "quote"> | null {
+export function placeOf(item: Highlight | BookNote): Omit<BookPlace, "quote"> | null {
   if (item.segment === null || item.offset === null) return null;
   const cfi = item.anchor && "cfi" in item.anchor ? item.anchor.cfi : "";
   return { segment: item.segment, offset: item.offset, cfi };

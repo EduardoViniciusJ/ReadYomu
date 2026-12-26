@@ -20,6 +20,10 @@ interface PdfPageProps {
   /** In pixels, from the corner of the column. */
   box: { top: number; left: number; width: number; height: number };
   scale: number;
+  /** A thin line around it. Two pages side by side have none, like an open book. */
+  outlined: boolean;
+  /** Drawn a pixel over the left one: between two fractions of a pixel, the background would show as a line. */
+  rightOfPair: boolean;
   /** The window is changing size: the drawing stretches until it stops. */
   resizing: boolean;
   /** The colors inverted... */
@@ -44,7 +48,7 @@ interface PdfPageProps {
 
 /** One page on screen. Leaving the screen unmounts it, which frees its canvas. */
 export function PdfPage(props: PdfPageProps) {
-  const { doc, index, box, dark, keepImages, withText, label, mark, onMarked, onTextReady, highlights, notes, onAnnotation, onLink, t, onSize } = props;
+  const { doc, index, box, outlined, rightOfPair, dark, keepImages, withText, label, mark, onMarked, onTextReady, highlights, notes, onAnnotation, onLink, t, onSize } = props;
   const handle = usePageHandle(doc, index, onSize);
   const links = useLinks(handle, withText);
   const drawnScale = useRef(props.scale);
@@ -127,7 +131,7 @@ export function PdfPage(props: PdfPageProps) {
       role="region"
       aria-label={label}
       data-page={index}
-      className={`absolute outline ${dark ? "bg-black outline-white/15" : "bg-white outline-base-300"}`}
+      className={`absolute ${outlined ? "outline" : ""} ${rightOfPair ? "-ml-px" : ""} ${dark ? "bg-black outline-white/15" : "bg-white outline-border"}`}
       style={box}
     >
       <canvas ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full ${dark ? "pdf-inverted" : ""}`} />
@@ -140,7 +144,7 @@ export function PdfPage(props: PdfPageProps) {
           type="button"
           aria-label={typeof target === "string" ? target : t.link}
           title={typeof target === "string" ? target : undefined}
-          className="absolute cursor-pointer hover:bg-info/15"
+          className="absolute cursor-pointer hover:bg-page-hover"
           style={{ left: percent(area.left), top: percent(area.top), width: percent(area.width), height: percent(area.height) }}
           onClick={() => onLink(target)}
         />

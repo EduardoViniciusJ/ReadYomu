@@ -1,8 +1,10 @@
+import { BookAIcon, ChartColumnIcon, SearchIcon, SettingsIcon, ShapesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { version } from "../../package.json";
+import { InputGroup } from "../components/ui/input";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
-import { GearIcon, LogoIcon, SearchIcon, StatisticsIcon, VocabularyIcon } from "./icons";
+import { Logo } from "./Logo";
 import { NAV_LINE, NavButton, Section } from "./Nav";
 import { countByStatus, type Query } from "./query";
 import { SHELF_ICONS, SHELVES } from "./shelves";
@@ -15,9 +17,15 @@ interface SidebarProps {
   inCollection: boolean;
   /** The list of collections. */
   collections: ReactNode;
+  /** The search in every book is on the screen, not a shelf. */
+  inSearch: boolean;
+  onSearch: () => void;
   /** The statistics are on the screen, not a shelf. */
   inStatistics: boolean;
   onStatistics: () => void;
+  /** The list of canvases is on the screen, not a shelf. */
+  inCanvases: boolean;
+  onCanvases: () => void;
   /** The settings are on the screen, not a shelf. */
   inSettings: boolean;
   onSettings: () => void;
@@ -35,8 +43,12 @@ export function Sidebar({
   onQuery,
   inCollection,
   collections,
+  inSearch,
+  onSearch,
   inStatistics,
   onStatistics,
+  inCanvases,
+  onCanvases,
   inSettings,
   onSettings,
   open,
@@ -47,46 +59,56 @@ export function Sidebar({
   return (
     <aside
       id="sidebar"
-      className={`${open ? "flex" : "hidden"} max-h-[70vh] shrink-0 flex-col border-base-300 bg-secondary text-secondary-content max-md:border-b md:flex md:max-h-none md:w-64 md:border-r`}
+      className={`${open ? "flex" : "hidden"} max-h-[70vh] shrink-0 flex-col border-border bg-card text-card-foreground max-md:border-b md:flex md:max-h-none md:w-64 md:border-r`}
     >
       <div className="p-3">
         <p className="mb-3 flex items-center gap-2.5 px-1 pt-1 text-lg font-semibold tracking-tight">
-          <LogoIcon />
+          <Logo />
           ReadYomu
-          <span className="ml-auto text-xs font-normal tracking-normal text-muted">
+          <span className="ml-auto text-xs font-normal tracking-normal text-muted-foreground">
             {t.appVersion} {version}
           </span>
         </p>
-        <label className="input input-sm w-full text-muted focus-within:text-base-content">
+        <InputGroup className="w-full">
           <SearchIcon />
           <input
             type="search"
-            className="placeholder:text-muted placeholder:opacity-100"
+            className="placeholder:text-muted-foreground placeholder:opacity-100"
             aria-label={t.search}
             placeholder={t.search}
             value={query.text}
             onChange={(event) => onQuery({ text: event.target.value })}
           />
-        </label>
+        </InputGroup>
       </div>
 
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pt-1" aria-label={t.library}>
+        <div className="mb-5" title="Ctrl+Shift+F">
+          <NavButton Icon={SearchIcon} current={inSearch} onClick={onSearch}>
+            {t.searchBooks}
+          </NavButton>
+        </div>
         <Shelves
           books={books}
-          shown={inStatistics || inSettings || inCollection ? null : query.status}
+          shown={inStatistics || inSettings || inSearch || inCanvases || inCollection ? null : query.status}
           onQuery={onQuery}
           language={language}
           t={t}
         />
         <Section title={t.study}>
           <li>
-            <button type="button" disabled title={t.comingSoon} className={`${NAV_LINE} text-muted opacity-50`}>
-              <VocabularyIcon />
+            <button type="button" disabled title={t.comingSoon} className={`${NAV_LINE} text-muted-foreground opacity-50`}>
+              <BookAIcon />
               {t.vocabulary}
             </button>
           </li>
           <li>
-            <NavButton Icon={StatisticsIcon} current={inStatistics} onClick={onStatistics}>
+            <NavButton Icon={ShapesIcon} current={inCanvases} onClick={onCanvases}>
+              {t.canvas}
+            </NavButton>
+          </li>
+          <li>
+            <NavButton Icon={ChartColumnIcon} current={inStatistics} onClick={onStatistics}>
               {t.statistics}
             </NavButton>
           </li>
@@ -94,8 +116,8 @@ export function Sidebar({
         {collections}
       </nav>
 
-      <div className="flex flex-col gap-2 border-t border-base-300 p-3">
-        <NavButton Icon={GearIcon} current={inSettings} onClick={onSettings}>
+      <div className="flex flex-col gap-2 border-t border-border p-3">
+        <NavButton Icon={SettingsIcon} current={inSettings} onClick={onSettings}>
           {t.settings}
         </NavButton>
         <div className="pl-2.5 text-sm">{children}</div>
@@ -118,7 +140,7 @@ function Shelves({ books, shown, onQuery, language, t }: ShelvesProps) {
         <li key={shelf}>
           <NavButton Icon={SHELF_ICONS[shelf]} current={shown === shelf} onClick={() => onQuery({ status: shelf })}>
             {t[name]}{" "}
-            <span className="ml-auto text-xs text-muted">{counts[shelf].toLocaleString(language)}</span>
+            <span className="ml-auto text-xs text-muted-foreground">{counts[shelf].toLocaleString(language)}</span>
           </NavButton>
         </li>
       ))}

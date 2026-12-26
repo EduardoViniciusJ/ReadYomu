@@ -1,6 +1,7 @@
 import type { Backend, BookLocator, BookNote, BookSummary, Highlight, HighlightPlace, ReadingSettings, SearchHit } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
 import type { Footnote } from "./epub/footnotes";
+import type { SpeechSource } from "./speech/types";
 
 /** One entry of the table of contents. `href` is whatever the view understands. */
 export interface TocItem {
@@ -73,6 +74,12 @@ export interface ShownFootnote extends Footnote {
   go(): void;
 }
 
+/** Where to open a book from a search in the library. See `BookViewControls.show`. */
+export interface StartAt {
+  hit: SearchHit;
+  occurrence: number;
+}
+
 /** What the frame (top bar, keyboard, TOC) can ask of a view. */
 export interface BookViewControls {
   goLeft(): void;
@@ -100,6 +107,8 @@ export interface BookViewControls {
   focus(): void;
   /** The highlight on screen after `id`, or the first one; null when there is none. */
   nextHighlight(id: string | null): ShownAnnotation | null;
+  /** What can be read aloud. */
+  speech?: SpeechSource;
 }
 
 /** The contract between the reader frame and the view of each format. */
@@ -123,6 +132,8 @@ export interface BookViewProps {
   onSelection(selection: BookSelection | null): void;
   /** The user clicked the sign of a note of the book. */
   onFootnote?(note: ShownFootnote): void;
+  /** The user moved by hand on the page itself: a click on its sides, the wheel or the keyboard. */
+  onMoved?(): void;
   /** The user clicked a highlight or a note. */
   onAnnotation(annotation: ShownAnnotation): void;
   /** The text of a highlight is in another place now. */

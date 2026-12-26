@@ -1,0 +1,129 @@
+use super::*;
+use crate::{MAX_NOTE_UNITS, MAX_QUOTE_UNITS};
+
+const KINDS: [CanvasNodeKind; 4] = [
+    CanvasNodeKind::Highlight,
+    CanvasNodeKind::Note,
+    CanvasNodeKind::Text,
+    CanvasNodeKind::Group,
+];
+
+fn rect(x: f64, y: f64, w: f64, h: f64) -> Result<(), DomainError> {
+    CanvasRect { x, y, w, h }.check()
+}
+
+#[test]
+fn every_kind_is_read_back_from_its_tag() {
+    for kind in KINDS {
+        assert_eq!(CanvasNodeKind::from_tag(kind.tag()), Some(kind));
+    }
+    for unknown in ["", "Text", "image"] {
+        assert_eq!(CanvasNodeKind::from_tag(unknown), None, "{unknown}");
+    }
+}
+
+#[test]
+fn a_color_is_one_of_the_highlights_or_any_hex_in_small_letters() {
+    let read = |tag: &str| CanvasColor::from_tag(tag).map(|color| color.to_string());
+    for tag in ["yellow", "green", "blue", "pink", "orange", "#a0b1c2"] {
+        assert_eq!(read(tag).as_deref(), Some(tag));
+    }
+    assert_eq!(read("#A0B1C2").as_deref(), Some("#a0b1c2"));
+    for bad in [
+        "",
+        "red",
+        "Yellow",
+        "#fff",
+        "#12345g",
+        "123456",
+        "#123456; color: red",
+        "url(https://example.com)",
+    ] {
+        assert_eq!(read(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn a_text_card_has_a_limit_in_utf16_units() {
+    let check = |text: &str| CanvasNodeKind::Text.check_body(text);
+    assert_eq!(check(""), Ok(()));
+    assert_eq!(check(&"é".repeat(MAX_CARD_UNITS)), Ok(()));
+    let too_long = Err(DomainError::CanvasTextTooLong);
+    assert_eq!(check(&"é".repeat(MAX_CARD_UNITS + 1)), too_long);
+    // An emoji counts as two.
+    assert_eq!(check(&"😀".repeat(MAX_CARD_UNITS / 2)), Ok(()));
+    assert_eq!(check(&"😀".repeat(MAX_CARD_UNITS / 2 + 1)), too_long);
+}
+
+#[test]
+fn the_longest_highlight_with_the_longest_note_fits_a_text_card() {
+    let text = format!(
+        "{}\n\n{}",
+        "a".repeat(MAX_QUOTE_UNITS),
+        "b".repeat(MAX_NOTE_UNITS)
+    );
+    assert_eq!(CanvasNodeKind::Text.check_body(&text), Ok(()));
+    assert!(text.len() <= MAX_CARD_UNITS);
+}
+
+#[test]
+fn titles_and_labels_are_short() {
+    let long = "a".repeat(MAX_CANVAS_LABEL_UNITS + 1);
+    let too_long = Err(DomainError::CanvasTextTooLong);
+    assert_eq!(CanvasNodeKind::Group.check_body(&long[1..]), Ok(()));
+    assert_eq!(CanvasNodeKind::Group.check_body(&long), too_long);
+    assert_eq!(check_canvas_label(""), Ok(()));
+    assert_eq!(check_canvas_label(&long[1..]), Ok(()));
+    assert_eq!(check_canvas_label(&long), too_long);
+}
+
+#[test]
+fn a_card_that_shows_the_book_holds_no_text_of_its_own() {
+    for kind in [CanvasNodeKind::Highlight, CanvasNodeKind::Note] {
+        assert_eq!(kind.check_body(""), Ok(()));
+        assert_eq!(kind.check_body("copy"), Err(DomainError::InvalidValue));
+    }
+}
+
+#[test]
+fn places_and_sizes_have_limits() {
+    let invalid = Err(DomainError::InvalidValue);
+    assert_eq!(rect(-1_000_000.0, 1_000_000.0, 40.0, 10_000.0), Ok(()));
+    assert_eq!(rect(0.5, -0.25, 240.0, 120.0), Ok(()));
+    for (x, y) in [(1_000_001.0, 0.0), (0.0, -1_000_001.0)] {
+        assert_eq!(rect(x, y, 240.0, 120.0), invalid, "{x} {y}");
+    }
+    for (w, h) in [
+        (39.0, 100.0),
+        (100.0, 39.0),
+        (10_001.0, 100.0),
+        (-50.0, 100.0),
+    ] {
+        assert_eq!(rect(0.0, 0.0, w, h), invalid, "{w} {h}");
+    }
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(rect(bad, 0.0, 240.0, 120.0), invalid, "{bad}");
+        assert_eq!(rect(0.0, 0.0, 240.0, bad), invalid, "{bad}");
+    }
+}
+
+#[test]
+fn a_board_has_a_limit_of_cards_and_arrows() {
+    let full = Err(DomainError::CanvasFull);
+    assert_eq!(check_canvas_size(0, 0), Ok(()));
+    assert_eq!(
+        check_canvas_size(MAX_CANVAS_NODES, MAX_CANVAS_EDGES),
+        Ok(())
+    );
+    assert_eq!(check_canvas_size(MAX_CANVAS_NODES + 1, 0), full);
+    assert_eq!(check_canvas_size(0, MAX_CANVAS_EDGES + 1), full);
+}
+
+#[test]
+fn the_codes_are_stable() {
+    assert_eq!(DomainError::CanvasFull.code(), "canvas_full");
+    assert_eq!(
+        DomainError::CanvasTextTooLong.code(),
+        "canvas_text_too_long"
+    );
+}

@@ -1,4 +1,6 @@
-import type { AiAgent, Terminals } from "../../contracts";
+import type { AgentCommand, AiAction, AiAgent, AiChats, Terminals } from "../../contracts";
+import { errorKey } from "../../errors";
+import type { MessageKey } from "../../i18n";
 import { TerminalSession } from "./session";
 
 /** The same limit as in Rust, which refuses one more. */
@@ -10,26 +12,40 @@ export interface Chat {
   agent: AiAgent | null;
   /** Tells apart the chats of the same program: 1, 2… */
   number: number;
-  session: TerminalSession;
+  /** Null: a tab of another day, which waits for a click to go on. */
+  session: TerminalSession | null;
+  /** The id of the saved tab; null when the chat cannot be continued later. */
+  savedId: string | null;
+  /** Rust is making the line that goes back to the conversation. */
+  busy: boolean;
+  /** What the user must know of this chat. */
+  notice: MessageKey | null;
+  error: MessageKey | null;
 }
 
 export interface ChatList {
   chats: Chat[];
   /** The one on the screen; null shows the list to start another. */
   shown: Chat | null;
+  /** The saved tabs could not be read, or one could not be forgotten. */
+  error: MessageKey | null;
 }
+
+const EMPTY: ChatList = { chats: [], shown: null, error: null };
 
 /**
  * The chats of an open book. They belong to the reader, not to the panel: hiding
- * the panel keeps them all running, and closing the book ends them.
+ * the panel keeps them all running, and closing the book ends them. The saved
+ * ones come back stopped the next time, each with its conversation.
  */
 export class Chats {
-  private list: ChatList = { chats: [], shown: null };
+  private list = EMPTY;
   private lastKey = 0;
+  private disposed = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(
-    private readonly backend: Terminals,
+    private readonly backend: Terminals & AiChats,
     private readonly bookId: string,
   ) {}
 
@@ -40,41 +56,134 @@ export class Chats {
 
   readonly getList = () => this.list;
 
-  /** Opens a tab; `line`, made by Rust, is typed in its shell. */
-  start(agent: AiAgent | null, line?: string): void {
-    const { chats } = this.list;
-    if (chats.length >= MAX_CHATS) return;
-    const taken = new Set(chats.filter((chat) => chat.agent === agent).map((chat) => chat.number));
-    let number = 1;
-    while (taken.has(number)) number++;
-    const chat = { key: ++this.lastKey, agent, number, session: new TerminalSession(this.backend, this.bookId, line) };
-    this.set([...chats, chat], chat);
+  /** Brings the saved tabs, stopped: nothing runs without a click. */
+  async load(): Promise<void> {
+    try {
+      const saved = await this.backend.listAiChats(this.bookId);
+      if (this.disposed) return;
+      const { chats, shown } = this.list;
+      // A chat started while the list came is already here.
+      const missing = saved.filter(({ id }) => !chats.some((chat) => chat.savedId === id));
+      // The open ones keep their place; a saved one past the limit waits in the book.
+      const stopped: Chat[] = [];
+      for (const { id, agent, number } of missing.slice(0, MAX_CHATS - chats.length)) {
+        stopped.push(this.create({ agent, number, savedId: id }, [...chats, ...stopped]));
+      }
+      const all = [...stopped, ...chats];
+      this.set({ chats: all, shown: chats.length > 0 ? shown : (all[0] ?? null) });
+    } catch (reason) {
+      this.set({ error: errorKey(reason) });
+    }
+  }
+
+  /** Opens a tab with only the shell. */
+  startShell(): void {
+    this.open({ agent: null, session: new TerminalSession(this.backend, this.bookId) });
+  }
+
+  /** Opens a tab where the line, made by Rust, is typed. */
+  start(agent: AiAgent, action: AiAction, { line, chat }: AgentCommand): void {
+    this.open({
+      agent,
+      number: chat?.number,
+      savedId: chat?.id ?? null,
+      session: new TerminalSession(this.backend, this.bookId, line),
+      notice: action === "start" && !chat ? "chatNotSaved" : null,
+    });
+  }
+
+  /** Goes back to the conversation of a saved tab: stopped, or whose shell ended. */
+  async resume({ key }: Chat): Promise<void> {
+    const chat = this.find(key);
+    if (!chat || chat.busy) return;
+    if (!chat.agent || !chat.savedId) return chat.session?.restart();
+    this.change(key, { busy: true, error: null, notice: null });
+    try {
+      // Always a new line: the first one creates the conversation, and works once.
+      const { line, chat: saved, fresh } = await this.backend.aiAgentCommand(this.bookId, chat.agent, "continue", chat.savedId);
+      // Closed meanwhile, or the whole book.
+      if (!this.find(key)) return;
+      chat.session?.restart(line);
+      const session = chat.session ?? new TerminalSession(this.backend, this.bookId, line);
+      this.change(key, { busy: false, session, notice: fresh ? (saved ? "chatFresh" : "chatNotSaved") : null });
+    } catch (reason) {
+      this.change(key, { busy: false, error: errorKey(reason) });
+    }
   }
 
   /** Null shows the list to start another. */
   show(chat: Chat | null): void {
-    this.set(this.list.chats, chat);
+    this.set({ shown: chat && this.find(chat.key) });
   }
 
-  /** Ends the shell and its programs. Its neighbor takes the screen. */
-  close(chat: Chat): void {
+  dismissNotice({ key }: Chat): void {
+    this.change(key, { notice: null });
+  }
+
+  /** Ends the shell and its programs, and forgets the tab. Its neighbor takes the screen. */
+  close({ key }: Chat): void {
     const { chats, shown } = this.list;
-    const at = chats.indexOf(chat);
-    if (at < 0) return;
+    const at = chats.findIndex((chat) => chat.key === key);
+    const chat = chats[at];
+    if (!chat) return;
     const rest = chats.filter((other) => other !== chat);
-    this.set(rest, shown === chat ? (rest[at] ?? rest[at - 1] ?? null) : shown);
-    chat.session.dispose();
+    this.set({ chats: rest, shown: shown === chat ? (rest[at] ?? rest[at - 1] ?? null) : shown, error: null });
+    chat.session?.dispose();
+    if (chat.savedId) this.forget(chat.savedId);
   }
 
-  /** The reader closed. */
+  /** The reader closed. The saved tabs stay for the next time. */
   dispose(): void {
+    this.disposed = true;
     this.listeners.clear();
-    this.list.chats.forEach((chat) => chat.session.dispose());
-    this.list = { chats: [], shown: null };
+    this.list.chats.forEach((chat) => chat.session?.dispose());
+    this.list = EMPTY;
   }
 
-  private set(chats: Chat[], shown: Chat | null): void {
-    this.list = { chats, shown };
+  private open(chat: Partial<Chat> & Pick<Chat, "agent">): void {
+    // The book closed while Rust made the line: a saved tab waits there.
+    if (this.disposed) return;
+    if (this.list.chats.length >= MAX_CHATS) {
+      if (chat.savedId) this.forget(chat.savedId);
+      return;
+    }
+    const created = this.create(chat);
+    this.set({ chats: [...this.list.chats, created], shown: created });
+  }
+
+  /** `others` are the tabs whose names are taken. */
+  private create({ number = 1, ...chat }: Partial<Chat> & Pick<Chat, "agent">, others = this.list.chats): Chat {
+    const base = { session: null, savedId: null, busy: false, notice: null, error: null };
+    return { ...base, ...chat, number: freeNumber(others, chat.agent, number), key: ++this.lastKey };
+  }
+
+  private forget(savedId: string): void {
+    this.backend.forgetAiChat(this.bookId, savedId).catch((reason: unknown) => this.set({ error: errorKey(reason) }));
+  }
+
+  private find(key: number): Chat | null {
+    return this.list.chats.find((chat) => chat.key === key) ?? null;
+  }
+
+  private change(key: number, patch: Partial<Chat>): void {
+    const old = this.find(key);
+    if (!old) return;
+    const changed = { ...old, ...patch };
+    const { chats, shown } = this.list;
+    this.set({ chats: chats.map((chat) => (chat === old ? changed : chat)), shown: shown === old ? changed : shown });
+  }
+
+  private set(patch: Partial<ChatList>): void {
+    if (this.disposed) return;
+    this.list = { ...this.list, ...patch };
     this.listeners.forEach((listener) => listener());
   }
+}
+
+/** A chat that is not saved may already have the number Rust gave. */
+function freeNumber(chats: Chat[], agent: AiAgent | null, first: number): number {
+  const taken = new Set(chats.filter((chat) => chat.agent === agent).map((chat) => chat.number));
+  let number = first;
+  while (taken.has(number)) number++;
+  return number;
 }

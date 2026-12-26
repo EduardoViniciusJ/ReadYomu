@@ -1,13 +1,13 @@
+import { BookOpenIcon, FolderIcon, PlusIcon, ShapesIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { MenuButton, MenuCheck, MenuItem, type MenuParts, MenuSeparator, RightClickMenu, SubMenu } from "../components/ui/menu";
 import type { BookSummary, Collection } from "../contracts";
 import type { Messages } from "../i18n";
-import { ExportIcon, FolderIcon, PlusIcon, ReadingIcon, TrashIcon } from "./icons";
-import { CanvasIcon } from "../reader/icons";
-import { MenuButton, MenuCheck, MenuItem, type MenuParts, MenuSeparator, RightClickMenu, SubMenu } from "./Menu";
 
 export interface BookActions {
   onSelect(book: BookSummary): void;
   onOpen(book: BookSummary): void;
+  onCanvas(book: BookSummary): void;
   onRemove(book: BookSummary): void;
   /** Asks where to save the highlights and notes, in Markdown. */
   onExportNotes(book: BookSummary): void;
@@ -29,13 +29,14 @@ export function BookContextMenu({ children, ...props }: BookMenuProps & { childr
   return <RightClickMenu items={(parts) => <Items {...parts} {...props} />}>{children}</RightClickMenu>;
 }
 
-export function BookMenuButton({ className, ...props }: BookMenuProps & { className: string }) {
+export function BookMenuButton({ variant, className, ...props }: BookMenuProps & { variant?: "ghost" | "outline"; className: string }) {
   const { book, t } = props;
   return (
     <MenuButton
       items={(parts) => <Items {...parts} {...props} />}
       label={`${t.bookMenu} ${book.title}`}
       title={t.menu}
+      variant={variant}
       className={className}
     />
   );
@@ -44,14 +45,13 @@ export function BookMenuButton({ className, ...props }: BookMenuProps & { classN
 function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts) {
   return (
     <>
-      <MenuItem Icon={ReadingIcon} menu={menu} onSelect={() => actions.onOpen(book)}>
+      <MenuItem Icon={BookOpenIcon} menu={menu} onSelect={() => actions.onOpen(book)}>
         {t.openBook}
       </MenuItem>
-      {/* The canvas does not exist yet. */}
-      <MenuItem Icon={CanvasIcon} menu={menu} disabled>
+      <MenuItem Icon={ShapesIcon} menu={menu} onSelect={() => actions.onCanvas(book)}>
         {t.openCanvas}
       </MenuItem>
-      <MenuItem Icon={ExportIcon} menu={menu} onSelect={() => afterClose(() => actions.onExportNotes(book))}>
+      <MenuItem Icon={UploadIcon} menu={menu} onSelect={() => afterClose(() => actions.onExportNotes(book))}>
         {t.exportNotes}…
       </MenuItem>
       <SubMenu Icon={FolderIcon} menu={menu} name={t.addToCollection}>
@@ -71,7 +71,7 @@ function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts
         </MenuItem>
       </SubMenu>
       <MenuSeparator menu={menu} />
-      <MenuItem Icon={TrashIcon} menu={menu} onSelect={() => afterClose(() => actions.onRemove(book))}>
+      <MenuItem Icon={Trash2Icon} menu={menu} onSelect={() => afterClose(() => actions.onRemove(book))}>
         {t.removeBook}…
       </MenuItem>
     </>

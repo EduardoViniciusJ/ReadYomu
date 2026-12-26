@@ -4,11 +4,14 @@ pub mod agents;
 mod annotations;
 mod book_files;
 mod bookmarks;
+mod canvas;
 mod collections;
 mod current_book;
 pub mod import;
+pub mod indexer;
 mod ipc;
 mod library;
+pub mod library_search;
 mod links;
 mod mcp_bridge;
 mod notebook;
@@ -30,6 +33,7 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime, webview::PageLoadEve
 
 use current_book::CurrentBook;
 use mcp_bridge::{Handler, McpBridge};
+pub use search::search_book;
 
 /// Registers the commands. Tests pass `tauri::test::mock_builder()`.
 pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
@@ -42,8 +46,10 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::set_ui_language,
             ipc::set_ui_theme,
             ipc::set_reading_settings,
+            ipc::set_speech_settings,
             ipc::import_files,
             ipc::search_book,
+            ipc::search_library,
             ipc::list_books,
             ipc::open_book,
             ipc::close_book,
@@ -79,6 +85,9 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::annotations::export_notes_folder,
             ipc::notebook::get_notebook,
             ipc::notebook::set_notebook,
+            ipc::canvas::list_canvases,
+            ipc::canvas::get_canvas,
+            ipc::canvas::save_canvas,
             ipc::record_reading,
             ipc::get_reading_stats,
             ipc::set_daily_goal,
@@ -93,7 +102,9 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::terminal::dismiss_terminal_notice,
             ipc::agents::ai_agents_status,
             ipc::agents::ai_agent_command,
-            ipc::agents::set_ai_agent_path
+            ipc::agents::set_ai_agent_path,
+            ipc::ai_chats::list_ai_chats,
+            ipc::ai_chats::forget_ai_chat
         ])
 }
 
@@ -104,12 +115,15 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     let saved = file.load();
     app.manage(ipc::Controller::new(&saved, file));
     open_database(app, data_dir);
+    app.manage(indexer::Indexer::start(app));
     app.manage(import::Importer::start(app, data_dir));
     app.manage(CurrentBook::default());
     start_mcp_bridge(app, data_dir);
     app.manage(pty::Terminals::default());
     app.manage(agents::McpSidecar::locate());
     app.manage(agents::ProgramSearch::from_env());
+    app.manage(agents::ClaudeHome::of_terminal());
+    app.manage(ipc::agents::ChatStarts::default());
     window::open_main(app, saved.ui_theme)
 }
 

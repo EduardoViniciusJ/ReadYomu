@@ -48,6 +48,21 @@ Prebuilt binaries: pdfium-binaries
   Version and SHA-256 of each file: backend/pdfium/pdfium.lock.
 
 ------------------------------------------------------------------------
+React Flow (@xyflow/react 13.1.0, @xyflow/system 1.0.2)
+  https://github.com/xyflow/xyflow
+  MIT License, Copyright (c) 2019-2025 webkid GmbH
+  Draws the canvas of each book.
+
+Shipped together with React Flow:
+- classcat 5.0.5, MIT License, Copyright Jorge Bucaran
+- zustand 5.1.1, MIT License, Copyright (c) 2019 Paul Henschel
+- react-compiler-runtime 1.0.0, MIT License, Copyright (c) Meta Platforms, Inc.
+  and affiliates
+- d3-color, d3-dispatch, d3-drag, d3-interpolate, d3-selection, d3-timer,
+  d3-transition and d3-zoom, ISC License; d3-ease, BSD 3-Clause License.
+  Copyright 2010-2026 Mike Bostock
+
+------------------------------------------------------------------------
 webpki-root-certs (1.0.12)
   https://github.com/rustls/webpki-roots
   The Mozilla CA list of trusted certificate authorities, used to check the
@@ -85,3 +100,17 @@ unchanged, downloaded on 2026-12-22.
 - OpenCode wordmark, trademark of Anomaly
   "opencode-wordmark-transparent-light.svg" and "-dark.svg"
   https://opencode.ai/brand
+
+------------------------------------------------------------------------
+shadcn/ui
+  https://github.com/shadcn-ui/ui
+  MIT License, Copyright (c) 2023 shadcn
+  The parts in frontend/src/components/ui follow its shape and its color names.
+
+Shipped together with them:
+- lucide-react 1.96.0, the icons. ISC License, Copyright (c) 2026 Lucide Icons
+  and Contributors
+- class-variance-authority 0.7.1, Apache License, Version 2.0, Joe Bell
+- clsx 2.1.1, MIT License, Copyright (c) Luke Edwards
+- tailwind-merge 3.7.3, MIT License, Copyright (c) 2021 Dany Castillo
+- @radix-ui/react-tooltip 1.4.4, MIT License, Copyright (c) 2022 WorkOS

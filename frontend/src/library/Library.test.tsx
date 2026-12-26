@@ -4,6 +4,7 @@ import type { BookSummary, UiLanguage } from "../contracts";
 import { sampleBackend } from "../dev/sampleBackend";
 import { messages } from "../i18n";
 import { Library } from "./Library";
+import type { LibrarySearch } from "./search/useLibrarySearch";
 
 // jsdom has no layout: pretend the shelf is a 800 x 600 box.
 beforeEach(() => {
@@ -45,13 +46,26 @@ const three = [
   book("Zinco", { status: "finished", progress: 1, lastOpenedAt: 1_600_000_000_000, language: null, author: null }),
 ];
 
+const noSearch: LibrarySearch = {
+  open: false,
+  setOpen: () => {},
+  query: "",
+  setQuery: () => {},
+  found: null,
+  loading: false,
+  error: null,
+  search: () => {},
+  more: () => {},
+  moreIn: async () => {},
+  forget: () => {},
+};
 const noImports = { files: [], error: null, version: 0, start: () => {}, clear: () => {} };
 
 async function show(listBooks: () => Promise<BookSummary[]>, language: UiLanguage = "pt-BR") {
   const backend = { ...sampleBackend(0), listBooks };
   const t = messages(language);
   await act(async () => {
-    render(<Library backend={backend} imports={noImports} language={language} t={t} error={null} goal={null} onGoal={() => {}} settings={null} settingsPage={() => null} onRead={() => {}} />);
+    render(<Library backend={backend} imports={noImports} language={language} t={t} error={null} goal={null} onGoal={() => {}} settings={null} settingsPage={() => null} search={noSearch} onRead={() => {}} />);
   });
 }
 

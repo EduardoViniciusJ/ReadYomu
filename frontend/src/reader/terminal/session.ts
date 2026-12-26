@@ -34,7 +34,7 @@ export class TerminalSession {
     private readonly backend: Terminals,
     private readonly bookId: string,
     /** Made by Rust, for the program the user chose: typed with Enter once the shell is ready. */
-    private readonly line?: string,
+    private line?: string,
   ) {
     this.host = document.createElement("div");
     this.host.className = "terminal-host";
@@ -72,8 +72,9 @@ export class TerminalSession {
     this.host.remove();
   }
 
-  /** Starts a new shell after the old one ended, with the same program. */
-  restart(): void {
+  /** Starts a new shell after the old one ended, and types `line` there; without one, the same as before. */
+  restart(line = this.line): void {
+    this.line = line;
     this.term?.reset();
     this.start();
   }
@@ -226,7 +227,7 @@ async function loadFont(): Promise<void> {
 function themeFrom(root: HTMLElement): ITheme {
   const style = getComputedStyle(root);
   const color = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
-  const background = color("--color-secondary", "#181818");
-  const foreground = color("--color-base-content", "#ffffff");
-  return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: color("--control-line", "#3a3a3a") };
+  const background = color("--card", "#181818");
+  const foreground = color("--foreground", "#ffffff");
+  return { background, foreground, cursor: foreground, cursorAccent: background, selectionBackground: color("--input", "#3a3a3a") };
 }

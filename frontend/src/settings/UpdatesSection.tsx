@@ -1,9 +1,12 @@
+import { RefreshCwIcon, SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { version } from "../../package.json";
+import { Button } from "../components/ui/button";
+import { Switch } from "../components/ui/switch";
 import type { UpdateInfo, Updates } from "../contracts";
 import { errorKey } from "../errors";
 import type { Messages } from "../i18n";
-import { RefreshIcon, SearchIcon } from "../library/icons";
+import { SettingsCard, SettingsRow } from "./SettingsCard";
 
 interface UpdatesSectionProps {
   backend: Pick<Updates, "updatesEnabled">;
@@ -51,35 +54,34 @@ export function UpdatesSection({ backend, checkOnOpen, onCheckOnOpen, checkNow, 
   };
 
   return (
-    <section aria-labelledby="settings-updates" className="tile flex flex-col gap-4">
-      <h2 id="settings-updates" className="flex items-center gap-2.5 text-base font-medium">
-        <RefreshIcon />
-        {t.updates}
-      </h2>
-      <label className="flex items-center justify-between gap-4 text-sm">
+    <SettingsCard id="settings-updates" Icon={RefreshCwIcon} title={t.updates}>
+      <label className="flex min-h-13 cursor-pointer items-center justify-between gap-4 py-2.5">
         {t.checkOnOpen}
-        <input type="checkbox" className="toggle toggle-primary toggle-sm" checked={checkOnOpen} onChange={(event) => onCheckOnOpen(event.target.checked)} />
+        <Switch checked={checkOnOpen} onChange={(event) => onCheckOnOpen(event.target.checked)} />
       </label>
-      <p className="text-sm">
-        {t.currentVersion} <strong>{version}</strong>
-      </p>
-      {enabled === false && <p className="text-sm text-muted">{t.updatesOff}</p>}
-      <div className="flex items-center gap-3">
-        <button type="button" className="btn btn-sm" disabled={!enabled || checking} onClick={() => void search()}>
+      <SettingsRow
+        name={
+          <>
+            {t.currentVersion} <strong>{version}</strong>
+          </>
+        }
+        hint={enabled === false ? t.updatesOff : undefined}
+      >
+        <Outcome result={result} checking={checking} t={t} />
+        <Button disabled={!enabled || checking} onClick={() => void search()}>
           <SearchIcon />
           {t.checkNow}
-        </button>
-        <Outcome result={result} checking={checking} t={t} />
-      </div>
-    </section>
+        </Button>
+      </SettingsRow>
+    </SettingsCard>
   );
 }
 
 function Outcome({ result, checking, t }: { result: Result | null; checking: boolean; t: Messages }) {
-  if (checking) return <p role="status" className="text-sm text-muted">{t.checking}</p>;
+  if (checking) return <p role="status" className="text-sm text-muted-foreground">{t.checking}</p>;
   if (result === null) return null;
   if (result === "none") return <p role="status" className="text-sm">{t.upToDate}</p>;
-  if ("error" in result) return <p role="alert" className="text-sm text-error">{t[result.error]}</p>;
+  if ("error" in result) return <p role="alert" className="text-sm text-destructive">{t[result.error]}</p>;
   return (
     <p role="status" className="text-sm">
       {t.updateAvailable} <strong>{result.version}</strong>

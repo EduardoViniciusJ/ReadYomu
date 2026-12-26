@@ -1,16 +1,19 @@
+import { MinusIcon, PlusIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { IconButton } from "../../components/ui/icon-button";
+import { Slider } from "../../components/ui/slider";
+import { Switch as Toggle } from "../../components/ui/switch";
 import type { MessageKey, Messages } from "../../i18n";
-import { MinusIcon, PlusIcon } from "../../library/icons";
 
 /** Settings that go together, with their name above. */
 export function Group({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="px-1 text-xs font-medium text-muted">
+      <h3 id={id} className="px-1 text-xs font-medium text-muted-foreground">
         {title}
       </h3>
-      <div className="divide-y divide-base-300 rounded-box border border-base-300 bg-base-100">{children}</div>
+      <div className="divide-y divide-border rounded-lg border border-border bg-background">{children}</div>
     </section>
   );
 }
@@ -41,7 +44,7 @@ export function Cards<T extends string | number>({ title, cards, chosen, onChoos
         {cards.map((card) => (
           <label
             key={card.value}
-            className="relative flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-control bg-base-100 px-1 py-2.5 text-center text-xs transition-colors hover:bg-selected/60 has-checked:border-primary has-checked:bg-selected has-checked:font-medium has-checked:text-selected-text has-focus-visible:outline-2 has-focus-visible:outline-primary"
+            className="relative flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border border-input bg-background px-1 py-2.5 text-center text-xs transition-colors hover:bg-accent/60 has-checked:border-primary has-checked:bg-accent has-checked:font-medium has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-ring"
           >
             <input type="radio" name={name} className="sr-only" checked={card.value === chosen} onChange={() => onChoose(card.value)} />
             {card.icon}
@@ -80,18 +83,17 @@ export function Steps({ title, value, least, most, step, unit, onChange, t }: St
         <label htmlFor={id} className="font-medium">
           {title}
         </label>
-        <span aria-hidden="true" className="text-xs text-muted tabular-nums">
+        <span aria-hidden="true" className="text-xs text-muted-foreground tabular-nums">
           {shown}
         </span>
       </div>
       <div className="flex items-center gap-2">
-        <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={`${t.less}: ${title}`} disabled={value <= least} onClick={() => to(value - step)}>
+        <IconButton aria-label={`${t.less}: ${title}`} disabled={value <= least} onClick={() => to(value - step)}>
           <MinusIcon />
-        </button>
-        <input
+        </IconButton>
+        <Slider
           id={id}
-          type="range"
-          className="range range-primary range-xs min-w-0 flex-1"
+          className="min-w-0 flex-1"
           min={least}
           max={most}
           step={step}
@@ -99,9 +101,9 @@ export function Steps({ title, value, least, most, step, unit, onChange, t }: St
           aria-valuetext={shown}
           onChange={(event) => to(Number(event.target.value))}
         />
-        <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={`${t.more}: ${title}`} disabled={value >= most} onClick={() => to(value + step)}>
+        <IconButton aria-label={`${t.more}: ${title}`} disabled={value >= most} onClick={() => to(value + step)}>
           <PlusIcon />
-        </button>
+        </IconButton>
       </div>
     </div>
   );
@@ -123,16 +125,14 @@ export function Switch({ title, hint, on, onChange }: SwitchProps) {
           {title}
         </label>
         {hint && (
-          <p id={`${id}hint`} className="mt-0.5 text-xs text-muted">
+          <p id={`${id}hint`} className="mt-0.5 text-xs text-muted-foreground">
             {hint}
           </p>
         )}
       </div>
-      <input
+      <Toggle
         id={id}
-        type="checkbox"
         role="switch"
-        className="toggle toggle-primary toggle-sm shrink-0"
         aria-describedby={hint ? `${id}hint` : undefined}
         checked={on}
         onChange={(event) => onChange(event.target.checked)}

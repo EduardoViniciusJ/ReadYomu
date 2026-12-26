@@ -21,7 +21,7 @@ const GAP = 24;
 const LIST_ROW_HEIGHT = 88;
 const PADDING = 24;
 
-const SELECTED = "outline-2 outline-offset-6 outline-base-content";
+const SELECTED = "outline-2 outline-offset-6 outline-foreground";
 
 interface BookShelfProps {
   books: BookSummary[];
@@ -126,9 +126,9 @@ function Card(props: ItemProps) {
   return (
     <>
       <BookCover book={book} />
-      <BookMenuButton book={book} actions={actions} t={t} className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" />
+      <BookMenuButton book={book} actions={actions} t={t} variant="outline" className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" />
       <Title {...props} className="mt-3 mb-0.5 line-clamp-2 leading-tight" />
-      <p className="mb-1.5 truncate text-xs text-muted">{book.author ?? t.unknownAuthor}</p>
+      <p className="mb-1.5 truncate text-xs text-muted-foreground">{book.author ?? t.unknownAuthor}</p>
       <BookTags book={book} language={language} />
       <div className="mt-1.5">
         <BookProgress book={book} language={language} t={t} />
@@ -146,8 +146,8 @@ function Line(props: ItemProps) {
       </div>
       <div className="min-w-0 flex-1">
         <Title {...props} className="block w-full truncate" />
-        <p className="truncate text-xs text-muted">{book.author ?? t.unknownAuthor}</p>
-        <p className="truncate text-xs text-muted">{lastRead(book, language, t)}</p>
+        <p className="truncate text-xs text-muted-foreground">{book.author ?? t.unknownAuthor}</p>
+        <p className="truncate text-xs text-muted-foreground">{lastRead(book, language, t)}</p>
       </div>
       <div className="hidden w-44 shrink-0 @2xl:block">
         <BookTags book={book} language={language} />
@@ -155,7 +155,7 @@ function Line(props: ItemProps) {
       <div className="hidden w-36 shrink-0 @md:block @3xl:w-48">
         <BookProgress book={book} language={language} t={t} />
       </div>
-      <BookMenuButton book={book} actions={actions} t={t} className="btn-ghost relative z-10" />
+      <BookMenuButton book={book} actions={actions} t={t} className="relative z-10" />
     </div>
   );
 }

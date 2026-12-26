@@ -59,7 +59,7 @@ export function HabitBoard({ days, streak, today, language, t }: HabitBoardProps
         >
           {WEEKDAYS.map((weekday) => (
             <div key={weekday} role="row" className="flex items-center gap-[3px]">
-              <span role="rowheader" className="w-10 text-xs leading-[13px] text-muted">
+              <span role="rowheader" className="w-10 text-xs leading-[13px] text-muted-foreground">
                 <span className={weekday % 2 ? "" : "sr-only"}>{formatDay(first + weekday, language, { weekday: "short" })}</span>
               </span>
               {weeksOf(first + weekday, today).map((day) => (
@@ -80,9 +80,9 @@ export function HabitBoard({ days, streak, today, language, t }: HabitBoardProps
           ))}
         </div>
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
         {/* The cell already says this to a screen reader. */}
-        <p aria-hidden="true" data-testid="day-tip" className="text-sm text-base-content">
+        <p aria-hidden="true" data-testid="day-tip" className="text-sm text-foreground">
           {textOf(hovered ?? active)}
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -95,7 +95,7 @@ export function HabitBoard({ days, streak, today, language, t }: HabitBoardProps
           <Legend t={t} />
         </div>
       </div>
-      <p id="board-help" className="mt-1 text-xs text-muted">
+      <p id="board-help" className="mt-1 text-xs text-muted-foreground">
         {t.boardHelp}
       </p>
     </div>
@@ -110,7 +110,7 @@ function weeksOf(first: number, today: number): number[] {
 function Months({ first, today, language }: { first: number; today: number; language: UiLanguage }) {
   const weeks = weeksOf(first, today);
   return (
-    <div aria-hidden="true" className="mb-1 ml-[43px] flex h-4 gap-[3px] text-xs text-muted">
+    <div aria-hidden="true" className="mb-1 ml-[43px] flex h-4 gap-[3px] text-xs text-muted-foreground">
       {weeks.map((day) => {
         const begins = dateOfDay(day).getUTCDate() <= 7;
         return (

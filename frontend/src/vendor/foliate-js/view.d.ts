@@ -8,7 +8,7 @@ export interface FoliateTocItem {
 
 /** What `<foliate-view>` opens: an EPUB from epub.js, or a book the app builds. */
 export interface FoliateBook {
-  sections: { createDocument(): Document | Promise<Document> }[];
+  sections: { createDocument(): Document | Promise<Document>; linear?: string | null }[];
   toc?: FoliateTocItem[];
   /** The printed pages the publisher marked. */
   pageList?: FoliateTocItem[] | null;
@@ -43,6 +43,8 @@ export interface FoliateRenderer extends HTMLElement {
   /** A fixed-layout book only tells `doc`. */
   getContents(): { index: number; doc: Document; overlayer?: FoliateOverlayer }[];
   goTo(target: { index: number; anchor?: (doc: Document) => Range | number }): Promise<void>;
+  /** Turns to the page of the range, in the section on screen. */
+  scrollToAnchor(anchor: Range): Promise<void>;
   setStyles?(css: string): void;
   focusView?(): void;
   /** What is on screen of the whole chapter, in pixels; only while scrolling. */

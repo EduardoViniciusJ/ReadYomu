@@ -1,8 +1,12 @@
-import * as Popover from "@radix-ui/react-popover";
+import { CheckIcon } from "lucide-react";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { Button, ButtonGroup, buttonVariants } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
+import { Progress } from "../components/ui/progress";
 import type { UiLanguage } from "../contracts";
-import { FinishedIcon } from "../library/icons";
 import type { Messages } from "../i18n";
+import { cn } from "../lib/utils";
 import { duration } from "../stats/days";
 import type { BookLocation, BookPage } from "./types";
 import { useCloseOnBlur } from "./useCloseOnBlur";
@@ -39,55 +43,55 @@ export function ReaderFooter(props: ReaderFooterProps) {
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(progress);
   const pageName = page?.approximate ? t.approximatePage : t.page;
   return (
-    <footer className="flex h-11 items-center gap-3 border-t border-base-300 bg-secondary px-3 text-xs text-muted">
-      <Popover.Root open={goToOpen} onOpenChange={onGoToOpen} modal={false}>
-        <Popover.Trigger asChild>
-          <button
-            type="button"
-            className="btn btn-ghost btn-xs font-normal tabular-nums"
+    <footer className="flex h-11 items-center gap-3 border-t border-border bg-card px-3 text-xs text-muted-foreground">
+      <Popover open={goToOpen} onOpenChange={onGoToOpen} modal={false}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="font-normal tabular-nums"
             title={`${t.goTo} (Ctrl+G)`}
             aria-keyshortcuts="Control+G"
           >
             <span role="status" aria-label={t.progress}>
               {page?.current ? `${pageName} ${page.current} ${t.pageOf} ${page.last} · ${percent}` : percent}
             </span>
-          </button>
-        </Popover.Trigger>
-        <Popover.Portal>
-          <Popover.Content
-            aria-label={t.goTo}
-            side="top"
-            sideOffset={4}
-            className="z-10 animate-born rounded-box border border-control bg-base-100 p-3 text-sm text-base-content"
-          >
-            <GoToForm
-              page={page}
-              progress={progress}
-              onGoToPage={onGoToPage}
-              onGoToProgress={onGoToProgress}
-              onDone={() => onGoToOpen(false)}
-              t={t}
-            />
-          </Popover.Content>
-        </Popover.Portal>
-      </Popover.Root>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          aria-label={t.goTo}
+          side="top"
+          sideOffset={4}
+          collisionPadding={8}
+        >
+          <GoToForm
+            page={page}
+            progress={progress}
+            onGoToPage={onGoToPage}
+            onGoToProgress={onGoToProgress}
+            onDone={() => onGoToOpen(false)}
+            t={t}
+          />
+        </PopoverContent>
+      </Popover>
       {/* The button before it says the same in words. */}
-      <progress aria-hidden="true" className="progress progress-primary h-1.5 min-w-0 flex-1" value={progress} max={1} />
+      <Progress aria-hidden="true" className="min-w-0 flex-1" value={progress} max={1} />
       {chapterSeconds !== null && (
         <p className="shrink-0 whitespace-nowrap max-lg:hidden">
           {t.timeLeft} {duration(Math.max(chapterSeconds, 60))} {t.inChapter}
         </p>
       )}
-      <button
-        type="button"
-        className="btn btn-ghost btn-xs font-normal"
+      <Button
+        variant="ghost"
+        size="xs"
+        className="font-normal"
         title={t.readUntilHereHint}
         disabled={marked}
         onClick={() => void mark()}
       >
-        <FinishedIcon />
+        <CheckIcon />
         {marked ? t.readUntilHereDone : t.readUntilHere}
-      </button>
+      </Button>
     </footer>
   );
 }
@@ -141,22 +145,17 @@ function GoToForm({ page, progress, onGoToPage, onGoToProgress, onDone, t }: GoT
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-2">
       {page && onGoToProgress && (
-        <div role="radiogroup" aria-label={t.goTo} className="join" onPointerDown={() => (clicked.current = true)}>
+        <ButtonGroup role="radiogroup" aria-label={t.goTo} onPointerDown={() => (clicked.current = true)}>
           {(["page", "percentage"] as const).map((value) => (
-            <input
-              key={value}
-              type="radio"
-              name="go-to"
-              className="btn join-item btn-sm flex-1"
-              aria-label={names[value]}
-              checked={value === unit}
-              onChange={() => choose(value)}
-            />
+            <label key={value} className={cn(buttonVariants(), "flex-1 hover:bg-accent has-checked:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring")}>
+              <input type="radio" name="go-to" className="sr-only" checked={value === unit} onChange={() => choose(value)} />
+              {names[value]}
+            </label>
           ))}
-        </div>
+        </ButtonGroup>
       )}
       <div className="flex items-center gap-2">
-        <input
+        <Input
           ref={field}
           autoFocus
           type="text"
@@ -164,7 +163,7 @@ function GoToForm({ page, progress, onGoToPage, onGoToProgress, onDone, t }: GoT
           aria-label={names[unit]}
           aria-invalid={wrong}
           aria-describedby={wrong ? errorId : undefined}
-          className="input input-sm w-20 tabular-nums"
+          className="w-20 tabular-nums"
           value={draft}
           onFocus={(event) => event.target.select()}
           onChange={(event) => {
@@ -172,18 +171,18 @@ function GoToForm({ page, progress, onGoToPage, onGoToProgress, onDone, t }: GoT
             setWrong(false);
           }}
         />
-        <span className="text-muted tabular-nums">{unit === "page" ? `${t.pageOf} ${page?.last ?? ""}` : "%"}</span>
-        <button type="submit" className="btn btn-neutral btn-sm">
+        <span className="text-muted-foreground tabular-nums">{unit === "page" ? `${t.pageOf} ${page?.last ?? ""}` : "%"}</span>
+        <Button variant="default" type="submit">
           {t.go}
-        </button>
+        </Button>
       </div>
       {unit === "page" && page?.approximate && (
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted-foreground">
           {t.approximatePage}. {t.approximatePageHint}.
         </p>
       )}
       {wrong && (
-        <p id={errorId} role="alert" className="text-xs text-error">
+        <p id={errorId} role="alert" className="text-xs text-destructive">
           {unit === "page" ? t.noSuchPage : t.noSuchPercentage}
         </p>
       )}

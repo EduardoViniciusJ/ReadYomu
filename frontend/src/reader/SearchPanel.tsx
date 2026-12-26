@@ -1,7 +1,10 @@
+import { ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
+import { Button } from "../components/ui/button";
+import { IconButton } from "../components/ui/icon-button";
+import { Input } from "../components/ui/input";
 import type { Backend, BookSummary, SearchHit } from "../contracts";
 import type { Messages } from "../i18n";
-import { CloseIcon, NextIcon, PreviousIcon } from "./icons";
 import { occurrenceOf, useSearch } from "./useSearch";
 
 /** Rust refuses longer ones. */
@@ -54,62 +57,56 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
     <aside
       id="reader-panel"
       aria-label={t.searchBook}
-      className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-secondary"
+      className="flex w-90 shrink-0 flex-col border-l border-border bg-card"
     >
-      <div className="flex shrink-0 items-center gap-2 h-14 border-b border-base-300 px-3">
+      <div className="flex shrink-0 items-center gap-2 h-14 border-b border-border px-3">
         <form role="search" onSubmit={submit} className="min-w-0 flex-1">
-          <input
+          <Input
             type="search"
             // The user just asked to search.
             autoFocus
             maxLength={MAX_QUERY}
             aria-label={t.searchBook}
             placeholder={t.searchBook}
-            className="input input-sm w-full"
+            className="w-full"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         </form>
-        <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.closeSearch} title={t.closeSearch} onClick={onClose}>
-          <CloseIcon />
-        </button>
+        <IconButton aria-label={t.closeSearch} onClick={onClose}>
+          <XIcon />
+        </IconButton>
       </div>
       {hits.length > 0 && (
-        <div className="flex shrink-0 items-center gap-1 px-3 py-1 text-sm text-muted">
+        <div className="flex shrink-0 items-center gap-1 px-3 py-1 text-sm text-muted-foreground">
           <span role="status" className="flex-1 tabular-nums">
             {current + 1} {t.pageOf} {hits.length}
             {found?.nextCursor && "+"}
           </span>
-          <button
-            type="button"
-            className="btn btn-square btn-ghost btn-sm"
+          <IconButton
             aria-label={t.previousResult}
-            title={t.previousResult}
             disabled={current <= 0}
             onClick={() => show(current - 1)}
           >
-            <PreviousIcon />
-          </button>
-          <button
-            type="button"
-            className="btn btn-square btn-ghost btn-sm"
+            <ChevronUpIcon />
+          </IconButton>
+          <IconButton
             aria-label={t.nextResult}
-            title={t.nextResult}
             disabled={loading || (current + 1 >= hits.length && !found?.nextCursor)}
             onClick={() => void next()}
           >
-            <NextIcon />
-          </button>
+            <ChevronDownIcon />
+          </IconButton>
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {error && (
-          <p role="alert" className="p-2 text-sm text-error">
+          <p role="alert" className="p-2 text-sm text-destructive">
             {t[error]}
           </p>
         )}
         {found && hits.length === 0 && (
-          <p role="status" className="p-2 text-sm text-muted">
+          <p role="status" className="p-2 text-sm text-muted-foreground">
             {t.noResults}
           </p>
         )}
@@ -119,25 +116,25 @@ export function SearchPanel({ backend, book, onShow, onClose, t, initialQuery = 
               <button
                 type="button"
                 aria-current={index === current || undefined}
-                className="w-full rounded-field px-2 py-1.5 text-left text-sm hover:bg-selected/60 aria-[current]:bg-selected"
+                className="w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60 aria-[current]:bg-accent"
                 onClick={() => show(index)}
               >
                 {book.format === "pdf" && (
-                  <span className="block text-xs text-muted">
+                  <span className="block text-xs text-muted-foreground">
                     {t.page} {hit.locator.segment + 1}
                   </span>
                 )}
                 {hit.snippet.before}
-                <mark className="rounded-xs bg-[#F5D90A] text-[#09090B]">{hit.snippet.match}</mark>
+                <mark className="rounded-xs bg-found text-found-foreground">{hit.snippet.match}</mark>
                 {hit.snippet.after}
               </button>
             </li>
           ))}
         </ol>
         {found?.nextCursor && (
-          <button type="button" className="btn btn-ghost btn-sm mt-2 w-full" disabled={loading} onClick={() => void more()}>
+          <Button variant="ghost" className="mt-2 w-full" disabled={loading} onClick={() => void more()}>
             {t.moreResults}
-          </button>
+          </Button>
         )}
       </div>
     </aside>

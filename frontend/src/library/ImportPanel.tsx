@@ -1,7 +1,9 @@
+import { XIcon } from "lucide-react";
+import { IconButton } from "../components/ui/icon-button";
+import { Progress } from "../components/ui/progress";
 import type { ImportProgress, ImportStatus, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
-import { CloseIcon } from "./icons";
 import { type Imports, isDone } from "./useImports";
 
 const STEPS: Record<Exclude<ImportStatus, "failed">, MessageKey> = {
@@ -15,7 +17,7 @@ const COLORS: Partial<Record<ImportStatus, string>> = {
   imported: "text-success",
   restored: "text-success",
   already_there: "text-warning",
-  failed: "text-error",
+  failed: "text-destructive",
 };
 
 interface ImportPanelProps {
@@ -34,28 +36,26 @@ export function ImportPanel({ imports, language, t }: ImportPanelProps) {
     <section aria-label={t.importing} className="tile mx-6 mt-4 animate-born">
       <div className="flex items-center gap-3">
         <h2 className="text-sm font-medium">{t.importing}</h2>
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted-foreground">
           {count(done)} {t.pageOf} {count(files.length)} {t.importDone}
         </p>
-        <button
-          type="button"
-          className="btn btn-square btn-ghost btn-sm ml-auto"
+        <IconButton
+          className="ml-auto"
           aria-label={t.close}
-          title={t.close}
           disabled={done < files.length}
           onClick={clear}
         >
-          <CloseIcon />
-        </button>
+          <XIcon />
+        </IconButton>
       </div>
-      <progress className="progress progress-primary mt-2 h-1.5 w-full" aria-label={t.importing} value={done} max={files.length} />
+      <Progress className="mt-2 w-full" aria-label={t.importing} value={done} max={files.length} />
       <ul tabIndex={0} aria-label={t.bookFiles} className="mt-3 flex max-h-40 flex-col gap-1 overflow-y-auto text-sm">
         {files.map((file) => (
           <li key={file.ticket} className="flex items-baseline justify-between gap-4">
             <span className="min-w-24 flex-1 truncate" title={file.fileName}>
               {file.fileName}
             </span>
-            <span className={`min-w-0 text-right text-xs ${COLORS[file.status] ?? "text-muted"}`}>{t[stepOf(file)]}</span>
+            <span className={`min-w-0 text-right text-xs ${COLORS[file.status] ?? "text-muted-foreground"}`}>{t[stepOf(file)]}</span>
           </li>
         ))}
       </ul>

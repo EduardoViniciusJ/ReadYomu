@@ -1,7 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AiAgent, AiSettings, DomainError, ReadingSettings, check_program_name, check_program_path,
+    AiAgent, AiSettings, DomainError, ReadingSettings, SpeechSettings, check_program_name,
+    check_program_path,
 };
 
 /// Languages the interface is available in. The wire format is the language tag.
@@ -32,6 +33,8 @@ pub enum UiTheme {
     #[default]
     Dark,
     Light,
+    /// Dark too, with blue greys.
+    Blue,
 }
 
 impl UiTheme {
@@ -39,6 +42,7 @@ impl UiTheme {
         match tag {
             "dark" => Ok(Self::Dark),
             "light" => Ok(Self::Light),
+            "blue" => Ok(Self::Blue),
             _ => Err(DomainError::UnsupportedTheme),
         }
     }
@@ -60,6 +64,8 @@ pub struct AppSnapshot {
     pub check_updates: bool,
     /// The AI programs: paths the user gave and the last one started.
     pub ai: AiSettings,
+    /// Speed and voices to read aloud.
+    pub speech: SpeechSettings,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -73,6 +79,7 @@ pub struct AppState {
     terminal_notice_seen: bool,
     ai: AiSettings,
     check_updates: bool,
+    speech: SpeechSettings,
 }
 
 impl Default for AppState {
@@ -93,7 +100,14 @@ impl AppState {
             terminal_notice_seen: false,
             check_updates: true,
             ai: AiSettings::default(),
+            speech: SpeechSettings::default(),
         }
+    }
+
+    /// The same state with the saved speed and voices.
+    pub fn with_speech(mut self, settings: SpeechSettings) -> Self {
+        self.speech = settings;
+        self
     }
 
     /// The same state with the saved reading settings.
@@ -141,6 +155,7 @@ impl AppState {
             terminal_notice_seen: self.terminal_notice_seen,
             check_updates: self.check_updates,
             ai: self.ai.clone(),
+            speech: self.speech.clone(),
         }
     }
 
@@ -164,6 +179,15 @@ impl AppState {
         if settings != self.reading_settings {
             self.advance()?;
             self.reading_settings = settings;
+        }
+        Ok(())
+    }
+
+    /// Replaces the speed and the voices at once.
+    pub fn set_speech(&mut self, settings: SpeechSettings) -> Result<(), DomainError> {
+        if settings != self.speech {
+            self.advance()?;
+            self.speech = settings;
         }
         Ok(())
     }
@@ -277,13 +301,26 @@ mod tests {
     fn theme_tags_are_parsed_exactly() {
         assert_eq!(UiTheme::from_tag("dark"), Ok(UiTheme::Dark));
         assert_eq!(UiTheme::from_tag("light"), Ok(UiTheme::Light));
-        for tag in ["", "Dark", "sepia", " light"] {
+        for tag in ["", "Dark", "sepia", " light", "Blue", "blue "] {
             assert_eq!(
                 UiTheme::from_tag(tag),
                 Err(DomainError::UnsupportedTheme),
                 "{tag:?}"
             );
         }
+    }
+
+    #[test]
+    fn every_theme_keeps_its_tag_on_the_wire() {
+        for tag in ["light", "dark", "blue"] {
+            let theme = UiTheme::from_tag(tag).unwrap_or_else(|_| panic!("{tag} is refused"));
+            assert_eq!(serde_json::to_value(theme).unwrap(), tag);
+            assert_eq!(
+                serde_json::from_value::<UiTheme>(tag.into()).unwrap(),
+                theme
+            );
+        }
+        assert_eq!(UiTheme::default(), UiTheme::Dark);
     }
 
     #[test]
@@ -306,6 +343,16 @@ mod tests {
             assert_eq!(state.snapshot().daily_goal_minutes, goal);
         }
         assert_eq!(state.revision(), 2);
+    }
+
+    #[test]
+    fn reading_aloud_settings_change_the_revision_only_when_they_change() {
+        let mut state = AppState::default();
+        let faster: SpeechSettings = serde_json::from_str(r#"{"rate":150,"voices":{}}"#).unwrap();
+        state.set_speech(faster.clone()).unwrap();
+        state.set_speech(faster.clone()).unwrap();
+        assert_eq!(state.revision(), 1);
+        assert_eq!(state.snapshot().speech, faster);
     }
 
     #[test]
@@ -419,6 +466,7 @@ mod tests {
                 "dailyGoalMinutes": null,
                 "terminalNoticeSeen": false,
                 "checkUpdates": true,
+                "speech": { "rate": 100, "voices": {} },
                 "ai": {
                     "last": null,
                     "paths": { "claude": null, "codex": null, "opencode": null }

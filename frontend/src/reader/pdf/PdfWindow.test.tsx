@@ -41,10 +41,11 @@ async function show(start: Partial<PdfSettings> = {}, { page = 0, images = [] as
   };
   const onPosition = vi.fn();
   const saved = vi.fn();
+  const onMoved = vi.fn();
   const seen = { navigation: null as PdfNavigation | null };
   const read = async () => ({ size: 0, bytes: new Uint8Array() });
   const loadEngine = async () => () => ({ promise: Promise.resolve(doc), destroy: async () => {} });
-  const listeners = { onPage: () => {}, onError: () => {}, onExternalLink: () => {}, onSelection: () => {}, onAnnotation: () => {}, onHighlightMoved: () => {} };
+  const listeners = { onPage: () => {}, onError: () => {}, onExternalLink: () => {}, onSelection: () => {}, onAnnotation: () => {}, onHighlightMoved: () => {}, onMoved };
   const onReady = (next: PdfNavigation) => (seen.navigation = next);
   const initial = { page, offset: 0 };
   function Frame() {
@@ -58,7 +59,7 @@ async function show(start: Partial<PdfSettings> = {}, { page = 0, images = [] as
   render(<Frame />);
   await waitFor(() => expect(pages().length).toBeGreaterThan(0));
   await act(async () => {});
-  return { draw, onPosition, saved, scroller: screen.getByLabelText(t.pdfPages), navigation: () => seen.navigation as PdfNavigation };
+  return { draw, onPosition, saved, onMoved, scroller: screen.getByLabelText(t.pdfPages), navigation: () => seen.navigation as PdfNavigation };
 }
 
 const pages = () => [...document.querySelectorAll<HTMLElement>("[data-page]")];
@@ -103,7 +104,7 @@ describe("the PDF in the window", () => {
     expect(box(6).left).toBe(0);
     resize(1300);
     expect(box(5).left).toBe(0);
-    expect(box(6).left).toBeCloseTo(612);
+    expect(box(6).left).toBeCloseTo(600);
     expect(navigation().position()).toEqual({ page: 5, offset: 0 });
     act(() => navigation().step(1));
     expect(navigation().position().page).toBe(7);
@@ -111,6 +112,21 @@ describe("the PDF in the window", () => {
     expect(navigation().position().page).toBe(7);
     act(() => navigation().step(1));
     expect(navigation().position().page).toBe(8);
+  });
+
+  it("draws no line around two pages side by side, and one around a page alone", async () => {
+    await show({ pdfPages: "two" }, { page: 5 });
+    const outlined = () => pages().map((page) => page.classList.contains("outline"));
+    expect(new Set(outlined())).toEqual(new Set([false]));
+    cleanup();
+    await show({ pdfPages: "one" }, { page: 5 });
+    expect(new Set(outlined())).toEqual(new Set([true]));
+  });
+
+  it("covers the middle of a pair, where half a pixel would show the background", async () => {
+    await show({ pdfPages: "two" }, { page: 5 });
+    const covers = Object.fromEntries(pages().map((page) => [page.dataset.page, page.classList.contains("-ml-px")]));
+    expect(covers).toMatchObject({ 5: false, 6: true });
   });
 
   it("draws the pages again only when the window stops", async () => {
@@ -174,6 +190,18 @@ describe("one screen at a time", () => {
     const scrolling = await show({}, { page: 4 });
     fireEvent.click(scrolling.scroller, { clientX: 690, clientY: 300 });
     expect(scrolling.navigation().position().page).toBe(4);
+  });
+});
+
+describe("reading aloud", () => {
+  it("is told when the user turns the page by hand, not when the reading does", async () => {
+    const { scroller, navigation, onMoved } = await show({ pdfFlow: "pages" }, { page: 4 });
+    act(() => navigation().pages.readTo(5));
+    expect(numbers()).toEqual([5]);
+    expect(onMoved).not.toHaveBeenCalled();
+    fireEvent.click(scroller, { clientX: 690, clientY: 300 });
+    expect(numbers()).toEqual([6]);
+    expect(onMoved).toHaveBeenCalledOnce();
   });
 });
 

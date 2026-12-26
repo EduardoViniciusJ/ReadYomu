@@ -47,7 +47,7 @@ export interface PdfLayout {
   width: number;
 }
 
-/** Space between pages, and above the first one. */
+/** Space between the rows of pages, and around them. Two pages side by side touch. */
 export const PAGE_GAP = 12;
 
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
@@ -78,7 +78,7 @@ export function buildLayout(sizes: PageSize[], scaleOf: RowScale | number, sprea
       width = Math.max(width, size.width * scale);
       height = Math.max(height, size.height * scale);
     }
-    if (row.length === 2) width = 2 * width + PAGE_GAP;
+    if (row.length === 2) width *= 2;
     layout.rows.push({ first, last, top: layout.total, height, width });
     layout.total += height + PAGE_GAP;
     layout.width = Math.max(layout.width, width);
@@ -88,14 +88,14 @@ export function buildLayout(sizes: PageSize[], scaleOf: RowScale | number, sprea
   return layout;
 }
 
-/** One page is centred; two meet at the middle, whatever their sizes. */
+/** One page is centred; two touch at the middle, like an open book, whatever their sizes. */
 function leftsOf({ rows, widths, width }: Pick<PdfLayout, "rows" | "widths" | "width">): number[] {
   const middle = width / 2;
   const lefts: number[] = [];
   for (const { first, last } of rows) {
     const pageWidth = widths[first] ?? 0;
-    lefts[first] = first === last ? middle - pageWidth / 2 : middle - PAGE_GAP / 2 - pageWidth;
-    if (last > first) lefts[last] = middle + PAGE_GAP / 2;
+    lefts[first] = first === last ? middle - pageWidth / 2 : middle - pageWidth;
+    if (last > first) lefts[last] = middle;
   }
   return lefts;
 }

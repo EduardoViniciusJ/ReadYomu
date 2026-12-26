@@ -1,12 +1,14 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { CheckIcon, ChevronRightIcon, EllipsisVerticalIcon, type LucideIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
-import { ChevronIcon, FinishedIcon, type IconType, MoreIcon } from "./icons";
+import { cn } from "../../lib/utils";
+import { IconButton } from "./icon-button";
+import { FLOATING } from "./popover";
 
-const SURFACE =
-  "z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto rounded-box border border-control bg-base-100 p-1.5 text-sm text-base-content animate-born";
+const SURFACE = `${FLOATING} z-40 max-h-80 min-w-48 max-w-72 overflow-y-auto p-1`;
 const ITEM =
-  "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-field px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-selected data-highlighted:text-selected-text";
+  "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-2.5 outline-none data-disabled:cursor-default data-disabled:opacity-40 data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 export interface MenuParts {
   /** The same parts exist in both menus. */
@@ -53,22 +55,26 @@ interface MenuButtonProps {
   items: MenuItems;
   label: string;
   title: string;
-  className: string;
+  variant?: "ghost" | "outline";
+  className?: string;
 }
 
 /** The same menu on a button, for the keyboard and for who does not right click. */
-export function MenuButton({ items, label, title, className }: MenuButtonProps) {
+export function MenuButton({ items, label, title, variant = "ghost", className }: MenuButtonProps) {
   const { afterClose, onCloseAutoFocus } = useAfterClose();
   return (
     <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger
-        aria-label={label}
-        title={title}
-        className={`btn btn-square btn-sm ${className}`}
-        // Two quick clicks here are not a double click on what is behind.
-        onDoubleClick={(event) => event.stopPropagation()}
-      >
-        <MoreIcon />
+      <DropdownMenu.Trigger asChild>
+        <IconButton
+          variant={variant}
+          className={className}
+          aria-label={label}
+          hint={title}
+          // Two quick clicks here are not a double click on what is behind.
+          onDoubleClick={(event) => event.stopPropagation()}
+        >
+          <EllipsisVerticalIcon />
+        </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
@@ -87,7 +93,7 @@ export function MenuButton({ items, label, title, className }: MenuButtonProps) 
 type Parts = Pick<MenuParts, "menu">;
 
 interface MenuItemProps extends Parts {
-  Icon: IconType;
+  Icon: LucideIcon;
   disabled?: boolean;
   onSelect?: () => void;
   children: ReactNode;
@@ -103,7 +109,7 @@ export function MenuItem({ menu: { Item }, Icon, children, ...props }: MenuItemP
 }
 
 export function MenuSeparator({ menu: { Separator } }: Parts) {
-  return <Separator className="my-1 h-px bg-base-300" />;
+  return <Separator className="-mx-1 my-1 h-px bg-border" />;
 }
 
 interface MenuCheckProps extends Parts {
@@ -123,7 +129,7 @@ export function MenuCheck({ menu: { CheckboxItem, ItemIndicator }, checked, onCh
     >
       <span className="w-4 shrink-0">
         <ItemIndicator>
-          <FinishedIcon />
+          <CheckIcon />
         </ItemIndicator>
       </span>
       <span className="truncate" title={children}>
@@ -134,14 +140,14 @@ export function MenuCheck({ menu: { CheckboxItem, ItemIndicator }, checked, onCh
 }
 
 /** An item that opens another menu on the side. */
-export function SubMenu({ menu, Icon, name, children }: Parts & { Icon: IconType; name: string; children: ReactNode }) {
+export function SubMenu({ menu, Icon, name, children }: Parts & { Icon: LucideIcon; name: string; children: ReactNode }) {
   const { Sub, SubTrigger, SubContent, Portal } = menu;
   return (
     <Sub>
-      <SubTrigger className={`${ITEM} data-[state=open]:bg-selected data-[state=open]:text-selected-text`}>
+      <SubTrigger className={cn(ITEM, "data-[state=open]:bg-accent data-[state=open]:text-accent-foreground")}>
         <Icon />
         <span className="flex-1">{name}</span>
-        <ChevronIcon />
+        <ChevronRightIcon />
       </SubTrigger>
       <Portal>
         <SubContent className={SURFACE}>{children}</SubContent>

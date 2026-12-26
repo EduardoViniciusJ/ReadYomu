@@ -102,10 +102,10 @@ function View({ onReady }: BookViewProps) {
   );
 }
 
-function show(options: { open?: Backend["openTerminal"]; noticeSeen?: boolean } = {}) {
+function show(options: { open?: Backend["openTerminal"]; noticeSeen?: boolean; backend?: Backend } = {}) {
   /** By the id of the terminal: 1 is the first one opened. */
   const listeners: TerminalListener[] = [];
-  const backend = sampleBackend(0);
+  const backend = options.backend ?? sampleBackend(0);
   const calls = {
     open: vi.fn(
       options.open ??
@@ -340,6 +340,57 @@ describe("terminal in the AI tab", () => {
     await click("Abrir de novo");
     prompt(2);
     expect(calls.write).toHaveBeenLastCalledWith(2, "claude\r");
+  });
+
+  it("brings the tabs back stopped the next time; Continue types the line of that tab", async () => {
+    const backend = sampleBackend(0);
+    const first = show({ backend });
+    await openAiTab();
+    await click("Iniciar Claude Code");
+    await click("Novo chat");
+    await click("Iniciar Claude Code");
+    await click("Novo chat");
+    await click("Abrir só o terminal");
+    first.unmount();
+
+    const command = vi.spyOn(backend, "aiAgentCommand");
+    const { calls, prompt } = show({ backend });
+    await openAiTab();
+    // Only the chats with a conversation: a plain terminal has nothing to go back to.
+    expect(openChats().map((chat) => chat.textContent)).toEqual(["Claude Code", "Claude Code 2"]);
+    expect(calls.open).not.toHaveBeenCalled();
+    expect(command).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(openChats()[1] ?? expect.fail("no second tab")));
+    await click("Continuar");
+    prompt();
+    const saved = await backend.listAiChats("b1");
+    expect(command.mock.calls).toEqual([["b1", "claude", "continue", saved[1]?.id]]);
+    expect(calls.write).toHaveBeenCalledWith(1, "claude\r");
+    expect(calls.open).toHaveBeenCalledTimes(1);
+    await click("Fechar o chat Claude Code");
+    expect(await backend.listAiChats("b1")).toEqual([saved[1]]);
+  });
+
+  it("says when a tab had no conversation left, until the user closes the notice", async () => {
+    const backend = sampleBackend(0);
+    const chat = { id: "c1", agent: "claude", number: 1 } as const;
+    backend.listAiChats = async () => [chat];
+    backend.aiAgentCommand = async () => ({ line: "claude", chat, fresh: true });
+    show({ backend });
+    await openAiTab();
+    await click("Continuar");
+    expect(screen.getByRole("status").textContent).toBe("Não há conversa salva nesta aba; começou uma nova.");
+    await click("Fechar o aviso");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says when a chat will not come back later", async () => {
+    const backend = sampleBackend(0);
+    backend.aiAgentCommand = async () => ({ line: "codex", chat: null, fresh: false });
+    show({ backend });
+    await openAiTab();
+    await click("Iniciar Claude Code");
+    expect(screen.getByRole("status").textContent).toBe("Esta conversa não poderá ser continuada depois.");
   });
 
   it("says when the shell ended and opens a new one on request", async () => {

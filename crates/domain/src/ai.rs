@@ -3,6 +3,7 @@
 //! the program's own; nothing here ever sees a credential.
 
 mod config;
+mod conversation;
 mod guide;
 mod line;
 
@@ -11,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::DomainError;
 
 pub use config::{ClaudeServer, McpConfig, OpencodeServer, mcp_config};
+pub use conversation::{Chat, Conversation, chat_line};
 pub use guide::{CLAUDE_GUIDE, CLAUDE_GUIDE_FILE, GUIDE_FILE, assistant_guide};
 pub use line::{McpPaths, ProgramRef, Shell, login_line, quote, start_line};
 
@@ -70,6 +72,15 @@ impl AiAgent {
         }
     }
 
+    /// The wire format, also kept in the database.
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::Claude => "claude",
+            Self::Codex => "codex",
+            Self::Opencode => "opencode",
+        }
+    }
+
     /// The command that starts it, as found on the PATH.
     pub const fn program(self) -> &'static str {
         match self {
@@ -106,6 +117,8 @@ pub enum AiAction {
     Login,
     /// The program, with the ReadYomu server.
     Start,
+    /// The same, back in the conversation of a saved tab.
+    Continue,
 }
 
 impl AiAction {
@@ -113,6 +126,7 @@ impl AiAction {
         match tag {
             "login" => Ok(Self::Login),
             "start" => Ok(Self::Start),
+            "continue" => Ok(Self::Continue),
             _ => Err(DomainError::InvalidValue),
         }
     }

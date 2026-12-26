@@ -87,7 +87,7 @@ fn from_code(code: Option<i32>) -> Login {
 /// Ends the check and every program it started: a script (`.cmd`) runs the
 /// real program as its child, which killing the script alone leaves running.
 #[cfg(windows)]
-fn end_tree(child: &mut Child) {
+pub(crate) fn end_tree(child: &mut Child) {
     let root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
     let mut taskkill = Command::new(Path::new(&root).join(r"System32\taskkill.exe"));
     taskkill
@@ -105,7 +105,7 @@ fn end_tree(child: &mut Child) {
 
 /// The check runs in a process group of its own (`hide_window`), ended whole.
 #[cfg(unix)]
-fn end_tree(child: &mut Child) {
+pub(crate) fn end_tree(child: &mut Child) {
     let group = format!("-{}", child.id());
     let _ = Command::new("kill").args(["-KILL", "--", &group]).status();
     let _ = child.kill();
@@ -116,7 +116,7 @@ fn end_tree(child: &mut Child) {
 /// script (`.cmd`) would look for the programs it calls in the current folder
 /// before the PATH, unless told not to.
 #[cfg(windows)]
-fn hide_window(command: &mut Command) {
+pub(crate) fn hide_window(command: &mut Command) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     command.creation_flags(CREATE_NO_WINDOW);
@@ -125,7 +125,7 @@ fn hide_window(command: &mut Command) {
 
 /// Its own process group, so a check that takes too long is ended whole.
 #[cfg(unix)]
-fn hide_window(command: &mut Command) {
+pub(crate) fn hide_window(command: &mut Command) {
     use std::os::unix::process::CommandExt;
     command.process_group(0);
 }

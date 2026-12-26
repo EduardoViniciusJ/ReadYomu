@@ -1,5 +1,7 @@
+import { CheckIcon } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
-import { FinishedIcon } from "../../library/icons";
+import { Button } from "../../components/ui/button";
+import { Textarea } from "../../components/ui/input";
 import type { Messages } from "../../i18n";
 import { NOTE_KEYS, pressed } from "../../keys";
 
@@ -38,12 +40,12 @@ export function NoteForm({ text, canBeEmpty, onChanged, onSave, onCancel, t }: N
   };
   return (
     <form className="flex w-72 flex-col gap-2" onSubmit={onSubmit}>
-      <textarea
+      <Textarea
         autoFocus
         // The user goes on from the end of the text.
         onFocus={({ target }) => target.setSelectionRange(target.value.length, target.value.length)}
         aria-label={t.note}
-        className="textarea h-28 w-full resize-y"
+        className="h-28 w-full resize-y"
         maxLength={MAX_NOTE}
         value={draft}
         onChange={(event) => {
@@ -53,13 +55,13 @@ export function NoteForm({ text, canBeEmpty, onChanged, onSave, onCancel, t }: N
         onKeyDown={onKeyDown}
       />
       <div className="flex justify-end gap-2">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           {t.cancel}
-        </button>
-        <button type="submit" className="btn btn-neutral btn-sm" disabled={!ready} title={`${t.save} (Ctrl+Enter)`}>
-          <FinishedIcon />
+        </Button>
+        <Button variant="default" type="submit" disabled={!ready} title={`${t.save} (Ctrl+Enter)`}>
+          <CheckIcon />
           {t.save}
-        </button>
+        </Button>
       </div>
     </form>
   );

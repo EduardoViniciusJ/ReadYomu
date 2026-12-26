@@ -1,8 +1,10 @@
 //! The user's data in SQLite. `readyomu.db` holds what only the user has, and is
 //! backed up; `content.db` holds the text of the books, which can be rebuilt.
 
+mod ai_chats;
 mod bookmarks;
 mod books;
+mod canvas;
 mod collections;
 mod content;
 mod error;
@@ -13,6 +15,8 @@ mod notes;
 mod pages;
 mod positions;
 mod reading;
+mod search_index;
+mod texts;
 
 use std::{
     fs,
@@ -24,8 +28,10 @@ use std::{
 use rusqlite::{Connection, Error as SqlError, Row, types::Type};
 use serde::{Serialize, de::DeserializeOwned};
 
+pub use ai_chats::{AiChat, MAX_AI_CHATS};
 pub use bookmarks::{Bookmark, NewBookmark};
 pub use books::{Added, Annotations, Book, NewBook};
+pub use canvas::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode};
 pub use collections::Collection;
 pub use content::{Content, Segment, TocEntry};
 pub use error::StoreError;
@@ -34,6 +40,8 @@ pub use notes::{Note, NotePoint};
 pub use pages::PublisherPages;
 pub use positions::{Position, SavedPosition};
 pub use reading::{BookPace, DayTotal};
+pub use search_index::{Lookup, Places, SearchIndex};
+pub use texts::Texts;
 
 /// Every version of `readyomu.db`, in order. Only add to the end.
 const LIBRARY_MIGRATIONS: &[&str] = &[
@@ -44,6 +52,9 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v5.sql"),
     include_str!("library_v6.sql"),
     include_str!("library_v7.sql"),
+    include_str!("library_v8.sql"),
+    include_str!("library_v9.sql"),
+    include_str!("library_v10.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
@@ -77,15 +88,22 @@ pub struct Store {
     pub library: Library,
     pub content: Content,
     pub pages: PublisherPages,
+    pub search: SearchIndex,
+    /// The same text as `content`, for the search in every book.
+    pub texts: Texts,
 }
 
 impl Store {
     pub fn open(dir: &Path) -> Result<Self, StoreError> {
         fs::create_dir_all(dir)?;
+        let content_file = dir.join("content.db");
         Ok(Self {
             library: Library::open(dir)?,
-            content: Content::open(&dir.join("content.db"))?,
+            content: Content::open(&content_file)?,
+            // After `content`, which may delete the file and start again.
+            texts: Texts::open(&content_file)?,
             pages: PublisherPages::new(dir),
+            search: SearchIndex::open(dir),
         })
     }
 
@@ -98,8 +116,8 @@ impl Store {
     }
 }
 
-/// `readyomu.db`: books, positions, bookmarks, collections, highlights, notes
-/// and reading time.
+/// `readyomu.db`: books, positions, bookmarks, collections, highlights, notes,
+/// canvases, reading time and chat tabs.
 #[derive(Debug)]
 pub struct Library(Mutex<Connection>);
 

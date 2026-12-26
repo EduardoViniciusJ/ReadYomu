@@ -6,7 +6,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use readyomu_domain::{AiSettings, AppSnapshot, ReadingSettings, UiLanguage, UiTheme};
+use readyomu_domain::{
+    AiSettings, AppSnapshot, ReadingSettings, SpeechSettings, UiLanguage, UiTheme,
+};
 use serde::{Deserialize, Serialize};
 
 /// Far above the real size (under 300 bytes, about 7 KiB with the longest
@@ -27,6 +29,8 @@ pub struct Preferences {
     pub ai: AiSettings,
     /// Ask for a new version when the app opens; on unless the user turned it off.
     pub check_updates: bool,
+    /// Speed and voices to read aloud.
+    pub speech: SpeechSettings,
 }
 
 impl Default for Preferences {
@@ -39,6 +43,7 @@ impl Default for Preferences {
             terminal_notice_seen: false,
             check_updates: true,
             ai: AiSettings::default(),
+            speech: SpeechSettings::default(),
         }
     }
 }
@@ -53,6 +58,7 @@ impl From<&AppSnapshot> for Preferences {
             terminal_notice_seen: snapshot.terminal_notice_seen,
             check_updates: snapshot.check_updates,
             ai: snapshot.ai.clone(),
+            speech: snapshot.speech.clone(),
         }
     }
 }
@@ -98,7 +104,12 @@ impl PreferencesFile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use readyomu_domain::{AiAgent, AiPaths, MAX_PROGRAM_PATH};
+    use readyomu_domain::{AiAgent, AiPaths, MAX_PROGRAM_PATH, MAX_SPEECH_VOICES, MAX_VOICE_BYTES};
+
+    fn speech(rate: i64, voices: &[(&str, &str)]) -> SpeechSettings {
+        let voices: std::collections::BTreeMap<_, _> = voices.iter().copied().collect();
+        serde_json::from_value(serde_json::json!({ "rate": rate, "voices": voices })).unwrap()
+    }
 
     /// Folder of one test, inside the system temp folder; removed at the end.
     struct TempDir(PathBuf);
@@ -133,6 +144,7 @@ mod tests {
                     ..AiPaths::default()
                 },
             },
+            speech: speech(150, &[("en", "A voice")]),
         }
     }
 
@@ -167,6 +179,7 @@ mod tests {
                 "daily_goal_minutes": 20,
                 "terminal_notice_seen": true,
                 "check_updates": false,
+                "speech": { "rate": 150, "voices": { "en": "A voice" } },
                 "ai": {
                     "last": "codex",
                     "paths": { "claude": "/opt/claude", "codex": null, "opencode": null }
@@ -245,6 +258,7 @@ mod tests {
             "null",
             r#"{ "ui_language": "xx", "ui_theme": "light" }"#,
             r#"{ "ui_language": "en", "ui_theme": 1 }"#,
+            r#"{ "ui_language": "en", "ui_theme": "Blue" }"#,
             r#"{ "ui_language": "en", "reading_settings": { "fontSize": 900 } }"#,
             r##"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "custom", "customColor": "#zzzzzz", "pdfZoom": 100 } }"##,
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "columns": "three", "pdfZoom": 100 } }"#,
@@ -260,7 +274,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } } }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } } }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(
@@ -280,6 +294,17 @@ mod tests {
             codex: Some(long.clone()),
             opencode: Some(long),
         };
+        // And the longest names of voices, for as many languages as are kept.
+        let voice = "v".repeat(MAX_VOICE_BYTES);
+        let languages: Vec<String> = ('a'..='z')
+            .take(MAX_SPEECH_VOICES)
+            .map(|c| format!("e{c}"))
+            .collect();
+        let voices: Vec<(&str, &str)> = languages
+            .iter()
+            .map(|l| (l.as_str(), voice.as_str()))
+            .collect();
+        preferences.speech = speech(300, &voices);
         let file = PreferencesFile::in_dir(&dir.0);
         file.save(&preferences).unwrap();
         assert_eq!(file.load(), preferences);

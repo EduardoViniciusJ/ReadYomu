@@ -1,7 +1,7 @@
 // Mirrors the types the Rust side sends (crates/domain and backend/src/ipc.rs).
 
 export type UiLanguage = "pt-BR" | "en";
-export type UiTheme = "dark" | "light";
+export type UiTheme = "dark" | "light" | "blue";
 
 /** `book` is the one the publisher chose. */
 export type ReadingFont = "serif" | "sans" | "book";
@@ -63,6 +63,15 @@ export interface AppSnapshot {
   checkUpdates: boolean;
   /** The AI programs: paths the user gave and the last one started. */
   ai: AiSettings;
+  /** Speed and voices to read aloud. */
+  speech: SpeechSettings;
+}
+
+export interface SpeechSettings {
+  /** Percent of the normal speed, 50 to 300. */
+  rate: number;
+  /** Language (`en`, `pt`, or `und` when unknown) to the name of the voice; at most 8. */
+  voices: Record<string, string>;
 }
 
 /** The AI programs the app connects: the user's own, with their own login. */
@@ -84,7 +93,25 @@ export interface AgentStatus {
   path: string | null;
 }
 
-export type AiAction = "login" | "start";
+/** `continue` goes back to the conversation of a saved tab. */
+export type AiAction = "login" | "start" | "continue";
+
+/** A chat tab kept for the next time. The id is of the tab, not of the conversation. */
+export interface SavedAiChat {
+  id: string;
+  agent: AiAgent;
+  /** Tells apart the tabs of the same program: 1, 2… */
+  number: number;
+}
+
+export interface AgentCommand {
+  /** To type in the terminal. */
+  line: string;
+  /** Null for a login, and for a chat that cannot be continued later. */
+  chat: SavedAiChat | null;
+  /** The program no longer had the conversation of the tab: a new one starts, saved in it when `chat` is there. */
+  fresh: boolean;
+}
 
 export type BookFormat = "epub" | "pdf" | "txt";
 export type BookStatus = "unread" | "reading" | "finished";
@@ -302,6 +329,22 @@ export interface SearchPage {
   nextCursor: string | null;
 }
 
+/** The first hits of one book, in reading order. */
+export interface BookHits {
+  book: BookSummary;
+  hits: SearchHit[];
+  /** For `searchBook`, to go on in this book; `null` when these are all. */
+  nextCursor: string | null;
+}
+
+/** Part of the library. It may have few books, or none, and still have a next page. */
+export interface LibraryPage {
+  /** By title. */
+  books: BookHits[];
+  /** Opaque; `null` when every book was searched. */
+  nextCursor: string | null;
+}
+
 export type ImportStatus = "queued" | "reading" | "imported" | "already_there" | "restored" | "failed";
 
 /** One step of one file being imported. */
@@ -417,11 +460,23 @@ export interface Terminals {
   dismissTerminalNotice(): Promise<AppSnapshot>;
 }
 
-export interface AiAgents {
+/** The chat tabs of a book. Only the id of each conversation is kept, in Rust. */
+export interface AiChats {
+  /** The saved tabs, in the order they were opened. */
+  listAiChats(bookId: string): Promise<SavedAiChat[]>;
+  /** The conversation stays in the program. */
+  forgetAiChat(bookId: string, chatId: string): Promise<void>;
+  /**
+   * The line to type in the terminal: the program's own login, the program with the
+   * ReadYomu server in a new tab, or back in the tab `chatId` (only for `continue`).
+   * Starting may take a few seconds.
+   */
+  aiAgentCommand(bookId: string, agent: AiAgent, action: AiAction, chatId?: string): Promise<AgentCommand>;
+}
+
+export interface AiAgents extends AiChats {
   /** Where each program is and whether it has a login; takes up to a few seconds. */
   aiAgentsStatus(): Promise<AgentStatus[]>;
-  /** The line to type in the terminal: the program's own login, or the program with the ReadYomu server. */
-  aiAgentCommand(bookId: string, agent: AiAgent, action: AiAction): Promise<string>;
   /** `null` goes back to the PATH. */
   setAiAgentPath(agent: AiAgent, path: string | null): Promise<AppSnapshot>;
 }
@@ -444,12 +499,80 @@ export interface AiReading {
   setReaderSelection(bookId: string, selection: ReaderSelection | null): Promise<void>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Collections, Updates, Terminals, AiAgents, AiReading {
+export type CanvasNodeKind = "highlight" | "note" | "text" | "group";
+
+/** `#rrggbb`. Rust keeps it in small letters and refuses anything else. */
+export type HexColor = `#${string}`;
+export type CanvasColor = HighlightColor | HexColor;
+
+/** A card, or a group around cards. The place is on the board, not inside the group. */
+export interface CanvasNode {
+  /** UUID, made by the screen. */
+  id: string;
+  kind: CanvasNodeKind;
+  /** What the card shows: set only in a `highlight`. */
+  highlightId: string | null;
+  /** Set only in a `note`. */
+  noteId: string | null;
+  /** The group it is in; a group is in none. */
+  groupId: string | null;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** The text of a `text` or the title of a `group`; empty in the others. */
+  body: string;
+  /** Null: the color of the highlight, or none. */
+  color: CanvasColor | null;
+}
+
+/** An arrow between two nodes. */
+export interface CanvasEdge {
+  id: string;
+  fromId: string;
+  toId: string;
+  label: string;
+}
+
+export interface Canvas {
+  /** In the order they were created. */
+  nodes: CanvasNode[];
+  edges: CanvasEdge[];
+  /** Missing: the one of the theme. */
+  background?: HexColor;
+}
+
+/** What to write and what to delete; the rest stays as it is. */
+export interface CanvasChanges extends Omit<Canvas, "background"> {
+  removedNodes: string[];
+  removedEdges: string[];
+  /** Missing: as it is. Null: the one of the theme. */
+  background?: HexColor | null;
+}
+
+export interface CanvasSummary {
+  bookId: string;
+  /** Without the groups. */
+  cards: number;
+  updatedAt: number;
+}
+
+/** The board of each book. */
+export interface CanvasStore {
+  /** The books with something on the board, the last changed first. */
+  listCanvases(): Promise<CanvasSummary[]>;
+  getCanvas(bookId: string): Promise<Canvas>;
+  /** All or nothing. Refused with `canvas_full`, `canvas_text_too_long`, `invalid_value`, `invalid_color` or `not_found`. */
+  saveCanvas(bookId: string, changes: CanvasChanges): Promise<void>;
+}
+
+export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Collections, Updates, Terminals, AiAgents, AiReading, CanvasStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
   setCheckUpdates(enabled: boolean): Promise<AppSnapshot>;
   setReadingSettings(settings: ReadingSettings): Promise<AppSnapshot>;
+  setSpeechSettings(settings: SpeechSettings): Promise<AppSnapshot>;
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */
   openBook(bookId: string): Promise<BookSummary>;
@@ -482,6 +605,8 @@ export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Co
   setFullScreen(on: boolean): Promise<void>;
   /** Refused with `search_query_empty`, `search_query_too_long`, `invalid_cursor` or `not_found`. */
   searchBook(bookId: string, query: string, cursor: string | null): Promise<SearchPage>;
+  /** In the text of every book. Refused like `searchBook`, without `not_found`. */
+  searchLibrary(query: string, cursor: string | null): Promise<LibraryPage>;
   /** Calls `listener` on every state change; resolves to the unsubscribe function. */
   subscribe(listener: (snapshot: AppSnapshot) => void): Promise<() => void>;
 }

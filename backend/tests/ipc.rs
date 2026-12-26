@@ -78,6 +78,7 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
         "dailyGoalMinutes": null,
         "terminalNoticeSeen": false,
         "checkUpdates": true,
+        "speech": { "rate": 100, "voices": {} },
         "ai": {
             "last": null,
             "paths": { "claude": null, "codex": null, "opencode": null }
@@ -237,6 +238,21 @@ fn choices_survive_a_restart() {
     let restored = invoke(&main_window(&second), "get_state", json!({}));
     let expected = snapshot(0, "en", "light");
     assert_eq!(restored, Ok(expected));
+}
+
+#[test]
+fn every_theme_survives_a_restart() {
+    let dir = data_dir("restart_themes");
+    for theme in ["blue", "light", "dark"] {
+        let changed = invoke(
+            &main_window(&start(&dir)),
+            "set_ui_theme",
+            json!({ "theme": theme }),
+        );
+        assert_eq!(changed.unwrap()["uiTheme"], theme);
+        let state = invoke(&main_window(&start(&dir)), "get_state", json!({})).unwrap();
+        assert_eq!(state["uiTheme"], theme);
+    }
 }
 
 #[test]

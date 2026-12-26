@@ -1,15 +1,20 @@
 import { useEffect, useRef } from "react";
+import { Button } from "../components/ui/button";
+import { Dialog, DIALOG_BOX } from "../components/ui/dialog";
 import type { Messages } from "../i18n";
+import { cn } from "../lib/utils";
 
 interface LinkDialogProps {
   url: string;
+  /** Instead of the text about a link of the book. */
+  text?: string;
   onOpen: () => void;
   onClose: () => void;
   t: Messages;
 }
 
 /** Asks before a web link leaves the app. The address comes from the book, so it is shown whole. */
-export function LinkDialog({ url, onOpen, onClose, t }: LinkDialogProps) {
+export function LinkDialog({ url, text, onOpen, onClose, t }: LinkDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -17,27 +22,27 @@ export function LinkDialog({ url, onOpen, onClose, t }: LinkDialogProps) {
     if (element && !element.open) element.showModal();
   }, []);
   return (
-    <dialog ref={dialog} className="modal" aria-labelledby="link-title" aria-describedby="link-text" onClose={onClose}>
-      <div className="modal-box border border-control flex flex-col gap-4">
-        <h2 id="link-title" className="text-xl font-medium tracking-tight">
+    <Dialog ref={dialog} aria-labelledby="link-title" aria-describedby="link-text" onClose={onClose}>
+      <div className={cn(DIALOG_BOX, "flex flex-col gap-4 p-6")}>
+        <h2 id="link-title" className="text-lg font-semibold tracking-tight">
           {t.openLinkTitle}
         </h2>
-        <p id="link-text" className="text-sm text-muted">
-          {t.openLinkText}
+        <p id="link-text" className="text-sm text-muted-foreground">
+          {text ?? t.openLinkText}
         </p>
-        <p className="max-h-40 overflow-y-auto rounded-field bg-base-200 p-3 text-sm break-all" dir="ltr">
+        <p className="max-h-40 overflow-y-auto rounded-md bg-muted p-3 text-sm break-all" dir="ltr">
           {url}
         </p>
         <div className="flex justify-end gap-2">
-          <button type="button" autoFocus className="btn btn-ghost btn-sm" onClick={onClose}>
+          <Button variant="ghost" autoFocus onClick={onClose}>
             {t.cancel}
-          </button>
-          <button type="button" className="btn btn-neutral btn-sm" onClick={onOpen}>
+          </Button>
+          <Button variant="default" onClick={onOpen}>
             {t.openLink}
-          </button>
+          </Button>
         </div>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
 

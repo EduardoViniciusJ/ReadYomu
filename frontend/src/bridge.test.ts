@@ -33,6 +33,9 @@ describe("bridge", () => {
       pdfFit: "width", pdfPages: "two", pdfFlow: "pages", pdfTheme: "dark", pdfKeepImages: false, pdfZoom: 150 } as const;
     await bridge.setReadingSettings(settings);
     expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
+    const speech = { rate: 150, voices: { en: "A voice" } };
+    await bridge.setSpeechSettings(speech);
+    expect(command).toHaveBeenCalledWith("set_speech_settings", { settings: speech });
   });
 
   it("lists, opens, closes and removes books", async () => {
@@ -165,6 +168,13 @@ describe("bridge", () => {
     command.mockReturnValueOnce(page);
     expect(await bridge.searchBook("b1", "coração", "3.10")).toEqual(page);
     expect(command).toHaveBeenCalledWith("search_book", { bookId: "b1", query: "coração", cursor: "3.10" });
+  });
+
+  it("searches every book page by page", async () => {
+    const page = { books: [], nextCursor: null };
+    command.mockReturnValueOnce(page);
+    expect(await bridge.searchLibrary("coração", "b1")).toEqual(page);
+    expect(command).toHaveBeenCalledWith("search_library", { query: "coração", cursor: "b1" });
   });
 
   it("sends highlights and notes as Rust expects them", async () => {

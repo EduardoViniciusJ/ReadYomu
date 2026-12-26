@@ -9,11 +9,14 @@ export interface Shortcut {
   keys: string[];
   /** Ctrl, or Command on a Mac. */
   ctrl?: boolean;
+  /** Shift too. Without it, Shift is not looked at. */
+  shift?: boolean;
   /** How the screen writes it. */
   shown: string;
 }
 
-export function pressed(shortcut: Shortcut, event: { key: string; ctrlKey: boolean; metaKey: boolean }): boolean {
+export function pressed(shortcut: Shortcut, event: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey?: boolean }): boolean {
+  if (shortcut.shift && !event.shiftKey) return false;
   return (event.ctrlKey || event.metaKey) === Boolean(shortcut.ctrl) && shortcut.keys.includes(event.key.toLowerCase());
 }
 
@@ -24,6 +27,7 @@ export const GENERAL_KEYS = {
 } satisfies Record<string, Shortcut>;
 
 export const LIBRARY_KEYS = {
+  searchBooks: { label: "searchBooks", keys: ["f"], ctrl: true, shift: true, shown: "Ctrl + Shift + F" },
   settings: { label: "keySettings", keys: [","], ctrl: true, shown: "Ctrl + ," },
 } satisfies Record<string, Shortcut>;
 
@@ -50,6 +54,16 @@ export const NOTE_KEYS = {
   save: { label: "keySaveNote", keys: ["enter"], ctrl: true, shown: "Ctrl + Enter" },
 } satisfies Record<string, Shortcut>;
 
+/** With the focus on the board. */
+export const CANVAS_KEYS = {
+  undo: { label: "undo", keys: ["z"], ctrl: true, shown: "Ctrl + Z" },
+  redo: { label: "redo", keys: ["z"], ctrl: true, shift: true, shown: "Ctrl + Shift + Z" },
+  remove: { label: "delete", keys: ["delete", "backspace"], shown: "Delete" },
+} satisfies Record<string, Shortcut>;
+
+/** The other way to write `redo`, which the screen does not list. */
+export const REDO_WITH_Y: Shortcut = { label: "redo", keys: ["y"], ctrl: true, shown: "Ctrl + Y" };
+
 /** A line of the screen; these two have no single key to match. */
 export type ShownShortcut = Pick<Shortcut, "label" | "shown">;
 
@@ -72,5 +86,6 @@ export const SHORTCUT_GROUPS: { title: MessageKey; items: ShownShortcut[] }[] = 
   { title: "keysPdf", items: Object.values(PDF_KEYS) },
   { title: "keysHighlight", items: HIGHLIGHT_MENU },
   { title: "keysNote", items: Object.values(NOTE_KEYS) },
+  { title: "canvas", items: Object.values(CANVAS_KEYS) },
   { title: "keysTerminal", items: TERMINAL },
 ];

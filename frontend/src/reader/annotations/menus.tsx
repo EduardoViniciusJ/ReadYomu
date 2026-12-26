@@ -1,8 +1,9 @@
+import { CopyIcon, HighlighterIcon, StickyNoteIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Button } from "../../components/ui/button";
 import type { Highlight, HighlightColor } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookSelection } from "../types";
-import { CopyIcon, DeleteIcon, HighlightIcon, NoteIcon } from "../icons";
 import { COLORS, lastColor } from "./colors";
 
 interface SelectionMenuProps {
@@ -24,17 +25,17 @@ export function SelectionMenu({ selection, onPaint, onWrite, onDone, t }: Select
       <div className="flex flex-wrap items-center gap-1">
         {selection.place && (
           <>
-            <Action icon={<HighlightIcon />} label={t.highlight} title={`${t.highlight}: ${t[nameOf(last)]}`} onClick={() => onPaint(last)} />
+            <Action icon={<HighlighterIcon />} label={t.highlight} title={`${t.highlight}: ${t[nameOf(last)]}`} onClick={() => onPaint(last)} />
             <Swatches chosen={null} onPaint={onPaint} t={t} />
             <Line />
-            <Action icon={<NoteIcon />} label={t.note} name={t.writeNote} title={`${t.writeNote} (N)`} onClick={onWrite} />
+            <Action icon={<StickyNoteIcon />} label={t.note} name={t.writeNote} title={`${t.writeNote} (N)`} onClick={onWrite} />
           </>
         )}
         {selection.text && <Action icon={<CopyIcon />} label={t.copy} title={`${t.copy} (Ctrl+C)`} onClick={() => void copy()} />}
       </div>
-      {!selection.place && <p className="px-2 pb-1 text-xs text-muted">{t[selection.whyNot ?? "fixedLayoutNoHighlight"]}</p>}
+      {!selection.place && <p className="px-2 pb-1 text-xs text-muted-foreground">{t[selection.whyNot ?? "fixedLayoutNoHighlight"]}</p>}
       {copyFailed && (
-        <p role="alert" className="px-2 pb-1 text-xs text-error">
+        <p role="alert" className="px-2 pb-1 text-xs text-destructive">
           {t.copyFailed}
         </p>
       )}
@@ -103,12 +104,12 @@ function Buttons({ onWrite, writeName, onDelete, deleteName, question, children,
       <div role="group" aria-label={question ?? undefined} className="flex flex-col gap-2 px-2 pb-1">
         <p>{question}</p>
         <div className="flex justify-end gap-2">
-          <button type="button" autoFocus className="btn btn-ghost btn-sm" onClick={() => setAsking(false)}>
+          <Button variant="ghost" autoFocus onClick={() => setAsking(false)}>
             {t.cancel}
-          </button>
-          <button type="button" className="btn btn-error btn-sm" onClick={onDelete}>
+          </Button>
+          <Button variant="destructive" onClick={onDelete}>
             {t.delete}
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -116,8 +117,8 @@ function Buttons({ onWrite, writeName, onDelete, deleteName, question, children,
   return (
     <div className="flex flex-wrap items-center gap-1">
       {children}
-      <Action icon={<NoteIcon />} label={t.note} name={writeName} title={`${writeName} (N)`} onClick={onWrite} />
-      <Action icon={<DeleteIcon />} label={t.delete} name={deleteName} title={deleteName} onClick={question ? () => setAsking(true) : onDelete} />
+      <Action icon={<StickyNoteIcon />} label={t.note} name={writeName} title={`${writeName} (N)`} onClick={onWrite} />
+      <Action icon={<Trash2Icon />} label={t.delete} name={deleteName} title={deleteName} onClick={question ? () => setAsking(true) : onDelete} />
     </div>
   );
 }
@@ -135,21 +136,22 @@ interface ActionProps {
 /** Icon on top, name below. */
 function Action({ icon, label, name, title, onClick }: ActionProps) {
   return (
-    <button
-      type="button"
-      className="btn btn-ghost h-auto min-w-16 flex-col gap-1 px-2 py-1.5 text-xs font-normal [&>svg]:size-5"
+    <Button
+      variant="ghost"
+      size="default"
+      className="h-auto min-w-16 flex-col gap-1 px-2 py-1.5 text-xs font-normal [&>svg]:size-5"
       aria-label={name}
       title={title}
       onClick={onClick}
     >
       {icon}
       {label}
-    </button>
+    </Button>
   );
 }
 
 function Line() {
-  return <span aria-hidden="true" className="mx-1 h-8 border-l border-base-300" />;
+  return <span aria-hidden="true" className="mx-1 h-8 border-l border-border" />;
 }
 
 const nameOf = (color: HighlightColor) => COLORS.find((each) => each.color === color)?.name ?? "colorYellow";

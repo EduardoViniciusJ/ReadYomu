@@ -9,7 +9,11 @@ pub enum StoreError {
     MigrationFailed,
     NotFound,
     CollectionNameTaken,
+    /// The book already has `MAX_AI_CHATS` tabs.
+    AiChatLimit,
     InvalidValue,
+    /// The canvas of the book holds no more cards or arrows.
+    CanvasFull,
     Sql(SqlError),
     Io(io::Error),
 }
@@ -22,7 +26,9 @@ impl StoreError {
             Self::MigrationFailed => "database_migration_failed",
             Self::NotFound => "not_found",
             Self::CollectionNameTaken => "collection_name_taken",
+            Self::AiChatLimit => "ai_chat_limit",
             Self::InvalidValue => "invalid_value",
+            Self::CanvasFull => "canvas_full",
             Self::Sql(_) | Self::Io(_) => "database_error",
         }
     }

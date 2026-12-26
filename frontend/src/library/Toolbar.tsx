@@ -1,8 +1,11 @@
+import { LayoutGridIcon, ListIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { ButtonGroup } from "../components/ui/button";
+import { IconButton } from "../components/ui/icon-button";
+import { NativeSelect } from "../components/ui/native-select";
 import type { BookFormat, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import type { CoverSize, View } from "./BookShelf";
-import { GridIcon, ListIcon } from "./icons";
 import { languageName, type Query, type Sort } from "./query";
 
 interface ToolbarProps {
@@ -29,7 +32,7 @@ export function Toolbar({ query, onQuery, view, onView, languages, language, t }
       />
       <Filter label={t.filterFormat} value={query.format} options={options.format} onChoose={(format) => onQuery({ format })} />
       <div className="flex items-center gap-2">
-        <span aria-hidden="true" className="text-sm whitespace-nowrap text-muted">
+        <span aria-hidden="true" className="text-sm whitespace-nowrap text-muted-foreground">
           {t.sortBy}
         </span>
         <Filter label={t.sortBy} value={query.sort} options={options.sort} onChoose={(sort) => onQuery({ sort })} />
@@ -43,14 +46,14 @@ export function Toolbar({ query, onQuery, view, onView, languages, language, t }
             onChoose={(coverSize) => onView({ coverSize })}
           />
         )}
-        <div role="group" aria-label={t.layout} className="join">
+        <ButtonGroup role="group" aria-label={t.layout}>
           <LayoutButton name={t.layoutGrid} active={view.layout === "grid"} onClick={() => onView({ layout: "grid" })}>
-            <GridIcon />
+            <LayoutGridIcon />
           </LayoutButton>
           <LayoutButton name={t.layoutList} active={view.layout === "list"} onClick={() => onView({ layout: "list" })}>
             <ListIcon />
           </LayoutButton>
-        </div>
+        </ButtonGroup>
       </div>
     </div>
   );
@@ -86,8 +89,8 @@ interface FilterProps<T extends string> {
 
 function Filter<T extends string>({ label, value, options, onChoose }: FilterProps<T>) {
   return (
-    <select
-      className="select select-sm w-auto max-w-44"
+    <NativeSelect
+      className="max-w-44"
       aria-label={label}
       value={value}
       onChange={(event) => onChoose(event.target.value as T)}
@@ -97,7 +100,7 @@ function Filter<T extends string>({ label, value, options, onChoose }: FilterPro
           {text}
         </option>
       ))}
-    </select>
+    </NativeSelect>
   );
 }
 
@@ -110,15 +113,14 @@ interface LayoutButtonProps {
 
 function LayoutButton({ name, active, onClick, children }: LayoutButtonProps) {
   return (
-    <button
-      type="button"
+    <IconButton
+      variant="outline"
+      chosen={active}
       aria-label={name}
-      title={name}
       aria-pressed={active}
       onClick={onClick}
-      className={`btn btn-square btn-sm join-item ${active ? "btn-chosen" : ""}`}
     >
       {children}
-    </button>
+    </IconButton>
   );
 }

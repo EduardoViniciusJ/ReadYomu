@@ -1,8 +1,9 @@
+import { BookmarkIcon, type LucideIcon, NotebookPenIcon, SparklesIcon, StickyNoteIcon, TableOfContentsIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Badge } from "../components/ui/badge";
+import { IconButton } from "../components/ui/icon-button";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
-import { type IconType, ListIcon, SparkIcon } from "../library/icons";
-import { BookmarkIcon, CloseIcon, NotebookIcon, NoteIcon } from "./icons";
 import { PanelEdge } from "./PanelEdge";
 import type { TocItem } from "./types";
 
@@ -66,14 +67,14 @@ export function SidePanel({
   });
   // Four names do not fit a narrow panel: there, only the open tab shows its own.
   const narrow = width < ALL_NAMES_WIDTH;
-  const tabButton = (name: SideTab, Icon: IconType, label: string, badge?: ReactNode) => (
+  const tabButton = (name: SideTab, Icon: LucideIcon, label: string, badge?: ReactNode) => (
     <button
       type="button"
       role="tab"
       id={`tab-${name}`}
       aria-selected={tab === name}
       aria-controls={`panel-${name}`}
-      className={`tab gap-2 px-3 ${tab === name ? "tab-active" : ""}`}
+      className="-mb-px flex h-10 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
       title={label}
       onClick={() => onTab(name)}
     >
@@ -86,7 +87,7 @@ export function SidePanel({
     <aside
       id="reader-panel"
       aria-label={t.sidePanel}
-      className="relative flex shrink-0 flex-col border-l border-base-300 bg-secondary"
+      className="relative flex shrink-0 flex-col border-l border-border bg-card"
       style={{ width }}
     >
       <PanelEdge
@@ -99,22 +100,22 @@ export function SidePanel({
       <div
         role="tablist"
         aria-label={t.sidePanel}
-        className="tabs tabs-border shrink-0 border-b border-base-300 px-2 pt-1"
+        className="flex shrink-0 border-b border-border px-2"
       >
-        {tabButton("ai", SparkIcon, t.tabAi)}
+        {tabButton("ai", SparklesIcon, t.tabAi)}
         {tabButton(
           "notes",
-          NoteIcon,
+          StickyNoteIcon,
           t.tabNotes,
           noteCount > 0 && (
             <>
               {" "}
-              <span className="badge badge-sm tabular-nums">{noteCount}</span>
+              <Badge className="tabular-nums">{noteCount}</Badge>
             </>
           ),
         )}
-        {tabButton("notebook", NotebookIcon, t.tabNotebook)}
-        {tabButton("toc", ListIcon, t.tabToc)}
+        {tabButton("notebook", NotebookPenIcon, t.tabNotebook)}
+        {tabButton("toc", TableOfContentsIcon, t.tabToc)}
       </div>
       {tab === "ai" && (
         <div
@@ -131,14 +132,14 @@ export function SidePanel({
           id={`panel-${tab}`}
           role="tabpanel"
           aria-labelledby={`tab-${tab}`}
-          className="min-h-0 flex-1 overflow-y-auto p-3"
+          className="relative min-h-0 flex-1 overflow-y-auto p-3"
         >
           {tab === "notes" && notes}
           {tab === "notebook" && notebook}
           {tab === "toc" && (
             <>
               {toc?.length === 0 && (
-                <p className="p-2 text-sm text-muted">{t.noToc}</p>
+                <p className="p-2 text-sm text-muted-foreground">{t.noToc}</p>
               )}
               {toc && toc.length > 0 && (
                 <>
@@ -149,7 +150,7 @@ export function SidePanel({
                     t={t}
                   />
                   {paged && approximatePages && (
-                    <p className="px-2 pt-2 text-xs text-muted">
+                    <p className="px-2 pt-2 text-xs text-muted-foreground">
                       {t.approximatePagesHint}
                     </p>
                   )}
@@ -185,21 +186,21 @@ function BookmarkList({
   return (
     <section
       aria-labelledby="bookmarks-title"
-      className="mt-4 border-t border-base-300 pt-3"
+      className="mt-4 border-t border-border pt-3"
     >
       <h2 id="bookmarks-title" className="flex items-center gap-2 px-2 pb-1 text-sm font-medium">
         <BookmarkIcon />
         {t.bookmarks}
       </h2>
       {bookmarks.length === 0 && (
-        <p className="p-2 text-sm text-muted">{t.noBookmarks}</p>
+        <p className="p-2 text-sm text-muted-foreground">{t.noBookmarks}</p>
       )}
       <ul className="flex flex-col gap-0.5">
         {bookmarks.map((bookmark) => (
           <li key={bookmark.id} className="flex items-center gap-1">
             <button
               type="button"
-              className="min-w-0 flex-1 rounded-field px-2 py-1.5 text-left text-sm hover:bg-selected/60"
+              className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60"
               onClick={() => onBookmark(bookmark)}
             >
               {/* Only a PDF has no text: there the place is the page. */}
@@ -208,20 +209,18 @@ function BookmarkList({
                   (bookmark.quote || `${t.page} ${bookmark.segment + 1}`)}
               </span>
               {bookmark.label && bookmark.quote && (
-                <span className="block truncate text-xs text-muted">
+                <span className="block truncate text-xs text-muted-foreground">
                   {bookmark.quote}
                 </span>
               )}
             </button>
-            <button
-              type="button"
-              className="btn btn-square btn-ghost btn-xs"
+            <IconButton
+              size="icon-xs"
               aria-label={t.removeBookmark}
-              title={t.removeBookmark}
               onClick={() => onRemove(bookmark.id)}
             >
-              <CloseIcon />
-            </button>
+              <XIcon />
+            </IconButton>
           </li>
         ))}
       </ul>
@@ -244,7 +243,7 @@ function TocList({ items, currentHref, onGoTo, t }: TocListProps) {
           <button
             type="button"
             aria-current={item.href === currentHref ? "location" : undefined}
-            className="flex w-full items-baseline gap-3 rounded-field px-2 py-1.5 text-left text-sm hover:bg-selected/60 aria-[current]:bg-selected aria-[current]:font-medium aria-[current]:text-selected-text"
+            className="flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60 aria-[current]:bg-accent aria-[current]:font-medium aria-[current]:text-accent-foreground"
             onClick={() => onGoTo(item.href)}
           >
             <span className="min-w-0 flex-1">{item.label.trim() || "…"}</span>

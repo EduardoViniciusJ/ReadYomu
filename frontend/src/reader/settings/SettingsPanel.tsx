@@ -1,7 +1,8 @@
+import { ALargeSmallIcon, LayoutTemplateIcon, MouseIcon, PaletteIcon, XIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
+import { IconButton } from "../../components/ui/icon-button";
 import type { BookFormat, ReadingSettings } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
-import { CloseIcon, LayoutIcon, MouseIcon, PaletteIcon, SettingsIcon } from "../icons";
 import { BehaviorTab } from "./BehaviorTab";
 import { FontTab } from "./FontTab";
 import { LayoutTab } from "./LayoutTab";
@@ -24,8 +25,8 @@ export interface TabProps {
 }
 
 const TABS: { id: string; name: MessageKey; Icon: ComponentType; Tab: ComponentType<TabProps>; notPdf?: boolean }[] = [
-  { id: "font", name: "font", Icon: SettingsIcon, Tab: FontTab, notPdf: true },
-  { id: "layout", name: "tabLayout", Icon: LayoutIcon, Tab: LayoutTab },
+  { id: "font", name: "font", Icon: ALargeSmallIcon, Tab: FontTab, notPdf: true },
+  { id: "layout", name: "tabLayout", Icon: LayoutTemplateIcon, Tab: LayoutTab },
   { id: "theme", name: "tabTheme", Icon: PaletteIcon, Tab: ThemeTab },
   { id: "behavior", name: "tabBehavior", Icon: MouseIcon, Tab: BehaviorTab },
 ];
@@ -37,16 +38,16 @@ export function SettingsPanel({ settings, format, onSettings, onClose, t }: Sett
   const [open, setOpen] = useState(tabs[0]?.id);
   const change = (next: Partial<ReadingSettings>) => onSettings({ ...settings, ...next });
   return (
-    <aside id="reader-panel" aria-labelledby={`${ids}title`} className="flex w-90 shrink-0 flex-col border-l border-base-300 bg-secondary">
+    <aside id="reader-panel" aria-labelledby={`${ids}title`} className="flex w-90 shrink-0 flex-col border-l border-border bg-card">
       <div className="flex h-12 shrink-0 items-center gap-2 pr-3 pl-4">
         <h2 id={`${ids}title`} className="flex-1 font-medium">
           {t.readingSettings}
         </h2>
-        <button type="button" className="btn btn-square btn-ghost btn-sm" aria-label={t.close} title={t.close} onClick={onClose}>
-          <CloseIcon />
-        </button>
+        <IconButton aria-label={t.close} onClick={onClose}>
+          <XIcon />
+        </IconButton>
       </div>
-      <div role="tablist" aria-label={t.readingSettings} className="flex shrink-0 gap-0.5 border-b border-base-300 px-3 pb-2">
+      <div role="tablist" aria-label={t.readingSettings} className="flex shrink-0 gap-0.5 border-b border-border px-3 pb-2">
         {tabs.map(({ id, name, Icon }) => (
           <button
             key={id}
@@ -55,7 +56,7 @@ export function SettingsPanel({ settings, format, onSettings, onClose, t }: Sett
             id={`${ids}tab-${id}`}
             aria-selected={id === open}
             aria-controls={`${ids}panel`}
-            className={`flex flex-auto cursor-pointer flex-col items-center gap-1 rounded-field px-2 py-1.5 text-xs transition-colors ${id === open ? "bg-selected font-medium text-selected-text" : "text-muted hover:bg-selected/60"}`}
+            className={`flex flex-auto cursor-pointer flex-col items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors ${id === open ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60"}`}
             onClick={() => setOpen(id)}
           >
             <Icon />

@@ -6,6 +6,7 @@ import { openErrorKey } from "../../errors";
 import { NoteMarks } from "../annotations/NoteMarks";
 import { positionSaver } from "../position";
 import type { BookPages } from "../pages";
+import { epubSpeech } from "../speech/epubSpeech";
 import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
 import { sideAt } from "../sideClick";
 import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
@@ -62,7 +63,9 @@ export function EpubView(props: BookViewProps) {
     if (!clickToTurn || textFlow !== "pages") return;
     const { left, width } = host.current?.getBoundingClientRect() ?? new DOMRect();
     const side = sideAt(x - left, width);
-    if (side) void (side === "left" ? opened.current?.goLeft() : opened.current?.goRight());
+    if (!side) return;
+    latest.current.onMoved?.();
+    void (side === "left" ? opened.current?.goLeft() : opened.current?.goRight());
   }, []);
 
   useEffect(() => {
@@ -83,6 +86,7 @@ export function EpubView(props: BookViewProps) {
     let places: Places | null = null;
     let here: BookPlace | null = null;
     let arrivedBy: ArrivedBy = "reading";
+    let visible: Range | null = null;
     let pages: BookPages | null = null;
     /** Sections where an entry of the table of contents starts. */
     let chapterStarts: number[] = [];
@@ -115,6 +119,7 @@ export function EpubView(props: BookViewProps) {
     };
     const turnAtEdge = edgeTurns(() => view.renderer, (direction) => guard(direction === 1 ? view.next() : view.prev()));
     const controls: BookViewControls = {
+      speech: epubSpeech({ view, language: book.language, visible: () => visible }),
       goLeft: () => guard(view.goLeft()),
       goRight: () => guard(view.goRight()),
       goTo: (href) => jump(() => view.goTo(href)),
@@ -158,6 +163,7 @@ export function EpubView(props: BookViewProps) {
       protectPage(doc);
       annotations.current?.watch(doc);
       doc.addEventListener("wheel", turnAtEdge, { passive: true });
+      doc.addEventListener("wheel", ({ ctrlKey }) => !ctrlKey && latest.current.onMoved?.(), { passive: true });
       view.renderer?.addEventListener("scroll", updateMarks);
     });
     // A link inside the book: a note opens over the page; the others jump, as the table of contents.
@@ -183,6 +189,7 @@ export function EpubView(props: BookViewProps) {
       const { fraction, cfi, tocItem, pageItem, range } = (event as CustomEvent<FoliateRelocate>).detail;
       if (!places) return;
       const { visibleEnd, ...start } = onScreen(view, places, range ?? null);
+      visible = range ?? null;
       here = { cfi, ...start, quote: range?.toString() ?? "" };
       const spot = `${start.segment}:${start.offset}`;
       if (asked && arrivedBy === "jump") asked.spot = spot;

@@ -1,12 +1,14 @@
+import { BookOpenIcon, CheckIcon, CircleIcon } from "lucide-react";
+import { Badge } from "../components/ui/badge";
+import { Progress } from "../components/ui/progress";
 import type { BookStatus, BookSummary, UiLanguage } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
-import { FinishedIcon, ReadingIcon, UnreadIcon } from "./icons";
 import { languageName } from "./query";
 
-const STATUS: Record<BookStatus, { name: MessageKey; Icon: typeof ReadingIcon }> = {
-  reading: { name: "statusReading", Icon: ReadingIcon },
-  unread: { name: "statusUnread", Icon: UnreadIcon },
-  finished: { name: "statusFinished", Icon: FinishedIcon },
+const STATUS: Record<BookStatus, { name: MessageKey; Icon: typeof BookOpenIcon }> = {
+  reading: { name: "statusReading", Icon: BookOpenIcon },
+  unread: { name: "statusUnread", Icon: CircleIcon },
+  finished: { name: "statusFinished", Icon: CheckIcon },
 };
 
 export interface BookProps {
@@ -20,13 +22,13 @@ export function BookProgress({ book, language, t }: BookProps) {
   const { name, Icon } = STATUS[book.status];
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(book.progress);
   return (
-    <div className="flex items-center gap-1.5 text-xs text-muted">
+    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
       <Icon />
       <span className="whitespace-nowrap">{t[name]}</span>
       {book.status === "reading" && (
         <>
-          <progress
-            className="progress progress-primary h-1.5 min-w-4 flex-1"
+          <Progress
+            className="min-w-4 flex-1"
             aria-label={t.progress}
             value={book.progress}
             max={1}
@@ -49,11 +51,11 @@ export function dateOf(time: number, language: UiLanguage): string {
 export function BookTags({ book, language }: Omit<BookProps, "t">) {
   return (
     <div className="flex min-w-0 gap-1">
-      <span className="badge badge-sm shrink-0 uppercase">{book.format}</span>
+      <Badge className="uppercase">{book.format}</Badge>
       {book.language && (
-        <span className="badge badge-sm min-w-0 shrink">
+        <Badge className="min-w-0 shrink">
           <span className="truncate">{languageName(book.language, language)}</span>
-        </span>
+        </Badge>
       )}
     </div>
   );

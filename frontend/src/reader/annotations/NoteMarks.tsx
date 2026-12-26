@@ -1,5 +1,6 @@
+import { StickyNoteIcon } from "lucide-react";
+import { IconButton } from "../../components/ui/icon-button";
 import type { Messages } from "../../i18n";
-import { NoteIcon } from "../icons";
 import type { ShownAnnotation } from "../types";
 
 /** The height of a mark, with a little space. */
@@ -20,17 +21,16 @@ export function NoteMarks({ marks, left, onOpen, t }: NoteMarksProps) {
     const at = Math.max(top, free);
     free = at + ROW;
     return (
-      <button
+      <IconButton
+        variant="outline"
         key={id}
-        type="button"
-        className="btn btn-square btn-sm absolute"
+        className="absolute"
         style={{ left, top: at }}
         aria-label={t.note}
-        title={t.note}
         onClick={(event) => onOpen({ kind: "note", id, rect: event.currentTarget.getBoundingClientRect() })}
       >
-        <NoteIcon />
-      </button>
+        <StickyNoteIcon />
+      </IconButton>
     );
   });
 }

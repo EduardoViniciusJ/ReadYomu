@@ -1,5 +1,5 @@
-import * as Popover from "@radix-ui/react-popover";
 import { useEffect, useRef, useState } from "react";
+import { Popover, PopoverAnchor, PopoverContent } from "../../components/ui/popover";
 import type { HighlightColor, NotePlace } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookSelection, ShownAnnotation } from "../types";
@@ -89,50 +89,48 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: A
   if ((target.kind === "highlight" && !highlight) || (target.kind === "note" && !note)) return null;
   return (
     // Not modal: Radix's scroll lock injects a <style>, which the CSP blocks.
-    <Popover.Root open modal={false}>
-      <Popover.Anchor virtualRef={anchor} />
-      <Popover.Portal>
-        <Popover.Content
-          ref={content}
-          aria-label={target.kind === "selection" ? t.highlightMenu : highlight ? t.highlight : t.note}
-          side="bottom"
-          sideOffset={8}
-          collisionPadding={8}
-          className="z-20 max-w-[28rem] animate-born rounded-box border border-control bg-base-100 p-1.5 text-sm text-base-content"
-          // The selection stays in the book, ready for Ctrl+C or to be extended.
-          onOpenAutoFocus={(event) => target.kind === "selection" && event.preventDefault()}
-          onCloseAutoFocus={(event) => event.preventDefault()}
-          onEscapeKeyDown={(event) => {
-            event.preventDefault();
-            onClose(true);
-          }}
-          onInteractOutside={leave}
-        >
-          {writing ? (
-            <NoteForm
-              text={highlight?.note ?? note?.body ?? ""}
-              canBeEmpty={Boolean(highlight?.note)}
-              onChanged={() => (changed.current = true)}
-              onSave={(text) => closeIf(saveNote(text))}
-              onCancel={() => onClose(true)}
-              t={t}
-            />
-          ) : target.kind === "selection" ? (
-            <SelectionMenu selection={target.selection} onPaint={paint} onWrite={write} onDone={() => onClose(true)} t={t} />
-          ) : highlight ? (
-            <HighlightMenu
-              highlight={highlight}
-              onPaint={paint}
-              onWrite={write}
-              onDelete={() => void closeIf(annotations.removeHighlight(highlight.id))}
-              t={t}
-            />
-          ) : (
-            note && <NoteMenu text={note.body} onWrite={write} onDelete={() => void closeIf(annotations.removeNote(note.id))} t={t} />
-          )}
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <Popover open modal={false}>
+      <PopoverAnchor virtualRef={anchor} />
+      <PopoverContent
+        ref={content}
+        aria-label={target.kind === "selection" ? t.highlightMenu : highlight ? t.highlight : t.note}
+        side="bottom"
+        sideOffset={8}
+        collisionPadding={8}
+        className="max-w-[28rem] p-1.5"
+        // The selection stays in the book, ready for Ctrl+C or to be extended.
+        onOpenAutoFocus={(event) => target.kind === "selection" && event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          event.preventDefault();
+          onClose(true);
+        }}
+        onInteractOutside={leave}
+      >
+        {writing ? (
+          <NoteForm
+            text={highlight?.note ?? note?.body ?? ""}
+            canBeEmpty={Boolean(highlight?.note)}
+            onChanged={() => (changed.current = true)}
+            onSave={(text) => closeIf(saveNote(text))}
+            onCancel={() => onClose(true)}
+            t={t}
+          />
+        ) : target.kind === "selection" ? (
+          <SelectionMenu selection={target.selection} onPaint={paint} onWrite={write} onDone={() => onClose(true)} t={t} />
+        ) : highlight ? (
+          <HighlightMenu
+            highlight={highlight}
+            onPaint={paint}
+            onWrite={write}
+            onDelete={() => void closeIf(annotations.removeHighlight(highlight.id))}
+            t={t}
+          />
+        ) : (
+          note && <NoteMenu text={note.body} onWrite={write} onDelete={() => void closeIf(annotations.removeNote(note.id))} t={t} />
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }
 
