@@ -2,7 +2,7 @@
 
 A desktop study reader: import your books (PDF, EPUB, TXT), translate by hovering **without internet**, and talk with **your own AI agent** about what you are reading, without leaving the book.
 
-**Status:** in development. The library, the reader, highlights and notes, reading statistics, the AI console and the read-only MCP tools already work. Offline translation, the canvas and the release are still to come.
+**Status:** in development. The library, the reader, highlights and notes, a notebook for each book, search across all books, read aloud, reading statistics, the canvas, the AI console and the MCP tools (the AI reads the book and writes notes and highlights) already work. Offline translation and the release are still to come.
 
 ## Features
 - A digital-reader library for the desktop: grid or list, filters, collections, "continue reading", import by dragging.
@@ -10,7 +10,7 @@ A desktop study reader: import your books (PDF, EPUB, TXT), translate by hoverin
 - Offline hover translation (OPUS-MT and M2M100), with a dictionary, the system voice and vocabulary flashcards (planned).
 - Highlights and notes, exported to Markdown.
 - A console with a real terminal and a local MCP server: the user's AI agent sees the book, the page and the notes.
-- A canvas for each book, with cards linked to the passage they came from (planned).
+- A canvas for each book, with cards linked to the passage they came from.
 - Reading statistics with a grid of reading days.
 - Local-first: books and notes never leave your computer.
 - Windows first, then macOS and Linux. Interface in Portuguese and English.
