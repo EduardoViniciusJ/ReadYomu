@@ -31,7 +31,8 @@ import type { BookPlace } from "../reader/types";
 import { Actions, type BoardActions, Arrow, Card, Frame } from "./cards";
 import { holdBook } from "./dragCard";
 import { type FlowEdge, flowEdges, type FlowNode, flowNodes, rectsOf } from "./flow";
-import { add, type CardSource, connect, group, newCard, place, type Point, remove, setColor, setText, type Shown } from "./model";
+import { add, type CardSource, connect, group, newCard, place, type Point, remove, setBackground, setColor, setText, type Shown } from "./model";
+import { boardPaint } from "./paint";
 import { SelectionTools, Tools } from "./Tools";
 import type { CanvasState } from "./useCanvas";
 import "./canvas.css";
@@ -159,11 +160,12 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
       t,
       format,
       editing,
+      background: canvas.background,
       onEdit: stopEditing,
       onText: (id, text, mark) => change((current) => setText(current, id, text), mark),
       onGoTo: goTo,
     }),
-    [t, format, editing, stopEditing, change, goTo],
+    [t, format, editing, canvas.background, stopEditing, change, goTo],
   );
 
   /** With the focus here, the keys are the board's; the reader leaves alone what was already handled. */
@@ -189,6 +191,7 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
 
   const cards = chosen.nodes.filter(({ node }) => node.kind !== "group");
   const colors = new Set(chosen.nodes.map(({ node, shown: item }) => node.color ?? (item && "color" in item ? item.color : null)));
+  const paint = useMemo(() => boardPaint(canvas.background), [canvas.background]);
   const [only] = chosen.ids.size === 1 ? chosen.ids : [];
   const writes = chosen.nodes[0] ? ["text", "group"].includes(chosen.nodes[0].node.kind) : true;
   const [first, second] = chosen.ids.size === 2 && chosen.nodes.length === 2 ? chosen.nodes : [];
@@ -200,6 +203,8 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
         onGroup={() => change((current) => group(current, new Set(cards.map(({ node }) => node.id)), middle()))}
         onUndo={state.canUndo ? undo : null}
         onRedo={state.canRedo ? redo : null}
+        background={canvas.background ?? null}
+        onBackground={(color, mark) => change((current) => setBackground(current, color), mark)}
         t={t}
       >
         {children}
@@ -223,6 +228,7 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
       >
         <Actions value={actions}>
           <ReactFlow<FlowNode, FlowEdge>
+            style={paint}
             nodes={flow.nodes}
             edges={flow.edges}
             nodeTypes={NODE_TYPES}
@@ -258,14 +264,14 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
         {chosen.ids.size > 0 && (
           <SelectionTools
             color={colors.size === 1 ? [...colors][0] : undefined}
-            onColor={chosen.nodes.length > 0 ? (color) => change((current) => setColor(current, chosen.ids, color)) : null}
+            onColor={chosen.nodes.length > 0 ? (color, mark) => change((current) => setColor(current, chosen.ids, color), mark) : null}
             onEdit={only && writes ? () => setEditing(only) : null}
             onConnect={first && second ? () => change((current) => connect(current, first.node.id, second.node.id)) : null}
             onRemove={removeChosen}
             t={t}
           />
         )}
-        {canvas.nodes.length === 0 && <p className="pointer-events-none absolute inset-x-8 top-1/3 z-10 text-center text-sm text-muted">{t.canvasEmpty}</p>}
+        {canvas.nodes.length === 0 && <p style={paint && { color: paint["--mark"] }} className="pointer-events-none absolute inset-x-8 top-1/3 z-10 text-center text-sm text-muted">{t.canvasEmpty}</p>}
         <p role="status" className="sr-only" key={added}>
           {added > 0 && t.addedToCanvas}
         </p>

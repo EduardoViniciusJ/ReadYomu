@@ -3,20 +3,22 @@
 /* The library's parts, with the look of the app: flat, in the colors of the theme. */
 .canvas-board .react-flow {
   color-scheme: inherit;
+  /* What is chosen. A board with a color of its own brings another (paint.ts). */
+  --mark: var(--color-accent);
   --xy-background-color: var(--color-base-200);
   --xy-background-pattern-color: var(--control-line);
   --xy-edge-stroke: var(--text-secondary);
   --xy-edge-stroke-width: 1.5;
-  --xy-edge-stroke-selected: var(--color-accent);
-  --xy-connectionline-stroke: var(--color-accent);
+  --xy-edge-stroke-selected: var(--mark);
+  --xy-connectionline-stroke: var(--mark);
   --xy-connectionline-stroke-width: 1.5;
   --xy-handle-background-color: var(--color-base-100);
-  --xy-resize-background-color: var(--color-accent);
+  --xy-resize-background-color: var(--mark);
   --xy-minimap-background-color: var(--color-base-100);
   --xy-minimap-mask-background-color: color-mix(in srgb, var(--color-base-300) 60%, transparent);
   --xy-minimap-node-background-color: var(--text-secondary);
-  --xy-selection-background-color: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  --xy-selection-border: 1px solid var(--color-accent);
+  --xy-selection-background-color: color-mix(in srgb, var(--mark) 12%, transparent);
+  --xy-selection-border: 1px solid var(--mark);
   --xy-attribution-background-color: transparent;
 }
 
@@ -47,22 +49,24 @@
   background: color-mix(in srgb, var(--color-base-300) 45%, transparent);
   padding: 0.5rem 0.75rem;
 }
-/* The bar of the color, as in the notes panel. */
-.canvas-card.note-color,
-.canvas-frame.note-color {
-  border-left: 4px solid var(--swatch);
+/* All of it in the color the user picked. */
+.canvas-paint {
+  border-color: var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+.canvas-paint .canvas-field {
+  background: transparent;
 }
 .canvas-board .react-flow__node.selected > :is(.canvas-card, .canvas-frame) {
-  border-color: var(--color-accent);
-}
-.canvas-board .react-flow__node.selected > .note-color {
-  border-left-color: var(--swatch);
+  border-color: var(--mark);
 }
 /* The chosen card comes to the front, over the other cards. */
 .canvas-board .react-flow__node-card.selected {
   z-index: 2 !important;
 }
 .canvas-board .react-flow__node:focus-visible {
+  outline-color: var(--mark);
   border-radius: 0.625rem;
 }
 /* The head has the color of its arrow, also when chosen. */
@@ -99,7 +103,7 @@
 .canvas-board .react-flow__handle {
   width: 10px;
   height: 10px;
-  border: 1.5px solid var(--color-accent);
+  border: 1.5px solid var(--mark);
   border-radius: 9999px;
   opacity: 0;
 }
@@ -125,7 +129,7 @@
   margin: 0;
 }
 .canvas-board .react-flow__attribution a {
-  color: var(--text-secondary);
+  color: var(--xy-edge-stroke);
 }
 .canvas-board :is(.react-flow__controls, .react-flow__minimap) {
   overflow: hidden;

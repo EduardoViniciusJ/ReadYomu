@@ -1,4 +1,4 @@
-import type { BookNote, Canvas, CanvasChanges, CanvasEdge, CanvasNode, Highlight, HighlightColor } from "../contracts";
+import type { BookNote, Canvas, CanvasChanges, CanvasColor, CanvasEdge, CanvasNode, HexColor, Highlight } from "../contracts";
 
 // The rules of the board, without a screen. Nothing here changes a canvas in place:
 // whatever did not change is the same object, and that is how `changesBetween` tells.
@@ -53,6 +53,7 @@ export function add(canvas: Canvas, node: CanvasNode): Canvas {
 /** The cards of a removed group stay where they are. */
 export function remove(canvas: Canvas, ids: ReadonlySet<string>): Canvas {
   return {
+    ...canvas,
     nodes: canvas.nodes
       .filter(({ id }) => !ids.has(id))
       .map((node) => (node.groupId && ids.has(node.groupId) ? { ...node, groupId: null } : node)),
@@ -83,8 +84,14 @@ function around(cards: Rect[]): Rect {
   return { x, y, w: right - x, h: bottom - y };
 }
 
-export function setColor(canvas: Canvas, ids: ReadonlySet<string>, color: HighlightColor | null): Canvas {
+export function setColor(canvas: Canvas, ids: ReadonlySet<string>, color: CanvasColor | null): Canvas {
   return { ...canvas, nodes: canvas.nodes.map((node) => (ids.has(node.id) && node.color !== color ? { ...node, color } : node)) };
+}
+
+/** Null: the one of the theme. */
+export function setBackground(canvas: Canvas, color: HexColor | null): Canvas {
+  const background = color ?? undefined;
+  return background === canvas.background ? canvas : { ...canvas, background };
 }
 
 /** The text of a card, the title of a group or the text of an arrow. */
@@ -93,6 +100,7 @@ export function setText(canvas: Canvas, id: string, text: string): Canvas {
   const edge = canvas.edges.find((item) => item.id === id);
   if ((node?.body ?? edge?.label ?? text) === text) return canvas;
   return {
+    ...canvas,
     nodes: node ? canvas.nodes.map((item) => (item === node ? { ...item, body: text } : item)) : canvas.nodes,
     edges: edge ? canvas.edges.map((item) => (item === edge ? { ...item, label: text } : item)) : canvas.edges,
   };
@@ -164,7 +172,8 @@ export function keepDeletedAsText(canvas: Canvas, now: Shown, seen: Shown): Canv
 export function changesBetween(saved: Canvas, next: Canvas): CanvasChanges {
   const nodes = compare<CanvasNode>(saved.nodes, next.nodes);
   const edges = compare<CanvasEdge>(saved.edges, next.edges);
-  return { nodes: nodes.changed, edges: edges.changed, removedNodes: nodes.removed, removedEdges: edges.removed };
+  const changes = { nodes: nodes.changed, edges: edges.changed, removedNodes: nodes.removed, removedEdges: edges.removed };
+  return saved.background === next.background ? changes : { ...changes, background: next.background ?? null };
 }
 
 function compare<T extends { id: string }>(saved: T[], next: T[]) {
@@ -174,5 +183,5 @@ function compare<T extends { id: string }>(saved: T[], next: T[]) {
   return { changed, removed: [...before.keys()] };
 }
 
-export const isEmptyChange = ({ nodes, edges, removedNodes, removedEdges }: CanvasChanges) =>
-  nodes.length + edges.length + removedNodes.length + removedEdges.length === 0;
+export const isEmptyChange = ({ nodes, edges, removedNodes, removedEdges, background }: CanvasChanges) =>
+  background === undefined && nodes.length + edges.length + removedNodes.length + removedEdges.length === 0;

@@ -4,7 +4,7 @@ import { boardWidth, boardWidthAfterKey } from "./boardWidth";
 import { board, highlight, highlightCard, textCard, uuid, wholeBookNote } from "./fixtures";
 import { facingSides, flowNodes, rectsOf } from "./flow";
 import { MAX_STEPS, redo, startHistory, step, undo } from "./history";
-import { add, changesBetween, connect, group, isEmptyChange, isFull, keepDeletedAsText, newCard, place, remove, setColor, setText, type Shown } from "./model";
+import { add, changesBetween, connect, group, isEmptyChange, isFull, keepDeletedAsText, newCard, place, remove, setBackground, setColor, setText, type Shown } from "./model";
 
 const ids = (...n: number[]) => new Set(n.map(uuid));
 const only = <T>(list: T[]): T => {
@@ -144,6 +144,25 @@ describe("what goes to the disk", () => {
       removedNodes: [uuid(1)],
       removedEdges: [saved.edges[0]?.id],
     });
+  });
+});
+
+describe("the background of the board", () => {
+  const plain = board([textCard(1)]);
+  const blue = setBackground(plain, "#1e2a3b");
+
+  it("goes to the disk only when it changes", () => {
+    expect(setBackground(blue, "#1e2a3b")).toBe(blue);
+    expect(isEmptyChange(changesBetween(plain, blue))).toBe(false);
+    expect(changesBetween(plain, blue)).toEqual({ nodes: [], edges: [], removedNodes: [], removedEdges: [], background: "#1e2a3b" });
+    expect(changesBetween(blue, setBackground(blue, null)).background).toBeNull();
+    expect("background" in changesBetween(blue, setText(blue, uuid(1), "Outro"))).toBe(false);
+  });
+
+  it("stays when cards change", () => {
+    expect(setText(blue, uuid(1), "Outro").background).toBe("#1e2a3b");
+    expect(remove(blue, ids(1)).background).toBe("#1e2a3b");
+    expect(group(blue, ids(1), { x: 0, y: 0 }).background).toBe("#1e2a3b");
   });
 });
 

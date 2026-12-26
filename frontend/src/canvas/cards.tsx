@@ -11,17 +11,20 @@ import {
   useInternalNode,
 } from "@xyflow/react";
 import { createContext, type FocusEvent, type KeyboardEvent, useContext, useState } from "react";
-import type { BookFormat, BookNote, CanvasNode, Highlight } from "../contracts";
+import type { BookFormat, BookNote, CanvasNode, HexColor, Highlight } from "../contracts";
 import type { Messages } from "../i18n";
 import { placeOf, where } from "../reader/annotations/NotesPanel";
 import { facingSides, type FlowEdge, type FlowNode, middleOf, type Side } from "./flow";
 import { MAX_CARD_TEXT, MAX_LABEL, MAX_SIDE, MIN_CARD, type Rect } from "./model";
+import { cardPaint, groupPaint } from "./paint";
 
 export interface BoardActions {
   t: Messages;
   format: BookFormat;
   /** The card, group or arrow whose text is being written. */
   editing: string | null;
+  /** Of the board; missing: the one of the theme. */
+  background: HexColor | undefined;
   onEdit(id: string | null): void;
   onText(id: string, text: string, mark: string): void;
   onGoTo(node: CanvasNode): void;
@@ -52,7 +55,7 @@ export function Card({ id, data: { node, shown }, selected }: NodeProps<FlowNode
   return (
     <>
       <Resizer visible={selected} />
-      <div className={`canvas-card ${color ? "note-color" : ""}`} data-color={color ?? undefined}>
+      <div className={`canvas-card ${color ? "canvas-paint" : ""}`} style={cardPaint(color)} data-color={color ?? undefined}>
         {node.kind === "text" && editing === id ? (
           <Field label={t.textCard} text={node.body} onText={(text, mark) => onText(id, text, mark)} onDone={() => onEdit(null)} lines />
         ) : (
@@ -94,11 +97,12 @@ function Passage({ node, shown }: { node: CanvasNode; shown: Highlight | BookNot
 }
 
 export function Frame({ id, data: { node }, selected }: NodeProps<FlowNode>) {
-  const { t, editing, onText, onEdit } = useActions();
+  const { t, editing, background, onText, onEdit } = useActions();
+  const paint = groupPaint(node.color, background);
   return (
     <>
       <Resizer visible={selected} />
-      <div className={`canvas-frame ${node.color ? "note-color" : ""}`} data-color={node.color ?? undefined}>
+      <div className={`canvas-frame ${paint ? "canvas-paint" : ""}`} style={paint} data-color={node.color ?? undefined}>
         {editing === id ? (
           <Field label={t.groupTitle} text={node.body} onText={(text, mark) => onText(id, text, mark)} onDone={() => onEdit(null)} />
         ) : (

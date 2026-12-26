@@ -58,6 +58,11 @@ const select = (...names: string[]) => {
   });
   fireEvent.keyUp(window, { key: "Control", code: "ControlLeft" });
 };
+const openColors = (name: string) => {
+  fireEvent.click(button(name));
+  return within(screen.getByRole("group", { name }));
+};
+const painted = () => (document.querySelector(".canvas-paint") as HTMLElement).style;
 const two = board([textCard(1), textCard(2)]);
 
 describe("cards from the notes panel", () => {
@@ -161,10 +166,55 @@ describe("editing the board", () => {
   it("colors a card, and shows the color of the highlight until then", async () => {
     await show(board([highlightCard(1, "h1")]));
     select("Destaque: Trecho h1");
-    const colors = within(screen.getByRole("group", { name: "Cor do cartão" }));
+    const colors = openColors("Cor do cartão");
     expect(colors.getByRole("button", { name: "Verde" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(colors.getByRole("button", { name: "Rosa" }));
     expect(document.querySelector(".canvas-card")?.getAttribute("data-color")).toBe("pink");
+    // All of the card, with a text that reads on it.
+    expect(painted().getPropertyValue("--paper")).toBe("#f472b6");
+    expect(painted().getPropertyValue("--ink")).toBe("#1a1a1a");
+  });
+
+  it("takes any color, picked or typed, and a drag in the picker is one step to undo", async () => {
+    const { backend } = await show(two);
+    const saveCanvas = vi.spyOn(backend, "saveCanvas");
+    select("Cartão de texto: Texto 1");
+    const colors = openColors("Cor do cartão");
+    const picker = colors.getByLabelText("Qualquer cor");
+    fireEvent.change(picker, { target: { value: "#102030" } });
+    fireEvent.change(picker, { target: { value: "#102040" } });
+    expect(painted().getPropertyValue("--paper")).toBe("#102040");
+    expect(painted().getPropertyValue("--ink")).toBe("#f4f4f5");
+    fireEvent.click(button("Desfazer"));
+    expect(document.querySelector(".canvas-paint")).toBeNull();
+
+    const field = colors.getByRole("textbox", { name: "Código da cor (hex)" });
+    fireEvent.change(field, { target: { value: "#A0B" } });
+    expect(document.querySelector(".canvas-paint")).toBeNull();
+    fireEvent.change(field, { target: { value: "A0B1C2" } });
+    await vi.waitFor(() => expect(saveCanvas.mock.lastCall?.[1].nodes).toEqual([textCard(1, { color: "#a0b1c2" })]));
+  });
+
+  it("keeps the card when Delete is pressed among the colors", async () => {
+    await show(two);
+    select("Cartão de texto: Texto 1");
+    const pink = openColors("Cor do cartão").getByRole("button", { name: "Rosa" });
+    fireEvent.keyDown(pink, { key: "Delete" });
+    expect(cards()).toHaveLength(2);
+  });
+
+  it("colors the board, saves only that, and goes back to the default", async () => {
+    const { backend } = await show(two);
+    const saveCanvas = vi.spyOn(backend, "saveCanvas");
+    const flow = () => (document.querySelector(".react-flow") as HTMLElement).style.getPropertyValue("--xy-background-color");
+    const colors = openColors("Cor de fundo do canvas");
+    fireEvent.click(colors.getByRole("button", { name: "Azul-escuro" }));
+    expect(flow()).toBe("#1e2a3b");
+    const nothing = { nodes: [], edges: [], removedNodes: [], removedEdges: [] };
+    await vi.waitFor(() => expect(saveCanvas.mock.lastCall?.[1]).toEqual({ ...nothing, background: "#1e2a3b" }));
+    fireEvent.click(colors.getByRole("button", { name: "Fundo padrão" }));
+    expect(flow()).toBe("");
+    await vi.waitFor(() => expect(saveCanvas.mock.lastCall?.[1]).toEqual({ ...nothing, background: null }));
   });
 
   it("moves with the arrow keys and saves it", async () => {

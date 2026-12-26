@@ -471,6 +471,10 @@ export interface AiReading {
 
 export type CanvasNodeKind = "highlight" | "note" | "text" | "group";
 
+/** `#rrggbb`. Rust keeps it in small letters and refuses anything else. */
+export type HexColor = `#${string}`;
+export type CanvasColor = HighlightColor | HexColor;
+
 /** A card, or a group around cards. The place is on the board, not inside the group. */
 export interface CanvasNode {
   /** UUID, made by the screen. */
@@ -489,7 +493,7 @@ export interface CanvasNode {
   /** The text of a `text` or the title of a `group`; empty in the others. */
   body: string;
   /** Null: the color of the highlight, or none. */
-  color: HighlightColor | null;
+  color: CanvasColor | null;
 }
 
 /** An arrow between two nodes. */
@@ -504,12 +508,16 @@ export interface Canvas {
   /** In the order they were created. */
   nodes: CanvasNode[];
   edges: CanvasEdge[];
+  /** Missing: the one of the theme. */
+  background?: HexColor;
 }
 
 /** What to write and what to delete; the rest stays as it is. */
-export interface CanvasChanges extends Canvas {
+export interface CanvasChanges extends Omit<Canvas, "background"> {
   removedNodes: string[];
   removedEdges: string[];
+  /** Missing: as it is. Null: the one of the theme. */
+  background?: HexColor | null;
 }
 
 export interface CanvasSummary {
