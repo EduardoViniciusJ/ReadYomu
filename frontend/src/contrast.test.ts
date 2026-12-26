@@ -53,6 +53,10 @@ describe.each(["readyomu-dark", "readyomu-light"])("%s marks", (theme) => {
   it.each(["ring", "success-solid"])("shows %s at 3:1 or more", (mark) => {
     for (const surface of surfaces) expect(contrast(color(mark), color(surface)), surface).toBeGreaterThanOrEqual(3);
   });
+
+  it("shows the mark of what is chosen at 3:1 or more, also on the chosen item", () => {
+    for (const surface of [...surfaces, "accent"]) expect(contrast(color("brand"), color(surface)), surface).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe.each(["readyomu-dark", "readyomu-light"])("%s reading board", (theme) => {

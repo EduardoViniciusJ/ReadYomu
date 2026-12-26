@@ -27,7 +27,7 @@ export function NavButton({ Icon, current, onClick, children }: NavButtonProps) 
       type="button"
       aria-current={current ? "true" : undefined}
       onClick={onClick}
-      className={`${NAV_LINE} cursor-pointer transition-colors ${current ? "bg-accent font-medium text-accent-foreground" : "hover:bg-accent/60"}`}
+      className={`${NAV_LINE} cursor-pointer transition-colors ${current ? "relative bg-accent font-medium text-accent-foreground before:absolute before:inset-y-2 before:left-0 before:w-0.75 before:rounded-full before:bg-brand" : "hover:bg-accent/60"}`}
     >
       <Icon />
       {children}
