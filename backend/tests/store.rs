@@ -3,10 +3,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use readyomu_domain::{Arrival, BookFormat, BookStatus, Location};
+use readyomu_domain::{Arrival, BookFormat, BookStatus, Color, Location};
 use readyomu_lib::store::{
-    Added, Annotations, NewBook, NewBookmark, Position, Segment, Store, StoreError, TocEntry,
-    migrations, new_id,
+    Added, Annotations, CanvasChanges, NewBook, NewBookmark, Position, Segment, Store, StoreError,
+    TocEntry, migrations, new_id,
 };
 use rusqlite::Connection;
 
@@ -218,7 +218,7 @@ fn version_4_library_drops_the_no_spoiler_column_with_a_backup() {
     assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 9);
+    assert_eq!(user_version(&conn), 10);
     assert!(!has_column(&conn, "books", "no_spoiler"));
     let backup = Connection::open(dir.join("backups/readyomu-v4.db")).unwrap();
     let kept: (String, bool) = backup
@@ -234,7 +234,7 @@ fn a_new_library_has_no_no_spoiler_column() {
     let dir = data_dir("new-v5");
     drop(Store::open(&dir).unwrap());
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 9);
+    assert_eq!(user_version(&conn), 10);
     assert!(!has_column(&conn, "books", "no_spoiler"));
 }
 
@@ -266,12 +266,93 @@ fn version_7_library_gets_the_canvas_with_a_backup() {
     assert_eq!(store.library.note("note").unwrap().body, "Minha nota");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 9);
+    assert_eq!(user_version(&conn), 10);
     for table in ["canvas_nodes", "canvas_edges", "canvas_backgrounds"] {
         assert!(has_column(&conn, table, "book_id"), "{table}");
     }
     let backup = Connection::open(dir.join("backups/readyomu-v7.db")).unwrap();
     assert_eq!(user_version(&backup), 7);
+}
+
+/// A library at version 9, with a canvas.
+fn version_9_library(dir: &Path) -> Connection {
+    let versions = [
+        include_str!("../src/store/library_v1.sql"),
+        include_str!("../src/store/library_v2.sql"),
+        include_str!("../src/store/library_v3.sql"),
+        include_str!("../src/store/library_v4.sql"),
+        include_str!("../src/store/library_v5.sql"),
+        include_str!("../src/store/library_v6.sql"),
+        include_str!("../src/store/library_v7.sql"),
+        include_str!("../src/store/library_v8.sql"),
+        include_str!("../src/store/library_v9.sql"),
+    ];
+    let path = dir.join("readyomu.db");
+    let conn = migrations::open(&path, &dir.join("backups"), &versions).expect("version 9");
+    conn.execute_batch(
+        "INSERT INTO books (id, file_hash, format, title, title_sort, created_at, updated_at)
+            VALUES ('book', 'h1', 'epub', 'Dom Casmurro', 'dom casmurro', 1, 2);
+         INSERT INTO canvas_nodes (id, book_id, kind, x, y, w, h, body, color, created_at, updated_at)
+            VALUES ('card', 'book', 'text', 1, 2, 300, 200, 'Capitu', 'pink', 1, 2);",
+    )
+    .unwrap();
+    conn
+}
+
+/// The first builds with the canvas had no color of the board, and took libraries to
+/// version 9 without its table.
+#[test]
+fn version_9_library_without_board_colors_gets_them_and_keeps_its_cards() {
+    let dir = data_dir("version-9-old");
+    let conn = version_9_library(&dir);
+    conn.execute_batch("DROP TABLE canvas_backgrounds").unwrap();
+    drop(conn);
+
+    let store = Store::open(&dir).unwrap();
+    assert_eq!(store.library.canvas_background("book").unwrap(), None);
+    let changes = CanvasChanges {
+        background: Some(Color::from_hex("#a0b1c2")),
+        ..CanvasChanges::default()
+    };
+    store.library.save_canvas("book", &changes).unwrap();
+    let saved = store.library.canvas_background("book").unwrap();
+    assert_eq!(saved, Color::from_hex("#a0b1c2"));
+    assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
+    assert_eq!(
+        store.library.canvas_nodes("book").unwrap()[0].body,
+        "Capitu"
+    );
+    drop(store);
+    let conn = Connection::open(dir.join("readyomu.db")).unwrap();
+    assert_eq!(user_version(&conn), 10);
+    assert!(dir.join("backups/readyomu-v9.db").is_file());
+}
+
+#[test]
+fn version_10_changes_nothing_in_a_library_with_board_colors() {
+    let dir = data_dir("version-9-new");
+    let conn = version_9_library(&dir);
+    conn.execute_batch("INSERT INTO canvas_backgrounds VALUES ('book', '#a0b1c2')")
+        .unwrap();
+    let before = schema(&conn);
+    drop(conn);
+
+    let store = Store::open(&dir).unwrap();
+    let kept = store.library.canvas_background("book").unwrap();
+    assert_eq!(kept, Color::from_hex("#a0b1c2"));
+    assert_eq!(store.library.canvas_nodes("book").unwrap().len(), 1);
+    drop(store);
+    let conn = Connection::open(dir.join("readyomu.db")).unwrap();
+    assert_eq!(user_version(&conn), 10);
+    assert_eq!(schema(&conn), before);
+}
+
+fn schema(conn: &Connection) -> Vec<(String, Option<String>)> {
+    let mut query = conn
+        .prepare("SELECT name, sql FROM sqlite_master ORDER BY name")
+        .unwrap();
+    let rows = query.query_map([], |row| Ok((row.get(0)?, row.get(1)?)));
+    rows.unwrap().collect::<Result<_, _>>().unwrap()
 }
 
 fn user_version(conn: &Connection) -> u32 {
