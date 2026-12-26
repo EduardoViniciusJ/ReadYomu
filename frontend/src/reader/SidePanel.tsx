@@ -74,7 +74,7 @@ export function SidePanel({
       id={`tab-${name}`}
       aria-selected={tab === name}
       aria-controls={`panel-${name}`}
-      className="-mb-px flex h-10 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-brand aria-selected:font-medium aria-selected:text-foreground"
+      className="-mb-px flex h-10 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
       title={label}
       onClick={() => onTab(name)}
     >
