@@ -1,4 +1,4 @@
-import { ALargeSmallIcon, ArrowLeftIcon, BookmarkIcon, LanguagesIcon, MaximizeIcon, PanelRightIcon, PresentationIcon, SearchIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
+import { ALargeSmallIcon, ArrowLeftIcon, BookmarkIcon, LanguagesIcon, MaximizeIcon, PanelRightIcon, SearchIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../components/ui/button";
 import { IconButton } from "../components/ui/icon-button";
@@ -87,7 +87,7 @@ export function TopBar(props: TopBarProps) {
       </IconButton>
       <span aria-hidden="true" className="mx-1 h-6 border-l border-border" />
       <Toggle name={t.canvas} pressed={canvasOpen} onClick={onToggleCanvas}>
-        <PresentationIcon />
+        <ShapesIcon />
       </Toggle>
       <Toggle name={t.sidePanel} panel pressed={panelOpen} onClick={onTogglePanel}>
         <PanelRightIcon />

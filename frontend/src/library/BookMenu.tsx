@@ -1,4 +1,4 @@
-import { BookOpenIcon, FolderIcon, PlusIcon, PresentationIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { BookOpenIcon, FolderIcon, PlusIcon, ShapesIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { MenuButton, MenuCheck, MenuItem, type MenuParts, MenuSeparator, RightClickMenu, SubMenu } from "../components/ui/menu";
 import type { BookSummary, Collection } from "../contracts";
@@ -48,7 +48,7 @@ function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts
       <MenuItem Icon={BookOpenIcon} menu={menu} onSelect={() => actions.onOpen(book)}>
         {t.openBook}
       </MenuItem>
-      <MenuItem Icon={PresentationIcon} menu={menu} onSelect={() => actions.onCanvas(book)}>
+      <MenuItem Icon={ShapesIcon} menu={menu} onSelect={() => actions.onCanvas(book)}>
         {t.openCanvas}
       </MenuItem>
       <MenuItem Icon={UploadIcon} menu={menu} onSelect={() => afterClose(() => actions.onExportNotes(book))}>

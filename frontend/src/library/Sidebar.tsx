@@ -1,4 +1,4 @@
-import { BookAIcon, ChartColumnIcon, PresentationIcon, SearchIcon, SettingsIcon } from "lucide-react";
+import { BookAIcon, ChartColumnIcon, SearchIcon, SettingsIcon, ShapesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { version } from "../../package.json";
 import { InputGroup } from "../components/ui/input";
@@ -103,7 +103,7 @@ export function Sidebar({
             </button>
           </li>
           <li>
-            <NavButton Icon={PresentationIcon} current={inCanvases} onClick={onCanvases}>
+            <NavButton Icon={ShapesIcon} current={inCanvases} onClick={onCanvases}>
               {t.canvas}
             </NavButton>
           </li>

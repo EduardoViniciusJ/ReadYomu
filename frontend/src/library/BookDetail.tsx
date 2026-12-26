@@ -1,4 +1,4 @@
-import { BookOpenIcon, PresentationIcon, Trash2Icon, UploadIcon, XIcon } from "lucide-react";
+import { BookOpenIcon, ShapesIcon, Trash2Icon, UploadIcon, XIcon } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { IconButton } from "../components/ui/icon-button";
 import type { Backend, BookSummary, UiLanguage } from "../contracts";
@@ -62,7 +62,7 @@ export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRem
           {t.openInReader}
         </Button>
         <Button onClick={() => onCanvas(book)}>
-          <PresentationIcon />
+          <ShapesIcon />
           {t.openCanvas}
         </Button>
         <Button onClick={() => onExportNotes(book)}>
