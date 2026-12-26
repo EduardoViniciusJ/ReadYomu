@@ -33,6 +33,8 @@ pub enum UiTheme {
     #[default]
     Dark,
     Light,
+    /// Dark too, with blue greys.
+    Blue,
 }
 
 impl UiTheme {
@@ -40,6 +42,7 @@ impl UiTheme {
         match tag {
             "dark" => Ok(Self::Dark),
             "light" => Ok(Self::Light),
+            "blue" => Ok(Self::Blue),
             _ => Err(DomainError::UnsupportedTheme),
         }
     }

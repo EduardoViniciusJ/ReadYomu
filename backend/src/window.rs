@@ -4,6 +4,7 @@ use tauri::{AppHandle, Manager, Runtime, WebviewWindowBuilder, window::Color};
 /// Same as `--background` of each theme in `frontend/src/styles.css`.
 const DARK_BACKGROUND: Color = Color(0x0A, 0x0A, 0x0A, 0xFF);
 const LIGHT_BACKGROUND: Color = Color(0xFF, 0xFF, 0xFF, 0xFF);
+const BLUE_BACKGROUND: Color = Color(0x0D, 0x11, 0x17, 0xFF);
 
 /// Opens the window described in `tauri.conf.json`. The page has no background
 /// until it knows the theme, so this color avoids a flash of the wrong one.
@@ -28,6 +29,7 @@ fn background(theme: UiTheme) -> Color {
     match theme {
         UiTheme::Dark => DARK_BACKGROUND,
         UiTheme::Light => LIGHT_BACKGROUND,
+        UiTheme::Blue => BLUE_BACKGROUND,
     }
 }
 

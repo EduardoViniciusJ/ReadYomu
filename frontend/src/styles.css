@@ -5,7 +5,7 @@
 /* No theme is the default: App sets `data-theme` from the state, and until then
    the page stays transparent over the window color chosen by Rust. */
 
-/* The colors, by what they are for. contrast.test.ts measures both themes, and
+/* The colors, by what they are for. contrast.test.ts measures every theme, and
    backend/src/window.rs repeats --background. Color only means something: green is
    done, red is an error; what is chosen is neutral. Everything is flat: no shadow,
    no gradient, nothing that rises. */
@@ -69,7 +69,37 @@
   --day-4: #171717;
 }
 
-@custom-variant dark (&:is([data-theme="readyomu-dark"] *));
+:root[data-theme="readyomu-blue"] {
+  color-scheme: dark;
+  --background: #0D1117;
+  --foreground: #E6EDF3;
+  --card: #161B22;
+  --card-foreground: #E6EDF3;
+  --popover: #161B22;
+  --popover-foreground: #E6EDF3;
+  --muted: #161B22;
+  --muted-foreground: #9198A1;
+  --accent: #21262D;
+  --accent-foreground: #E6EDF3;
+  --primary: #E6EDF3;
+  --primary-foreground: #0D1117;
+  --success: #3FB950;
+  --success-solid: #238636;
+  --warning: #D29922;
+  --destructive: #F85149;
+  --destructive-foreground: #0D1117;
+  --border: #30363D;
+  --input: #30363D;
+  --ring: #9198A1;
+  --cover-line: #5C5C5C;
+  --day-0: #21262D;
+  --day-1: #656C76;
+  --day-2: #9198A1;
+  --day-3: #C0C7CF;
+  --day-4: #F0F6FC;
+}
+
+@custom-variant dark (&:is([data-theme="readyomu-dark"] *, [data-theme="readyomu-blue"] *));
 
 @theme inline {
   --color-background: var(--background);
