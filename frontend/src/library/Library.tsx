@@ -255,7 +255,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       ) : (
         <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           <header className="flex flex-col gap-5 px-6 pt-6 pb-4">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               {menu}
               <h1 className="line-clamp-2 min-w-0 text-2xl font-semibold tracking-tight break-words">
                 {collection?.name ?? t[SHELVES[query.status]]}

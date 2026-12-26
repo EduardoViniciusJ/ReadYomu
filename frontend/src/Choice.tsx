@@ -17,7 +17,7 @@ export function Choice<T extends string>({ Icon, label, value, options, onChoose
         <Icon />
         {label}
       </span>
-      <NativeSelect className="w-37" value={value} onChange={(event) => onChoose(event.target.value as T)}>
+      <NativeSelect className="w-34 shrink-0 in-[main]:w-48" value={value} onChange={(event) => onChoose(event.target.value as T)}>
         {Object.entries<string>(options).map(([option, text]) => (
           <option key={option} value={option}>
             {text}

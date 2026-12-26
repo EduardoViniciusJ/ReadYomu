@@ -62,6 +62,7 @@ export function ReaderFooter(props: ReaderFooterProps) {
           aria-label={t.goTo}
           side="top"
           sideOffset={4}
+          collisionPadding={8}
         >
           <GoToForm
             page={page}

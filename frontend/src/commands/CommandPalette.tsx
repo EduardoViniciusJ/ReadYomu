@@ -91,7 +91,7 @@ export function CommandPalette({ sources, error, onClose }: CommandPaletteProps)
   let index = 0;
   return (
     <Modal ref={modal} label={t.paletteTitle} toggle={GENERAL_KEYS.palette} onClose={onClose} onKeyDown={keyDown} className="h-[28rem] max-w-xl">
-      <label className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 text-muted-foreground">
+      <label data-slot="input-group" className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 text-muted-foreground">
         <SearchIcon />
         <input
           type="text"
