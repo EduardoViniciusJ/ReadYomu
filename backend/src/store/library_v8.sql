@@ -15,7 +15,7 @@ CREATE TABLE canvas_nodes (
   w            REAL NOT NULL,
   h            REAL NOT NULL,
   body         TEXT NOT NULL,                -- of a text card; the title of a group
-  color        TEXT,                         -- NULL: the highlight's, or none
+  color        TEXT,                         -- a highlight's, or #rrggbb; NULL: the highlight's, or none
   created_at   INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL
 );
@@ -36,3 +36,9 @@ CREATE TABLE canvas_edges (
 CREATE INDEX canvas_edges_by_book ON canvas_edges(book_id);
 CREATE INDEX canvas_edges_by_from ON canvas_edges(from_id);
 CREATE INDEX canvas_edges_by_to ON canvas_edges(to_id);
+
+-- Only the boards with a color of their own.
+CREATE TABLE canvas_backgrounds (
+  book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+  color   TEXT NOT NULL                      -- #rrggbb
+);

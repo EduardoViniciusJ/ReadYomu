@@ -1,5 +1,5 @@
-use readyomu_domain::{CanvasNodeKind, CanvasRect, HighlightColor, check_canvas_size};
-use rusqlite::{Connection, Row, Transaction, params};
+use readyomu_domain::{CanvasColor, CanvasNodeKind, CanvasRect, Color, check_canvas_size};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
 use super::{Library, StoreError, found, now, read_tag};
 
@@ -13,7 +13,7 @@ pub struct CanvasNode {
     pub group_id: Option<String>,
     pub rect: CanvasRect,
     pub body: String,
-    pub color: Option<HighlightColor>,
+    pub color: Option<CanvasColor>,
 }
 
 /// An arrow between two nodes.
@@ -32,6 +32,8 @@ pub struct CanvasChanges {
     pub edges: Vec<CanvasEdge>,
     pub removed_nodes: Vec<String>,
     pub removed_edges: Vec<String>,
+    /// `Some(None)`: the one of the theme again.
+    pub background: Option<Option<Color>>,
 }
 
 /// A book that has something on its canvas.
@@ -79,6 +81,13 @@ impl Library {
         Ok(edges.collect::<Result<_, _>>()?)
     }
 
+    /// `None`: the one of the theme.
+    pub fn canvas_background(&self, book_id: &str) -> Result<Option<Color>, StoreError> {
+        let sql = "SELECT color FROM canvas_backgrounds WHERE book_id = ?1";
+        let read = |row: &Row| read_tag(row, "color", Color::from_hex);
+        Ok(self.conn().query_row(sql, [book_id], read).optional()?)
+    }
+
     /// All the changes, or none.
     pub fn save_canvas(&self, book_id: &str, changes: &CanvasChanges) -> Result<(), StoreError> {
         let mut conn = self.conn();
@@ -89,6 +98,9 @@ impl Library {
         delete(&tx, "canvas_nodes", book_id, &changes.removed_nodes)?;
         write_nodes(&tx, book_id, &changes.nodes)?;
         write_edges(&tx, book_id, &changes.edges)?;
+        if let Some(color) = changes.background {
+            write_background(&tx, book_id, color)?;
+        }
         check_references(&tx, book_id)?;
         check_size(&tx, book_id)?;
         Ok(tx.commit()?)
@@ -153,7 +165,7 @@ fn write_nodes(tx: &Transaction, book_id: &str, nodes: &[CanvasNode]) -> Result<
             node.rect.w,
             node.rect.h,
             node.body,
-            node.color.map(HighlightColor::tag),
+            node.color.map(|color| color.to_string()),
             now(),
         ])?)?;
     }
@@ -178,6 +190,24 @@ fn write_edges(tx: &Transaction, book_id: &str, edges: &[CanvasEdge]) -> Result<
             now(),
         ])?)?;
     }
+    Ok(())
+}
+
+fn write_background(
+    tx: &Transaction,
+    book_id: &str,
+    color: Option<Color>,
+) -> Result<(), StoreError> {
+    let Some(color) = color else {
+        let sql = "DELETE FROM canvas_backgrounds WHERE book_id = ?1";
+        tx.execute(sql, [book_id])?;
+        return Ok(());
+    };
+    tx.execute(
+        "INSERT INTO canvas_backgrounds (book_id, color) VALUES (?1, ?2)
+         ON CONFLICT (book_id) DO UPDATE SET color = excluded.color",
+        params![book_id, color.to_string()],
+    )?;
     Ok(())
 }
 
@@ -232,7 +262,7 @@ fn read_node(row: &Row) -> rusqlite::Result<CanvasNode> {
         body: row.get("body")?,
         color: match color {
             None => None,
-            Some(_) => Some(read_tag(row, "color", HighlightColor::from_tag)?),
+            Some(_) => Some(read_tag(row, "color", CanvasColor::from_tag)?),
         },
     })
 }

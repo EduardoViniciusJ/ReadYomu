@@ -1,9 +1,10 @@
 //! The canvas of a book, as the interface sends and shows it.
 
 use readyomu_domain::{
-    CanvasNodeKind, CanvasRect, DomainError, HighlightColor, check_canvas_label, check_canvas_size,
+    CanvasColor, CanvasNodeKind, CanvasRect, Color, DomainError, check_canvas_label,
+    check_canvas_size,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::library::{check_id, find};
 use crate::store::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode, Store, StoreError};
@@ -12,6 +13,7 @@ use crate::store::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode, Store, St
 type Result<T> = std::result::Result<T, &'static str>;
 
 const INVALID: &str = DomainError::InvalidValue.code();
+const INVALID_COLOR: &str = DomainError::InvalidColor.code();
 
 /// A card or a group. The place is on the board, not inside the group.
 #[derive(Debug, Serialize, Deserialize)]
@@ -44,6 +46,9 @@ pub struct EdgeData {
 pub struct CanvasView {
     nodes: Vec<NodeData>,
     edges: Vec<EdgeData>,
+    /// Missing: the one of the theme.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    background: Option<Color>,
 }
 
 /// What to write and what to delete. The nodes and arrows left out stay as they are.
@@ -54,6 +59,16 @@ pub struct CanvasChangesInput {
     edges: Vec<EdgeData>,
     removed_nodes: Vec<String>,
     removed_edges: Vec<String>,
+    /// Missing: as it is. Null: the one of the theme.
+    #[serde(default, deserialize_with = "present")]
+    background: Option<Option<String>>,
+}
+
+/// Tells a null from a field that is not there.
+fn present<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<Option<String>>, D::Error> {
+    Option::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, Serialize)]
@@ -75,9 +90,11 @@ pub fn get(store: &Store, book_id: &str) -> Result<CanvasView> {
     let book = find(store, book_id)?;
     let nodes = store.library.canvas_nodes(&book.id).map_err(code)?;
     let edges = store.library.canvas_edges(&book.id).map_err(code)?;
+    let background = store.library.canvas_background(&book.id).map_err(code)?;
     Ok(CanvasView {
         nodes: nodes.into_iter().map(NodeData::from).collect(),
         edges: edges.into_iter().map(EdgeData::from).collect(),
+        background,
     })
 }
 
@@ -95,6 +112,7 @@ pub fn save(store: &Store, book_id: &str, changes: CanvasChangesInput) -> Result
         edges: edges.collect::<Result<_>>()?,
         removed_nodes: changes.removed_nodes,
         removed_edges: changes.removed_edges,
+        background: changes.background.map(background).transpose()?,
     };
     store.library.save_canvas(&book.id, &changes).map_err(code)
 }
@@ -158,8 +176,13 @@ fn edge(data: EdgeData) -> Result<CanvasEdge> {
     })
 }
 
-fn parse_color(color: &str) -> Result<HighlightColor> {
-    HighlightColor::from_tag(color).ok_or(DomainError::InvalidColor.code())
+fn parse_color(color: &str) -> Result<CanvasColor> {
+    CanvasColor::from_tag(color).ok_or(INVALID_COLOR)
+}
+
+fn background(color: Option<String>) -> Result<Option<Color>> {
+    let parse = |hex: String| Color::from_hex(&hex).ok_or(INVALID_COLOR);
+    color.map(parse).transpose()
 }
 
 impl From<CanvasNode> for NodeData {
@@ -175,7 +198,7 @@ impl From<CanvasNode> for NodeData {
             w: node.rect.w,
             h: node.rect.h,
             body: node.body,
-            color: node.color.map(|color| color.tag().into()),
+            color: node.color.map(|color| color.to_string()),
         }
     }
 }

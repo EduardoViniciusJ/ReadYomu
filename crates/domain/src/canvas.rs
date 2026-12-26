@@ -72,7 +72,10 @@ pub enum CanvasColor {
 
 impl CanvasColor {
     pub fn from_tag(tag: &str) -> Option<Self> {
-        HighlightColor::from_tag(tag).map(Self::Highlight)
+        let custom = || Color::from_hex(tag).map(Self::Custom);
+        HighlightColor::from_tag(tag)
+            .map(Self::Highlight)
+            .or_else(custom)
     }
 }
 
