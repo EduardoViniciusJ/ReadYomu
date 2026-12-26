@@ -14,7 +14,7 @@ export interface Query {
 export const DEFAULT_QUERY: Query = { text: "", status: "all", language: "all", format: "all", sort: "recent" };
 
 /** Lower case and without accents, so "memoria" finds "Memória". */
-function plain(text: string): string {
+export function plain(text: string): string {
   return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 

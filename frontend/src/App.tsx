@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
+import { Commands } from "./commands/Commands";
 import type { Backend, BookSummary, UiLanguage, UiTheme } from "./contracts";
 import { DEFAULT_LANGUAGE, messages } from "./i18n";
 import { Library } from "./library/Library";
@@ -21,6 +22,8 @@ interface AppProps {
 export function App({ backend, startBook }: AppProps) {
   const { snapshot, error, run } = useAppState(backend);
   const [reading, setReading] = useState<BookSummary | null>(startBook ?? null);
+  // The command palette left the reader to show the Settings screen.
+  const [toSettings, setToSettings] = useState(false);
   // Here, not in the library, so the progress goes on while a book is open.
   const imports = useImports(backend);
   useReadingTime(backend, reading?.id ?? null);
@@ -34,33 +37,59 @@ export function App({ backend, startBook }: AppProps) {
   );
 
   if (!snapshot) return error && <StartError text={t[error]} />;
+
+  const changeLanguage = (next: UiLanguage) => void run(() => backend.setUiLanguage(next));
+  const changeTheme = (next: UiTheme) => void run(() => backend.setUiTheme(next));
+  const read = (book: BookSummary) => {
+    setToSettings(false);
+    setReading(book);
+  };
+  const closeReader = () => {
+    if (!reading) return;
+    // Best effort: the AI tools would only see the closed book a bit longer.
+    backend.closeBook(reading.id).catch(() => {});
+    setReading(null);
+  };
+  const commands = (screen: ReactNode) => (
+    <Commands
+      backend={backend}
+      t={t}
+      language={language}
+      theme={snapshot.uiTheme}
+      onTheme={changeTheme}
+      reading={reading?.id ?? null}
+      onRead={read}
+      onSettings={() => {
+        setToSettings(true);
+        closeReader();
+      }}
+    >
+      {screen}
+    </Commands>
+  );
   if (reading)
-    return (
+    return commands(
       <Reader
+        // Another book starts a new reader, with nothing left of the one before.
+        key={reading.id}
         backend={backend}
         book={reading}
         language={language}
         t={t}
         settings={snapshot.readingSettings}
-        onClose={() => {
-          // Best effort: the AI tools would only see the closed book a bit longer.
-          backend.closeBook(reading.id).catch(() => {});
-          setReading(null);
-        }}
+        onClose={closeReader}
         terminalNoticeSeen={snapshot.terminalNoticeSeen}
         ai={snapshot.ai}
         onDismissTerminalNotice={() =>
           void run(() => backend.dismissTerminalNotice())
         }
-      />
+      />,
     );
 
-  const changeLanguage = (next: UiLanguage) => void run(() => backend.setUiLanguage(next));
-  const changeTheme = (next: UiTheme) => void run(() => backend.setUiTheme(next));
   const settings = (
     <Appearance language={snapshot.uiLanguage} theme={snapshot.uiTheme} onLanguage={changeLanguage} onTheme={changeTheme} t={t} />
   );
-  return (
+  return commands(
     <>
       <Library
         backend={backend}
@@ -87,10 +116,11 @@ export function App({ backend, startBook }: AppProps) {
             menu={menu}
           />
         )}
-        onRead={setReading}
+        onRead={read}
+        startInSettings={toSettings}
       />
       <UpdateNotice update={update} t={t} />
-    </>
+    </>,
   );
 }
 

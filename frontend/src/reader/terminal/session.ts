@@ -22,6 +22,7 @@ export class TerminalSession {
   /** What the user typed before Rust gave the id, such as the reply to the first cursor query. */
   private pending: string[] = [];
   private observer: ResizeObserver | null = null;
+  private themes: MutationObserver | null = null;
   private size = { cols: 0, rows: 0 };
   private status: TerminalStatus = { kind: "idle" };
   private readonly listeners = new Set<() => void>();
@@ -82,6 +83,7 @@ export class TerminalSession {
     this.disposed = true;
     this.detach();
     this.closeShell();
+    this.themes?.disconnect();
     this.term?.dispose();
     this.listeners.clear();
   }
@@ -102,6 +104,9 @@ export class TerminalSession {
     term.open(this.host);
     term.onData((data) => this.send(data));
     term.attachCustomKeyEventHandler((event) => clipboardKeys(term, event));
+    // The command palette changes the theme with the book open.
+    this.themes = new MutationObserver(() => (term.options.theme = themeFrom(document.documentElement)));
+    this.themes.observe(document.documentElement, { attributeFilter: ["data-theme"] });
     this.term = term;
     return term;
   }

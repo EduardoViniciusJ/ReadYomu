@@ -1,7 +1,9 @@
 import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useScreenCommands } from "../commands/screen";
 import type { Backend, BookSummary, Collection, UiLanguage } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
+import { LIBRARY_KEYS, pressed } from "../keys";
 import { Statistics } from "../stats/Statistics";
 import { BookDetail } from "./BookDetail";
 import type { BookActions } from "./BookMenu";
@@ -38,18 +40,20 @@ interface LibraryProps {
   settingsPage: (menu: ReactNode, onExportNotes: () => void) => ReactNode;
   /** The book is already marked as opened; show it in the reader. */
   onRead: (book: BookSummary) => void;
+  /** The command palette asked for the Settings screen from the reader. */
+  startInSettings?: boolean;
 }
 
 /** What the dialog that asks a name is for. A new collection may start with a book. */
 type Naming = { type: "new"; book: BookSummary | null } | { type: "rename"; collection: Collection };
 
-export function Library({ backend, imports, language, t, error, goal, onGoal, settings, settingsPage, onRead }: LibraryProps) {
+export function Library({ backend, imports, language, t, error, goal, onGoal, settings, settingsPage, onRead, startInSettings = false }: LibraryProps) {
   const { items: books, error: booksError, reload: reloadBooks } = useList(backend.listBooks, imports.version);
   const collectionList = useList(backend.listCollections, imports.version);
   const [query, setQuery] = useState<Query>(DEFAULT_QUERY);
   const [view, setView] = useState<View>({ layout: "grid", coverSize: "medium" });
   const [inStatistics, setInStatistics] = useState(false);
-  const [inSettings, setInSettings] = useState(false);
+  const [inSettings, setInSettings] = useState(startInSettings);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<BookSummary | null>(null);
@@ -71,7 +75,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   const dropping = useDrops(backend, importDropped);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key === ",") {
+      if (pressed(LIBRARY_KEYS.settings, event)) {
         event.preventDefault();
         setInSettings(true);
         setInStatistics(false);
@@ -80,6 +84,14 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useScreenCommands({
+    kind: "library",
+    openSettings: () => {
+      setInSettings(true);
+      setInStatistics(false);
+    },
+  });
 
   // Typing stays smooth while a long list catches up.
   const shownQuery = useDeferredValue(query);

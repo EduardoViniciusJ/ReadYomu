@@ -1,0 +1,76 @@
+// Every shortcut of the app, in one place: the handlers match against this table and
+// the shortcuts screen is built from it, so the screen cannot list a key that does nothing.
+import type { MessageKey } from "./i18n";
+import { COLORS } from "./reader/annotations/colors";
+
+export interface Shortcut {
+  label: MessageKey;
+  /** `event.key` values, in lower case. */
+  keys: string[];
+  /** Ctrl, or Command on a Mac. */
+  ctrl?: boolean;
+  /** How the screen writes it. */
+  shown: string;
+}
+
+export function pressed(shortcut: Shortcut, event: { key: string; ctrlKey: boolean; metaKey: boolean }): boolean {
+  return (event.ctrlKey || event.metaKey) === Boolean(shortcut.ctrl) && shortcut.keys.includes(event.key.toLowerCase());
+}
+
+export const GENERAL_KEYS = {
+  palette: { label: "keyPalette", keys: ["k"], ctrl: true, shown: "Ctrl + K" },
+  // Some keyboards only give "/" with Shift, which may arrive as "?".
+  shortcuts: { label: "keyShortcuts", keys: ["/", "?"], ctrl: true, shown: "Ctrl + /" },
+} satisfies Record<string, Shortcut>;
+
+export const LIBRARY_KEYS = {
+  settings: { label: "keySettings", keys: [","], ctrl: true, shown: "Ctrl + ," },
+} satisfies Record<string, Shortcut>;
+
+/** The names are the actions of `useShortcuts`. */
+export const READER_KEYS = {
+  left: { label: "keyLeft", keys: ["arrowleft"], shown: "←" },
+  right: { label: "keyRight", keys: ["arrowright"], shown: "→" },
+  search: { label: "keySearch", keys: ["f"], ctrl: true, shown: "Ctrl + F" },
+  goTo: { label: "keyGoTo", keys: ["g"], ctrl: true, shown: "Ctrl + G" },
+  bookmark: { label: "keyBookmark", keys: ["d"], ctrl: true, shown: "Ctrl + D" },
+  note: { label: "keyNote", keys: ["m"], ctrl: true, shown: "Ctrl + M" },
+  nextHighlight: { label: "keyNextHighlight", keys: ["h"], ctrl: true, shown: "Ctrl + H" },
+  fullScreen: { label: "keyFullScreen", keys: ["f11"], shown: "F11" },
+  escape: { label: "keyEscape", keys: ["escape"], shown: "Esc" },
+} satisfies Record<string, Shortcut>;
+
+export const PDF_KEYS = {
+  zoomIn: { label: "keyZoomIn", keys: ["+", "="], ctrl: true, shown: "Ctrl + +" },
+  zoomOut: { label: "keyZoomOut", keys: ["-"], ctrl: true, shown: "Ctrl + −" },
+  zoomReset: { label: "keyZoomReset", keys: ["0"], ctrl: true, shown: "Ctrl + 0" },
+} satisfies Record<string, Shortcut>;
+
+export const NOTE_KEYS = {
+  save: { label: "keySaveNote", keys: ["enter"], ctrl: true, shown: "Ctrl + Enter" },
+} satisfies Record<string, Shortcut>;
+
+/** A line of the screen; these two have no single key to match. */
+export type ShownShortcut = Pick<Shortcut, "label" | "shown">;
+
+/** Handled by the wheel, the highlight menu and the terminal, not through `pressed`. */
+const WHEEL: ShownShortcut = { label: "keyWheel", shown: "Ctrl + ⇅" };
+const HIGHLIGHT_MENU: ShownShortcut[] = [
+  { label: "keyColor", shown: `1–${COLORS.length}` },
+  { label: "keyWriteNote", shown: "N" },
+  { label: "keyIntoMenu", shown: "Tab" },
+];
+const TERMINAL: ShownShortcut[] = [
+  { label: "keyCopy", shown: "Ctrl + C" },
+  { label: "keyPaste", shown: "Ctrl + V" },
+];
+
+export const SHORTCUT_GROUPS: { title: MessageKey; items: ShownShortcut[] }[] = [
+  { title: "keysGeneral", items: Object.values(GENERAL_KEYS) },
+  { title: "keysLibrary", items: Object.values(LIBRARY_KEYS) },
+  { title: "keysReader", items: [...Object.values(READER_KEYS), WHEEL] },
+  { title: "keysPdf", items: Object.values(PDF_KEYS) },
+  { title: "keysHighlight", items: HIGHLIGHT_MENU },
+  { title: "keysNote", items: Object.values(NOTE_KEYS) },
+  { title: "keysTerminal", items: TERMINAL },
+];
