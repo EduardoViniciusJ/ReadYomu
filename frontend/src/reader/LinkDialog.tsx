@@ -30,7 +30,7 @@ export function LinkDialog({ url, text, onOpen, onClose, t }: LinkDialogProps) {
         <p id="link-text" className="text-sm text-muted-foreground">
           {text ?? t.openLinkText}
         </p>
-        <p className="max-h-40 overflow-y-auto rounded-md bg-card p-3 text-sm break-all" dir="ltr">
+        <p className="max-h-40 overflow-y-auto rounded-md bg-muted p-3 text-sm break-all" dir="ltr">
           {url}
         </p>
         <div className="flex justify-end gap-2">

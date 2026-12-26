@@ -2,7 +2,7 @@ use readyomu_domain::UiTheme;
 use tauri::{AppHandle, Manager, Runtime, WebviewWindowBuilder, window::Color};
 
 /// Same as `--background` of each theme in `frontend/src/styles.css`.
-const DARK_BACKGROUND: Color = Color(0x0D, 0x11, 0x17, 0xFF);
+const DARK_BACKGROUND: Color = Color(0x0A, 0x0A, 0x0A, 0xFF);
 const LIGHT_BACKGROUND: Color = Color(0xFF, 0xFF, 0xFF, 0xFF);
 
 /// Opens the window described in `tauri.conf.json`. The page has no background

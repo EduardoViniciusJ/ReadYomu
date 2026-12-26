@@ -295,7 +295,7 @@ export function PdfScroller(props: PdfScrollerProps) {
         aria-label={t.pdfPages}
         // The highlights of a dark page need the colors of a dark page.
         data-page-theme={dark ? "dark" : undefined}
-        className={`flex min-h-0 flex-1 overflow-auto ${dark ? "pdf-dark" : "bg-card"} ${paged ? "" : "[scrollbar-gutter:stable]"}`}
+        className={`flex min-h-0 flex-1 overflow-auto ${dark ? "pdf-dark" : "bg-muted"} ${paged ? "" : "[scrollbar-gutter:stable]"}`}
         onScroll={onScroll}
         onWheel={turns.onWheel}
         onClick={onClick}
