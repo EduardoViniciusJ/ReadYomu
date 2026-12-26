@@ -93,6 +93,8 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-page-hover: var(--page-hover);
+  --color-found: var(--found);
+  --color-found-foreground: var(--found-foreground);
   --font-sans: Inter, "Segoe UI", system-ui, sans-serif;
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
   --font-mono: "Fira Code", Consolas, monospace;
@@ -195,6 +197,9 @@
 :root {
   /* A link under the mouse, over a page of any color. */
   --page-hover: rgb(128 128 128 / 0.2);
+  /* The words searched for, in the list of results. */
+  --found: #F5D90A;
+  --found-foreground: #09090B;
   --highlight-yellow: #F5D90A;
   --highlight-green: #4ADE80;
   --highlight-blue: #60A5FA;

@@ -142,7 +142,7 @@ function Hit({ book, hit, onClick, t }: { book: BookSummary; hit: SearchHit; onC
         </span>
       )}
       {hit.snippet.before}
-      <mark className="rounded-xs bg-[#F5D90A] text-[#09090B]">{hit.snippet.match}</mark>
+      <mark className="rounded-xs bg-found text-found-foreground">{hit.snippet.match}</mark>
       {hit.snippet.after}
     </button>
   );
