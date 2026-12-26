@@ -1,18 +1,24 @@
-import { type KeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { ArrivedBy } from "../../contracts";
+import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ArrivedBy, ReadingSettings } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookViewControls, BookViewProps } from "../types";
-import type { OpenPdf, PdfDocument, PdfLink, PdfOutlineItem, ReadBytes } from "./engine";
-import { buildLayout, nextZoom, type PageSize, type PdfPosition, type PdfStep, positionAt, scrollTopFor, visiblePages } from "./layout";
+import { sideAt } from "../sideClick";
+import type { OpenPdf, PdfLink, PdfOutlineItem, ReadBytes } from "./engine";
+import { isSpread, type PdfShape, rowScale } from "./fit";
+import { buildLayout, endAt, nextZoom, onlyRow, type PdfPosition, type PdfStep, positionAt, rowOf, scrollTopFor, visiblePages } from "./layout";
 import { PdfControls } from "./PdfControls";
 import { PdfPage, type PdfMark } from "./PdfPage";
+import { useEdgeTurns } from "./useEdgeTurns";
 import { usePdfAnnotations } from "./usePdfAnnotations";
+import { usePdfDocument } from "./usePdfDocument";
+import { usePositionReport } from "./usePositionReport";
+import { useViewport } from "./useViewport";
 import "./pdf.css";
 
 /** Pages kept drawn above and below the screen, so scrolling does not show blanks. */
 const OVERSCAN = 2;
-/** The position is reported this long after the scrolling stops. */
-export const POSITION_DELAY = 400;
+
+export type PdfSettings = Pick<ReadingSettings, "pdfFit" | "pdfZoom" | "pdfPages" | "pdfFlow" | "pdfTheme" | "pdfKeepImages" | "clickToTurn">;
 
 type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved">;
 
@@ -29,8 +35,10 @@ interface PdfMoves {
   /** Goes to a page and, once its text is there, to the mark in it. */
   show(page: number, mark: PdfMark): void;
   clearMark(): void;
-  /** Next (`1`) or previous (`-1`) page. */
+  /** Next (`1`) or previous (`-1`) page, or pair of pages. */
   step(direction: 1 | -1): void;
+  /** One step bigger or smaller than what is on screen. */
+  zoom(direction: 1 | -1): void;
 }
 
 export interface PdfScrollerProps extends Annotating {
@@ -43,9 +51,8 @@ export interface PdfScrollerProps extends Annotating {
   onReady(navigation: PdfNavigation): void;
   onError(reason: unknown): void;
   onExternalLink(href: string): void;
-  /** Percent. */
-  zoom: number;
-  onZoom(percent: number): void;
+  settings: PdfSettings;
+  onSettings(next: Partial<PdfSettings>): void;
   t: Messages;
   /** Tests inject a fake PDF library. */
   loadEngine?: () => Promise<OpenPdf>;
@@ -53,23 +60,32 @@ export interface PdfScrollerProps extends Annotating {
 
 const loadPdfjs = () => import("./pdfjs").then((module) => module.openPdf);
 
-/** A PDF in one scrolling column; only the pages near the screen exist. */
+/** A PDF in one scrolling column, or one screen at a time; only the pages near the screen exist. */
 export function PdfScroller(props: PdfScrollerProps) {
-  const { read, initialPosition, onPosition, onPage, onReady, onError, onExternalLink, zoom: percent, onZoom, notes, onAnnotation, t, loadEngine = loadPdfjs } = props;
-  const { doc, sizes, setSize } = useDocument(read, loadEngine, onError);
-  const scale = percent / 100;
-  const layout = useMemo(() => buildLayout(sizes, scale), [sizes, scale]);
+  const { read, initialPosition, onPosition, onPage, onReady, onError, onExternalLink, settings, onSettings, notes, onAnnotation, t, loadEngine = loadPdfjs } = props;
+  const { doc, sizes, setSize } = usePdfDocument(read, loadEngine, onError);
   const scroller = useRef<HTMLDivElement>(null);
+  const { viewport, resizing } = useViewport(scroller);
   const annotations = usePdfAnnotations(scroller, props);
   const { clearSelection, nextHighlight } = annotations;
-  const [view, setView] = useState({ top: 0, height: 0, page: 0 });
+  const [view, setView] = useState({ top: 0, height: 0, page: initialPosition?.page ?? 0 });
+  const { pdfFit: fit, pdfZoom, pdfPages, pdfFlow, clickToTurn } = settings;
+  const paged = pdfFlow === "pages";
+  const shape = useMemo((): PdfShape => ({ fit, zoom: pdfZoom / 100, pages: pdfPages }), [fit, pdfZoom, pdfPages]);
+  // The second page says more about the book than its cover.
+  const spread = isSpread(shape, viewport, sizes[1] ?? sizes[0]);
+  const whole = useMemo(() => buildLayout(sizes, rowScale(shape, viewport, spread), spread), [sizes, shape, viewport, spread]);
+  const row = paged ? rowOf(whole, view.page) : null;
+  const layout = useMemo(() => (row === null ? whole : onlyRow(whole, whole.rows[row]?.first ?? 0)), [whole, row]);
+  const scale = layout.scales[view.page] ?? shape.zoom;
   // The place to keep while the layout changes (opening, zoom, a page of another size).
   const anchor = useRef<PdfPosition>(initialPosition ?? { page: 0, offset: 0 });
-  const report = useDebouncedPosition(onPosition, sizes.length);
-  // Where a jump left the scroll. While it stays there, the user has not scrolled.
-  const jumpedTo = useRef<number | null>(null);
-  // The place asked for, until the user scrolls: the last pages may not reach the top of the screen.
-  const asked = useRef<PdfPosition | null>(null);
+  const report = usePositionReport(onPosition, sizes.length);
+  // Where the app left the scroll. While it stays there, the user has not scrolled, and the
+  // place is the one asked for: the last pages may not even reach the top of the screen.
+  const placedAt = useRef<number | null>(null);
+  /** The app went there because of a jump, not of reading. */
+  const jumped = useRef(false);
   const [wanted, setWanted] = useState<{ page: number; mark: PdfMark } | null>(null);
 
   const measure = useCallback(() => {
@@ -83,50 +99,57 @@ export function PdfScroller(props: PdfScrollerProps) {
       const element = scroller.current;
       if (!element || layout.tops.length === 0) return;
       element.scrollTop = scrollTopFor(layout, position);
-      // A zoom or a page measured late only adjusts the jump.
-      if (jumpedTo.current !== null) jumpedTo.current = element.scrollTop;
+      placedAt.current = element.scrollTop;
       measure();
     },
     [layout, measure],
   );
 
   const jumpTo = (position: PdfPosition) => {
+    jumped.current = true;
     scrollTo(position);
-    jumpedTo.current = scroller.current?.scrollTop ?? null;
   };
 
+  // The window, the zoom or a page measured late only adjust the place.
   useLayoutEffect(() => scrollTo(anchor.current), [scrollTo]);
-  useResize(scroller, measure);
 
   const withinBook = (page: number) => Math.min(Math.max(page, 0), sizes.length - 1);
   const onScreenNow = useRef((arrivedBy: ArrivedBy): PdfStep => ({ start: anchor.current, end: anchor.current, arrivedBy }));
   onScreenNow.current = (arrivedBy) => {
     const { scrollTop = 0, clientHeight = 0 } = scroller.current ?? {};
-    const bottom = positionAt(layout, scrollTop + clientHeight);
+    const bottom = endAt(layout, scrollTop + clientHeight);
     return { start: anchor.current, end: isBefore(bottom, anchor.current) ? anchor.current : bottom, arrivedBy };
   };
   const navigation = useRef<PdfMoves | null>(null);
   navigation.current = {
     goTo: ({ page, offset }) => {
-      asked.current = { page: withinBook(page), offset };
-      jumpTo(asked.current);
+      jumpTo({ page: withinBook(page), offset });
       // Already at the end, the scroll does not move and tells nothing.
       report.later(onScreenNow.current("jump"));
     },
     position: () => anchor.current,
     flush: () => void report.flush(),
     show: (page, mark) => {
-      asked.current = null;
       setWanted({ page, mark });
       jumpTo({ page: withinBook(page), offset: 0 });
     },
     clearMark: () => setWanted(null),
     step: (direction) => {
-      jumpedTo.current = null;
-      asked.current = null;
-      scrollTo({ page: withinBook(anchor.current.page + direction), offset: 0 });
+      const next = whole.rows[Math.max(rowOf(whole, anchor.current.page) + direction, 0)];
+      // Past the last page there is nothing to read.
+      if (!next) return;
+      jumped.current = false;
+      scrollTo({ page: next.first, offset: 0 });
     },
+    zoom: (direction) => onSettings({ pdfFit: "zoom", pdfZoom: Math.round(nextZoom(scale, direction) * 100) }),
   };
+  // Turning to a page of the same size does not scroll, so nothing else would tell.
+  const shownRow = useRef(row);
+  useEffect(() => {
+    if (row === shownRow.current) return;
+    shownRow.current = row;
+    if (row !== null) report.later(onScreenNow.current(jumped.current ? "jump" : "reading"));
+  }, [row, report]);
   useEffect(() => {
     if (!doc) return;
     onReady({
@@ -136,6 +159,7 @@ export function PdfScroller(props: PdfScrollerProps) {
       show: (page, mark) => navigation.current?.show(page, mark),
       clearMark: () => navigation.current?.clearMark(),
       step: (direction) => navigation.current?.step(direction),
+      zoom: (direction) => navigation.current?.zoom(direction),
       clearSelection,
       focus: () => scroller.current?.focus({ preventScroll: true }),
       nextHighlight,
@@ -147,16 +171,18 @@ export function PdfScroller(props: PdfScrollerProps) {
   const onScroll = () => {
     const element = scroller.current;
     if (!element) return;
-    if (element.scrollTop !== jumpedTo.current) {
-      jumpedTo.current = null;
-      asked.current = null;
+    if (element.scrollTop !== placedAt.current) {
+      placedAt.current = null;
+      jumped.current = false;
+      anchor.current = positionAt(layout, element.scrollTop);
     }
-    anchor.current = asked.current ?? positionAt(layout, element.scrollTop);
     measure();
     annotations.onScrolled();
-    report.later(onScreenNow.current(jumpedTo.current === null ? "reading" : "jump"));
+    report.later(onScreenNow.current(jumped.current ? "jump" : "reading"));
   };
 
+  const layoutNow = useRef(layout);
+  layoutNow.current = layout;
   /** The top of the page is on screen; a mark further down goes to a third of the way, with the lines before it. */
   const onMarked = useCallback((range: Range) => {
     const element = scroller.current;
@@ -164,18 +190,26 @@ export function PdfScroller(props: PdfScrollerProps) {
     if (!element || range.getBoundingClientRect === undefined) return;
     const below = range.getBoundingClientRect().top - element.getBoundingClientRect().top;
     if (below >= 0 && below < (element.clientHeight * 2) / 3) return;
-    asked.current = null;
     element.scrollTop += below - element.clientHeight / 3;
-    jumpedTo.current = element.scrollTop;
+    placedAt.current = element.scrollTop;
+    anchor.current = positionAt(layoutNow.current, element.scrollTop);
   }, []);
 
-  const zoom = (direction: 1 | -1 | 0) => onZoom(direction === 0 ? 100 : Math.round(nextZoom(scale, direction) * 100));
+  const step = (direction: 1 | -1) => navigation.current?.step(direction);
+  const turns = useEdgeTurns(scroller, paged, step);
   const onKeyDown = (event: KeyboardEvent) => {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+    if (!(event.ctrlKey || event.metaKey)) return turns.onKeyDown(event);
     const direction = { "+": 1, "=": 1, "-": -1, "0": 0 }[event.key] as 1 | -1 | 0 | undefined;
-    if (direction === undefined) return;
+    if (event.altKey || direction === undefined) return;
     event.preventDefault();
-    zoom(direction);
+    if (direction === 0) onSettings({ pdfFit: "page" });
+    else navigation.current?.zoom(direction);
+  };
+  const onClick = (event: MouseEvent) => {
+    if (annotations.onClick(event) || !paged || !clickToTurn) return;
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const side = sideAt(event.clientX - left, width);
+    if (side) step(side === "left" ? -1 : 1);
   };
 
   const follow = async (target: PdfLink["target"]) => {
@@ -188,23 +222,28 @@ export function PdfScroller(props: PdfScrollerProps) {
     if (sizes.length > 0) onPage(view.page, sizes.length);
   }, [view.page, sizes.length, onPage]);
 
-  const near = visiblePages(layout, view.top, view.height, OVERSCAN);
+  const near = visiblePages(layout, view.top, view.height, spread ? OVERSCAN / 2 : OVERSCAN);
   const onScreen = visiblePages(layout, view.top, view.height, 0);
   const isVisible = (index: number) => index >= onScreen.first && index <= onScreen.last;
+  const dark = settings.pdfTheme === "dark";
   const drawn = new Set(annotations.held);
   for (let index = near.first; index <= near.last; index++) drawn.add(index);
   const pages = [];
   for (const index of Array.from(drawn).sort((a, b) => a - b)) {
     if (!doc) break;
+    const [top, left] = [layout.tops[index], layout.lefts[index]];
+    // While turning pages, only the ones of this screen have a place.
+    if (top === undefined || left === undefined) continue;
     pages.push(
       <PdfPage
         key={index}
         doc={doc}
         index={index}
-        top={layout.tops[index] ?? 0}
-        width={(sizes[index]?.width ?? 0) * scale}
-        height={layout.heights[index] ?? 0}
-        scale={scale}
+        box={{ top, left, width: layout.widths[index] ?? 0, height: layout.heights[index] ?? 0 }}
+        scale={layout.scales[index] ?? 1}
+        resizing={resizing}
+        dark={dark}
+        keepImages={settings.pdfKeepImages}
         withText={isVisible(index) || annotations.held.includes(index)}
         label={`${t.page} ${index + 1}`}
         mark={wanted?.page === index ? wanted.mark : null}
@@ -224,19 +263,22 @@ export function PdfScroller(props: PdfScrollerProps) {
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
       {doc && (
         <div className="flex shrink-0 justify-center border-b border-base-300 px-2 py-1 in-data-focus-mode:hidden">
-          <PdfControls scale={scale} onZoom={zoom} t={t} />
+          <PdfControls fit={fit} scale={scale} onFit={(pdfFit) => onSettings({ pdfFit })} onZoom={(direction) => navigation.current?.zoom(direction)} onReset={() => onSettings({ pdfFit: "zoom", pdfZoom: 100 })} t={t} />
         </div>
       )}
       <div
         ref={scroller}
         tabIndex={0}
         aria-label={t.pdfPages}
-        className="min-h-0 flex-1 overflow-auto bg-base-200"
+        // The highlights of a dark page need the colors of a dark page.
+        data-page-theme={dark ? "dark" : undefined}
+        className={`flex min-h-0 flex-1 overflow-auto ${dark ? "pdf-dark" : "bg-base-200"} ${paged ? "" : "[scrollbar-gutter:stable]"}`}
         onScroll={onScroll}
-        onClick={annotations.onClick}
+        onWheel={turns.onWheel}
+        onClick={onClick}
       >
         {/* React sets these sizes through the CSSOM, which the CSP (no inline style) allows. */}
-        <div className="relative mx-auto" style={{ height: layout.total, width: layout.width }}>
+        <div className="relative m-auto shrink-0" style={{ height: layout.total, width: layout.width }}>
           {pages}
         </div>
       </div>
@@ -244,94 +286,6 @@ export function PdfScroller(props: PdfScrollerProps) {
   );
 }
 
-/** Opens the PDF and keeps the size of every page (the first page's until a page says otherwise). */
-function useDocument(read: ReadBytes, loadEngine: () => Promise<OpenPdf>, onError: (reason: unknown) => void) {
-  const [doc, setDoc] = useState<PdfDocument | null>(null);
-  const [sizes, setSizes] = useState<PageSize[]>([]);
-  const failed = useRef(onError);
-  failed.current = onError;
-
-  useEffect(() => {
-    let gone = false;
-    let close = () => {};
-    const fail = (reason: unknown) => {
-      if (!gone) failed.current(reason);
-    };
-    (async () => {
-      const open = await loadEngine();
-      if (gone) return;
-      const task = open(read, fail);
-      close = () => void task.destroy();
-      const opened = await task.promise;
-      const first = await opened.page(0);
-      if (gone) return;
-      setSizes(Array.from({ length: opened.pageCount }, () => first.size));
-      setDoc(opened);
-    })().catch(fail);
-    return () => {
-      gone = true;
-      close();
-      setDoc(null);
-      setSizes([]);
-    };
-  }, [read, loadEngine]);
-
-  const setSize = useCallback((index: number, size: PageSize) => {
-    setSizes((current) => {
-      const old = current[index];
-      if (!old || (old.width === size.width && old.height === size.height)) return current;
-      const next = [...current];
-      next[index] = size;
-      return next;
-    });
-  }, []);
-  return { doc, sizes, setSize };
-}
-
-/** `later` waits for the scrolling to settle; a change still pending is sent when the view closes. */
-function useDebouncedPosition(onPosition: PdfScrollerProps["onPosition"], pageCount: number) {
-  const latest = useRef({ onPosition, pageCount });
-  latest.current = { onPosition, pageCount };
-  const pending = useRef<PdfStep | null>(null);
-  const last = useRef<PdfPosition | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  const report = useMemo(() => {
-    const send = (step: PdfStep) => {
-      clearTimeout(timer.current);
-      pending.current = null;
-      const { start } = step;
-      if (last.current?.page === start.page && last.current.offset === start.offset) return;
-      last.current = start;
-      latest.current.onPosition(step, latest.current.pageCount);
-    };
-    return {
-      now: send,
-      later: (step: PdfStep) => {
-        // Reading and jumping never mix in one report: only the first counts as read.
-        if (pending.current && pending.current.arrivedBy !== step.arrivedBy) send(pending.current);
-        pending.current = step;
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => send(step), POSITION_DELAY);
-      },
-      flush: () => pending.current && send(pending.current),
-    };
-  }, []);
-  useEffect(() => () => void report.flush(), [report]);
-  return report;
-}
-
 function isBefore(a: PdfPosition, b: PdfPosition) {
   return a.page < b.page || (a.page === b.page && a.offset < b.offset);
-}
-
-/** Measures again when the scroller changes size (window, side panel). */
-function useResize(element: { current: HTMLElement | null }, measure: () => void) {
-  useEffect(() => {
-    const target = element.current;
-    if (!target || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [element, measure]);
 }

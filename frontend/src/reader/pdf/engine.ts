@@ -18,11 +18,16 @@ export interface PdfLink {
   target: string | (() => Promise<PdfPosition | null>);
 }
 
+/** An image on a page, as three corners (the fourth follows), in fractions of the page. */
+export type ImageArea = [corner: [number, number], next: [number, number], opposite: [number, number]];
+
 export interface PdfPageHandle {
   /** Size at zoom 1, in CSS pixels. */
   size: PageSize;
   /** Draws the page at `scale` on `canvas`, its text layer (selection, hover) in `textLayer`, or both. */
-  draw(scale: number, canvas: HTMLCanvasElement | null, textLayer: HTMLElement | null): DrawTask;
+  draw(scale: number, canvas: HTMLCanvasElement | null, textLayer: HTMLElement | null, findImages?: boolean): DrawTask;
+  /** Where its images are, once drawn on a canvas with `findImages`. */
+  images?(): ImageArea[];
   links(): Promise<PdfLink[]>;
   /** Frees what the page holds; call after its canvas leaves the screen. */
   release(): void;

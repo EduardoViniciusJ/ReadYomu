@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../i18n";
 import type { OpenPdf, PdfDocument, PdfLink } from "./engine";
 import { buildLayout, type PdfPosition, scrollTopFor } from "./layout";
-import { type PdfNavigation, PdfScroller, type PdfScrollerProps, POSITION_DELAY } from "./PdfScroller";
+import { type PdfNavigation, PdfScroller, type PdfScrollerProps, type PdfSettings } from "./PdfScroller";
+import { PLAIN } from "./testPages";
+import { POSITION_DELAY } from "./usePositionReport";
 
 const t = messages("en");
 const NO_ANNOTATIONS = { highlights: [], notes: [], onSelection: () => {}, onAnnotation: () => {}, onHighlightMoved: () => {} };
@@ -41,13 +43,15 @@ function fakePdf(pageCount = 1000, links: Record<number, PdfLink[]> = {}, size =
   return { open, destroy, drawn, released, loadEngine: async () => open };
 }
 
-/** Keeps the zoom, as the reader frame does. */
-function Zoomable(props: Omit<PdfScrollerProps, "zoom" | "onZoom">) {
-  const [zoom, setZoom] = useState(100);
-  return <PdfScroller {...props} zoom={zoom} onZoom={setZoom} />;
+type ShownProps = Omit<PdfScrollerProps, "settings" | "onSettings"> & { start?: Partial<PdfSettings> };
+
+/** Keeps the settings, as the reader frame does. */
+function Zoomable({ start, ...props }: ShownProps) {
+  const [settings, setSettings] = useState({ ...PLAIN, ...start });
+  return <PdfScroller {...props} settings={settings} onSettings={(next) => setSettings((current) => ({ ...current, ...next }))} />;
 }
 
-async function show(props: Partial<PdfScrollerProps> = {}, pdf = fakePdf()) {
+async function show(props: Partial<ShownProps> = {}, pdf = fakePdf()) {
   const onPosition = vi.fn();
   const onError = vi.fn();
   const onExternalLink = vi.fn();
@@ -128,7 +132,7 @@ describe("PdfScroller", () => {
     for (let press = 0; press < 12; press++) fireEvent.keyDown(scroller, { key: "-", ctrlKey: true });
     expect(screen.getByRole("button", { name: `${t.zoomReset} (50%)` })).toBeTruthy();
     expect(screen.getByRole("button", { name: t.zoomOut })).toHaveProperty("disabled", true);
-    fireEvent.keyDown(scroller, { key: "0", ctrlKey: true });
+    fireEvent.click(screen.getByRole("button", { name: `${t.zoomReset} (50%)` }));
     expect(screen.getByRole("button", { name: `${t.zoomReset} (100%)` })).toBeTruthy();
     // Without Ctrl the keys belong to scrolling.
     fireEvent.keyDown(scroller, { key: "-" });

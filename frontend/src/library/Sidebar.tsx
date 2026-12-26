@@ -2,11 +2,9 @@ import type { ReactNode } from "react";
 import { version } from "../../package.json";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
-import { BookCover } from "./BookCover";
-import { BookProgress } from "./BookMeta";
 import { GearIcon, LogoIcon, SearchIcon, StatisticsIcon, VocabularyIcon } from "./icons";
 import { NAV_LINE, NavButton, Section } from "./Nav";
-import { bookToContinue, countByStatus, type Query } from "./query";
+import { countByStatus, type Query } from "./query";
 import { SHELF_ICONS, SHELVES } from "./shelves";
 
 interface SidebarProps {
@@ -25,7 +23,6 @@ interface SidebarProps {
   onSettings: () => void;
   /** Only matters in a narrow window; a wide one always shows the sidebar. */
   open: boolean;
-  onOpen: (book: BookSummary) => void;
   language: UiLanguage;
   t: Messages;
   /** Language and theme. */
@@ -43,7 +40,6 @@ export function Sidebar({
   inSettings,
   onSettings,
   open,
-  onOpen,
   language,
   t,
   children,
@@ -99,7 +95,6 @@ export function Sidebar({
       </nav>
 
       <div className="flex flex-col gap-2 border-t border-base-300 p-3">
-        <ContinueReading book={bookToContinue(books)} onOpen={onOpen} language={language} t={t} />
         <NavButton Icon={GearIcon} current={inSettings} onClick={onSettings}>
           {t.settings}
         </NavButton>
@@ -128,40 +123,5 @@ function Shelves({ books, shown, onQuery, language, t }: ShelvesProps) {
         </li>
       ))}
     </Section>
-  );
-}
-
-interface ContinueReadingProps {
-  book: BookSummary | undefined;
-  onOpen: (book: BookSummary) => void;
-  language: UiLanguage;
-  t: Messages;
-}
-
-function ContinueReading({ book, onOpen, language, t }: ContinueReadingProps) {
-  return (
-    <section aria-label={t.continueReading}>
-      <h2 className="mb-1.5 px-2.5 text-xs font-medium text-muted">{t.continueReading}</h2>
-      {book ? (
-        <div className="slip relative flex items-center gap-3 p-2.5">
-          <div className="w-9 shrink-0">
-            <BookCover book={book} blank />
-          </div>
-          <div className="min-w-0 flex-1">
-            <button
-              type="button"
-              title={book.title}
-              onClick={() => onOpen(book)}
-              className="mb-1.5 line-clamp-2 cursor-pointer text-left text-sm leading-tight font-medium after:absolute after:inset-0"
-            >
-              {book.title}
-            </button>
-            <BookProgress book={book} language={language} t={t} />
-          </div>
-        </div>
-      ) : (
-        <p className="px-2.5 text-sm text-muted">{t.noBookInProgress}</p>
-      )}
-    </section>
   );
 }

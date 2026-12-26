@@ -18,6 +18,8 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
   /** Waits for the text of a page in the middle of the selection. */
   const waiting = useRef(false);
   const pressed = useRef(false);
+  /** This press takes a selection away. */
+  const dismissing = useRef(false);
   const settling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Pages in the selection: if one left the screen and the DOM, the selection would break. */
   const [held, setHeld] = useState<number[]>([]);
@@ -51,6 +53,7 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
     const later = () => setTimeout(report, 0);
     const down = () => {
       pressed.current = true;
+      dismissing.current = selectedIn(element) !== null;
       element.toggleAttribute("data-selecting", true);
     };
     // Also when the button is released out of the window.
@@ -102,14 +105,16 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
       clearTimeout(settling.current);
       settling.current = setTimeout(report, SETTLED);
     },
-    onClick: (event: MouseEvent) => {
+    /** Whether the click was for a link, a highlight or a selection. */
+    onClick: (event: MouseEvent): boolean => {
       const { target } = event;
-      if (event.defaultPrevented || !(target instanceof Element) || target.closest("button, a")) return;
+      if (event.defaultPrevented || !(target instanceof Element) || target.closest("button, a")) return true;
       // The end of a selection is not a click.
-      if (document.getSelection()?.isCollapsed === false) return;
+      if (document.getSelection()?.isCollapsed === false || dismissing.current) return true;
       const id = highlightAt(target.closest("[data-page]"), event, highlights);
-      const shown = id && shownHighlight(scroller.current, id);
+      const shown = id === null ? null : shownHighlight(scroller.current, id);
       if (shown) options.onAnnotation(shown);
+      return shown !== null;
     },
     clearSelection: useCallback(() => {
       selecting.current = false;

@@ -78,6 +78,24 @@ describe("sidebar", () => {
     const card = screen.getByRole("region", { name: "Continuar lendo" });
     expect(within(card).getByText("Memória")).toBeTruthy();
     expect(within(card).getByText(/25\s?%/)).toBeTruthy();
+    // Only once: not in the sidebar anymore.
+    expect(within(screen.getByRole("complementary")).queryByText("Memória")).toBeNull();
+  });
+
+  it("keeps the book in progress out of the way of a search, a filter and a shelf", async () => {
+    await show(async () => three);
+    const card = () => screen.queryByRole("region", { name: "Continuar lendo" });
+    search("farol");
+    expect(card()).toBeNull();
+    search("");
+    expect(card()).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Estado" }), { target: { value: "finished" } });
+    expect(card()).toBeNull();
+  });
+
+  it("offers nothing to continue when no book is in progress", async () => {
+    await show(async () => three.filter(({ status }) => status !== "reading"));
+    expect(screen.queryByRole("region", { name: "Continuar lendo" })).toBeNull();
   });
 
   it("keeps what does not exist yet disabled", async () => {

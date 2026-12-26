@@ -65,6 +65,15 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   customColor: "#dbe7f0",
   columns: "one",
   sidePanelWidth: 360,
+  fontWeight: 400,
+  pageMargin: 48,
+  textFlow: "pages",
+  clickToTurn: true,
+  pdfFit: "page",
+  pdfPages: "auto",
+  pdfFlow: "scroll",
+  pdfTheme: "light",
+  pdfKeepImages: true,
   pdfZoom: 100,
 };
 

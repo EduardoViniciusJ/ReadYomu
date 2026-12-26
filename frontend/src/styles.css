@@ -107,8 +107,8 @@
   --color-selected: var(--selected);
   --color-selected-text: var(--selected-text);
   --color-control: var(--control-line);
-  --font-sans: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-  --font-serif: Literata, Georgia, "Times New Roman", serif;
+  --font-sans: Inter, "Segoe UI", system-ui, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
   --font-mono: "Fira Code", Consolas, monospace;
   --animate-born: born 0.15s ease-out backwards;
 }
@@ -173,6 +173,20 @@
   translate: 0 -100%;
 }
 
+/* The footer waits below the screen in the same way. */
+.hidden-bar.hidden-bar-bottom {
+  inset: auto 0 0;
+}
+
+.hidden-bar-bottom > * {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.hidden-bar-bottom:not(:hover, :focus-within, :has([data-state="open"])) > * {
+  translate: 0 100%;
+}
+
 /* The book: foliate-js fills the reading column. */
 .reader-view foliate-view {
   display: block;
@@ -200,6 +214,11 @@
 
 [data-page-theme="dark"] {
   --highlight-opacity: 0.35;
+  --highlight-blend: normal;
+}
+
+[data-page-theme="contrast"] {
+  --highlight-opacity: 0.4;
   --highlight-blend: normal;
 }
 

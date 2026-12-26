@@ -107,7 +107,8 @@ it("opens a book of the library, saves the whole step and comes back to the same
     progress: 0.25,
     segment: 1,
     offset: 0,
-    visibleEnd: { segment: 1, offset: 735 },
+    // The whole page fits the window; the next one did not start.
+    visibleEnd: { segment: 2, offset: 0 },
     arrivedBy: "reading",
   };
   await waitFor(() => expect(saved).toEqual(step));

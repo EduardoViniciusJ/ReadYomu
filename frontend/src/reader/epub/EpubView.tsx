@@ -7,11 +7,14 @@ import { NoteMarks } from "../annotations/NoteMarks";
 import { positionSaver } from "../position";
 import type { BookPages } from "../pages";
 import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
+import { sideAt } from "../sideClick";
 import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
 import { EpubAnnotations, type NoteMark } from "./annotations";
 import { bookStyle } from "./bookStyle";
 import { BlobUrls, openEpub, openText, pagesOf } from "./books";
 import { type ColumnLayout, columnLayout } from "./columns";
+import { edgeTurns } from "./edgeTurns";
+import { footnoteOf } from "./footnotes";
 import { pageColors } from "./pageColors";
 import type { Places } from "./places";
 import { protectPage } from "./protect";
@@ -35,17 +38,31 @@ export function EpubView(props: BookViewProps) {
   const laidOut = useRef("");
   const layOut = useCallback((view: FoliateView) => {
     const { settings: current } = latest.current;
-    const layout = columnLayout(current.columns, current.columnWidth, view.getBoundingClientRect().width);
-    const key = `${layout.count} ${layout.inlineSize} ${layout.gap}`;
+    const scrolled = current.textFlow === "scroll";
+    const margin = current.pageMargin;
+    const { width } = view.getBoundingClientRect();
+    // Scrolling, the margin is inside the page (bookStyle.ts), so the scroll bar stays at the edge.
+    const layout = scrolled ? columnLayout("one", current.columnWidth, width - 2 * margin) : columnLayout(current.columns, current.columnWidth, width);
+    const key = `${layout.count} ${layout.inlineSize} ${layout.gap} ${scrolled} ${margin}`;
     textWidthNow.current = layout.textWidth;
     setTextWidth(layout.textWidth);
     if (key === laidOut.current) return;
     laidOut.current = key;
-    applyLayout(view, layout);
+    applyLayout(view, layout, scrolled ? 0 : margin);
+    view.renderer?.setAttribute("flow", scrolled ? "scrolled" : "paginated");
   }, []);
   const updateMarks = useCallback(() => {
     const top = host.current?.getBoundingClientRect().top ?? 0;
     setNoteMarks((annotations.current?.noteMarks() ?? []).map((mark) => ({ ...mark, top: mark.top - top })));
+  }, []);
+
+  /** A click near the left or right edge turns the page. */
+  const turnAt = useCallback((x: number) => {
+    const { clickToTurn, textFlow } = latest.current.settings;
+    if (!clickToTurn || textFlow !== "pages") return;
+    const { left, width } = host.current?.getBoundingClientRect() ?? new DOMRect();
+    const side = sideAt(x - left, width);
+    if (side) void (side === "left" ? opened.current?.goLeft() : opened.current?.goRight());
   }, []);
 
   useEffect(() => {
@@ -67,6 +84,8 @@ export function EpubView(props: BookViewProps) {
     let here: BookPlace | null = null;
     let arrivedBy: ArrivedBy = "reading";
     let pages: BookPages | null = null;
+    /** Sections where an entry of the table of contents starts. */
+    let chapterStarts: number[] = [];
     let shown: (Omit<BookLocation, "page"> & { marker: FoliateTocItem | null }) | null = null;
     // What the user asked for with "Go to". The screen rarely starts right there, so the
     // numbers would be off by one: they stay as asked while the book stays in that place.
@@ -94,6 +113,7 @@ export function EpubView(props: BookViewProps) {
       };
       guard(Promise.resolve(go()).finally(arrived));
     };
+    const turnAtEdge = edgeTurns(() => view.renderer, (direction) => guard(direction === 1 ? view.next() : view.prev()));
     const controls: BookViewControls = {
       goLeft: () => guard(view.goLeft()),
       goRight: () => guard(view.goRight()),
@@ -137,11 +157,23 @@ export function EpubView(props: BookViewProps) {
       const { doc } = (event as CustomEvent<{ doc: Document }>).detail;
       protectPage(doc);
       annotations.current?.watch(doc);
+      doc.addEventListener("wheel", turnAtEdge, { passive: true });
+      view.renderer?.addEventListener("scroll", updateMarks);
     });
-    // A link inside the book: the same jump as the table of contents.
+    // A link inside the book: a note opens over the page; the others jump, as the table of contents.
     view.addEventListener("link", (event) => {
       event.preventDefault();
-      controls.goTo((event as CustomEvent<{ href: string }>).detail.href);
+      const { a: link, href } = (event as CustomEvent<{ a: Element; href: string }>).detail;
+      const go = () => controls.goTo(href);
+      const rect = onApp(link);
+      footnoteOf(link, href, view.book).then(
+        (note) => {
+          if (closed) return;
+          if (note) latest.current.onFootnote?.({ ...note, rect, go });
+          else go();
+        },
+        () => !closed && go(),
+      );
     });
     view.addEventListener("external-link", (event) => {
       event.preventDefault();
@@ -157,6 +189,7 @@ export function EpubView(props: BookViewProps) {
       else if (asked?.spot !== spot) asked = null;
       shown = {
         progress: fraction,
+        chapterEnd: chapterEnd(view, chapterStarts),
         chapter: tocItem?.label?.trim() || null,
         tocHref: tocItem?.href ?? null,
         visible: { start, end: visibleEnd },
@@ -177,7 +210,8 @@ export function EpubView(props: BookViewProps) {
       const [content, saved] = await Promise.all([opening, backend.getReadingPosition(book.id)]);
       if (closed) return;
       places = content.places;
-      annotations.current = new EpubAnnotations(view, places, book.format, () => textWidthNow.current, () => latest.current);
+      chapterStarts = hrefsOf(tocOf(content.book.toc ?? [])).flatMap((href) => content.book.resolveHref?.(href)?.index ?? []);
+      annotations.current = new EpubAnnotations(view, places, book.format, () => textWidthNow.current, () => latest.current, turnAt);
       annotations.current.update(latest.current.highlights, latest.current.notes);
       await withTimeout(view.open(content.book));
       if (closed) return;
@@ -211,7 +245,7 @@ export function EpubView(props: BookViewProps) {
       view.remove();
       urls.revokeAll();
     };
-  }, [backend, book, updateMarks, layOut]);
+  }, [backend, book, updateMarks, layOut, turnAt]);
 
   useEffect(() => {
     if (!opened.current) return;
@@ -233,10 +267,12 @@ export function EpubView(props: BookViewProps) {
     ...(custom && { "--highlight-opacity": String(colors.highlightOpacity), "--highlight-blend": colors.highlightBlend }),
   } as CSSProperties;
   // In the margin, right before the text.
-  const marksLeft = `calc(50% - min(${textWidth}px, 100% - 6rem) / 2 - 2.5rem)`;
+  const margin = settings.pageMargin;
+  const marksLeft = `max(0.25rem, calc(50% - min(${textWidth}px, 100% - ${2 * margin}px) / 2 - 2.5rem))`;
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col" data-page-theme={settings.pageTheme} style={style}>
-      <div ref={host} className="reader-view min-h-0 flex-1 px-12" />
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden" data-page-theme={settings.pageTheme} style={style}>
+      {/* The clicks on the page itself come from its frame. */}
+      <div ref={host} className="reader-view min-h-0 flex-1" style={{ paddingInline: settings.textFlow === "scroll" ? 0 : margin }} onClick={(event) => turnAt(event.clientX)} />
       <NoteMarks marks={noteMarks} left={marksLeft} onOpen={onAnnotation} t={t} />
     </div>
   );
@@ -250,10 +286,28 @@ interface Asked {
 }
 
 /** foliate takes the columns as attributes and applies them through the CSSOM. */
-function applyLayout({ renderer }: FoliateView, { count, inlineSize, gap }: ColumnLayout) {
+function applyLayout({ renderer }: FoliateView, { count, inlineSize, gap }: ColumnLayout, margin: number) {
+  renderer?.setAttribute("margin", `${margin}px`);
   renderer?.setAttribute("max-column-count", String(count));
   renderer?.setAttribute("gap", gap);
   renderer?.setAttribute("max-inline-size", `${inlineSize}px`);
+}
+
+/** Progress where the next chapter starts. A chapter here is at least a whole file of the book. */
+function chapterEnd(view: FoliateView, starts: number[]): number | null {
+  const here = view.renderer?.getContents()[0]?.index;
+  if (starts.length === 0 || here === undefined) return null;
+  const next = Math.min(...starts.filter((index) => index > here));
+  return view.getSectionFractions()[next] ?? 1;
+}
+
+/** Where something in the book's frame is on the app's screen. */
+function onApp(element: Element): DOMRect {
+  const frame = element.ownerDocument.defaultView?.frameElement as HTMLElement | null | undefined;
+  const { left, top, width } = frame?.getBoundingClientRect() ?? new DOMRect();
+  const scale = (frame && width / frame.offsetWidth) || 1;
+  const rect = element.getBoundingClientRect();
+  return new DOMRect(left + rect.left * scale, top + rect.top * scale, rect.width * scale, rect.height * scale);
 }
 
 /** First and last point of the page on screen, as Rust counts them. */

@@ -3,13 +3,19 @@
 export type UiLanguage = "pt-BR" | "en";
 export type UiTheme = "dark" | "light";
 
-export type ReadingFont = "serif" | "sans";
+/** `book` is the one the publisher chose. */
+export type ReadingFont = "serif" | "sans" | "book";
 /** `custom` is the color in `customColor`. */
-export type PageTheme = "light" | "sepia" | "dark" | "custom";
+export type PageTheme = "light" | "sepia" | "gray" | "dark" | "contrast" | "custom";
+/** One screen at a time, or one long column. */
+export type Flow = "pages" | "scroll";
+/** `page`: the whole page fits the window. `zoom`: the percentage in `pdfZoom`. */
+export type PdfFit = "page" | "width" | "zoom";
+export type PdfTheme = "light" | "dark";
 /** `auto`: two when the window is wide enough. */
 export type Columns = "one" | "two" | "auto";
 
-/** Rust refuses values out of these limits with `invalid_reading_settings`. The zoom is for PDFs; the rest, for EPUB and TXT. */
+/** Rust refuses values out of these limits with `invalid_reading_settings`. What starts with `pdf` is for PDFs; the clicks and the side panel, for every book; the rest, for EPUB and TXT. */
 export interface ReadingSettings {
   font: ReadingFont;
   /** CSS pixels, 14 to 32. */
@@ -25,7 +31,22 @@ export interface ReadingSettings {
   columns: Columns;
   /** CSS pixels of the side panel, 280 to 2000. Missing in settings saved before it existed: Rust reads them as 360. */
   sidePanelWidth: number;
-  /** Percent, 50 to 400. */
+  // From here to the zoom, all missing in settings saved before they existed: Rust fills them in.
+  /** As CSS counts it, 400 to 700. */
+  fontWeight: number;
+  /** CSS pixels on each side of the text, 0 to 120. */
+  pageMargin: number;
+  textFlow: Flow;
+  /** A click near the left or right edge turns the page; only when `Flow` is `pages`. */
+  clickToTurn: boolean;
+  pdfFit: PdfFit;
+  /** Pages side by side. */
+  pdfPages: Columns;
+  pdfFlow: Flow;
+  pdfTheme: PdfTheme;
+  /** The dark theme leaves the images as they are. */
+  pdfKeepImages: boolean;
+  /** Percent, 50 to 400; for the fit `zoom`. */
   pdfZoom: number;
 }
 

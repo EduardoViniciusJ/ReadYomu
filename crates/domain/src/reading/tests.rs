@@ -12,6 +12,15 @@ fn settings() -> Value {
         "customColor": "#203a4c",
         "columns": "two",
         "sidePanelWidth": 480,
+        "fontWeight": 500,
+        "pageMargin": 72,
+        "textFlow": "scroll",
+        "clickToTurn": false,
+        "pdfFit": "width",
+        "pdfPages": "two",
+        "pdfFlow": "pages",
+        "pdfTheme": "dark",
+        "pdfKeepImages": false,
         "pdfZoom": 150
     })
 }
@@ -45,6 +54,7 @@ fn numbers_at_the_limits_are_accepted_and_past_them_refused() {
         ("columnWidth", 480, 960),
         ("pdfZoom", 50, 400),
         ("sidePanelWidth", 280, 2000),
+        ("fontWeight", 400, 700),
     ] {
         for value in [least, most] {
             let checked = serde_json::to_value(with(field, json!(value)).unwrap()).unwrap();
@@ -68,6 +78,8 @@ fn unknown_fonts_and_themes_are_refused() {
         ("font", "url(https://example.com)"),
         ("pageTheme", ""),
         ("pageTheme", "black"),
+        ("font", "Book"),
+        ("pageTheme", "grey"),
     ] {
         let refused = with(field, json!(value));
         assert_eq!(
@@ -184,6 +196,97 @@ fn the_panel_width_must_be_a_whole_number_in_range() {
     changed["sidePanelWidth"] = json!(null);
     let opened = serde_json::from_value::<ReadingSettings>(changed).unwrap();
     assert_eq!(serde_json::to_value(opened).unwrap()["sidePanelWidth"], 360);
+}
+
+/// The choices with a name, and what they are when missing.
+const CHOICES: [(&str, &[&str], &str); 5] = [
+    ("textFlow", &["pages", "scroll"], "pages"),
+    ("pdfFit", &["page", "width", "zoom"], "page"),
+    ("pdfPages", &["one", "two", "auto"], "auto"),
+    ("pdfFlow", &["scroll", "pages"], "scroll"),
+    ("pdfTheme", &["light", "dark"], "light"),
+];
+
+/// The settings read from a file with one field changed.
+fn opened(field: &str, value: Value) -> Result<Value, serde_json::Error> {
+    let mut changed = settings();
+    changed[field] = value;
+    let read = serde_json::from_value::<ReadingSettings>(changed)?;
+    Ok(serde_json::to_value(read).unwrap())
+}
+
+#[test]
+fn the_font_of_the_book_and_the_new_page_themes_are_kept() {
+    for (field, value) in [
+        ("font", "book"),
+        ("pageTheme", "gray"),
+        ("pageTheme", "contrast"),
+    ] {
+        assert_eq!(opened(field, json!(value)).unwrap()[field], value);
+    }
+}
+
+#[test]
+fn every_named_choice_is_kept_and_any_other_refused() {
+    for (field, choices, _) in CHOICES {
+        for value in choices {
+            assert_eq!(opened(field, json!(value)).unwrap()[field], *value);
+        }
+        for value in [json!(""), json!("Pages"), json!("other"), json!(1)] {
+            assert!(opened(field, value.clone()).is_err(), "{field} {value}");
+        }
+    }
+}
+
+#[test]
+fn switches_are_kept_and_must_be_true_or_false() {
+    for field in ["clickToTurn", "pdfKeepImages"] {
+        for value in [true, false] {
+            assert_eq!(opened(field, json!(value)).unwrap()[field], value);
+        }
+        for value in [json!("true"), json!(1)] {
+            assert!(opened(field, value.clone()).is_err(), "{field} {value}");
+        }
+    }
+}
+
+#[test]
+fn the_page_may_have_no_margin_but_not_a_huge_one() {
+    for value in [0, 48, 120] {
+        assert_eq!(
+            opened("pageMargin", json!(value)).unwrap()["pageMargin"],
+            value
+        );
+    }
+    for value in [json!(-1), json!(121), json!(65_536), json!(1.5)] {
+        assert!(opened("pageMargin", value.clone()).is_err(), "{value}");
+    }
+}
+
+#[test]
+fn settings_saved_before_the_new_choices_still_open_as_the_book_was_shown() {
+    let mut defaults = vec![
+        ("fontWeight", json!(400)),
+        ("pageMargin", json!(48)),
+        ("clickToTurn", json!(true)),
+        ("pdfKeepImages", json!(true)),
+    ];
+    defaults.extend(CHOICES.map(|(field, _, default)| (field, json!(default))));
+    let mut saved = settings();
+    for (field, _) in &defaults {
+        saved.as_object_mut().unwrap().remove(*field);
+    }
+    let read = serde_json::from_value::<ReadingSettings>(saved).unwrap();
+    let read = serde_json::to_value(read).unwrap();
+    let default = serde_json::to_value(ReadingSettings::default()).unwrap();
+    for (field, value) in defaults {
+        assert_eq!(read[field], value, "{field}");
+        assert_eq!(default[field], value, "default {field}");
+        // `null` is the same as missing.
+        assert_eq!(opened(field, json!(null)).unwrap()[field], value, "{field}");
+    }
+    assert_eq!(read["fontSize"], 20);
+    assert_eq!(read["pdfZoom"], 150);
 }
 
 #[test]

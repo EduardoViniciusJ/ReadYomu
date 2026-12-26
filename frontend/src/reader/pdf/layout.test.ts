@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLayout, nextZoom, PAGE_GAP, positionAt, scrollTopFor, visiblePages } from "./layout";
+import { buildLayout, endAt, nextZoom, onlyRow, PAGE_GAP, positionAt, scrollTopFor, visiblePages } from "./layout";
 
 // Three pages of 100 x 200 at zoom 1, the middle one twice as tall.
 const SIZES = [
@@ -86,5 +86,50 @@ describe("nextZoom", () => {
   it("stops at the ends", () => {
     expect(nextZoom(0.5, -1)).toBe(0.5);
     expect(nextZoom(4, 1)).toBe(4);
+  });
+});
+
+describe("two pages side by side", () => {
+  const page = { width: 100, height: 200 };
+  const layout = buildLayout([page, page, { width: 80, height: 100 }, page, page, page], 1, true);
+
+  it("leaves the first one alone, as a cover, and pairs the others", () => {
+    expect(layout.rows.map(({ first, last }) => [first, last])).toEqual([[0, 0], [1, 2], [3, 4], [5, 5]]);
+    expect(layout.width).toBe(200 + PAGE_GAP);
+    expect(layout.total).toBe(4 * 200 + 5 * PAGE_GAP);
+  });
+
+  it("centres a page alone and makes a pair meet at the middle", () => {
+    expect(layout.lefts).toEqual([56, 0, 100 + PAGE_GAP, 0, 100 + PAGE_GAP, 56]);
+    expect(layout.tops[1]).toBe(layout.tops[2]);
+  });
+
+  it("draws both pages of every row on screen", () => {
+    const top = layout.tops[3] ?? 0;
+    expect(visiblePages(layout, top, 100, 0)).toEqual({ first: 3, last: 4 });
+    expect(visiblePages(layout, top, 100, 1)).toEqual({ first: 1, last: 5 });
+  });
+
+  it("is at the left page, and only past the right one once the left one was all on screen", () => {
+    const top = layout.tops[3] ?? 0;
+    expect(positionAt(layout, top + 50)).toEqual({ page: 3, offset: 250 });
+    expect(endAt(layout, top + 100)).toEqual({ page: 3, offset: 500 });
+    // The gap after a row is the start of the next one, as with one page.
+    expect(endAt(layout, top + 200)).toEqual({ page: 5, offset: 0 });
+    // The right page is shorter: it still waits for the left one.
+    expect(endAt(layout, (layout.tops[1] ?? 0) + 150)).toEqual({ page: 1, offset: 750 });
+    const taller = buildLayout([page, page, { width: 100, height: 400 }], 1, true);
+    expect(endAt(taller, (taller.tops[1] ?? 0) + 300)).toEqual({ page: 2, offset: 750 });
+  });
+
+  it("turns into a single row for turning pages", () => {
+    const row = onlyRow(layout, 4);
+    expect(row.total).toBe(200 + 2 * PAGE_GAP);
+    expect([row.tops[3], row.tops[4], row.tops[1]]).toEqual([PAGE_GAP, PAGE_GAP, undefined]);
+    expect(visiblePages(row, 0, 500, 2)).toEqual({ first: 3, last: 4 });
+    expect(positionAt(row, 0)).toEqual({ page: 3, offset: 0 });
+    expect(endAt(row, 500)).toEqual({ page: 4, offset: 1000 });
+    expect(scrollTopFor(row, { page: 4, offset: 0 })).toBe(0);
+    expect(onlyRow(layout, 0).width).toBe(100);
   });
 });

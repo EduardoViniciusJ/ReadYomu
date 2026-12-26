@@ -54,6 +54,10 @@ export function countByStatus(books: BookSummary[]): Record<Query["status"], num
   return counts;
 }
 
+/** Every book is on the shelf: no search and no filter. The order does not matter. */
+export const showsAll = (query: Query) =>
+  query.text.trim() === "" && query.status === "all" && query.language === "all" && query.format === "all";
+
 /** The book in progress that was opened last. */
 export function bookToContinue(books: BookSummary[]): BookSummary | undefined {
   const reading = books.filter((book) => book.status === "reading" && book.lastOpenedAt !== null);

@@ -20,7 +20,9 @@ export const MIN_CONTRAST = 4.5;
 const THEMES = {
   light: { background: "#FFFFFF", text: "#1A1A1A", link: "#1D4ED8", dark: false, highlightOpacity: 0.6, highlightBlend: "multiply" },
   sepia: { background: "#F4ECD8", text: "#5B4636", link: "#1D4ED8", dark: false, highlightOpacity: 0.5, highlightBlend: "multiply" },
+  gray: { background: "#D9D9D9", text: "#1A1A1A", link: "#1E3A8A", dark: false, highlightOpacity: 0.6, highlightBlend: "multiply" },
   dark: { background: "#020205", text: "#E4E4E7", link: "#93C5FD", dark: true, highlightOpacity: 0.35, highlightBlend: "normal" },
+  contrast: { background: "#000000", text: "#FFFFFF", link: "#FFE14D", dark: true, highlightOpacity: 0.4, highlightBlend: "normal" },
 } as const;
 
 /** The highlight colors of a light page, as in styles.css. */

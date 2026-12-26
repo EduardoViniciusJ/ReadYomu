@@ -25,10 +25,24 @@ describe("bookStyle", () => {
   it("keeps the book's own colors only on white paper", () => {
     const recolored = (pageTheme: PageTheme) => /body \* \{ color/.test(bookStyle({ ...DEFAULT_READING_SETTINGS, pageTheme }));
     expect(["light", "sepia", "dark", "custom"].map((theme) => recolored(theme as PageTheme))).toEqual([false, true, true, true]);
+    expect(["gray", "contrast"].map((theme) => recolored(theme as PageTheme))).toEqual([true, true]);
+  });
+
+  it("sets the weight of the text, and leaves the letters of the book alone when asked", () => {
+    expect(bookStyle({ ...DEFAULT_READING_SETTINGS, fontWeight: 550 })).toContain("font-weight: 550 !important");
+    const own = bookStyle({ ...DEFAULT_READING_SETTINGS, font: "book", fontWeight: 550 }).replace(/@font-face \{[^}]*\}/g, "");
+    expect(own).not.toContain("font-family");
+    expect(own).not.toContain("font-weight");
+    expect(own).toContain("font-size");
+  });
+
+  it("puts the margin inside the page only when scrolling", () => {
+    const paddingOf = (textFlow: "pages" | "scroll") => /padding: (\d+)px/.exec(bookStyle({ ...DEFAULT_READING_SETTINGS, textFlow, pageMargin: 72 }))?.[1];
+    expect([paddingOf("pages"), paddingOf("scroll")]).toEqual([undefined, "72"]);
   });
 
   it("is readable in every page color (WCAG AA); contrast.test.ts checks the highlights of the themes", () => {
-    for (const pageTheme of ["light", "sepia", "dark", "custom"] as const) {
+    for (const pageTheme of ["light", "sepia", "gray", "dark", "contrast", "custom"] as const) {
       const { background, text, link } = pageColors({ ...DEFAULT_READING_SETTINGS, pageTheme });
       expect(contrast(background, text), pageTheme).toBeGreaterThanOrEqual(4.5);
       expect(contrast(background, link), pageTheme).toBeGreaterThanOrEqual(4.5);

@@ -180,6 +180,15 @@ mod tests {
                     "customColor": "#dbe7f0",
                     "columns": "one",
                     "sidePanelWidth": 360,
+                    "fontWeight": 400,
+                    "pageMargin": 48,
+                    "textFlow": "pages",
+                    "clickToTurn": true,
+                    "pdfFit": "page",
+                    "pdfPages": "auto",
+                    "pdfFlow": "scroll",
+                    "pdfTheme": "light",
+                    "pdfKeepImages": true,
                     "pdfZoom": 100
                 }
             })
@@ -223,6 +232,8 @@ mod tests {
         assert_eq!(settings["customColor"], "#dbe7f0");
         assert_eq!(settings["columns"], "one");
         assert_eq!(settings["sidePanelWidth"], 360);
+        assert_eq!(settings["fontWeight"], 400);
+        assert_eq!(settings["pdfFit"], "page");
     }
 
     #[test]
@@ -238,6 +249,7 @@ mod tests {
             r##"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "custom", "customColor": "#zzzzzz", "pdfZoom": 100 } }"##,
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "columns": "three", "pdfZoom": 100 } }"#,
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "sidePanelWidth": 100, "pdfZoom": 100 } }"#,
+            r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "pdfFit": "height", "pdfZoom": 100 } }"#,
             r#"{ "ui_language": "en", "ui_theme": "light", "extra": true }"#,
         ];
         for text in invalid {
