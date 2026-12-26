@@ -31,8 +31,6 @@
   --border: #30363D;
   --input: #30363D;
   --ring: #9198A1;
-  --brand: #2F62E8;
-  --brand-foreground: #FFFFFF;
   --cover-line: #5C5C5C;
   --day-0: #21262D;
   --day-1: #656C76;
@@ -63,8 +61,6 @@
   --border: #D0D7DE;
   --input: #D0D7DE;
   --ring: #59636E;
-  --brand: #1D4FD7;
-  --brand-foreground: #FFFFFF;
   --cover-line: #BDBDBD;
   --day-0: #D0D7DE;
   --day-1: #818B98;
@@ -96,8 +92,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-brand: var(--brand);
-  --color-brand-foreground: var(--brand-foreground);
   --color-page-hover: var(--page-hover);
   --font-sans: Inter, "Segoe UI", system-ui, sans-serif;
   --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;

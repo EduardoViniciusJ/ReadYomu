@@ -4,7 +4,7 @@ import { version } from "../../package.json";
 import { InputGroup } from "../components/ui/input";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
-import { LogoIcon } from "./icons";
+import { Logo } from "./Logo";
 import { NAV_LINE, NavButton, Section } from "./Nav";
 import { countByStatus, type Query } from "./query";
 import { SHELF_ICONS, SHELVES } from "./shelves";
@@ -63,7 +63,7 @@ export function Sidebar({
     >
       <div className="p-3">
         <p className="mb-3 flex items-center gap-2.5 px-1 pt-1 text-lg font-semibold tracking-tight">
-          <LogoIcon />
+          <Logo />
           ReadYomu
           <span className="ml-auto text-xs font-normal tracking-normal text-muted-foreground">
             {t.appVersion} {version}

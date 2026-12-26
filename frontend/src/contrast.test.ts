@@ -28,7 +28,7 @@ function contrast(a: string, b: string): number {
 
 const surfaces = ["background", "card", "popover", "muted"];
 const texts = ["foreground", "muted-foreground", "success", "warning", "destructive"];
-const fills = ["card", "popover", "accent", "primary", "destructive", "brand"];
+const fills = ["card", "popover", "accent", "primary", "destructive"];
 
 const pairs = [
   ...texts.flatMap((text) => surfaces.map((surface) => [text, surface] as const)),
