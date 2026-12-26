@@ -10,7 +10,8 @@ import { CollectionDialog } from "./CollectionDialog";
 import { CollectionList } from "./CollectionList";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ContinueReading } from "./ContinueReading";
-import { BooksIcon, CloseIcon, ImportIcon, ListIcon } from "./icons";
+import { ExportDialog } from "./ExportDialog";
+import { BooksIcon, CloseIcon, ExportIcon, ImportIcon, ListIcon } from "./icons";
 import { ImportPanel } from "./ImportPanel";
 import { bookToContinue, DEFAULT_QUERY, languagesOf, type Query, selectBooks, showsAll } from "./query";
 import { RemoveDialog } from "./RemoveDialog";
@@ -34,7 +35,7 @@ interface LibraryProps {
   /** Language and theme, in the sidebar. */
   settings: ReactNode;
   /** The Settings screen; `menu` opens the sidebar in a narrow window. */
-  settingsPage: (menu: ReactNode) => ReactNode;
+  settingsPage: (menu: ReactNode, onExportNotes: () => void) => ReactNode;
   /** The book is already marked as opened; show it in the reader. */
   onRead: (book: BookSummary) => void;
 }
@@ -56,6 +57,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   const [naming, setNaming] = useState<Naming | null>(null);
   const [deleting, setDeleting] = useState<Collection | null>(null);
   const [actionError, setActionError] = useState<MessageKey | null>(null);
+  const [exporting, setExporting] = useState(false);
   const { start } = imports;
   const importDropped = useCallback(
     (paths: string[]) => {
@@ -192,7 +194,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         {settings}
       </Sidebar>
       {inSettings ? (
-        settingsPage(menu)
+        settingsPage(menu, () => setExporting(true))
       ) : inStatistics ? (
         <Statistics backend={backend} goal={goal} onGoal={onGoal} error={problem} language={language} t={t} menu={menu} />
       ) : (
@@ -206,7 +208,13 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
               <p role="status" className="shrink-0 text-sm text-muted">
                 {books && bookCount(found.length, language, t)}
               </p>
-              <div className="ml-auto">
+              <div className="ml-auto flex gap-2">
+                {all.length > 0 && (
+                  <button type="button" className="btn btn-sm" onClick={() => setExporting(true)}>
+                    <ExportIcon />
+                    {t.exportNotes}…
+                  </button>
+                )}
                 <ImportButton onClick={choose} t={t} />
               </div>
             </div>
@@ -313,6 +321,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
           onClose={() => setDeleting(null)}
         />
       )}
+      {exporting && <ExportDialog books={all} t={t} exportTo={backend.exportNotesFolder} onClose={() => setExporting(false)} />}
       {dropping && <DropOverlay t={t} />}
     </div>
   );

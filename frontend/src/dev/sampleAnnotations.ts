@@ -40,6 +40,7 @@ export function sampleAnnotations(highlights: Highlight[] = [], notes: BookNote[
     deleteNote: async (id) => remove(notes, id),
     // The real one asks where to save; here nothing is written.
     exportNotesMarkdown: async () => true,
+    exportNotesFolder: async (bookIds) => ({ written: bookIds.length, empty: 0, edited: [], failed: [] }),
     subscribeAnnotations: async () => () => {},
   };
 }

@@ -254,8 +254,25 @@ export interface AnnotationStore {
    * False when the user gave up. Refused with `not_found` or `notes_not_saved`.
    */
   exportNotesMarkdown(bookId: string): Promise<boolean>;
+  /**
+   * Asks for a folder and writes one Markdown file per book there; `null` when the user
+   * gave up. Refused with `not_found` or `notes_not_saved`.
+   */
+  exportNotesFolder(bookIds: string[]): Promise<FolderExport | null>;
   /** Calls `listener` when the AI changed the highlights or notes of a book; resolves to the unsubscribe function. */
   subscribeAnnotations(listener: (bookId: string) => void): Promise<() => void>;
+}
+
+/** What happened to the books exported to a folder. */
+export interface FolderExport {
+  /** Files that are now up to date. */
+  written: number;
+  /** Books without highlights or notes, so without a file. */
+  empty: number;
+  /** Names of the files whose text the user changed: left as they were. */
+  edited: string[];
+  /** Titles of the books whose file could not be written. */
+  failed: string[];
 }
 
 /** One free text per book. Refused with `not_found` or `notebook_too_long`. */
