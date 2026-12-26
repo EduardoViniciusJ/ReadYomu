@@ -38,10 +38,15 @@ mod tests {
     #[test]
     fn window_background_matches_the_css_themes() {
         let css = include_str!("../../frontend/src/styles.css");
-        for theme in [UiTheme::Dark, UiTheme::Light] {
-            let Color(r, g, b, _) = background(theme);
+        for theme in ["dark", "light", "blue"] {
+            let Color(r, g, b, _) = background(UiTheme::from_tag(theme).expect(theme));
+            let block = css
+                .split_once(&format!(":root[data-theme=\"readyomu-{theme}\"] {{"))
+                .and_then(|(_, rest)| rest.split_once('}'))
+                .unwrap_or_else(|| panic!("{theme} is not in styles.css"))
+                .0;
             let token = format!("--background: #{r:02X}{g:02X}{b:02X};");
-            assert!(css.contains(&token), "{token} is not in styles.css");
+            assert!(block.contains(&token), "{token} is not in {theme}");
         }
     }
 }

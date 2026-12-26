@@ -258,6 +258,7 @@ mod tests {
             "null",
             r#"{ "ui_language": "xx", "ui_theme": "light" }"#,
             r#"{ "ui_language": "en", "ui_theme": 1 }"#,
+            r#"{ "ui_language": "en", "ui_theme": "Blue" }"#,
             r#"{ "ui_language": "en", "reading_settings": { "fontSize": 900 } }"#,
             r##"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "custom", "customColor": "#zzzzzz", "pdfZoom": 100 } }"##,
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "columns": "three", "pdfZoom": 100 } }"#,

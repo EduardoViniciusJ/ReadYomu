@@ -298,13 +298,26 @@ mod tests {
     fn theme_tags_are_parsed_exactly() {
         assert_eq!(UiTheme::from_tag("dark"), Ok(UiTheme::Dark));
         assert_eq!(UiTheme::from_tag("light"), Ok(UiTheme::Light));
-        for tag in ["", "Dark", "sepia", " light"] {
+        for tag in ["", "Dark", "sepia", " light", "Blue", "blue "] {
             assert_eq!(
                 UiTheme::from_tag(tag),
                 Err(DomainError::UnsupportedTheme),
                 "{tag:?}"
             );
         }
+    }
+
+    #[test]
+    fn every_theme_keeps_its_tag_on_the_wire() {
+        for tag in ["light", "dark", "blue"] {
+            let theme = UiTheme::from_tag(tag).unwrap_or_else(|_| panic!("{tag} is refused"));
+            assert_eq!(serde_json::to_value(theme).unwrap(), tag);
+            assert_eq!(
+                serde_json::from_value::<UiTheme>(tag.into()).unwrap(),
+                theme
+            );
+        }
+        assert_eq!(UiTheme::default(), UiTheme::Dark);
     }
 
     #[test]

@@ -241,6 +241,21 @@ fn choices_survive_a_restart() {
 }
 
 #[test]
+fn every_theme_survives_a_restart() {
+    let dir = data_dir("restart_themes");
+    for theme in ["blue", "light", "dark"] {
+        let changed = invoke(
+            &main_window(&start(&dir)),
+            "set_ui_theme",
+            json!({ "theme": theme }),
+        );
+        assert_eq!(changed.unwrap()["uiTheme"], theme);
+        let state = invoke(&main_window(&start(&dir)), "get_state", json!({})).unwrap();
+        assert_eq!(state["uiTheme"], theme);
+    }
+}
+
+#[test]
 fn corrupted_preferences_start_with_the_defaults() {
     let dir = data_dir("corrupted");
     fs::create_dir_all(&dir).unwrap();
