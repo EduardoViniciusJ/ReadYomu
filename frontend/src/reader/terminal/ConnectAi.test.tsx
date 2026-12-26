@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentStatus, AiAgents, AiSettings } from "../../contracts";
 import { messages } from "../../i18n";
@@ -34,12 +34,13 @@ const row = (name: string) => screen.getByRole("listitem", { name });
 const settle = () => act(async () => {});
 const openMenu = (name: string) =>
   act(async () => void fireEvent.keyDown(screen.getByRole("button", { name: `Mais opções ${name}` }), { key: "Enter" }));
+/** The item acts only after the menu closed, on a timer: what it does has to be waited for. */
 const choose = (item: string) => act(async () => void fireEvent.click(screen.getByRole("menuitem", { name: item })));
 /** The path is one step away, in the menu of the card. */
 const pathField = async (name: string) => {
   await openMenu(name);
   await choose("Caminho do programa…");
-  return screen.getByRole("textbox", { name: `Caminho do programa ${name}` });
+  return screen.findByRole("textbox", { name: `Caminho do programa ${name}` });
 };
 
 describe("connect your AI", () => {
@@ -94,10 +95,10 @@ describe("connect your AI", () => {
     expect(screen.queryByRole("button", { name: "Iniciar Codex" })).toBeNull();
     await openMenu("Claude Code");
     await choose("Entrar");
-    expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "claude", "login");
+    await waitFor(() => expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "claude", "login"));
     await openMenu("Codex");
     await choose("Iniciar");
-    expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "codex", "start");
+    await waitFor(() => expect(backend.aiAgentCommand).toHaveBeenLastCalledWith("b1", "codex", "start"));
   });
 
   it("offers in the menu of a program not installed only its path", async () => {

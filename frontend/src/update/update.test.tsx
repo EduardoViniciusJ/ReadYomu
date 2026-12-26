@@ -30,7 +30,10 @@ describe("update notice", () => {
   it("says nothing when there is no new version", async () => {
     const { backend } = open(null);
     await screen.findByRole("heading", { level: 1 });
-    expect(backend.checkUpdate).toHaveBeenCalledOnce();
+    // The check starts in an effect, which may run after the heading shows.
+    await waitFor(() => expect(backend.checkUpdate).toHaveBeenCalledOnce());
+    // And its answer has to arrive before "no notice" means anything.
+    await act(async () => {});
     expect(notice()).toBeNull();
   });
 
