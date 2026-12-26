@@ -41,13 +41,16 @@ pub fn position(reading: &Reading) -> Answer<Value> {
     }))
 }
 
-/// The text on screen, in pieces of at most `MAX_RESPONSE_CHARS`.
+/// The text on screen, in pieces of at most `MAX_RESPONSE_CHARS`. `truncated`: it
+/// covers more parts of the book than one page may.
 pub fn page(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let span = reading.open.view.unwrap_or_else(|| default_page(reading));
-    let text = reading.span_text(span)?;
+    let (text, truncated) = reading.span_text(span)?;
     let chapters = reading.chapters()?;
     let chapter = reading.chapter_view(&chapters, span.start.segment);
-    Ok(with_piece(reading, &text, cursor, chapter))
+    let mut answer = with_piece(reading, &text, cursor, chapter);
+    answer["truncated"] = truncated.into();
+    Ok(answer)
 }
 
 /// Where the reading stopped, when the reader has not said what it shows.
@@ -65,18 +68,19 @@ fn default_page(reading: &Reading) -> Span {
 }
 
 /// The selected text. In an EPUB or TXT it comes from the book itself; only a
-/// PDF uses what the window saw.
+/// PDF uses what the window saw. `truncated`: this is only its beginning.
 pub fn selection(reading: &Reading) -> Answer<Value> {
     let selected = reading.open.selection.as_ref().ok_or(NO_SELECTION)?;
-    let text = match reading.is_pdf() {
-        true => selected.text.clone(),
+    let (text, cut) = match reading.is_pdf() {
+        true => (selected.text.clone(), selected.truncated),
         false => reading.span_text(selected.span)?,
     };
-    let text = piece(&text, 0, MAX_RESPONSE_CHARS).text;
+    let start = piece(&text, 0, MAX_RESPONSE_CHARS);
     Ok(json!({
         "context": reading.context(),
         "place": { "start": selected.span.start, "end": selected.span.end },
-        "bookContent": content(json!({ "text": text })),
+        "bookContent": content(json!({ "text": start.text })),
+        "truncated": cut || start.next.is_some(),
     }))
 }
 

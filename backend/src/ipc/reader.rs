@@ -18,6 +18,9 @@ pub struct SelectionInput {
     pub end: LocationInput,
     /// Used only for a PDF, whose text on screen is not the one Rust extracted.
     pub text: String,
+    /// The window cut `text` to the limit.
+    #[serde(default)]
+    pub truncated: bool,
 }
 
 /// What the user selected in the open book now; `None` when nothing is. A
@@ -54,5 +57,6 @@ fn checked(store: &Store, id: &str, input: SelectionInput) -> Result<Selection, 
     Ok(Selection {
         span: Span { start, end },
         text: input.text,
+        truncated: input.truncated,
     })
 }

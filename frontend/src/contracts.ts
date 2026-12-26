@@ -383,6 +383,8 @@ export interface ReaderSelection {
   end: BookLocator;
   /** What the window saw: only a PDF uses it. Up to 20,000 characters. */
   text: string;
+  /** The end of a long text was left out. */
+  truncated: boolean;
 }
 
 /** What the reader tells the app for the AI tools. */

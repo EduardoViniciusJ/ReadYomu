@@ -2,6 +2,7 @@
 //! prints is never read: it may hold details of the user's account.
 
 use std::{
+    ffi::OsStr,
     path::Path,
     process::{Child, Command, Stdio},
     thread,
@@ -27,7 +28,21 @@ pub enum Login {
 
 /// Runs `program` with `args`, with no input and its output thrown away.
 pub fn login_status(program: &Path, args: &[&str], timeout: Duration) -> Login {
+    login_status_in(program, args, None, timeout)
+}
+
+/// The same, with `path` as its PATH (`None`: the one of the app). A script
+/// installed after the app started needs it to find what it calls.
+pub fn login_status_in(
+    program: &Path,
+    args: &[&str],
+    path: Option<&OsStr>,
+    timeout: Duration,
+) -> Login {
     let mut command = Command::new(program);
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
     command
         .args(args)
         .stdin(Stdio::null())

@@ -553,3 +553,145 @@ fn many_short_notes_still_come_in_pages() {
     assert!(count <= 100, "{count} notes in one answer");
     assert!(first["next"].is_u64(), "{first}");
 }
+
+// --- Notes inside highlights ---
+
+impl Setup {
+    fn highlight_with(&self, id: &str, at: Location, quote: &str, note: Option<&str>) {
+        let database = self.app.0.state::<Database>();
+        let passage = Passage {
+            location: at,
+            anchor: HighlightAnchor::Epub { cfi: "/6/4".into() },
+            quote: quote.into(),
+            prefix: String::new(),
+            suffix: String::new(),
+        };
+        let store = database.store().unwrap();
+        let color = HighlightColor::Yellow;
+        let library = &store.library;
+        library.add_highlight(id, &passage, color, note).unwrap();
+    }
+}
+
+#[test]
+fn notes_written_on_highlights_are_listed_in_reading_order() {
+    let setup = setup("notes-highlights");
+    let id = setup.epub();
+    setup.highlight_with(&id, at(1, 4), "two text", Some("on a highlight"));
+    setup.highlight_with(&id, at(0, 2), "no note here", None);
+    setup.note(&id, Some(at(2, 3)), "late");
+    setup.note(&id, Some(at(0, 5)), "early");
+    setup.note(&id, None, "whole book");
+    let all = setup.tool(Tool::ListNotes { cursor: None }).unwrap();
+    let notes = items(&all, "notes");
+    let bodies: Vec<_> = notes.iter().map(|n| n["body"].as_str().unwrap()).collect();
+    assert_eq!(bodies, ["whole book", "early", "on a highlight", "late"]);
+    let kinds: Vec<_> = notes.iter().map(|n| n["kind"].as_str().unwrap()).collect();
+    assert_eq!(kinds, ["note", "note", "highlight", "note"]);
+    assert_eq!(notes[2]["quote"], "two text");
+    assert_eq!(notes[2]["place"], place(1, 4));
+    assert_eq!(notes[2]["chapter"]["title"], "Two");
+    assert_eq!(notes[1]["source"], "user");
+}
+
+#[test]
+fn long_notes_on_highlights_come_in_pieces_without_a_loss() {
+    let setup = setup("notes-highlights-long");
+    let id = setup.epub();
+    let quote = "q".repeat(3_000);
+    for n in 0..12 {
+        setup.highlight_with(&id, at(0, n), &quote, Some(&format!("h{n}")));
+        setup.note(&id, Some(at(1, n)), &format!("n{n}"));
+    }
+    let (mut seen, mut cursor, mut calls) = (Vec::new(), None, 0);
+    loop {
+        let answer = setup.tool(Tool::ListNotes { cursor }).unwrap();
+        let text = |item: &Value, field: &str| item[field].as_str().unwrap_or("").len();
+        let notes = items(&answer, "notes");
+        let chars: usize = notes
+            .iter()
+            .map(|n| text(n, "body") + text(n, "quote"))
+            .sum();
+        assert!(chars <= MAX_RESPONSE_CHARS, "{chars}");
+        seen.extend(notes.iter().map(|n| n["body"].as_str().unwrap().to_owned()));
+        calls += 1;
+        match answer["next"].as_u64() {
+            Some(next) => cursor = Some(next as u32),
+            None => break,
+        }
+    }
+    let expected = (0..12).map(|n| format!("h{n}"));
+    let expected: Vec<_> = expected.chain((0..12).map(|n| format!("n{n}"))).collect();
+    assert_eq!(seen, expected);
+    assert!(calls > 1);
+}
+
+// --- A selection or a page that does not fit ---
+
+#[test]
+fn a_selection_that_fits_is_not_marked_as_cut() {
+    let setup = setup("cut-none");
+    let id = setup.epub();
+    setup.select(&id, selection((0, 18), (2, 7), "")).unwrap();
+    let answer = setup.tool(Tool::GetSelection).unwrap();
+    assert_eq!(answer["truncated"], json!(false), "{answer}");
+}
+
+/// The window sends the start of a long PDF text and says it cut the rest.
+#[test]
+fn a_pdf_selection_cut_by_the_window_says_so() {
+    let setup = setup("cut-pdf");
+    let id = setup.book(BookFormat::Pdf, &["page one"], &[]);
+    let start = "x".repeat(MAX_RESPONSE_CHARS);
+    let mut cut = selection((0, 1), (0, 900), &start);
+    cut["truncated"] = json!(true);
+    setup.select(&id, cut).unwrap();
+    let answer = setup.tool(Tool::GetSelection).unwrap();
+    assert_eq!(book_text(&answer), start);
+    assert_eq!(answer["truncated"], json!(true));
+}
+
+#[test]
+fn a_selection_over_too_many_parts_says_it_was_cut() {
+    let setup = setup("cut-parts");
+    let parts: Vec<String> = (0..9).map(|n| format!("part {n}")).collect();
+    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    let id = setup.book(BookFormat::Epub, &parts, &[]);
+    setup.select(&id, selection((0, 0), (7, 6), "")).unwrap();
+    let answer = setup.tool(Tool::GetSelection).unwrap();
+    assert!(book_text(&answer).ends_with("part 7"), "{answer}");
+    assert_eq!(answer["truncated"], json!(false), "eight parts fit");
+    setup.select(&id, selection((0, 0), (8, 6), "")).unwrap();
+    let answer = setup.tool(Tool::GetSelection).unwrap();
+    assert!(!book_text(&answer).contains("part 8"), "{answer}");
+    assert_eq!(answer["truncated"], json!(true));
+}
+
+#[test]
+fn a_long_selection_of_the_book_says_it_was_cut() {
+    let setup = setup("cut-long");
+    let long = "y".repeat(MAX_RESPONSE_CHARS + 1);
+    let id = setup.book(BookFormat::Txt, &[&long], &[]);
+    let end = MAX_RESPONSE_CHARS as i64;
+    setup.select(&id, selection((0, 0), (0, end), "")).unwrap();
+    let answer = setup.tool(Tool::GetSelection).unwrap();
+    assert_eq!(answer["truncated"], json!(false), "exactly the limit");
+    setup
+        .select(&id, selection((0, 0), (0, end + 1), ""))
+        .unwrap();
+    let answer = setup.tool(Tool::GetSelection).unwrap();
+    assert_eq!(book_text(&answer).len(), MAX_RESPONSE_CHARS);
+    assert_eq!(answer["truncated"], json!(true));
+}
+
+#[test]
+fn a_page_over_too_many_parts_says_it_was_cut() {
+    let setup = setup("cut-page");
+    let id = setup.book(BookFormat::Pdf, &["page"; 9], &[]);
+    setup.show(&id, (0, 0), (7, 1000), "reading");
+    let answer = setup.tool(page(None)).unwrap();
+    assert_eq!(answer["truncated"], json!(false), "{answer}");
+    setup.show(&id, (0, 0), (8, 1000), "reading");
+    let answer = setup.tool(page(None)).unwrap();
+    assert_eq!(answer["truncated"], json!(true), "{answer}");
+}
