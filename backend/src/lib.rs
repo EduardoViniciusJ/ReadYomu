@@ -11,6 +11,7 @@ mod ipc;
 mod library;
 mod links;
 mod mcp_bridge;
+mod notebook;
 pub mod notes_export;
 mod places;
 mod preferences;
@@ -73,6 +74,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::annotations::edit_note,
             ipc::annotations::delete_note,
             ipc::annotations::export_notes_markdown,
+            ipc::notebook::get_notebook,
+            ipc::notebook::set_notebook,
             ipc::record_reading,
             ipc::get_reading_stats,
             ipc::set_daily_goal,

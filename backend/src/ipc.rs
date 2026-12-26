@@ -3,6 +3,7 @@
 pub mod agents;
 pub mod annotations;
 pub mod collections;
+pub mod notebook;
 pub mod reader;
 pub mod terminal;
 

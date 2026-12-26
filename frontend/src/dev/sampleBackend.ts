@@ -13,6 +13,7 @@ import type {
   ReadingStats,
 } from "../contracts";
 import { sampleAnnotations } from "./sampleAnnotations";
+import { sampleNotebook } from "./sampleNotebook";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
 import { sampleTerminal } from "./sampleTerminal";
@@ -176,6 +177,7 @@ export function sampleBackend(count: number): Backend {
       bookmarks.set(bookId, (bookmarks.get(bookId) ?? []).filter(({ id }) => id !== bookmarkId));
     },
     ...sampleAnnotations(),
+    ...sampleNotebook(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),
     searchBook: async () => ({ hits: [], nextCursor: null }),

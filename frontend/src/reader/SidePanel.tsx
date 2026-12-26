@@ -2,11 +2,11 @@ import type { ReactNode } from "react";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
 import { type IconType, ListIcon, SparkIcon } from "../library/icons";
-import { BookmarkIcon, CloseIcon, NoteIcon } from "./icons";
+import { BookmarkIcon, CloseIcon, NotebookIcon, NoteIcon } from "./icons";
 import { PanelEdge } from "./PanelEdge";
 import type { TocItem } from "./types";
 
-export type SideTab = "ai" | "notes" | "toc";
+export type SideTab = "ai" | "notes" | "notebook" | "toc";
 
 interface SidePanelProps {
   tab: SideTab;
@@ -16,6 +16,8 @@ interface SidePanelProps {
   /** Highlights and notes of the book. */
   noteCount: number;
   notes: ReactNode;
+  /** The free text of the book. */
+  notebook: ReactNode;
   /** Null while the book opens. */
   toc: TocItem[] | null;
   currentHref: string | null;
@@ -35,13 +37,17 @@ interface SidePanelProps {
   t: Messages;
 }
 
-/** Right panel: the AI terminal, the notes, and the table of contents with the bookmarks. */
+/** Wide enough for the four tabs with their names. */
+const ALL_NAMES_WIDTH = 440;
+
+/** Right panel: the AI terminal, the notes, the notebook, and the table of contents with the bookmarks. */
 export function SidePanel({
   tab,
   onTab,
   ai,
   noteCount,
   notes,
+  notebook,
   toc,
   currentHref,
   approximatePages,
@@ -58,7 +64,9 @@ export function SidePanel({
   const paged = toc?.some(function hasPage(item): boolean {
     return Boolean(item.page) || (item.subitems ?? []).some(hasPage);
   });
-  const tabButton = (name: SideTab, Icon: IconType, label: ReactNode) => (
+  // Four names do not fit a narrow panel: there, only the open tab shows its own.
+  const narrow = width < ALL_NAMES_WIDTH;
+  const tabButton = (name: SideTab, Icon: IconType, label: string, badge?: ReactNode) => (
     <button
       type="button"
       role="tab"
@@ -66,10 +74,12 @@ export function SidePanel({
       aria-selected={tab === name}
       aria-controls={`panel-${name}`}
       className={`tab gap-2 px-3 ${tab === name ? "tab-active" : ""}`}
+      title={label}
       onClick={() => onTab(name)}
     >
       <Icon />
-      {label}
+      <span className={narrow && tab !== name ? "sr-only" : undefined}>{label}</span>
+      {badge}
     </button>
   );
   return (
@@ -95,18 +105,15 @@ export function SidePanel({
         {tabButton(
           "notes",
           NoteIcon,
-          <>
-            {t.tabNotes}
-            {noteCount > 0 && (
-              <>
-                {" "}
-                <span className="badge badge-sm ml-1 tabular-nums">
-                  {noteCount}
-                </span>
-              </>
-            )}
-          </>,
+          t.tabNotes,
+          noteCount > 0 && (
+            <>
+              {" "}
+              <span className="badge badge-sm tabular-nums">{noteCount}</span>
+            </>
+          ),
         )}
+        {tabButton("notebook", NotebookIcon, t.tabNotebook)}
         {tabButton("toc", ListIcon, t.tabToc)}
       </div>
       {tab === "ai" && (
@@ -127,6 +134,7 @@ export function SidePanel({
           className="min-h-0 flex-1 overflow-y-auto p-3"
         >
           {tab === "notes" && notes}
+          {tab === "notebook" && notebook}
           {tab === "toc" && (
             <>
               {toc?.length === 0 && (

@@ -258,6 +258,13 @@ export interface AnnotationStore {
   subscribeAnnotations(listener: (bookId: string) => void): Promise<() => void>;
 }
 
+/** One free text per book. Refused with `not_found` or `notebook_too_long`. */
+export interface NotebookStore {
+  /** Empty when nothing was written yet. */
+  getNotebook(bookId: string): Promise<string>;
+  setNotebook(bookId: string, body: string): Promise<void>;
+}
+
 /** Part of a book file, read in pieces so a large PDF does not load whole. */
 export interface ByteRange {
   /** Size of the whole file, in bytes. */
@@ -420,7 +427,7 @@ export interface AiReading {
   setReaderSelection(bookId: string, selection: ReaderSelection | null): Promise<void>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, Collections, Updates, Terminals, AiAgents, AiReading {
+export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Collections, Updates, Terminals, AiAgents, AiReading {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
