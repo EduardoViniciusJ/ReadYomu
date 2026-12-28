@@ -4,8 +4,12 @@ import "@xterm/xterm/css/xterm.css";
 import type { Terminals } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey } from "../../i18n";
+import { hasEcho, isAtShell, isFree, MIN_COLS, readComposer } from "./composer";
 
 export type TerminalStatus = { kind: "idle" | "running" | "ended" } | { kind: "failed"; error: MessageKey };
+
+/** `busy`, `narrow`: nothing was typed. `unsent`: it was typed, but Enter was not pressed. */
+export type Asked = "sent" | "busy" | "narrow" | "unsent";
 
 /**
  * One terminal of an open book. It belongs to the reader, not to the panel: the
@@ -30,6 +34,8 @@ export class TerminalSession {
   private themes: MutationObserver | null = null;
   private size = { cols: 0, rows: 0 };
   private status: TerminalStatus = { kind: "idle" };
+  /** When the program last wrote on its screen. */
+  private lastOutput = 0;
   private readonly listeners = new Set<() => void>();
   private disposed = false;
   /** Waits for the prompt to type the line; null when there is nothing to type. */
@@ -40,6 +46,8 @@ export class TerminalSession {
     private readonly bookId: string,
     /** Made by Rust, for the program the user chose: typed with Enter once the shell is ready. */
     private line?: string,
+    /** The line to start again: without the request the first one may carry. */
+    private readonly again = line,
   ) {
     this.host = document.createElement("div");
     this.host.className = "terminal-host";
@@ -77,11 +85,36 @@ export class TerminalSession {
     this.host.remove();
   }
 
-  /** Starts a new shell after the old one ended, and types `line` there; without one, the same as before. */
-  restart(line = this.line): void {
+  /** Starts a new shell after the old one ended, and types `line` there; without one, the same program as before. */
+  restart(line = this.again): void {
     this.line = line;
     this.term?.reset();
     this.start();
+  }
+
+  /** The program was closed, and its shell waits for a command. */
+  hasOnlyShell(): boolean {
+    return this.term !== null && isAtShell(this.term, performance.now() - this.lastOutput);
+  }
+
+  /**
+   * Types a request in the open conversation of Claude Code and sends it, only when its input is
+   * empty and the program is at rest. In any other state a key could answer a question of the program.
+   */
+  async ask(request: string): Promise<Asked> {
+    const term = this.term;
+    if (!term || this.id === null || this.status.kind !== "running") return "busy";
+    // Narrower, what was typed could not be checked.
+    if (term.cols < MIN_COLS) return "narrow";
+    if (!isFree(readComposer(term), performance.now() - this.lastOutput)) return "busy";
+    this.send(`\x1b[200~${request}\x1b[201~`);
+    for (let waited = 0; waited < ECHO_PATIENCE; waited += ECHO_STEP) {
+      await new Promise((done) => setTimeout(done, ECHO_STEP));
+      if (!hasEcho(term, request)) continue;
+      this.send("\r");
+      return "sent";
+    }
+    return "unsent";
   }
 
   /** The reader closed: the shell and its programs end. */
@@ -130,6 +163,7 @@ export class TerminalSession {
     this.setStatus({ kind: "running" });
     const listener = {
       output: (bytes: Uint8Array) => {
+        this.lastOutput = performance.now();
         term.write(bytes);
         this.lookForPrompt(bytes);
       },
@@ -225,6 +259,10 @@ function clipboardKeys(term: Terminal, event: KeyboardEvent): boolean {
 /** What the shell shows when it waits for a line (backend/src/pty/shell.rs). */
 const PROMPT = "ReadYomu \u203a";
 const PROMPT_PATIENCE = 4000;
+
+/** How long the program has to show a request in its input, in milliseconds, and how often to look. */
+const ECHO_PATIENCE = 1000;
+const ECHO_STEP = 50;
 
 const FONT = '"Fira Code", Consolas, monospace';
 

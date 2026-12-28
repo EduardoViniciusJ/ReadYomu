@@ -13,9 +13,9 @@ use std::{
 };
 
 use common::{LOCAL_URL, TestApp, assert_denied_by_acl, data_dir, invoke_on};
-use readyomu_domain::{AiAgent, BookFormat, Conversation};
+use readyomu_domain::{AiAgent, BookFormat, Conversation, UiLanguage};
 use readyomu_lib::agents::{
-    ClaudeHome, Codex, GoOn, McpSidecar, codex_conversation, new_conversation,
+    self, ClaudeHome, Codex, GoOn, McpSidecar, codex_conversation, new_conversation,
 };
 use readyomu_lib::pty::{ask_shell, environment};
 use readyomu_lib::store::{
@@ -808,4 +808,112 @@ fn two_starts_at_once_never_leave_a_lost_conversation() {
     let calls = fs::read_to_string(setup.programs.join("calls.txt")).unwrap();
     assert_eq!(calls.lines().count(), 1, "a conversation without a tab");
     assert_eq!(setup.saved().len(), MAX_AI_CHATS);
+}
+
+// --- "Explain with AI" in a new chat ---
+
+impl Setup {
+    fn ask(&self, agent: &str, action: &str, chat: Value, ask: &str) -> Result<Value, Value> {
+        let body = json!({
+            "bookId": self.book, "agent": agent, "action": action, "chatId": chat, "ask": ask,
+        });
+        self.app.invoke("ai_agent_command", body)
+    }
+}
+
+#[test]
+fn a_new_chat_starts_with_the_request_on_its_line() {
+    let setup = setup("ask");
+    let codex = fake_codex(&setup.programs, &good_replies(THREAD));
+    setup.use_program("codex", &codex);
+    for (agent, request) in [
+        ("claude", " -- '/mcp__readyomu__explain_selection'"),
+        ("codex", " '$readyomu-explain-selection'"),
+        (
+            "opencode",
+            " --prompt 'Use the skill readyomu-explain-selection.'",
+        ),
+    ] {
+        let answer = setup.ask(agent, "start", Value::Null, "explain_selection");
+        let answer = answer.unwrap();
+        let line = answer["line"].as_str().unwrap();
+        assert!(line.ends_with(request), "{line}");
+        assert_eq!(answer["chat"]["agent"], agent);
+    }
+    // Going back to the tab does not ask again.
+    let back = setup.go_on(&setup.list()[1]);
+    assert!(!has(&back, "explain"), "{back}");
+}
+
+#[test]
+fn only_a_new_chat_takes_a_request_and_only_a_known_one() {
+    let setup = setup("ask-refused");
+    let tab = setup.start("claude")["chat"]["id"].clone();
+    for (action, chat, ask) in [
+        ("login", Value::Null, "explain_selection"),
+        ("continue", tab, "explain_selection"),
+        ("start", Value::Null, "explain"),
+        ("start", Value::Null, "x' ; calc #"),
+        ("start", Value::Null, ""),
+    ] {
+        let answer = setup.ask("claude", action, chat, ask);
+        assert_eq!(answer, refused("invalid_value"), "{action} {ask}");
+    }
+    assert_eq!(setup.saved().len(), 1, "a refused request opens no tab");
+}
+
+/// A chat that is not saved starts again with the same line: the request goes only once.
+#[test]
+fn the_line_to_start_again_does_not_ask_again() {
+    let setup = setup("ask-again");
+    let codex = fake_codex(&setup.programs, &[]);
+    setup.use_program("codex", &codex);
+    let asked = setup.ask("codex", "start", Value::Null, "explain_selection");
+    let asked = asked.unwrap();
+    assert_eq!(asked["chat"], Value::Null, "{asked}");
+    let line = asked["line"].as_str().unwrap();
+    let again = asked["again"]
+        .as_str()
+        .expect("the line without the request");
+    assert!(line.starts_with(again) && line != again, "{asked}");
+    assert!(!again.contains("explain-selection"), "{again}");
+    let plain = setup.start("claude");
+    assert_eq!(plain["again"], plain["line"]);
+}
+
+/// The files of the session folder have one name for every start.
+#[test]
+fn chats_of_a_book_that_go_on_together_all_start() {
+    let setup = setup("together");
+    let tabs: Vec<Value> = (0..4)
+        .map(|_| setup.start("claude")["chat"].clone())
+        .collect();
+    let dir = setup.dir.join("sessions").join(&setup.book);
+    std::thread::scope(|scope| {
+        for _ in &tabs {
+            scope.spawn(|| {
+                for _ in 0..40 {
+                    agents::write_guide(&dir, UiLanguage::PtBr, BookFormat::Epub).unwrap();
+                    agents::write_skills(&dir).unwrap();
+                }
+            });
+        }
+    });
+    for tab in &tabs {
+        setup.go_on(tab);
+    }
+}
+
+/// Only a request in Codex or OpenCode needs the skill files.
+#[test]
+fn a_skill_file_that_cannot_be_written_does_not_stop_a_chat() {
+    let setup = setup("no-skills");
+    let dir = setup.dir.join("sessions").join(&setup.book);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(".agents"), "a file in the place of the folder").unwrap();
+    assert!(setup.command("claude", "start", Value::Null).is_ok());
+    let explain = "explain_selection";
+    assert!(setup.ask("claude", "start", Value::Null, explain).is_ok());
+    let asked = setup.ask("opencode", "start", Value::Null, explain);
+    assert_eq!(asked, refused("ai_config_not_saved"));
 }

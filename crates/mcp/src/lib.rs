@@ -3,6 +3,7 @@
 
 pub mod app;
 pub mod args;
+mod prompts;
 mod server;
 
 pub use server::{ReadYomu, message, serve};

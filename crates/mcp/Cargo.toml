@@ -15,6 +15,7 @@ name = "readyomu-mcp"
 path = "src/main.rs"
 
 [dependencies]
+readyomu-domain = { path = "../domain" }
 readyomu-protocol = { path = "../protocol" }
 # Only the server over stdio: no HTTP, no client, no chrono.
 rmcp = { version = "=3.16.0", default-features = false, features = ["server", "macros", "transport-io"] }

@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { AiReading, BookFormat, BookLocator, HighlightPlace, ReaderSelection } from "../contracts";
+import { placeKey } from "./samePlace";
 import type { BookSelection } from "./types";
 
 /** The bottom of a PDF page, as Rust counts it. */
 const PDF_PAGE_END = 1000;
 /** Quiet time before the selection is sent: dragging changes it many times. */
 export const SELECTION_DELAY_MS = 300;
+/** How long a selection the AI was asked to explain stays: a program may take a while to start. */
+export const HOLD_MS = 120_000;
 /** Most characters of a selection Rust takes, counted as Rust does: an emoji is one. */
 export const MAX_SELECTION_CHARS = 20_000;
 
@@ -43,6 +46,12 @@ function cutText(quote: string): { text: string; truncated: boolean } {
   return { text: truncated ? characters.slice(0, MAX_SELECTION_CHARS).join("") : quote, truncated };
 }
 
+function isSame(next: ReaderSelection, old: ReaderSelection | null, format: BookFormat): boolean {
+  if (!old || placeKey(next.place) !== placeKey(old.place)) return false;
+  // In a PDF the end is a height, which changes a little with the size of the page.
+  return format === "pdf" || (next.end.segment === old.end.segment && next.end.offset === old.end.offset);
+}
+
 /** The AI tab of the side panel (SidePanel.tsx). */
 const AI_PANEL = "#panel-ai";
 
@@ -59,9 +68,16 @@ export function useAiSelection(backend: AiReading, bookId: string, format: BookF
   const kept = useRef(false);
   // The press comes first, then the selection is dropped, and only then the focus moves.
   const inAiPanel = useRef(false);
+  const latest = useRef<ReaderSelection | null>(null);
+  const held = useRef<{ timer: ReturnType<typeof setTimeout>; dropped: boolean } | null>(null);
+  const release = useCallback(() => {
+    clearTimeout(held.current?.timer);
+    held.current = null;
+  }, []);
   const send = useCallback(
     (sent: ReaderSelection | null) => {
       kept.current = false;
+      latest.current = sent;
       clearTimeout(timer.current);
       timer.current = setTimeout(() => {
         backend.setReaderSelection(bookId, sent).catch(() => {});
@@ -80,15 +96,43 @@ export function useAiSelection(backend: AiReading, bookId: string, format: BookF
       document.removeEventListener("pointerdown", went, true);
       document.removeEventListener("focusin", went, true);
       clearTimeout(timer.current);
+      release();
     };
-  }, [send]);
-  return useCallback(
+  }, [send, release]);
+  const tell = useCallback(
     (selection: BookSelection | null) => {
+      const next = readerSelection(selection, format);
+      if (held.current) {
+        const same = next !== null && isSame(next, latest.current, format);
+        held.current.dropped = next === null;
+        if (same || next === null) return;
+        release();
+      }
       if (!selection && format === "pdf" && inAiPanel.current) kept.current = true;
-      else send(readerSelection(selection, format));
+      else send(next);
     },
-    [format, send],
+    [format, send, release],
   );
+  /**
+   * The AI was asked to explain the selection: it goes at once, and stays while the program starts.
+   * The panel opening changes the width of the book, and the book may drop its selection for that.
+   */
+  const hold = useCallback(() => {
+    const selected = latest.current;
+    if (!selected) return;
+    clearTimeout(timer.current);
+    backend.setReaderSelection(bookId, selected).catch(() => {});
+    const dropped = held.current?.dropped ?? kept.current;
+    kept.current = false;
+    release();
+    const end = () => {
+      const gone = held.current?.dropped;
+      held.current = null;
+      if (gone) tell(null);
+    };
+    held.current = { timer: setTimeout(end, HOLD_MS), dropped };
+  }, [backend, bookId, release, tell]);
+  return useMemo(() => Object.assign(tell, { hold }), [tell, hold]);
 }
 
 /**

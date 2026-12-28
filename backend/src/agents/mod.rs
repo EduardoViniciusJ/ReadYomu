@@ -18,8 +18,9 @@ use std::{
 
 use portable_pty::CommandBuilder;
 use readyomu_domain::{
-    AiAgent, AiSettings, BookFormat, CLAUDE_GUIDE, CLAUDE_GUIDE_FILE, GUIDE_FILE, UiLanguage,
-    assistant_guide, mcp_config,
+    AiAgent, AiSettings, BookFormat, CLAUDE_GUIDE, CLAUDE_GUIDE_FILE, GUIDE_FILE, SKILL_FILE,
+    SKILL_POLICY_FILE, SKILLS_DIR, StudySkill, UiLanguage, assistant_guide, mcp_config, skill_file,
+    skill_policy,
 };
 use serde::Serialize;
 
@@ -212,8 +213,29 @@ pub fn write_guide(session_dir: &Path, language: UiLanguage, format: BookFormat)
     Ok(())
 }
 
+/// Writes, in the session folder, the study skills for the programs that read them as
+/// files, over the ones of the last start.
+pub fn write_skills(session_dir: &Path) -> io::Result<()> {
+    for skill in StudySkill::ALL {
+        let dir = session_dir.join(SKILLS_DIR).join(skill.skill_name());
+        let texts = [
+            (SKILL_FILE, skill_file(skill)),
+            (SKILL_POLICY_FILE, skill_policy().to_owned()),
+        ];
+        for (name, text) in texts {
+            let file = dir.join(name);
+            fs::create_dir_all(file.parent().unwrap_or(&dir))?;
+            write_whole(&dir, name, text.as_bytes())?;
+        }
+    }
+    Ok(())
+}
+
 /// Whole or not at all: a program never reads half a file.
 fn write_whole(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<PathBuf> {
+    // Two chats of a book may start at once, and write the same files.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let file = dir.join(name);
     let part = dir.join(format!("{name}.part"));
     fs::write(&part, bytes)?;

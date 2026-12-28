@@ -51,6 +51,10 @@ pub enum Tool {
     ListNotes {
         cursor: Option<u32>,
     },
+    /// The text of the last reading session. `cursor`: as a previous answer gave it.
+    ReadLastSession {
+        cursor: Option<String>,
+    },
     /// A tool that writes names the book it means: the user may have opened another
     /// one since. Nothing deletes.
     CreateNote {

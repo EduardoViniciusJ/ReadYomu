@@ -4,6 +4,7 @@ use crate::{AppState, BookFormat, UiLanguage};
 const ALL_TOOLS: &str = "mcp__readyomu__get_current_book,mcp__readyomu__get_current_position,\
 mcp__readyomu__read_current_page,mcp__readyomu__get_selection,mcp__readyomu__search_book,\
 mcp__readyomu__read_chapter,mcp__readyomu__list_highlights,mcp__readyomu__list_notes,\
+mcp__readyomu__read_last_session,\
 mcp__readyomu__create_note,mcp__readyomu__edit_note,mcp__readyomu__create_highlight,\
 mcp__readyomu__highlight_passage,mcp__readyomu__edit_highlight,mcp__readyomu__read_memory,\
 mcp__readyomu__save_book_memory,mcp__readyomu__save_user_memory";
@@ -12,7 +13,8 @@ const CODEX_TOOLS: &str = "{get_current_book={approval_mode=''approve''}, \
 get_current_position={approval_mode=''approve''}, read_current_page={approval_mode=''approve''}, \
 get_selection={approval_mode=''approve''}, search_book={approval_mode=''approve''}, \
 read_chapter={approval_mode=''approve''}, list_highlights={approval_mode=''approve''}, \
-list_notes={approval_mode=''approve''}, create_note={approval_mode=''approve''}, \
+list_notes={approval_mode=''approve''}, \
+read_last_session={approval_mode=''approve''}, create_note={approval_mode=''approve''}, \
 edit_note={approval_mode=''approve''}, create_highlight={approval_mode=''approve''}, \
 highlight_passage={approval_mode=''approve''}, edit_highlight={approval_mode=''approve''}, \
 read_memory={approval_mode=''approve''}, \
@@ -683,4 +685,10 @@ fn the_memory_is_data_too() {
 fn claude_code_is_pointed_to_the_same_guide() {
     assert_eq!(CLAUDE_GUIDE, format!("@{GUIDE_FILE}\n"));
     assert_eq!(CLAUDE_GUIDE_FILE, "CLAUDE.md");
+}
+
+#[test]
+fn the_guide_explains_the_last_session() {
+    let guide = assistant_guide(UiLanguage::En, BookFormat::Epub);
+    assert!(guide.contains("- `read_last_session`: "), "{guide}");
 }

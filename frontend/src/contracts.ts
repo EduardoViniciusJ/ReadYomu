@@ -128,6 +128,9 @@ export interface AgentStatus {
 /** `continue` goes back to the conversation of a saved tab. */
 export type AiAction = "login" | "start" | "continue";
 
+/** What a new chat may start by asking: the name of a study skill. */
+export type AiRequest = "explain_selection";
+
 /** A chat tab kept for the next time. The id is of the tab, not of the conversation. */
 export interface SavedAiChat {
   id: string;
@@ -139,6 +142,8 @@ export interface SavedAiChat {
 export interface AgentCommand {
   /** To type in the terminal. */
   line: string;
+  /** To start again a chat that is not saved: `line` without what it asked. */
+  again?: string;
   /** Null for a login, and for a chat that cannot be continued later. */
   chat: SavedAiChat | null;
   /** The program no longer had the conversation of the tab: a new one starts, saved in it when `chat` is there. */
@@ -564,7 +569,7 @@ export interface AiChats {
    * ReadYomu server in a new tab, or back in the tab `chatId` (only for `continue`).
    * Starting may take a few seconds.
    */
-  aiAgentCommand(bookId: string, agent: AiAgent, action: AiAction, chatId?: string): Promise<AgentCommand>;
+  aiAgentCommand(bookId: string, agent: AiAgent, action: AiAction, chatId?: string, ask?: AiRequest): Promise<AgentCommand>;
 }
 
 export interface AiAgents extends AiChats {

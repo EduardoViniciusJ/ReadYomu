@@ -14,11 +14,13 @@ interface SelectionMenuProps {
   onWrite: () => void;
   onPull?: (at?: Point) => void;
   onDone: () => void;
+  /** Shown after the others, when the place of the selection is known. */
+  extra?: ReactNode;
   t: Messages;
 }
 
 /** For text just selected: a bar like an e-reader's. */
-export function SelectionMenu({ selection, onPaint, onWrite, onPull, onDone, t }: SelectionMenuProps) {
+export function SelectionMenu({ selection, onPaint, onWrite, onPull, onDone, extra, t }: SelectionMenuProps) {
   const [copyFailed, setCopyFailed] = useState(false);
   const copy = () => navigator.clipboard.writeText(selection.text).then(onDone, () => setCopyFailed(true));
   const last = lastColor();
@@ -36,6 +38,7 @@ export function SelectionMenu({ selection, onPaint, onWrite, onPull, onDone, t }
           </>
         )}
         {selection.text && <Action icon={<CopyIcon />} label={t.copy} title={`${t.copy} (Ctrl+C)`} onClick={() => void copy()} />}
+        {selection.place && extra}
       </div>
       {!selection.place && <p className="px-2 pb-1 text-xs text-muted-foreground">{t[selection.whyNot ?? "fixedLayoutNoHighlight"]}</p>}
       {copyFailed && (
@@ -138,7 +141,7 @@ interface ActionProps {
 }
 
 /** Icon on top, name below. */
-function Action({ icon, label, name, title, onClick }: ActionProps) {
+export function Action({ icon, label, name, title, onClick }: ActionProps) {
   return (
     <Button
       variant="ghost"

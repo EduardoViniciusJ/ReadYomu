@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AiReading, HighlightPlace } from "../contracts";
-import { MAX_SELECTION_CHARS, SELECTION_DELAY_MS, readerSelection, selectionSpan, useAiPanelEntry, useAiSelection } from "./aiReading";
+import { HOLD_MS, MAX_SELECTION_CHARS, SELECTION_DELAY_MS, readerSelection, selectionSpan, useAiPanelEntry, useAiSelection } from "./aiReading";
 import type { BookSelection } from "./types";
 
 const epub: HighlightPlace = { segment: 2, offset: 10, anchor: { cfi: "epubcfi(/6/4)" }, quote: "a 😀", prefix: "", suffix: "" };
@@ -150,6 +150,74 @@ describe("useAiSelection", () => {
 
     it("trusts an EPUB, which is in a frame and keeps its own", () => {
       expect(goToTerminal("epub").setReaderSelection).toHaveBeenLastCalledWith("b1", null);
+    });
+  });
+
+  describe("when the user asks the AI to explain it", () => {
+    const inBook = { place: pdfPlace, text: "", rect: new DOMRect() } as BookSelection;
+    const inEpub = { place: epub, end: { segment: 2, offset: 21 }, text: "a", rect: new DOMRect() } as BookSelection;
+
+    function ask(format: "pdf" | "epub") {
+      vi.useFakeTimers();
+      document.body.innerHTML = '<div id="panel-ai"><textarea></textarea></div><main></main>';
+      const ai = backend();
+      const { result } = renderHook(() => useAiSelection(ai, "b1", format));
+      const selection = format === "pdf" ? inBook : inEpub;
+      act(() => result.current(selection));
+      act(() => result.current.hold());
+      return { ai, tell: result.current, sent: readerSelection(selection, format) };
+    }
+    const pass = (ms: number) => act(() => vi.advanceTimersByTime(ms));
+
+    it.each(["pdf", "epub"] as const)("sends it at once and keeps it when the panel opens and the book changes its width (%s)", (format) => {
+      const { ai, tell, sent } = ask(format);
+      expect(ai.setReaderSelection).toHaveBeenCalledExactlyOnceWith("b1", sent);
+      act(() => tell(null));
+      pass(HOLD_MS - 1);
+      expect(ai.setReaderSelection).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps it when the user goes back to the book while the chat starts", () => {
+      const { ai, tell, sent } = ask("pdf");
+      act(() => void document.querySelector("main")?.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+      act(() => tell(null));
+      pass(SELECTION_DELAY_MS);
+      expect(ai.setReaderSelection).toHaveBeenCalledExactlyOnceWith("b1", sent);
+    });
+
+    it("is the same one when the page of the PDF is laid out with another size", () => {
+      const { ai, tell } = ask("pdf");
+      const moved = { ...pdfPlace, offset: 901, anchor: { parts: [{ page: 3, start: 0, end: 4, rects: [{ x: 0.1001, y: 0.9009, w: 0.2, h: 0.05 }] }] } };
+      act(() => tell({ ...inBook, place: moved }));
+      act(() => tell(null));
+      pass(SELECTION_DELAY_MS);
+      expect(ai.setReaderSelection).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives way to the same word in another place of the line of a PDF", () => {
+      const { ai, tell } = ask("pdf");
+      const other = { ...inBook, place: { ...pdfPlace, anchor: { parts: [{ page: 3, start: 20, end: 24, rects: [{ x: 0.5, y: 0.9, w: 0.2, h: 0.05 }] }] } } };
+      act(() => tell(other));
+      pass(SELECTION_DELAY_MS);
+      expect(ai.setReaderSelection).toHaveBeenLastCalledWith("b1", readerSelection(other, "pdf"));
+    });
+
+    it("forgets it later, if nothing is selected by then", () => {
+      const { ai, tell } = ask("epub");
+      act(() => tell(null));
+      pass(HOLD_MS + SELECTION_DELAY_MS);
+      expect(ai.setReaderSelection).toHaveBeenLastCalledWith("b1", null);
+    });
+
+    it("gives way to another selection", () => {
+      const { ai, tell } = ask("epub");
+      const other = { ...inEpub, end: { segment: 2, offset: 30 } };
+      act(() => tell(other));
+      pass(SELECTION_DELAY_MS);
+      expect(ai.setReaderSelection).toHaveBeenLastCalledWith("b1", readerSelection(other, "epub"));
+      act(() => tell(null));
+      pass(SELECTION_DELAY_MS);
+      expect(ai.setReaderSelection).toHaveBeenLastCalledWith("b1", null);
     });
   });
 

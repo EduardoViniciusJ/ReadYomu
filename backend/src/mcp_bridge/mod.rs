@@ -3,6 +3,7 @@
 //! this run, written in a file only the user can read, gets answers.
 
 mod context;
+mod last_session;
 mod listener;
 mod lists;
 pub mod memory;

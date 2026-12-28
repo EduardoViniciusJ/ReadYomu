@@ -129,6 +129,18 @@ impl<'a> Reading<'a> {
             .end
             .segment
             .min(span.start.segment.saturating_add(MAX_PAGE_SEGMENTS - 1));
+        Ok((self.text_until(span, last)?, last < span.end.segment))
+    }
+
+    /// The same, however many segments it covers.
+    pub fn whole_text(&self, span: Span) -> Answer<String> {
+        // The book may have been extracted again with fewer segments.
+        let end = (self.lengths.len() as u32).saturating_sub(1);
+        self.text_until(span, span.end.segment.min(end))
+    }
+
+    /// The text of `span`, up to the segment `last`.
+    fn text_until(&self, span: Span, last: u32) -> Answer<String> {
         let mut parts = Vec::new();
         for segment in span.start.segment..=last {
             let text = self.segment(segment)?;
@@ -144,7 +156,7 @@ impl<'a> Reading<'a> {
             };
             parts.push(part.to_owned());
         }
-        Ok((join(parts), last < span.end.segment))
+        Ok(join(parts))
     }
 }
 

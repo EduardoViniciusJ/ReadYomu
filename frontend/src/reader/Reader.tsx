@@ -180,6 +180,12 @@ export function Reader({
     controls,
     format: book.format,
     onPull: pullPassage,
+    onExplain: chats
+      ? () => {
+          tellAi.hold();
+          void chats.explain(ai.last, () => panel.openTab("ai"));
+        }
+      : undefined,
     t,
   });
   const { moveHighlight, loseHighlight } = annotations;
