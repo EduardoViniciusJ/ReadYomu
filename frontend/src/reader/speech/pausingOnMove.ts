@@ -8,7 +8,7 @@ export function pausingOnMove(controls: BookViewControls, moved: () => void): Bo
       moved();
       return go(...args);
     };
-  const { goToProgress } = controls;
+  const { goToProgress, showHighlight } = controls;
   return {
     ...controls,
     goLeft: after(controls.goLeft),
@@ -18,5 +18,6 @@ export function pausingOnMove(controls: BookViewControls, moved: () => void): Bo
     goToProgress: goToProgress && after(goToProgress),
     goToPlace: after(controls.goToPlace),
     show: after(controls.show),
+    showHighlight: showHighlight && after(showHighlight),
   };
 }

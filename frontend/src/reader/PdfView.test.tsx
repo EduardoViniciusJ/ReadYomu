@@ -160,6 +160,20 @@ describe("PdfView", () => {
     controls.goTo("x:y");
   });
 
+  // At the very top of the screen, a rounded pixel made the view scroll it down a third,
+  // and the footer showed the pages before the highlight's.
+  it("lands a little above a highlight jumped to, never before its page", async () => {
+    const { onReady, onLocation } = show(sampleBackend(0));
+    await waitFor(() => expect(onReady).toHaveBeenCalled());
+    const controls = onReady.mock.calls[0]?.[1];
+    const startsAt = (segment: number, offset: number) =>
+      waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(expect.objectContaining({ visible: expect.objectContaining({ start: { segment, offset } }) })));
+    controls.showHighlight({ id: "h", segment: 2, offset: 250 });
+    await startsAt(2, 220);
+    controls.showHighlight({ id: "h", segment: 1, offset: 10 });
+    await startsAt(1, 0);
+  });
+
   it("has an empty contents when the PDF has none or it cannot be read", async () => {
     const opened = openPdf.current?.(async () => ({ size: 0, bytes: new Uint8Array() }), () => {});
     const document = await opened?.promise;

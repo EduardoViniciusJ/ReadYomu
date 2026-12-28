@@ -1,5 +1,5 @@
 import { CheckIcon } from "lucide-react";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button, ButtonGroup, buttonVariants } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
@@ -25,6 +25,10 @@ interface ReaderFooterProps {
   onGoToProgress: ((progress: number) => void) | null;
   /** Resolves to whether it was saved. */
   onReadUntilHere: () => Promise<boolean>;
+  /** Drawn over the progress bar. */
+  marks?: ReactNode;
+  /** After the progress bar. */
+  extra?: ReactNode;
   t: Messages;
 }
 
@@ -43,7 +47,7 @@ export function ReaderFooter(props: ReaderFooterProps) {
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(progress);
   const pageName = page?.approximate ? t.approximatePage : t.page;
   return (
-    <footer className="flex h-11 items-center gap-3 border-t border-border bg-card px-3 text-xs text-muted-foreground">
+    <footer className="@container flex h-11 items-center gap-3 border-t border-border bg-card px-3 text-xs text-muted-foreground">
       <Popover open={goToOpen} onOpenChange={onGoToOpen} modal={false}>
         <PopoverTrigger asChild>
           <Button
@@ -74,10 +78,14 @@ export function ReaderFooter(props: ReaderFooterProps) {
           />
         </PopoverContent>
       </Popover>
-      {/* The button before it says the same in words. */}
-      <Progress aria-hidden="true" className="min-w-0 flex-1" value={progress} max={1} />
+      <div className="relative flex min-w-0 flex-1 items-center">
+        {/* The button before it says the same in words. */}
+        <Progress aria-hidden="true" className="w-full" value={progress} max={1} />
+        {props.marks}
+      </div>
+      {props.extra}
       {chapterSeconds !== null && (
-        <p className="shrink-0 whitespace-nowrap max-lg:hidden">
+        <p className={cn("shrink-0 whitespace-nowrap max-lg:hidden", props.extra && "@max-3xl:hidden")}>
           {t.timeLeft} {duration(Math.max(chapterSeconds, 60))} {t.inChapter}
         </p>
       )}

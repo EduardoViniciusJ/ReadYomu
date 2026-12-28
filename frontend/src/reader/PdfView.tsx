@@ -4,10 +4,14 @@ import { openErrorKey } from "../errors";
 import type { PdfOutlineItem } from "./pdf/engine";
 import type { PdfPosition, PdfStep } from "./pdf/layout";
 import { type PdfNavigation, PdfScroller } from "./pdf/PdfScroller";
+import { pdfProgress } from "./highlightNav/progress";
 import { pageNumber } from "./pages";
 import { inOrder } from "./position";
 import { pdfSpeech } from "./speech/pdfSpeech";
 import type { BookLocation, BookPage, BookViewProps, TocItem } from "./types";
+
+/** Thousandths of the page left above a highlight jumped to. */
+const ABOVE_HIGHLIGHT = 30;
 
 /** The PDF inside the reader frame: reads the file in pieces and keeps the position (page + offset, T08). */
 export function PdfView(props: BookViewProps) {
@@ -46,6 +50,9 @@ export function PdfView(props: BookViewProps) {
         clearSelection: navigation.clearSelection,
         focus: navigation.focus,
         nextHighlight: navigation.nextHighlight,
+        // A little above it: right at the top, a rounded pixel would count as off the screen.
+        showHighlight: ({ id, segment, offset }) => navigation.showHighlight(id, { page: segment, offset: Math.max(offset - ABOVE_HIGHLIGHT, 0) }),
+        progressOf: async (places) => places.map((place) => pdfProgress(place, pageCount.current)),
         speech: pdfSpeech(navigation.pages, book.language),
       });
       void navigation.outline().then((outline) => {

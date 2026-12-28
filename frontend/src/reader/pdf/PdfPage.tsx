@@ -35,7 +35,9 @@ interface PdfPageProps {
   label: string;
   mark: PdfMark | null;
   /** The mark is on screen for the first time. */
-  onMarked: (range: Range) => void;
+  onMarked: (range: Range | Element) => void;
+  /** The highlight that blinks. */
+  flash: { id: string } | null;
   /** Its text can be selected and measured. */
   onTextReady: () => void;
   highlights: Highlight[];
@@ -136,7 +138,7 @@ export function PdfPage(props: PdfPageProps) {
     >
       <canvas ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full ${dark ? "pdf-inverted" : ""}`} />
       {withImages && <canvas ref={images} aria-hidden="true" className="absolute inset-0 size-full" />}
-      <PageHighlights page={index} highlights={highlights} />
+      <PageHighlights page={index} highlights={highlights} flash={props.flash} onFlash={onMarked} />
       <div ref={text} className="pdf-text-layer" data-text-layer={withText || undefined} data-text-ready={textReady || undefined} />
       {links.map(({ area, target }, at) => (
         <button

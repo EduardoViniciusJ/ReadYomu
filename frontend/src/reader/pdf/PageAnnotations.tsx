@@ -1,12 +1,23 @@
-import type { BookNote, Highlight } from "../../contracts";
+import { useEffect, useRef } from "react";
+import type { BookNote, Highlight, PageRect } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { NoteMarks } from "../annotations/NoteMarks";
+import { pulse } from "../highlightNav/flash";
 import type { ShownAnnotation } from "../types";
 
 const percent = (fraction: number) => `${fraction * 100}%`;
 
 /** The highlights of a page, between its drawing and its text, which is what gets the clicks. */
-export function PageHighlights({ page, highlights }: { page: number; highlights: Highlight[] }) {
+interface PageHighlightsProps {
+  page: number;
+  highlights: Highlight[];
+  /** The one that blinks; a new object blinks again. */
+  flash?: { id: string } | null;
+  /** Its frame is on the page, so the view can bring it on screen. */
+  onFlash?: (frame: Element) => void;
+}
+
+export function PageHighlights({ page, highlights, flash, onFlash }: PageHighlightsProps) {
   return highlights.map(({ id, color, note, anchor }) => {
     const parts = "parts" in anchor ? anchor.parts : [];
     const part = parts.find((one) => one.page === page);
@@ -20,6 +31,7 @@ export function PageHighlights({ page, highlights }: { page: number; highlights:
             <div key={at} className="absolute" style={{ left: percent(x), top: percent(y), width: percent(w), height: percent(h), background: paint }} />
           ))}
         </div>
+        {flash?.id === id && <Flash flash={flash} rects={part.rects} paint={paint} onFlash={onFlash} />}
         {/* It has a note. */}
         {note !== null && last && part === parts.at(-1) && (
           <div
@@ -31,6 +43,24 @@ export function PageHighlights({ page, highlights }: { page: number; highlights:
       </div>
     );
   });
+}
+
+/** A frame around each line of the highlight, blinking. */
+function Flash({ flash, rects, paint, onFlash }: { flash: { id: string }; rects: PageRect[]; paint: string; onFlash?: (frame: Element) => void }) {
+  const frame = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    pulse(element);
+    onFlash?.(element.firstElementChild ?? element);
+  }, [flash, onFlash]);
+  return (
+    <div ref={frame} data-flash className="absolute inset-0">
+      {rects.map(({ x, y, w, h }, at) => (
+        <div key={at} className="absolute outline-3 outline-offset-1" style={{ left: percent(x), top: percent(y), width: percent(w), height: percent(h), outlineStyle: "solid", outlineColor: paint }} />
+      ))}
+    </div>
+  );
 }
 
 interface PageNotesProps {

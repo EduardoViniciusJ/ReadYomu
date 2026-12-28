@@ -109,6 +109,10 @@ export interface BookViewControls {
   focus(): void;
   /** The highlight on screen after `id`, or the first one; null when there is none. */
   nextHighlight(id: string | null): ShownAnnotation | null;
+  /** Goes to a highlight, anywhere in the book, and makes it blink. */
+  showHighlight?(highlight: Highlight): void;
+  /** Where each place is in the progress bar, from 0 to 1; null when there is no telling. */
+  progressOf?(places: BookLocator[]): Promise<(number | null)[]>;
   /** What can be read aloud. */
   speech?: SpeechSource;
 }

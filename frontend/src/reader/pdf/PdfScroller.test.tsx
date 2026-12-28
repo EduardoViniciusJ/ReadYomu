@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Highlight } from "../../contracts";
 import { messages } from "../../i18n";
+import { FLASH_MS } from "../highlightNav/flash";
 import type { OpenPdf, PdfDocument, PdfLink } from "./engine";
 import { buildLayout, type PdfPosition, scrollTopFor } from "./layout";
 import { type PdfNavigation, PdfScroller, type PdfScrollerProps, type PdfSettings } from "./PdfScroller";
@@ -301,5 +303,37 @@ describe("PdfScroller", () => {
     );
     await waitFor(() => expect(onError).toHaveBeenCalledWith({ code: "reader_unavailable" }));
     expect(screen.queryByRole("region")).toBeNull();
+  });
+});
+
+describe("a jump to a highlight", () => {
+  const highlight: Highlight = {
+    id: "far",
+    segment: 500,
+    offset: 250,
+    anchor: { parts: [{ page: 500, start: 0, end: 3, rects: [{ x: 0.1, y: 0.25, w: 0.5, h: 0.02 }] }] },
+    quote: "far",
+    prefix: "",
+    suffix: "",
+    color: "blue",
+    note: null,
+    orphan: false,
+    source: "user",
+    chapter: null,
+    page: 501,
+    createdAt: 0,
+    updatedAt: 0,
+  };
+
+  it("goes to its page, counts as a jump and blinks it for a while", async () => {
+    const { navigation, scroller, onPosition } = await show({ highlights: [highlight] });
+    vi.useFakeTimers();
+    act(() => navigation().showHighlight("far", { page: 500, offset: 250 }));
+    expect(scroller.scrollTop).toBe(top({ page: 500, offset: 250 }));
+    await act(() => vi.advanceTimersByTimeAsync(POSITION_DELAY));
+    expect(onPosition).toHaveBeenLastCalledWith(at({ page: 500, offset: 250 }, "jump"), 1000);
+    expect(document.querySelector('[data-highlight="far"] ~ [data-flash]')).not.toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(FLASH_MS));
+    expect(document.querySelector("[data-flash]")).toBeNull();
   });
 });

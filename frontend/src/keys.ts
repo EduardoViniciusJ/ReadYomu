@@ -40,6 +40,8 @@ export const READER_KEYS = {
   bookmark: { label: "keyBookmark", keys: ["d"], ctrl: true, shown: "Ctrl + D" },
   note: { label: "keyNote", keys: ["m"], ctrl: true, shown: "Ctrl + M" },
   nextHighlight: { label: "keyNextHighlight", keys: ["h"], ctrl: true, shown: "Ctrl + H" },
+  prevBookHighlight: { label: "keyPrevBookHighlight", keys: ["["], shown: "[" },
+  nextBookHighlight: { label: "keyNextBookHighlight", keys: ["]"], shown: "]" },
   fullScreen: { label: "keyFullScreen", keys: ["f11"], shown: "F11" },
   escape: { label: "keyEscape", keys: ["escape"], shown: "Esc" },
 } satisfies Record<string, Shortcut>;

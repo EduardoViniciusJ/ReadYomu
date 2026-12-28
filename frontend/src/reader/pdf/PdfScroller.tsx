@@ -1,6 +1,7 @@
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ArrivedBy, ReadingSettings } from "../../contracts";
 import type { Messages } from "../../i18n";
+import { FLASH_MS } from "../highlightNav/flash";
 import type { PdfPages } from "../speech/pdfSpeech";
 import type { BookViewControls, BookViewProps } from "../types";
 import { PDF_KEYS, pressed } from "../../keys";
@@ -39,6 +40,8 @@ interface PdfMoves {
   /** Goes to a page and, once its text is there, to the mark in it. */
   show(page: number, mark: PdfMark): void;
   clearMark(): void;
+  /** Goes to a highlight and makes it blink. */
+  showHighlight(id: string, position: PdfPosition): void;
   /** Next (`1`) or previous (`-1`) page, or pair of pages. */
   step(direction: 1 | -1): void;
   /** One step bigger or smaller than what is on screen. */
@@ -91,6 +94,12 @@ export function PdfScroller(props: PdfScrollerProps) {
   /** The app went there because of a jump, not of reading. */
   const jumped = useRef(false);
   const [wanted, setWanted] = useState<{ page: number; mark: PdfMark } | null>(null);
+  const [flash, setFlash] = useState<{ id: string } | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(null), FLASH_MS);
+    return () => clearTimeout(timer);
+  }, [flash]);
 
   const measure = useCallback(() => {
     const element = scroller.current;
@@ -138,6 +147,10 @@ export function PdfScroller(props: PdfScrollerProps) {
       jumpTo({ page: withinBook(page), offset: 0 });
     },
     clearMark: () => setWanted(null),
+    showHighlight: (id, { page, offset }) => {
+      setFlash({ id });
+      navigation.current?.goTo({ page, offset });
+    },
     // Like a step: what it shows counts as read.
     readTo: (page) => {
       jumped.current = false;
@@ -167,6 +180,7 @@ export function PdfScroller(props: PdfScrollerProps) {
       flush: () => void report.flush(),
       show: (page, mark) => navigation.current?.show(page, mark),
       clearMark: () => navigation.current?.clearMark(),
+      showHighlight: (id, position) => navigation.current?.showHighlight(id, position),
       step: (direction) => navigation.current?.step(direction),
       zoom: (direction) => navigation.current?.zoom(direction),
       clearSelection,
@@ -199,7 +213,7 @@ export function PdfScroller(props: PdfScrollerProps) {
   const layoutNow = useRef(layout);
   layoutNow.current = layout;
   /** The top of the page is on screen; a mark further down goes to a third of the way, with the lines before it. */
-  const onMarked = useCallback((range: Range) => {
+  const onMarked = useCallback((range: Range | Element) => {
     const element = scroller.current;
     // jsdom has no layout, so no rectangles.
     if (!element || range.getBoundingClientRect === undefined) return;
@@ -271,6 +285,7 @@ export function PdfScroller(props: PdfScrollerProps) {
         label={`${t.page} ${index + 1}`}
         mark={wanted?.page === index ? wanted.mark : null}
         onMarked={onMarked}
+        flash={flash}
         onTextReady={annotations.onTextReady}
         highlights={props.highlights}
         notes={notes}
