@@ -1,5 +1,9 @@
 /* What is drawn by hand; the usual parts of the interface are in components/ui. */
 @layer components {
+  /* How high the small notices of the corner are: over the footer of the reader, the bar of the voice and the scroll bar of a PDF. */
+  body { --corner: 4.5rem; }
+  body:has([data-voice-bar]) { --corner: 7.75rem; }
+
   /* A block of a screen: filled, with a thin border. */
   .tile {
     border: 1px solid var(--border);
@@ -150,6 +154,66 @@
   /* A highlight in the notes panel: a bar of its color. */
   .note-color {
     border-left: 4px solid var(--swatch);
+  }
+
+  /* The bars of the reader. Fixed, they take their own space, as any other part; floating,
+     they come and go over the book, which never moves (reader/bars). Hidden they are only
+     out of sight: the keyboard and a screen reader still get to them. */
+  [data-bar]:not([data-bar="corner"]) {
+    background: var(--card);
+  }
+  [data-bars="floating"] [data-bar]:not([data-bar="corner"]) {
+    position: absolute;
+    inset-inline: 0;
+    z-index: 20;
+    transition:
+      transform 0.2s ease-out,
+      opacity 0.2s ease-out;
+  }
+  [data-bars="floating"] [data-bar="top"] { top: 0; }
+  [data-bars="floating"] [data-bar="tools"] { top: var(--bar-top); }
+  [data-bars="floating"] [data-bar="bottom"] { bottom: var(--scroll-bar, 0px); }
+  [data-bars="floating"][data-bars-hidden] [data-bar] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  [data-bars-hidden][data-bars="floating"] [data-bar="top"] { transform: translateY(-100%); }
+  [data-bars-hidden][data-bars="floating"] [data-bar="tools"] { transform: translateY(calc(-100% - var(--bar-top))); }
+  [data-bars-hidden][data-bars="floating"] [data-bar="bottom"] { transform: translateY(calc(100% + var(--scroll-bar, 0px))); }
+  [data-bars] {
+    --bar-top: 3.5rem;
+    --bar-tools: 0rem;
+  }
+  /* A PDF has a second line. */
+  [data-bars][data-format="pdf"] { --bar-tools: 2.5rem; }
+  /* The corner of the page. It leaves room for the scroll bar of a PDF. */
+  [data-bar="corner"] {
+    position: absolute;
+    top: 0;
+    right: 34px;
+    z-index: 15;
+    display: grid;
+    place-items: start center;
+    overflow: hidden;
+    width: 34px;
+    height: 46px;
+    cursor: pointer;
+    transition:
+      transform 0.2s ease-out,
+      opacity 0.2s ease-out;
+  }
+  [data-bar="corner"] > svg { margin-top: -5px; }
+  /* It may be over the page or beside it. */
+  [data-format="pdf"] [data-bar="corner"] {
+    border-radius: 0 0 6px 6px;
+    background: var(--card);
+    color: var(--muted-foreground);
+  }
+  [data-format="pdf"] [data-bar="corner"][aria-pressed="true"] { color: var(--active); }
+  [data-bars="floating"]:not([data-bars-hidden]) [data-bar="corner"] { transform: translateY(calc(var(--bar-top) + var(--bar-tools))); }
+  [data-bars="floating"][data-bars-hidden] [data-bar="corner"][aria-pressed="true"] {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   /* The terminal fills the AI tab; the library measures it to count rows and columns. */

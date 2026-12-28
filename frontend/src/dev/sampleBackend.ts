@@ -84,6 +84,7 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   pdfKeepImages: true,
   pdfZoom: 100,
   speedReadingWpm: 250,
+  barsAlwaysVisible: false,
   lineColors: false,
 };
 

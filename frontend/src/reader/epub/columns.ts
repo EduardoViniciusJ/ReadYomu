@@ -5,6 +5,12 @@ const AUTO_SHARE = 0.75;
 /** Between two columns, as foliate takes it: a part of the width of the page. */
 const GAP_PERCENT = 4;
 
+/** As tall as the bar at the top of the reader, the taller one. */
+const BAR_HEIGHT = 56;
+
+/** The margin above and below the text when the bars show over it. foliate takes one for both. */
+export const clearOfBars = (margin: number) => Math.max(margin, BAR_HEIGHT);
+
 export interface ColumnLayout {
   count: 1 | 2;
   /** foliate's `max-inline-size`, in CSS pixels: the widest a column may be. */

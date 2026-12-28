@@ -1,110 +1,63 @@
-import { ALargeSmallIcon, ArrowLeftIcon, BookmarkIcon, GaugeIcon, LanguagesIcon, MaximizeIcon, PanelRightIcon, SearchIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
+import { ALargeSmallIcon, LibraryIcon, type LucideIcon, PanelRightIcon, SearchIcon, SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../components/ui/button";
 import { IconButton } from "../components/ui/icon-button";
 import type { Messages } from "../i18n";
+import { type ReaderTool, ToolsMenu } from "./ToolsMenu";
 
 interface TopBarProps {
   title: string;
   chapter: string | null;
-  canvasOpen: boolean;
-  onToggleCanvas: () => void;
-  panelOpen: boolean;
-  onTogglePanel: () => void;
+  onClose: () => void;
+  /** Back and forward between places. */
+  history?: ReactNode;
   searchOpen: boolean;
   onToggleSearch: () => void;
   /** The "Aa" panel. */
   settingsOpen: boolean;
   onToggleSettings: () => void;
-  bookmarked: boolean;
-  onToggleBookmark: () => void;
-  onAddNote: () => void;
-  fullScreen: boolean;
-  onToggleFullScreen: () => void;
-  /** The bar to read aloud. */
-  readingAloud: boolean;
-  /** Why it cannot read this book; the button then looks off and the bar says it. */
-  noVoice: string | null;
-  onToggleReadAloud: () => void;
-  /** Null for a book it cannot read one word at a time. */
-  onSpeedReading: (() => void) | null;
-  onClose: () => void;
-  /** Back and forward between places. */
-  history?: ReactNode;
+  /** The side panel shows the AI. */
+  aiOpen: boolean;
+  onToggleAi: () => void;
+  panelOpen: boolean;
+  onTogglePanel: () => void;
+  /** Under "⋯". */
+  tools: ReaderTool[];
   t: Messages;
 }
 
-/** UI-SPEC order: back, title · chapter, reading tools, then canvas, panel and full screen. */
+/** Leaving and going back on the left, where the reader is in the middle, and the tools on the right. */
 export function TopBar(props: TopBarProps) {
-  const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, settingsOpen, onToggleSettings, onClose, t } = props;
-  const { readingAloud, noVoice, onToggleReadAloud, onSpeedReading } = props;
-  const { bookmarked, onToggleBookmark, onAddNote, fullScreen, onToggleFullScreen, canvasOpen, onToggleCanvas } = props;
+  const { title, chapter, onClose, history, tools, t } = props;
   return (
-    <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
-      <Button variant="ghost" onClick={onClose}>
-        <ArrowLeftIcon />
-        {t.library}
-      </Button>
-      {props.history}
-      <div className="flex min-w-0 flex-1 items-baseline gap-2 px-2">
-        <h1 className="truncate text-sm font-medium" title={title}>
-          {title}
-        </h1>
-        {chapter && (
-          <p className="truncate text-sm text-muted-foreground" title={chapter}>
-            <span aria-hidden="true">· </span>
-            {chapter}
-          </p>
-        )}
+    <header className="@container border-b border-border">
+      <div className="grid h-14 grid-cols-[1fr_minmax(0,auto)_1fr] items-center gap-2 px-3">
+        <div className="flex items-center gap-0.5">
+          <Button variant="ghost" className="h-9.5 px-2.5" onClick={onClose}>
+            <LibraryIcon />
+            <span className="@max-xl:sr-only">{t.library}</span>
+          </Button>
+          {history}
+        </div>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h1 className="truncate text-sm font-medium" title={title}>
+            {title}
+          </h1>
+          {chapter && (
+            <p className="truncate text-sm text-muted-foreground @max-lg:hidden" title={chapter}>
+              <span aria-hidden="true">· </span>
+              {chapter}
+            </p>
+          )}
+        </div>
+        <div className="flex items-center justify-end gap-0.5">
+          <Toggle name={t.searchBook} keys="Ctrl+F" Icon={SearchIcon} pressed={props.searchOpen} onClick={props.onToggleSearch} />
+          <Toggle name={t.readingSettings} Icon={ALargeSmallIcon} pressed={props.settingsOpen} onClick={props.onToggleSettings} />
+          <Toggle name={t.aiPanel} Icon={SparklesIcon} pressed={props.aiOpen} onClick={props.onToggleAi} />
+          <Toggle name={t.sidePanel} Icon={PanelRightIcon} pressed={props.panelOpen} onClick={props.onTogglePanel} />
+          <ToolsMenu tools={tools} t={t} />
+        </div>
       </div>
-      {/* TODO(T22): language pair. */}
-      <Toggle name={t.searchBook} keys="Ctrl+F" panel pressed={searchOpen} onClick={onToggleSearch}>
-        <SearchIcon />
-      </Toggle>
-      <Toggle name={t.readingSettings} panel pressed={settingsOpen} onClick={onToggleSettings}>
-        <ALargeSmallIcon />
-      </Toggle>
-      <Soon name={t.languagePair} t={t}>
-        <LanguagesIcon />
-      </Soon>
-      {/* Not `disabled`: it still opens, to say how to get a voice. */}
-      <IconButton
-        hint={noVoice ?? t.readAloud}
-        chosen={readingAloud}
-        className={noVoice ? "opacity-50" : undefined}
-        aria-label={t.readAloud}
-        aria-description={noVoice ?? undefined}
-        aria-pressed={readingAloud}
-        onClick={onToggleReadAloud}
-      >
-        <Volume2Icon />
-      </IconButton>
-      {onSpeedReading && (
-        <IconButton aria-label={t.speedReading} onClick={onSpeedReading}>
-          <GaugeIcon />
-        </IconButton>
-      )}
-      <Toggle name={t.bookmark} keys="Ctrl+D" pressed={bookmarked} onClick={onToggleBookmark}>
-        <BookmarkIcon />
-      </Toggle>
-      <IconButton
-        hint={`${t.noteHere} (Ctrl+M)`}
-        aria-label={t.noteHere}
-        aria-keyshortcuts="Control+M"
-        onClick={onAddNote}
-      >
-        <StickyNoteIcon />
-      </IconButton>
-      <span aria-hidden="true" className="mx-1 h-6 border-l border-border" />
-      <Toggle name={t.canvas} pressed={canvasOpen} onClick={onToggleCanvas}>
-        <ShapesIcon />
-      </Toggle>
-      <Toggle name={t.sidePanel} panel pressed={panelOpen} onClick={onTogglePanel}>
-        <PanelRightIcon />
-      </Toggle>
-      <Toggle name={t.fullScreen} keys="F11" pressed={fullScreen} onClick={onToggleFullScreen}>
-        <MaximizeIcon />
-      </Toggle>
     </header>
   );
 }
@@ -113,34 +66,25 @@ interface ToggleProps {
   name: string;
   /** Its shortcut. */
   keys?: string;
-  /** Opens and closes something in the place of the side panel. */
-  panel?: boolean;
+  Icon: LucideIcon;
   pressed: boolean;
   onClick: () => void;
-  children: ReactNode;
 }
 
-function Toggle({ name, keys, panel, pressed, onClick, children }: ToggleProps) {
+/** Opens and closes something in the place of the side panel. */
+function Toggle({ name, keys, Icon, pressed, onClick }: ToggleProps) {
   return (
     <IconButton
       hint={keys ? `${name} (${keys})` : name}
       chosen={pressed}
+      className="size-9.5 aria-pressed:text-active"
       aria-label={name}
       aria-keyshortcuts={keys?.replace("Ctrl", "Control")}
       aria-pressed={pressed}
-      aria-controls={panel ? "reader-panel" : undefined}
+      aria-controls="reader-panel"
       onClick={onClick}
     >
-      {children}
-    </IconButton>
-  );
-}
-
-/** A tool that exists in the layout but not yet in the app. */
-function Soon({ name, t, children }: { name: string; t: Messages; children: ReactNode }) {
-  return (
-    <IconButton hint={`${name} · ${t.comingSoon}`} disabled aria-label={name}>
-      {children}
+      <Icon className="size-4.5" />
     </IconButton>
   );
 }

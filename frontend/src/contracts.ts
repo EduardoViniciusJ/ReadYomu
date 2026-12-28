@@ -54,6 +54,8 @@ export interface ReadingSettings {
   speedReadingWpm: number;
   /** Each line goes from one color to another, and the next one starts where it ended. */
   lineColors: boolean;
+  /** The bars of the reader take their own space instead of coming and going over the book. */
+  barsAlwaysVisible: boolean;
 }
 
 export interface AppSnapshot {

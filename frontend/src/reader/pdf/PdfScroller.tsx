@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ArrivedBy, PageRect, PdfPageView, ReadingSettings } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { FLASH_MS } from "../highlightNav/flash";
@@ -37,7 +38,7 @@ const OVERSCAN = 2;
 
 export type PdfSettings = Pick<ReadingSettings, "pdfFit" | "pdfZoom" | "pdfPages" | "pdfFlow" | "pdfTheme" | "pdfKeepImages" | "clickToTurn">;
 
-type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved" | "onLeaving">;
+type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved" | "onLeaving" | "onPageClick" | "toolbar" | "onScrollBar" | "onPicking">;
 
 export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight" | "locate"> {
   /** The PDF's own table of contents; empty when it has none or it cannot be read. */
@@ -322,11 +323,19 @@ export function PdfScroller(props: PdfScrollerProps) {
     if (annotations.onClick(event)) return;
     const figure = figureAt(event);
     if (figure) return figure.click();
-    if (!paged || !clickToTurn) return;
     const { left, width } = event.currentTarget.getBoundingClientRect();
-    const side = sideAt(event.clientX - left, width);
+    const side = paged && clickToTurn ? sideAt(event.clientX - left, width) : null;
     if (side) step(side === "left" ? -1 : 1);
+    else props.onPageClick?.("single");
   };
+
+  const { onPicking, onScrollBar, toolbar } = props;
+  useEffect(() => onPicking?.(picking), [onPicking, picking]);
+  // One shows when the zoom makes the page wider than the window.
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element) onScrollBar?.(element.offsetHeight - element.clientHeight);
+  }, [onScrollBar, layout, viewport]);
 
   const { shown: preview, hover } = useHoverPreview<PdfPosition>();
   // Another screen: the link may not even be there.
@@ -402,14 +411,16 @@ export function PdfScroller(props: PdfScrollerProps) {
     );
   }
 
+  const tools = doc && (
+    <div className="flex h-10 shrink-0 items-center justify-center gap-2 border-b border-border px-2">
+      <PdfControls fit={fit} scale={scale} onFit={(pdfFit) => onSettings({ pdfFit })} onZoom={(direction) => navigation.current?.zoom(direction)} onReset={() => onSettings({ pdfFit: "zoom", pdfZoom: 100 })} t={t} />
+      <PagesMenu view={pageView} onView={onPageView} page={view.place.page} noMargins={noMargins} picking={picking} onPicking={setPicking} t={t} />
+    </div>
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
-      {doc && (
-        <div className="flex shrink-0 justify-center gap-2 border-b border-border px-2 py-1">
-          <PdfControls fit={fit} scale={scale} onFit={(pdfFit) => onSettings({ pdfFit })} onZoom={(direction) => navigation.current?.zoom(direction)} onReset={() => onSettings({ pdfFit: "zoom", pdfZoom: 100 })} t={t} />
-          <PagesMenu view={pageView} onView={onPageView} page={view.place.page} noMargins={noMargins} picking={picking} onPicking={setPicking} t={t} />
-        </div>
-      )}
+      {toolbar ? createPortal(tools, toolbar) : tools}
       <div
         ref={scroller}
         tabIndex={0}
@@ -420,6 +431,7 @@ export function PdfScroller(props: PdfScrollerProps) {
         onScroll={onScroll}
         onWheel={turns.onWheel}
         onClick={onClick}
+        onDoubleClick={() => props.onPageClick?.("double")}
       >
         {/* React sets these sizes through the CSSOM, which the CSP (no inline style) allows. */}
         <div className="relative m-auto shrink-0" style={{ height: layout.total, width: layout.width }}>

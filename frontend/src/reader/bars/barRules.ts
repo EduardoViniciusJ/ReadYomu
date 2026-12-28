@@ -5,6 +5,8 @@
 export const IDLE_MS = 2_000;
 /** How long a click in the middle waits for the second one, which selects a word. */
 export const CLICK_MS = 250;
+/** How long after something closed a click is still the one that closed it. */
+export const DISMISS_MS = 400;
 /** How near the mouse brings the bars, in pixels. */
 export const TOP_EDGE = 70;
 export const BOTTOM_EDGE = 60;
@@ -17,6 +19,8 @@ export type Hold =
   | "mouse"
   /** The keyboard focus is in a bar. */
   | "focus"
+  /** A dialog covers the reader. */
+  | "dialog"
   /** An error or a warning is on the screen. */
   | "notice"
   /** Read aloud is open and paused. */
@@ -35,6 +39,10 @@ export type BarEvent =
   | { type: "doubleClicked" }
   /** Tab, or Escape with nothing left to close. */
   | { type: "asked" }
+  /** A menu or a note over the book closed: a click on the book does that. */
+  | { type: "dismissed" }
+  /** The user is marking an area of the page, and the bars would be in the way. */
+  | { type: "aside"; on: boolean }
   | { type: "held"; by: Hold }
   | { type: "released"; by: Hold };
 
@@ -55,6 +63,9 @@ export function createBars(clock: BarClock, onChange: (visible: boolean) => void
   let shown = false;
   let stopIdle = () => {};
   let click: (() => void) | null = null;
+  /** The click that closed something may still come. */
+  let closing: (() => void) | null = null;
+  let aside = false;
   /** Where the mouse was: a move to the same place is the page moving under it. */
   let mouse: { x: number; y: number } | null = null;
 
@@ -69,7 +80,7 @@ export function createBars(clock: BarClock, onChange: (visible: boolean) => void
   };
   const show = () => {
     stopIdle();
-    set(true);
+    set(!aside);
     if (holds.size === 0) stopIdle = clock.after(IDLE_MS, hide);
   };
   const forgetClick = () => {
@@ -82,8 +93,15 @@ export function createBars(clock: BarClock, onChange: (visible: boolean) => void
     mouse = { x, y };
     if (shown || y <= TOP_EDGE || y >= height - BOTTOM_EDGE) show();
   };
+  const dismissed = () => {
+    closing?.();
+    closing = clock.after(DISMISS_MS, () => {
+      closing = null;
+    });
+  };
   const clicked = () => {
     forgetClick();
+    if (closing) return;
     click = clock.after(CLICK_MS, () => {
       click = null;
       if (shown) hide();
@@ -106,10 +124,16 @@ export function createBars(clock: BarClock, onChange: (visible: boolean) => void
         return clicked();
       case "doubleClicked":
         return forgetClick();
+      case "dismissed":
+        return dismissed();
+      case "aside":
+        aside = event.on;
+        return show();
       case "held":
         holds.add(event.by);
         return show();
       case "released":
+        if (event.by === "menu" && holds.has("menu")) dismissed();
         if (holds.delete(event.by)) show();
     }
   };
@@ -119,6 +143,7 @@ export function createBars(clock: BarClock, onChange: (visible: boolean) => void
     dispose: () => {
       stopIdle();
       forgetClick();
+      closing?.();
     },
   };
 }

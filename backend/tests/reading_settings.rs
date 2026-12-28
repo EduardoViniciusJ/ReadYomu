@@ -26,7 +26,8 @@ fn settings() -> Value {
         "pdfKeepImages": false,
         "pdfZoom": 125,
         "speedReadingWpm": 325,
-        "lineColors": true
+        "lineColors": true,
+        "barsAlwaysVisible": true
     })
 }
 
@@ -89,6 +90,8 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
         ("clickToTurn", json!("yes")),
         ("pdfKeepImages", json!(1)),
         ("lineColors", json!("yes")),
+        ("barsAlwaysVisible", json!(1)),
+        ("barsAlwaysVisible", json!("always")),
     ] {
         let mut bad = settings();
         bad[field] = value;

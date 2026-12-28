@@ -35,6 +35,9 @@ export function BehaviorTab({ settings, format, change, t }: TabProps) {
         <Cards title={t.howToTurn} cards={FLOWS} chosen={flow} onChoose={(next) => change(pdf ? { pdfFlow: next } : { textFlow: next })} t={t} />
         {flow === "pages" && <Switch title={t.clickToTurn} hint={t.clickToTurnHint} on={settings.clickToTurn} onChange={(clickToTurn) => change({ clickToTurn })} />}
       </Group>
+      <Group title={t.readerBars}>
+        <Switch title={t.barsAlwaysVisible} hint={t.barsAlwaysVisibleHint} on={settings.barsAlwaysVisible} onChange={(barsAlwaysVisible) => change({ barsAlwaysVisible })} />
+      </Group>
       <Group title={t.shortcuts}>
         <dl>
           {SHORTCUTS.filter(({ onlyPdf }) => pdf || !onlyPdf).map(({ keys, name }) => (

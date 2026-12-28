@@ -13,6 +13,7 @@ import { fakeSpeech } from "../reader/speech/fakeSpeech";
 import type { SpeechEngine } from "../reader/speech/types";
 import { BOOK_VIEWS } from "../reader/views";
 import { board, fakeLayout, highlight, highlightCard, textCard } from "./fixtures";
+import { chooseTool, closeTools, openTools, toolItem } from "../reader/testTools";
 
 // The app loads the board only when it opens; on a busy machine that takes longer than a query waits.
 beforeAll(() => import("./Board").then(() => {}));
@@ -124,17 +125,20 @@ describe("the board in the reader", () => {
       <Reader backend={backend} book={{ ...book, format }} language="pt-BR" t={messages("pt-BR")} settings={DEFAULT_READING_SETTINGS} onClose={() => {}} views={{ epub: Mine, txt: Mine, pdf: Mine }} engine={engine} />,
     );
     await act(async () => {});
-    fireEvent.click(button("Canvas"));
+    await chooseTool("Canvas do livro");
     await area();
     return backend;
   }
 
   it("opens beside the book and the panel, and closes with the same button", async () => {
     await show();
-    expect(button("Canvas").getAttribute("aria-pressed")).toBe("true");
+    await openTools();
+    expect(toolItem("Canvas do livro").getAttribute("aria-checked")).toBe("true");
+    await closeTools();
+    fireEvent.click(button("Painel lateral"));
     expect(panel()).toBeTruthy();
     expect(button("o livro")).toBeTruthy();
-    fireEvent.click(button("Canvas"));
+    await chooseTool("Canvas do livro");
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
@@ -143,7 +147,7 @@ describe("the board in the reader", () => {
     await show();
     expect(panel()).toBeNull();
     fireEvent.click(button("Painel lateral"));
-    expect(screen.getByRole("tab", { name: /Notas/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: /Destaques e notas/ }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("toolbar")).toBeTruthy();
   });
 
@@ -195,7 +199,7 @@ describe("the board in the reader", () => {
     const queue = [{ text: "Um.", show: vi.fn(), follow: vi.fn() }];
     const source = { open: () => ({ next: async () => queue.shift() ?? null, clear: vi.fn() }) };
     await show(fake(), "epub", { controls: { ...controls, speech: source }, engine: speech.engine });
-    await act(async () => void fireEvent.click(button(messages("pt-BR").readAloud)));
+    await chooseTool(messages("pt-BR").readAloud);
     expect(speech.said).toHaveLength(1);
     speech.synth.cancel.mockClear();
     await act(async () => void fireEvent.click(button("Capítulo 3 · p. ≈41")));
@@ -230,7 +234,8 @@ describe("the board in the reader", () => {
 
   it("offers the notes to the board only while it is open", async () => {
     await show();
-    fireEvent.click(screen.getByRole("tab", { name: /Notas/ }));
+    fireEvent.click(button("Painel lateral"));
+    fireEvent.click(screen.getByRole("tab", { name: /Destaques e notas/ }));
     fireEvent.click(button("Adicionar ao canvas: Trecho h1"));
     expect(screen.getAllByRole("group", { name: "Destaque: Trecho h1" })).toHaveLength(2);
     fireEvent.click(button("Fechar o canvas"));
@@ -244,7 +249,7 @@ describe("the board in the reader", () => {
     fireEvent.click(button("Fechar o canvas"));
     expect((await screen.findByRole("alert")).textContent).toBeTruthy();
     // What was not saved is still there.
-    fireEvent.click(button("Canvas"));
+    await chooseTool("Canvas do livro");
     await area();
     expect(screen.getByRole("group", { name: "Cartão de texto" })).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("O canvas não foi salvo.");

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "../App";
 import type { Backend, BookSummary, DropEvent, ReadingStats } from "../contracts";
 import { sampleBackend } from "../dev/sampleBackend";
+import { chooseTool } from "../reader/testTools";
 
 // jsdom has no layout: pretend the shelf is a 800 x 600 box.
 beforeEach(() => {
@@ -162,7 +163,7 @@ it("keeps counting in full screen", async () => {
   const setFullScreen = vi.fn(async () => {});
   const { recordReading } = await show({ setFullScreen }, farol);
   await act(() => vi.advanceTimersByTimeAsync(10_000));
-  await click(screen.getByRole("button", { name: "Tela cheia" }));
+  await chooseTool("Tela cheia");
   expect(setFullScreen).toHaveBeenCalledExactlyOnceWith(true);
   await act(() => vi.advanceTimersByTimeAsync(20_000));
   expect(recordReading).toHaveBeenCalledExactlyOnceWith("b1", 30);

@@ -55,8 +55,8 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
 
 /** The language and the theme are in the settings. */
 const languageSelect = async () => {
-  await screen.findByRole("heading", { level: 1 });
-  if (!screen.queryByLabelText(/Idioma|Language/)) fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+  // Not with Ctrl+,: the title may show a moment before the screen listens to the keyboard.
+  fireEvent.click(await screen.findByRole("button", { name: /^(Configurações|Settings)$/ }));
   return screen.findByLabelText<HTMLSelectElement>(/Idioma|Language/);
 };
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
@@ -187,6 +187,8 @@ describe("App", () => {
     render(<App backend={backend} />);
     await heading("Todos os livros");
     expect(root.dataset.theme).toBe("readyomu-light");
+    // The title may show a moment before the app listens to the system.
+    await vi.waitFor(() => expect(listeners.size).toBe(1));
     dark = true;
     act(() => listeners.forEach((notify) => notify()));
     expect(root.dataset.theme).toBe("readyomu-dark");

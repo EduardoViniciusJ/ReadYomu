@@ -49,6 +49,7 @@ async function open(change: Partial<Backend> = {}) {
     </StrictMode>,
   );
   await pass(0);
+  fireEvent.click(screen.getByRole("button", { name: "Painel lateral" }));
   fireEvent.click(screen.getByRole("tab", { name: "Caderno" }));
   return { backend, ...view };
 }
@@ -120,6 +121,6 @@ describe("notebook", () => {
   it("goes to all the notes", async () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "Todas as notas" }));
-    expect(screen.getByRole("tabpanel", { name: /^Notas/ })).toBeTruthy();
+    expect(screen.getByRole("tabpanel", { name: /^Destaques e notas/ })).toBeTruthy();
   });
 });

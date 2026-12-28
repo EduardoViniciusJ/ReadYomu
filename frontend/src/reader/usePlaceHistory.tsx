@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconButton } from "../components/ui/icon-button";
 import type { Messages } from "../i18n";
@@ -130,11 +130,11 @@ interface HistoryButtonsProps {
 export function HistoryButtons({ history, onBack, onForward, t }: HistoryButtonsProps) {
   return (
     <>
-      <IconButton hint={`${t.placeBack} (${READER_KEYS.back.shown})`} aria-label={t.placeBack} aria-keyshortcuts="Alt+ArrowLeft" disabled={!history.canGoBack} onClick={onBack}>
-        <ChevronLeftIcon />
+      <IconButton hint={`${t.placeBack} (${READER_KEYS.back.shown})`} aria-label={t.placeBack} aria-keyshortcuts="Alt+ArrowLeft" className="size-9.5" disabled={!history.canGoBack} onClick={onBack}>
+        <ArrowLeftIcon className="size-4.5" />
       </IconButton>
-      <IconButton hint={`${t.placeForward} (${READER_KEYS.forward.shown})`} aria-label={t.placeForward} aria-keyshortcuts="Alt+ArrowRight" disabled={!history.canGoForward} onClick={onForward}>
-        <ChevronRightIcon />
+      <IconButton hint={`${t.placeForward} (${READER_KEYS.forward.shown})`} aria-label={t.placeForward} aria-keyshortcuts="Alt+ArrowRight" className="size-9.5" disabled={!history.canGoForward} onClick={onForward}>
+        <ArrowRightIcon className="size-4.5" />
       </IconButton>
     </>
   );

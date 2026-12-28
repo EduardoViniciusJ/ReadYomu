@@ -18,7 +18,7 @@ import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem 
 import { EpubAnnotations, type NoteMark } from "./annotations";
 import { bookStyle } from "./bookStyle";
 import { BlobUrls, type OpenBook, openEpub, openText, pagesOf } from "./books";
-import { type ColumnLayout, columnLayout } from "./columns";
+import { clearOfBars, type ColumnLayout, columnLayout } from "./columns";
 import { edgeTurns } from "./edgeTurns";
 import { footnoteOf } from "./footnotes";
 import { hoveredLink } from "./hoveredLink";
@@ -41,7 +41,7 @@ export function EpubView(props: BookViewProps) {
   const opened = useRef<FoliateView | null>(null);
   const latest = useRef(props);
   latest.current = props;
-  const { backend, book, settings, highlights, notes, onAnnotation, t } = props;
+  const { backend, book, settings, highlights, notes, onAnnotation, underBars = false, t } = props;
   const annotations = useRef<EpubAnnotations | null>(null);
   const { shown: preview, hover } = useHoverPreview<LinkPreview>();
   const [noteMarks, setNoteMarks] = useState<NoteMark[]>([]);
@@ -52,18 +52,19 @@ export function EpubView(props: BookViewProps) {
   /** Redoes the colors of the lines for what is on screen. */
   const recolorLines = useRef(() => {});
   const layOut = useCallback((view: FoliateView) => {
-    const { settings: current } = latest.current;
+    const { settings: current, underBars = false } = latest.current;
     const scrolled = current.textFlow === "scroll";
     const margin = current.pageMargin;
     const { width } = view.getBoundingClientRect();
     // Scrolling, the margin is inside the page (bookStyle.ts), so the scroll bar stays at the edge.
     const layout = scrolled ? columnLayout("one", current.columnWidth, width - 2 * margin) : columnLayout(current.columns, current.columnWidth, width);
-    const key = `${layout.count} ${layout.inlineSize} ${layout.gap} ${scrolled} ${margin}`;
+    const above = underBars ? clearOfBars(margin) : margin;
+    const key = `${layout.count} ${layout.inlineSize} ${layout.gap} ${scrolled} ${margin} ${above}`;
     textWidthNow.current = layout.textWidth;
     setTextWidth(layout.textWidth);
     if (key === laidOut.current) return;
     laidOut.current = key;
-    applyLayout(view, layout, scrolled ? 0 : margin);
+    applyLayout(view, layout, scrolled ? 0 : above);
     view.renderer?.setAttribute("flow", scrolled ? "scrolled" : "paginated");
   }, []);
   const updateMarks = useCallback(() => {
@@ -71,13 +72,12 @@ export function EpubView(props: BookViewProps) {
     setNoteMarks((annotations.current?.noteMarks() ?? []).map((mark) => ({ ...mark, top: mark.top - top })));
   }, []);
 
-  /** A click near the left or right edge turns the page. */
+  /** A click near the left or right edge turns the page; the others are for the reader. */
   const turnAt = useCallback((x: number) => {
     const { clickToTurn, textFlow } = latest.current.settings;
-    if (!clickToTurn || textFlow !== "pages") return;
     const { left, width } = host.current?.getBoundingClientRect() ?? new DOMRect();
-    const side = sideAt(x - left, width);
-    if (!side) return;
+    const side = clickToTurn && textFlow === "pages" ? sideAt(x - left, width) : null;
+    if (!side) return latest.current.onPageClick?.("single");
     latest.current.onMoved?.();
     void (side === "left" ? opened.current?.goLeft() : opened.current?.goRight());
   }, []);
@@ -213,7 +213,8 @@ export function EpubView(props: BookViewProps) {
         });
       }
       annotations.current?.watch(doc);
-      followPointer(doc, (clientY) => latest.current.onPointer?.(clientY));
+      followPointer(doc, (clientY, clientX) => latest.current.onPointer?.(clientY, clientX));
+      doc.addEventListener("dblclick", () => latest.current.onPageClick?.("double"));
       doc.addEventListener("wheel", turnAtEdge, { passive: true });
       doc.addEventListener("wheel", ({ ctrlKey }) => !ctrlKey && latest.current.onMoved?.(), { passive: true });
       view.renderer?.addEventListener("scroll", updateMarks);
@@ -296,7 +297,7 @@ export function EpubView(props: BookViewProps) {
       opened.current = view;
       laidOut.current = "";
       layOut(view);
-      view.renderer?.setStyles?.(bookStyle(latest.current.settings));
+      view.renderer?.setStyles?.(bookStyle(latest.current.settings, latest.current.underBars));
       await withTimeout(view.init({ lastLocation: saved?.cfi || null, showTextStart: true }));
       if (closed) return;
       // foliate only logs a chapter it could not load: without this, a blank page and no word.
@@ -332,9 +333,9 @@ export function EpubView(props: BookViewProps) {
   useEffect(() => {
     if (!opened.current) return;
     layOut(opened.current);
-    opened.current.renderer?.setStyles?.(bookStyle(settings));
+    opened.current.renderer?.setStyles?.(bookStyle(settings, underBars));
     recolorLines.current();
-  }, [settings, layOut]);
+  }, [settings, underBars, layOut]);
 
   useEffect(() => {
     annotations.current?.update(highlights, notes);

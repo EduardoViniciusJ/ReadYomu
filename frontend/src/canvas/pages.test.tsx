@@ -8,6 +8,7 @@ import { sampleCanvas } from "../dev/sampleCanvas";
 import { messages } from "../i18n";
 import { Reader } from "../reader/Reader";
 import type { BookViewControls, BookViewProps } from "../reader/types";
+import { chooseTool } from "../reader/testTools";
 import { CanvasScreen } from "./CanvasScreen";
 import { board, fakeLayout, textCard } from "./fixtures";
 
@@ -56,7 +57,7 @@ async function open(format: BookFormat, more: Partial<BookViewControls> = {}, ba
 const button = (name: string) => screen.getByRole("button", { name });
 const cards = () => [...document.querySelectorAll(".react-flow__node")].map((node) => node.getAttribute("aria-label"));
 const openBoard = async () => {
-  fireEvent.click(button("Canvas"));
+  await chooseTool("Canvas do livro");
   await screen.findByRole("button", { name: "Página atual" });
 };
 /** The board only takes something once it knows where it is. */

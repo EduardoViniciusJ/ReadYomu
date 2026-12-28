@@ -148,7 +148,11 @@ function show(options: { open?: Backend["openTerminal"]; noticeSeen?: boolean; b
 }
 
 const tab = (name: string) => screen.getByRole("tab", { name });
-const openAiTab = () => act(async () => fireEvent.click(tab("IA")));
+const openAiTab = async () => {
+  // A book opens without the panel.
+  if (!screen.queryByRole("tab", { name: "IA" })) fireEvent.click(screen.getByRole("button", { name: "Painel lateral" }));
+  await act(async () => fireEvent.click(tab("IA")));
+};
 const click = async (name: string) => act(async () => fireEvent.click(await screen.findByRole("button", { name })));
 /** The AI tab, with a shell and no program in it. */
 const openShell = async () => {

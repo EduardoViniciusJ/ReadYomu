@@ -10,7 +10,7 @@ const MAX_LENGTH = 100_000;
 /** A free text about the book, saved on its own. */
 export function NotebookPanel({ notebook, onAllNotes, t }: { notebook: Notebook; onAllNotes: () => void; t: Messages }) {
   return (
-    <div className="flex h-full flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <Textarea
         aria-label={t.tabNotebook}
         placeholder={t.notebookPlaceholder}

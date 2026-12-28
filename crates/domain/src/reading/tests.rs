@@ -23,7 +23,8 @@ fn settings() -> Value {
         "pdfKeepImages": false,
         "pdfZoom": 150,
         "speedReadingWpm": 325,
-        "lineColors": true
+        "lineColors": true,
+        "barsAlwaysVisible": true
     })
 }
 
@@ -275,6 +276,7 @@ fn settings_saved_before_the_new_choices_still_open_as_the_book_was_shown() {
         ("pdfKeepImages", json!(true)),
         ("speedReadingWpm", json!(250)),
         ("lineColors", json!(false)),
+        ("barsAlwaysVisible", json!(false)),
     ];
     defaults.extend(CHOICES.map(|(field, _, default)| (field, json!(default))));
     let mut saved = settings();

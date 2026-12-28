@@ -6,6 +6,7 @@ import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
 import { type MessageKey, messages } from "../i18n";
 import { Reader } from "./Reader";
 import type { BookLocation, BookViewControls, BookViewProps, TocItem } from "./types";
+import { chooseTool, toolItem } from "./testTools";
 
 afterEach(cleanup);
 
@@ -85,6 +86,8 @@ function show(language: UiLanguage = "pt-BR", backend: Backend = sampleBackend(0
 }
 
 const panel = () => screen.queryByRole("complementary", { name: "Painel lateral" });
+/** A book opens without it. */
+const openPanel = () => fireEvent.click(screen.getByRole("button", { name: "Painel lateral" }));
 
 describe("Reader", () => {
   it("shows the title and goes back to the library", () => {
@@ -112,6 +115,7 @@ describe("Reader", () => {
   it("lists the table of contents, marks the current entry and goes to the one clicked", async () => {
     const { ready, move, controls } = show();
     await ready();
+    openPanel();
     await move({ progress: 0.5, chapter: "Two, part A", tocHref: "two.xhtml#a" });
     const list = within(screen.getByRole("tabpanel", { name: "Sumário" }));
     expect(list.getByRole("button", { name: "Two, part A" }).getAttribute("aria-current")).toBe("location");
@@ -123,6 +127,7 @@ describe("Reader", () => {
   it("shows the page of each entry once the view knows them, and says when they are estimated", async () => {
     const fake = show();
     await fake.ready();
+    openPanel();
     const list = within(screen.getByRole("tabpanel", { name: "Sumário" }));
     expect(list.getByRole("button", { name: "One" })).toBeTruthy();
     const paged: TocItem[] = [
@@ -142,13 +147,15 @@ describe("Reader", () => {
   it("says so when the book has no table of contents", async () => {
     const { ready } = show();
     await ready([]);
+    openPanel();
     expect(screen.getByText("Este livro não tem sumário.")).toBeTruthy();
   });
 
   it("has the AI, notes and contents tabs available", () => {
     show();
+    openPanel();
     expect(screen.getByRole("tab", { name: "IA" }).hasAttribute("disabled")).toBe(false);
-    expect(screen.getByRole("tab", { name: /Notas/ }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("tab", { name: /Destaques e notas/ }).hasAttribute("disabled")).toBe(false);
     expect(screen.getByRole("tab", { name: "Sumário" }).getAttribute("aria-selected")).toBe("true");
   });
 
@@ -159,21 +166,25 @@ describe("Reader", () => {
     await backend.createNote("b1", null, "Do livro todo");
     const { controls, ready } = show("pt-BR", backend);
     ready();
-    fireEvent.click(await screen.findByRole("tab", { name: "Notas 2" }));
-    const tab = screen.getByRole("tab", { name: "Notas 2" });
+    openPanel();
+    fireEvent.click(await screen.findByRole("tab", { name: "Destaques e notas 2" }));
+    const tab = screen.getByRole("tab", { name: "Destaques e notas 2" });
     expect(tab.getAttribute("aria-selected")).toBe("true");
-    const list = screen.getByRole("tabpanel", { name: "Notas 2" });
+    const list = screen.getByRole("tabpanel", { name: "Destaques e notas 2" });
     fireEvent.click(within(list).getByRole("button", { name: /Velas/ }));
     expect(controls.goToPlace).toHaveBeenCalledExactlyOnceWith({ segment: 2, offset: 40, cfi: place.anchor.cfi });
     // The tab stays chosen when the panel comes back.
     fireEvent.click(screen.getByRole("button", { name: "Painel lateral" }));
     fireEvent.click(screen.getByRole("button", { name: "Painel lateral" }));
-    expect(screen.getByRole("tab", { name: "Notas 2" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Destaques e notas 2" }).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("hides and shows the side panel", () => {
+  it("opens a book without the side panel, and shows and hides it", () => {
     show();
     const toggle = screen.getByRole("button", { name: "Painel lateral" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(panel()).toBeNull();
+    fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(toggle);
     expect(panel()).toBeNull();
@@ -182,9 +193,11 @@ describe("Reader", () => {
     expect(panel()).toBeTruthy();
   });
 
-  it("has the tools of the bar in place, disabled until they exist", () => {
-    show();
-    expect(screen.getByRole("button", { name: "Par de idiomas" }).hasAttribute("disabled")).toBe(true);
+  it("has no tool that does nothing yet", async () => {
+    const { ready } = show();
+    await ready();
+    const header = within(screen.getByRole("banner"));
+    expect(header.getAllByRole("button").filter((each) => each.hasAttribute("disabled")).map((each) => each.getAttribute("aria-label"))).toEqual(["Voltar ao lugar anterior", "Avançar ao lugar seguinte"]);
   });
 
   it("turns the page with the arrow keys", async () => {
@@ -199,6 +212,7 @@ describe("Reader", () => {
   it("leaves the arrow keys to the tabs and to modified shortcuts", async () => {
     const { ready, controls } = show();
     await ready();
+    openPanel();
     fireEvent.keyDown(screen.getByRole("tab", { name: "Sumário" }), { key: "ArrowRight" });
     fireEvent.keyDown(document.body, { key: "ArrowRight", altKey: true });
     expect(controls.goRight).not.toHaveBeenCalled();
@@ -223,6 +237,7 @@ describe("reading settings", () => {
     const backend = sampleBackend(0);
     const save = vi.spyOn(backend, "setReadingSettings");
     const { settings } = show("pt-BR", backend);
+    openPanel();
     const toggle = button("Ajustes de leitura");
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
@@ -290,6 +305,7 @@ describe("reading settings", () => {
 
   it("closes with its button and with Escape, giving back the panel that was open", () => {
     show();
+    openPanel();
     fireEvent.click(button("Ajustes de leitura"));
     fireEvent.click(within(settingsPanel() as HTMLElement).getByRole("button", { name: "Fechar" }));
     expect(settingsPanel()).toBeNull();
@@ -335,7 +351,10 @@ describe("reading settings", () => {
     expect(settings().clickToTurn).toBe(false);
     fireEvent.click(screen.getByRole("radio", { name: "Rolagem" }));
     expect(settings()).toMatchObject({ textFlow: "scroll", pdfFlow: "scroll" });
-    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Clicar nas laterais para virar" })).toBeNull();
+    // This one is for both ways.
+    fireEvent.click(screen.getByRole("switch", { name: "Barras sempre visíveis" }));
+    expect(settings().barsAlwaysVisible).toBe(true);
     // One long column.
     tab("Layout");
     expect(screen.queryByRole("radio", { name: "Duas" })).toBeNull();
@@ -361,7 +380,7 @@ describe("reading settings", () => {
     tab("Comportamento");
     fireEvent.click(screen.getByRole("radio", { name: "Páginas" }));
     expect(settings()).toMatchObject({ pdfFlow: "pages", textFlow: "pages" });
-    expect(screen.getByRole("switch")).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Clicar nas laterais para virar" })).toBeTruthy();
   });
 
   it("says when a change was not saved", async () => {
@@ -444,6 +463,8 @@ describe("bookmarks", () => {
     const { ready, move, controls } = show("pt-BR", backend);
     ready();
     move(here);
+    openPanel();
+    fireEvent.click(screen.getByRole("tab", { name: "Marcadores" }));
     expect(screen.getByText("Nenhum marcador ainda.")).toBeTruthy();
     const toggle = button("Marcador");
     await act(async () => fireEvent.click(toggle));
@@ -480,6 +501,8 @@ describe("bookmarks", () => {
     await backend.addBookmark("b1", { cfi: "", segment: 6, offset: 0, quote: "", label: null });
     vi.spyOn(backend, "deleteBookmark").mockRejectedValue({ code: "storage_unavailable" });
     show("pt-BR", backend, { ...book, format: "pdf" });
+    openPanel();
+    fireEvent.click(screen.getByRole("tab", { name: "Marcadores" }));
     expect(await screen.findByRole("button", { name: "Página 7" })).toBeTruthy();
     await act(async () => fireEvent.click(button("Remover marcador")));
     expect(screen.getByRole("alert")).toBeTruthy();
@@ -616,11 +639,12 @@ describe("going around", () => {
     vi.mocked(controls.savePosition).mockImplementation(async () => void order.push("save"));
     ready();
     move(here);
-    await act(async () => fireEvent.click(button("Já li até aqui")));
+    await chooseTool("Já li até aqui");
     expect(order).toEqual(["save", "mark b1"]);
-    expect(button("Marcado como lido até aqui")).toHaveProperty("disabled", true);
+    // The menu stays open to say so.
+    expect(toolItem("Marcado como lido até aqui").getAttribute("aria-disabled")).toBe("true");
     move({ ...here, progress: 0.5 });
-    expect(button("Já li até aqui")).toHaveProperty("disabled", false);
+    expect(toolItem("Já li até aqui").getAttribute("aria-disabled")).toBeNull();
   });
 
   it("does not mark as read when the position was not saved", async () => {
@@ -630,7 +654,7 @@ describe("going around", () => {
     vi.mocked(controls.savePosition).mockRejectedValue({ code: "storage_unavailable" });
     ready();
     move(here);
-    await act(async () => fireEvent.click(button("Já li até aqui")));
+    await chooseTool("Já li até aqui");
     expect(mark).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toBeTruthy();
   });
@@ -641,6 +665,7 @@ describe("the AI panel", () => {
     const { ready, controls } = show();
     await ready();
     vi.mocked(controls.savePosition).mockRejectedValue({ code: "storage_unavailable" });
+    openPanel();
     fireEvent.click(screen.getByRole("tab", { name: "IA" }));
     const ai = await screen.findByRole("tabpanel", { name: "IA" });
     vi.mocked(controls.savePosition).mockClear();
@@ -672,7 +697,7 @@ describe("full screen", () => {
     const backend = sampleBackend(0);
     const full = vi.spyOn(backend, "setFullScreen").mockResolvedValue();
     show("pt-BR", backend);
-    await act(async () => fireEvent.click(button("Tela cheia")));
+    await chooseTool("Tela cheia");
     cleanup();
     expect(full.mock.calls).toEqual([[true], [false]]);
   });
@@ -689,6 +714,7 @@ describe("notes of the book", () => {
   it("open over the page as plain text, and Escape closes them before anything else", () => {
     const { ready, view, controls } = show();
     ready();
+    openPanel();
     act(() => view().onFootnote?.(note()));
     const balloon = screen.getByRole("dialog", { name: "Nota do livro 1" });
     expect(balloon.querySelector("p")?.textContent).toBe("See <b>The Sea</b>");
@@ -745,6 +771,7 @@ describe("time left in the chapter", () => {
     ]);
     move({ ...here, progress: 0.4, chapterEnd: 0.5 });
     await vi.waitFor(() => expect(footer()).toContain("Faltam cerca de 10 min no capítulo"));
+    openPanel();
     tab("Sumário");
     expect(panel()?.textContent).toContain("50% · Faltam cerca de 10 min");
     expect(panel()?.textContent).toContain("Lido");
@@ -887,15 +914,64 @@ describe("search in the book", () => {
   });
 });
 
+describe("the strip of the side panel", () => {
+  const tabs = () => screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label"));
+  const chosen = () => screen.getByRole("tab", { selected: true }).getAttribute("aria-label");
+  const focused = () => document.activeElement?.getAttribute("aria-label");
+
+  it("has one place for each thing, and shows only the chosen one", () => {
+    show();
+    openPanel();
+    expect(tabs()).toEqual(["IA", "Sumário", "Destaques e notas", "Caderno", "Marcadores"]);
+    for (const name of ["Marcadores", "Caderno", "Destaques e notas", "Sumário", "IA"]) {
+      fireEvent.click(screen.getByRole("tab", { name }));
+      expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+      expect(screen.getByRole("tabpanel", { name })).toBeTruthy();
+    }
+  });
+
+  it("is one stop of the keyboard; the arrows go around it and choosing is apart", () => {
+    show();
+    openPanel();
+    expect(screen.getAllByRole("tab").filter((tab) => tab.tabIndex === 0)).toHaveLength(1);
+    act(() => screen.getByRole("tab", { name: "Sumário" }).focus());
+    const press = (key: string) => fireEvent.keyDown(document.activeElement as Element, { key });
+    press("ArrowUp");
+    expect([focused(), chosen()]).toEqual(["IA", "Sumário"]);
+    press("ArrowUp");
+    expect(focused()).toBe("Marcadores");
+    press("ArrowDown");
+    expect(focused()).toBe("IA");
+    press("End");
+    expect(focused()).toBe("Marcadores");
+    fireEvent.click(document.activeElement as Element);
+    expect(chosen()).toBe("Marcadores");
+    press("Home");
+    expect(focused()).toBe("IA");
+  });
+
+  it("closes the panel, which comes back where it was", () => {
+    show();
+    openPanel();
+    fireEvent.click(screen.getByRole("tab", { name: "Marcadores" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fechar painel" }));
+    expect(panel()).toBeNull();
+    openPanel();
+    expect(chosen()).toBe("Marcadores");
+  });
+});
+
 describe("Side panel width", () => {
   const edge = () => screen.getByRole("separator", { name: "Largura do painel lateral" });
   const width = () => panel()?.style.width;
 
   it("opens at the saved width, and at 360 for the default settings", () => {
     show("pt-BR", sampleBackend(0), book, { ...DEFAULT_READING_SETTINGS, sidePanelWidth: 500 });
+    openPanel();
     expect(width()).toBe("500px");
     cleanup();
     show();
+    openPanel();
     expect(width()).toBe("360px");
   });
 
@@ -903,6 +979,7 @@ describe("Side panel width", () => {
     const backend = sampleBackend(0);
     const save = vi.spyOn(backend, "setReadingSettings");
     show("pt-BR", backend);
+    openPanel();
     fireEvent.pointerDown(edge(), { clientX: 600, button: 0, pointerId: 1 });
     fireEvent.pointerMove(edge(), { clientX: 560, pointerId: 1 });
     fireEvent.pointerMove(edge(), { clientX: 540, pointerId: 1 });
@@ -916,6 +993,7 @@ describe("Side panel width", () => {
     const backend = sampleBackend(0);
     const save = vi.spyOn(backend, "setReadingSettings");
     show("pt-BR", backend);
+    openPanel();
     fireEvent.doubleClick(edge());
     expect(save).not.toHaveBeenCalled();
   });
@@ -924,6 +1002,7 @@ describe("Side panel width", () => {
     const backend = sampleBackend(0);
     const save = vi.spyOn(backend, "setReadingSettings");
     show("pt-BR", backend, book, { ...DEFAULT_READING_SETTINGS, sidePanelWidth: 900 });
+    openPanel();
     // jsdom windows are 1024 wide: 60% is 614.
     expect(width()).toBe("614px");
     expect(edge().getAttribute("aria-valuemax")).toBe("614");

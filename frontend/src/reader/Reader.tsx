@@ -1,6 +1,5 @@
-import { MaximizeIcon, PanelLeftIcon, XIcon } from "lucide-react";
+import { CheckIcon, GaugeIcon, MaximizeIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
 import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
-import { Button } from "../components/ui/button";
 import type {
   AiSettings,
   Backend,
@@ -15,10 +14,6 @@ import type {
 import { useScreenCommands } from "../commands/screen";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
-import { BoardEdge } from "../canvas/BoardEdge";
-import { boardWidth, MIN_BOARD, MIN_BOOK } from "../canvas/boardWidth";
-import { CanvasPane } from "../canvas/CanvasPane";
-import { Tool } from "../canvas/Tools";
 import { PullPage } from "../canvas/PullButtons";
 import { useCanvas } from "../canvas/useCanvas";
 import { usePulls } from "../canvas/usePulls";
@@ -29,25 +24,28 @@ import { NO_COMFORT } from "./comfort/defaults";
 import { ReadingRuler } from "./comfort/ReadingRuler";
 import { useComfort } from "./comfort/useComfort";
 import { WarmLight } from "./comfort/WarmLight";
+import { useReaderBars } from "./bars/useReaderBars";
+import { BookmarkCorner } from "./BookmarkCorner";
+import { BoardSection } from "./BoardSection";
 import { FootnotePopover } from "./FootnotePopover";
 import { HighlightCounter } from "./highlightNav/HighlightCounter";
 import { ProgressMarks } from "./highlightNav/ProgressMarks";
 import { useHighlightNav } from "./highlightNav/useHighlightNav";
-import { LinkDialog, webLink } from "./LinkDialog";
 import { NotebookPanel } from "./notebook/NotebookPanel";
 import { useNotebook } from "./notebook/useNotebook";
-import { clampPanelWidth, DEFAULT_PANEL_WIDTH, MIN_PANEL_WIDTH } from "./panelWidth";
 import { ReaderFooter } from "./ReaderFooter";
+import { ReaderNotices } from "./ReaderNotices";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { pausingOnMove } from "./speech/pausingOnMove";
 import { type SpeechEngine, systemSpeech } from "./speech/types";
 import { useReaderSpeech } from "./speech/useReaderSpeech";
 import { useSpeedReading } from "./speed/useSpeedReading";
-import { type SideTab, SidePanel } from "./SidePanel";
+import { SidePanel } from "./SidePanel";
 import { useAiPanelEntry, useAiSelection } from "./aiReading";
 import { usePassageRequests } from "./annotations/usePassageRequests";
 import { TerminalPanel, useChats } from "./terminal/TerminalPanel";
+import type { ReaderTool } from "./ToolsMenu";
 import { TopBar } from "./TopBar";
 import type {
   BookLocation,
@@ -61,14 +59,15 @@ import type {
 import { bookmarksOn, useBookmarks } from "./useBookmarks";
 import { useChapterTime } from "./useChapterTime";
 import { useCtrlWheel, resized } from "./useCtrlWheel";
+import { useExternalLinks } from "./useExternalLinks";
 import { HistoryButtons, useMouseHistory, usePlaceHistory } from "./usePlaceHistory";
+import { useReaderLayout } from "./useReaderLayout";
+import { useReaderPanel } from "./useReaderPanel";
 import { useReaderSettings } from "./useReaderSettings";
+import { useReadUntilHere } from "./useReadUntilHere";
 import { useShortcuts } from "./useShortcuts";
-import { useFullScreen, useWindowWidth } from "./useWindow";
+import { useFullScreen } from "./useWindow";
 import { BOOK_VIEWS } from "./views";
-
-/** What shows in the place of the side panel. */
-type Panel = "toc" | "search" | "settings";
 
 const NO_AI: AiSettings = { last: null, paths: { claude: null, codex: null, opencode: null } };
 
@@ -123,8 +122,8 @@ export function Reader({
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
   const [error, setError] = useState<MessageKey | null>(null);
-  const [panel, setPanel] = useState<Panel | null>("toc");
-  const [sideTab, setSideTab] = useState<SideTab>("toc");
+  const controls = useRef<BookViewControls | null>(null);
+  const panel = useReaderPanel(controls);
   // Here, not in the panel: hiding the panel keeps the shell; closing the book ends it.
   const chats = useChats(backend, book.id);
   const { settings, changeSettings, settingsError } = useReaderSettings(
@@ -132,39 +131,35 @@ export function Reader({
     saved,
   );
   const { comfort, changeComfort, comfortError } = useComfort(backend, savedComfort);
-  const windowWidth = useWindowWidth();
-  // While the edge of the panel is dragged; saved only when it stops.
-  const [liveWidth, setLiveWidth] = useState<number | null>(null);
-  // The board of the book: beside it, or over it with the book still open under it.
-  const [canvasView, setCanvasView] = useState<"side" | "full" | null>(null);
-  const [wantedBoard, setWantedBoard] = useState<number | null>(null);
-  // Without room for the three, the panel goes over the board.
-  const least = MIN_BOOK + MIN_BOARD;
-  const panelOver = canvasView !== null && windowWidth - MIN_PANEL_WIDTH < least;
-  const beside = canvasView !== null && !panelOver;
-  const panelWidth = clampPanelWidth(
-    liveWidth ?? settings.sidePanelWidth,
-    beside ? windowWidth - MIN_BOARD : windowWidth,
-  );
+  const layout = useReaderLayout(panel.open, settings.sidePanelWidth);
+  const { covered, uncover } = layout;
   // The last action that failed; the book stays open.
   const [actionError, setActionError] = useState<MessageKey | null>(null);
+  // An error stays over the page until it is read; failing again shows it again.
+  const [errorRead, setErrorRead] = useState<MessageKey | null>(null);
   const failed = useCallback(
-    (reason: unknown) => setActionError(errorKey(reason)),
+    (reason: unknown) => {
+      setActionError(errorKey(reason));
+      setErrorRead(null);
+    },
     [],
   );
+  const viewFailed = useCallback((key: MessageKey) => {
+    setError(key);
+    setErrorRead(null);
+  }, []);
   const { bookmarks, add, remove } = useBookmarks(backend, book.id, failed);
   const notebook = useNotebook(backend, book.id, failed);
   const tellAi = useAiSelection(backend, book.id, book.format);
   const [fullScreen, setFullScreen] = useFullScreen(backend, failed);
   const [goToOpen, setGoToOpen] = useState(false);
-  const [link, setLink] = useState<string | null>(null);
+  const links = useExternalLinks(backend, () => setActionError(null), failed, t);
   const [footnote, setFootnote] = useState<ShownFootnote | null>(null);
   const closeFootnote = useCallback(() => {
     setFootnote(null);
     controls.current?.focus();
   }, []);
   const { chapterSeconds, bookSeconds } = useChapterTime(backend, book.id, location);
-  const controls = useRef<BookViewControls | null>(null);
   // A failure is already told by the view.
   usePassageRequests(backend, book.id, controls);
   useAiPanelEntry(() => void controls.current?.savePosition().catch(() => {}));
@@ -176,7 +171,7 @@ export function Reader({
     book,
     controls,
     location,
-    open: canvasView !== null,
+    open: layout.board !== null,
     onOpen: () => showCanvas("side"),
     onError: failed,
   });
@@ -188,11 +183,13 @@ export function Reader({
     t,
   });
   const { moveHighlight, loseHighlight } = annotations;
-  const canvas = useCanvas(backend, book.id, canvasView !== null, annotations.highlights, annotations.notes);
+  const canvas = useCanvas(backend, book.id, layout.board !== null, annotations.highlights, annotations.notes);
   // With the board open, its own message is on it.
   const unsaved = canvas.problem?.kind === "save" || canvas.problem?.key === "canvasUndone";
-  const canvasError = canvasView === null && unsaved ? canvas.problem?.key : null;
-  const shownError = error ?? settingsError ?? comfortError ?? actionError ?? canvasError;
+  const canvasError = layout.board === null && unsaved ? canvas.problem?.key : null;
+  const lastError = error ?? settingsError ?? comfortError ?? actionError ?? canvasError ?? null;
+  const shownError = lastError === errorRead ? null : lastError;
+  useEffect(() => setErrorRead((read) => (read === lastError ? read : null)), [lastError]);
   const [lost, setLost] = useState(false);
   const onHighlightMoved = useCallback(
     (id: string, place: HighlightPlace) => void moveHighlight(id, place),
@@ -240,6 +237,7 @@ export function Reader({
     readAloud.moved();
     speedReading.moved();
     nav.forget();
+    bars.turned();
   };
   const userMoved = useRef(moved);
   userMoved.current = moved;
@@ -275,21 +273,28 @@ export function Reader({
     setStartMarked(true);
   }, [opened]);
 
-  // What the command palette asked to search; a new number searches again.
-  const [asked, setAsked] = useState({ query: "", turn: 0 });
-  const showPanel = (next: Panel | null) => {
-    if (panel === "search") controls.current?.clearMark();
-    // The palette's query is searched once: the panel opens empty the next time.
-    if (next !== "search") setAsked(({ turn }) => ({ query: "", turn }));
-    setPanel(next);
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  const [picking, setPicking] = useState(false);
+  /** The bars have their own space; without them, only the book is on the screen. */
+  const fixedBars = settings.barsAlwaysVisible || panel.open !== null || layout.board !== null;
+  const bars = useReaderBars({
+    fixed: fixedBars,
+    notice: !opened || shownError !== null || lost || speedReading.open,
+    voice: readAloud.waits,
+    aside: picking,
+    focusBook: () => controls.current?.focus(),
+  });
+  // A click on the book closes them, and is not one for the bars.
+  const overBook = annotationMenu.menu !== null || footnote !== null;
+  useEffect(() => {
+    if (overBook) return () => bars.send({ type: "dismissed" });
+  }, [overBook, bars]);
+  const onScrollBar = useCallback((height: number) => bars.area.current?.style.setProperty("--scroll-bar", `${height}px`), [bars]);
+
+  const showCanvas = (next: typeof layout.board) => {
+    layout.setBoard(next);
+    if (next !== null && layout.board === null && layout.isTight) panel.show(null);
   };
-  const showCanvas = (next: typeof canvasView) => {
-    setCanvasView(next);
-    if (next === null) return;
-    if (canvasView === null && windowWidth - MIN_PANEL_WIDTH < least) showPanel(null);
-  };
-  /** Whatever happens in the book has to be seen: the board stops covering it. */
-  const uncover = useCallback(() => setCanvasView((view) => view && "side"), []);
   const goToPassage = useCallback(
     (place: Omit<BookPlace, "quote">) => {
       uncover();
@@ -305,13 +310,6 @@ export function Reader({
     },
     [goToPassage],
   );
-  // "Aa" covers the panel for a moment: closing it brings that one back.
-  const underSettings = useRef<Panel | null>(null);
-  const toggleSettings = () => {
-    if (panel === "settings") return showPanel(underSettings.current);
-    underSettings.current = panel;
-    showPanel("settings");
-  };
   const showHit = (hit: SearchHit, occurrence: number) => {
     uncover();
     controls.current?.show(hit, occurrence);
@@ -335,16 +333,7 @@ export function Reader({
       return false;
     }
   };
-  // Links of other kinds (mail, files) do nothing.
-  const onExternalLink = useCallback(
-    (href: string) => setLink(webLink(href)),
-    [],
-  );
-  const openLink = () => {
-    setActionError(null);
-    if (link) backend.openExternalLink(link).catch(failed);
-    setLink(null);
-  };
+  const readUntilHere = useReadUntilHere(location?.progress ?? null, markReadUntilHere);
 
   useCtrlWheel((direction) => {
     // A PDF zooms from the size on screen, which only its view knows.
@@ -353,10 +342,6 @@ export function Reader({
     if (next.fontSize !== settings.fontSize) changeSettings(next);
   });
 
-  const openTab = (tab: SideTab) => {
-    showPanel("toc");
-    setSideTab(tab);
-  };
   useScreenCommands({
     kind: "reader",
     toc: toc ?? [],
@@ -365,18 +350,23 @@ export function Reader({
       controls.current?.goTo(href);
       controls.current?.focus();
     },
-    search: (query) => {
-      if (query) setAsked((last) => ({ query, turn: last.turn + 1 }));
-      showPanel("search");
-    },
-    openTab,
+    search: panel.search,
+    openTab: panel.openTab,
   });
 
-  /** The board is over the book: its keys wait. */
-  const covered = canvasView === "full";
   const uncovered = (action: () => void) => () => {
     if (!speedReading.open) action();
   };
+  const startSpeedReading = () => {
+    uncover();
+    readAloud.close();
+    speedReading.start();
+  };
+  const noteHere = () => {
+    uncover();
+    addNote();
+  };
+  /** With the board over the book, its keys wait. */
   const inBook = (action: () => void) =>
     uncovered(() => {
       if (!covered) action();
@@ -390,9 +380,6 @@ export function Reader({
     history.forward();
   };
   useMouseHistory(inBook(goBack), inBook(goForward));
-  const besidePanel = panel === null || panelOver ? 0 : panel === "toc" ? panelWidth : DEFAULT_PANEL_WIDTH;
-  const space = windowWidth - besidePanel;
-  const canvasWidth = boardWidth(wantedBoard, space);
 
   useShortcuts({
     // Speed reading has a use of its own for this key.
@@ -400,8 +387,8 @@ export function Reader({
     right: inBook(() => controls.current?.goRight()),
     back: inBook(goBack),
     forward: inBook(goForward),
-    search: uncovered(() => showPanel("search")),
-    goTo: inBook(() => setGoToOpen(location !== null && !link)),
+    search: uncovered(() => panel.show("search")),
+    goTo: inBook(() => setGoToOpen(location !== null && !links.asking)),
     bookmark: inBook(toggleBookmark),
     note: inBook(addNote),
     nextHighlight: inBook(annotationMenu.showNext),
@@ -410,165 +397,157 @@ export function Reader({
     fullScreen: () => setFullScreen(!fullScreen),
     escape: () => {
       // The browser closes the dialog itself.
-      if (link || speedReading.open) return false;
-      if (panel === "settings") showPanel(underSettings.current);
-      else if (panel === "search") showPanel(null);
+      if (links.asking || speedReading.open) return false;
+      if (panel.open === "settings") panel.toggleSettings();
+      else if (panel.open === "search") panel.show(null);
       else if (readAloud.open) readAloud.close();
       else if (startMarked) {
         controls.current?.clearMark();
         setStartMarked(false);
-      } else if (covered) setCanvasView("side");
+      } else if (covered) layout.setBoard("side");
       else if (fullScreen) setFullScreen(false);
-      else return false;
+      else {
+        bars.send({ type: "asked" });
+        return false;
+      }
       return true;
     },
   });
 
+  /** Under "⋯", in this order. */
+  const tools: ReaderTool[] = [
+    {
+      name: t.readAloud,
+      Icon: Volume2Icon,
+      on: readAloud.open,
+      // It still opens, to say how to get a voice.
+      note: readAloud.missing,
+      onChoose: () => {
+        // Both mark the sentence on the page.
+        speedReading.moved();
+        readAloud.toggle();
+      },
+    },
+    ...(book.format === "pdf" ? [] : [{ name: t.speedReading, Icon: GaugeIcon, onChoose: startSpeedReading }]),
+    { name: t.noteHere, Icon: StickyNoteIcon, keys: "Ctrl+M", onChoose: noteHere },
+    { name: t.bookCanvas, Icon: ShapesIcon, on: layout.board !== null, onChoose: () => showCanvas(layout.board === null ? "side" : null) },
+    { name: readUntilHere.isMarked ? t.readUntilHereDone : t.readUntilHere, Icon: CheckIcon, disabled: !location || readUntilHere.isMarked, keepOpen: true, onChoose: () => void readUntilHere.mark() },
+    { name: t.fullScreen, Icon: MaximizeIcon, keys: "F11", on: fullScreen, onChoose: () => setFullScreen(!fullScreen) },
+  ];
+
   return (
-    <div className="relative flex h-screen flex-col overflow-hidden bg-background text-foreground">
-      <div className="shrink-0" inert={speedReading.open}>
-        <TopBar
-          title={book.title}
-          chapter={location?.chapter ?? null}
-          canvasOpen={canvasView !== null}
-          onToggleCanvas={() => showCanvas(canvasView === null ? "side" : null)}
-          panelOpen={panel === "toc"}
-          onTogglePanel={() => {
-            showPanel(panel === "toc" ? null : "toc");
-            // There it is to take highlights and notes to the board.
-            if (panelOver && panel !== "toc") setSideTab("notes");
-          }}
-          searchOpen={panel === "search"}
-          onToggleSearch={() => showPanel(panel === "search" ? null : "search")}
-          settingsOpen={panel === "settings"}
-          onToggleSettings={toggleSettings}
-          bookmarked={marked.length > 0}
-          onToggleBookmark={toggleBookmark}
-          onAddNote={() => {
-            uncover();
-            addNote();
-          }}
-          fullScreen={fullScreen}
-          onToggleFullScreen={() => setFullScreen(!fullScreen)}
-          readingAloud={readAloud.open}
-          noVoice={readAloud.missing}
-          onToggleReadAloud={() => {
-            // Both mark the sentence on the page.
-            speedReading.moved();
-            readAloud.toggle();
-          }}
-          onSpeedReading={
-            book.format === "pdf"
-              ? null
-              : () => {
-                  uncover();
-                  readAloud.close();
-                  speedReading.start();
-                }
-          }
-          onClose={onClose}
-          history={<HistoryButtons history={history} onBack={goBack} onForward={goForward} t={t} />}
-          t={t}
-        />
-      </div>
-      <div
-        inert={speedReading.open}
-        className={`relative flex min-h-0 flex-1 ${panelOver ? "[&>#reader-panel]:absolute [&>#reader-panel]:inset-y-0 [&>#reader-panel]:right-0 [&>#reader-panel]:z-20" : ""}`}
-      >
-        <main
-          ref={page}
-          inert={covered}
-          className="relative flex min-w-0 flex-1 flex-col"
-          // Scrolling a PDF by hand; Ctrl+wheel only zooms.
-          onWheel={(event) => !event.ctrlKey && moved()}
-        >
-          {shownError && (
-            <p role="alert" className="px-6 pt-4 text-destructive">
-              {t[shownError]}
-            </p>
-          )}
-          {lost && (
-            <p
-              role="status"
-              className="flex items-center gap-2 px-6 pt-2 text-sm"
-            >
-              {t.highlightLost}
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => setLost(false)}
-              >
-                {t.close}
-              </Button>
-            </p>
-          )}
-          {!toc && !error && (
-            <p className="absolute inset-x-0 top-4 text-center text-sm text-muted-foreground">
-              {t.openingBook}
-            </p>
-          )}
-          <ReadingRuler ruler={comfort.ruler}>
-            {(onPointer) => (
-              <View
-                backend={backend}
-                book={book}
-                t={t}
-                settings={settings}
-                onSettings={changeSettings}
-                onReady={onReady}
-                onToc={setToc}
-                onLocation={onLocation}
-                onError={setError}
-                onExternalLink={onExternalLink}
-                highlights={annotations.highlights}
-                notes={annotations.notes}
-                onSelection={(selection) => {
-                  annotationMenu.onSelection(selection);
-                  tellAi(selection);
-                }}
-                onFootnote={setFootnote}
-                onMoved={moved}
-                onLeaving={history.leaving}
-                onAnnotation={annotationMenu.onAnnotation}
-                onHighlightMoved={onHighlightMoved}
-                onHighlightLost={onHighlightLost}
-                onPointer={onPointer}
-              />
-            )}
-          </ReadingRuler>
-          {readAloud.bar}
-          <div className="shrink-0">
-            <ReaderFooter
-              location={location}
-              chapterSeconds={chapterSeconds}
-              language={language}
-              goToOpen={goToOpen}
-              onGoToOpen={setGoToOpen}
-              onGoToPage={(typed) => controls.current?.goToPage(typed) ?? false}
-              onGoToProgress={
-                book.format === "pdf"
-                  ? null
-                  : (progress) => controls.current?.goToProgress?.(progress)
-              }
-              onReadUntilHere={markReadUntilHere}
-              marks={<ProgressMarks clusters={nav.clusters} highlights={annotations.highlights} onGo={nav.goToMark} t={t} />}
-              extra={
-                nav.any && <HighlightCounter {...nav.counter} color={nav.color} onColor={nav.setColor} onJump={nav.jump} t={t} />
-              }
+    <div className="relative h-screen overflow-hidden bg-background text-foreground">
+      <div className="relative flex h-full" inert={speedReading.open}>
+        <div ref={bars.area} data-bars={fixedBars ? "fixed" : "floating"} data-format={book.format} className="relative flex min-w-0 flex-1 flex-col overflow-clip">
+          <div data-bar="top" className="shrink-0">
+            <TopBar
+              title={book.title}
+              chapter={location?.chapter ?? null}
+              searchOpen={panel.open === "search"}
+              onToggleSearch={() => panel.show(panel.open === "search" ? null : "search")}
+              settingsOpen={panel.open === "settings"}
+              onToggleSettings={panel.toggleSettings}
+              aiOpen={panel.open === "toc" && panel.tab === "ai"}
+              onToggleAi={() => (panel.open === "toc" && panel.tab === "ai" ? panel.show(null) : panel.openTab("ai"))}
+              panelOpen={panel.open === "toc"}
+              onTogglePanel={() => {
+                panel.show(panel.open === "toc" ? null : "toc");
+                // There it is to take highlights and notes to the board.
+                if (layout.panelOver && panel.open !== "toc") panel.setTab("notes");
+              }}
+              tools={tools}
+              onClose={onClose}
+              history={<HistoryButtons history={history} onBack={goBack} onForward={goForward} t={t} />}
               t={t}
             />
           </div>
-        </main>
-        {canvasView && (
-          // In full it only grows over the book, which keeps its width and its pages.
-          <section aria-label={t.canvas} className={`shrink-0 ${covered ? "" : "relative"}`} style={{ width: canvasWidth }}>
-            <div
-              className={`absolute inset-y-0 left-0 flex flex-col bg-background ${covered ? "z-10" : "right-0 border-l border-border"}`}
-              style={covered ? { right: besidePanel } : undefined}
+          <div className="relative flex min-h-0 flex-1">
+            <main
+              ref={page}
+              inert={covered}
+              className="relative flex min-w-0 flex-1 flex-col"
+              // Scrolling a PDF by hand; Ctrl+wheel only zooms.
+              onWheel={(event) => !event.ctrlKey && moved()}
             >
-              {!covered && <BoardEdge width={canvasWidth} space={space} onWidth={setWantedBoard} t={t} />}
-              <CanvasPane
+              <div data-bar="tools" className="shrink-0">
+                <div ref={setToolbar} />
+                <ReaderNotices error={shownError} onErrorRead={opened ? () => setErrorRead(shownError) : null} lost={lost} onLostRead={() => setLost(false)} t={t} />
+              </div>
+              {!opened && !error && <p className="absolute inset-x-0 top-18 text-center text-sm text-muted-foreground">{t.openingBook}</p>}
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <ReadingRuler ruler={comfort.ruler}>
+                  {(onPointer) => (
+                    <View
+                      backend={backend}
+                      book={book}
+                      t={t}
+                      settings={settings}
+                      onSettings={changeSettings}
+                      onReady={onReady}
+                      onToc={setToc}
+                      onLocation={onLocation}
+                      onError={viewFailed}
+                      onExternalLink={links.onExternalLink}
+                      highlights={annotations.highlights}
+                      notes={annotations.notes}
+                      onSelection={(selection) => {
+                        annotationMenu.onSelection(selection);
+                        tellAi(selection);
+                      }}
+                      onFootnote={setFootnote}
+                      onMoved={moved}
+                      onLeaving={history.leaving}
+                      onAnnotation={annotationMenu.onAnnotation}
+                      onHighlightMoved={onHighlightMoved}
+                      onHighlightLost={onHighlightLost}
+                      onPointer={(clientY, clientX = 0) => {
+                        onPointer(clientY);
+                        bars.pointer(clientX, clientY);
+                      }}
+                      onPageClick={(kind) => bars.send({ type: kind === "single" ? "clicked" : "doubleClicked" })}
+                      underBars={!fixedBars}
+                      toolbar={toolbar}
+                      onScrollBar={onScrollBar}
+                      onPicking={setPicking}
+                    />
+                  )}
+                </ReadingRuler>
+                {opened && <BookmarkCorner marked={marked.length > 0} onToggle={toggleBookmark} settings={settings} isPdf={book.format === "pdf"} t={t} />}
+              </div>
+              {/* The voice bar covers no text either. */}
+              {readAloud.open && !fixedBars && <div aria-hidden="true" className="h-12 shrink-0" />}
+              <div data-bar="bottom" className="shrink-0">
+                {readAloud.bar}
+                <ReaderFooter
+                  location={location}
+                  chapterSeconds={chapterSeconds}
+                  language={language}
+                  goToOpen={goToOpen}
+                  onGoToOpen={setGoToOpen}
+                  onGoToPage={(typed) => controls.current?.goToPage(typed) ?? false}
+                  onGoToProgress={
+                    book.format === "pdf"
+                      ? null
+                      : (progress) => controls.current?.goToProgress?.(progress)
+                  }
+                  onWent={() => controls.current?.focus()}
+                  marks={<ProgressMarks clusters={nav.clusters} highlights={annotations.highlights} onGo={nav.goToMark} t={t} />}
+                  extra={
+                    nav.any && <HighlightCounter {...nav.counter} color={nav.color} onColor={nav.setColor} onJump={nav.jump} t={t} />
+                  }
+                  t={t}
+                />
+              </div>
+            </main>
+            {layout.board && (
+              <BoardSection
                 ref={boardRef}
+                full={covered}
+                onFull={(full) => showCanvas(full ? "full" : "side")}
+                onClose={() => showCanvas(null)}
+                width={layout.boardWidth}
+                space={layout.space}
+                onWidth={layout.setBoardWidth}
                 state={canvas}
                 store={backend}
                 bookId={book.id}
@@ -579,107 +558,96 @@ export function Reader({
                 onGoTo={goFromBoard}
                 onOpenLink={(url) => void backend.openExternalLink(url).catch(failed)}
                 t={t}
-              >
-                <Tool
-                  name={covered ? t.canvasSide : t.canvasFull}
-                  Icon={covered ? PanelLeftIcon : MaximizeIcon}
-                  onClick={() => showCanvas(covered ? "side" : "full")}
+              />
+            )}
+          </div>
+        </div>
+        <div className={layout.panelOver ? "contents [&>#reader-panel]:absolute [&>#reader-panel]:top-14 [&>#reader-panel]:right-0 [&>#reader-panel]:bottom-0 [&>#reader-panel]:z-20" : "contents"}>
+          {panel.open === "settings" && (
+            <SettingsPanel
+              settings={settings}
+              format={book.format}
+              onSettings={changeSettings}
+              comfort={comfort}
+              onComfort={changeComfort}
+              onClose={panel.toggleSettings}
+              t={t}
+            />
+          )}
+          {panel.open === "search" && (
+            <SearchPanel
+              key={panel.asked.turn}
+              initialQuery={panel.asked.query}
+              backend={backend}
+              book={book}
+              onShow={showHit}
+              onClose={() => panel.show(null)}
+              t={t}
+            />
+          )}
+          {panel.open === "toc" && (
+            <SidePanel
+              tab={panel.tab}
+              onTab={panel.setTab}
+              onClose={() => panel.show(null)}
+              ai={
+                <TerminalPanel
+                  chats={chats}
+                  backend={backend}
+                  bookId={book.id}
+                  ai={ai}
+                  noticeSeen={terminalNoticeSeen}
+                  onDismissNotice={onDismissTerminalNotice}
+                  t={t}
                 />
-                <Tool name={t.closeCanvas} Icon={XIcon} onClick={() => showCanvas(null)} />
-              </CanvasPane>
-            </div>
-          </section>
-        )}
-        {panel === "settings" && (
-          <SettingsPanel
-            settings={settings}
-            format={book.format}
-            onSettings={changeSettings}
-            comfort={comfort}
-            onComfort={changeComfort}
-            onClose={toggleSettings}
-            t={t}
-          />
-        )}
-        {panel === "search" && (
-          <SearchPanel
-            key={asked.turn}
-            initialQuery={asked.query}
-            backend={backend}
-            book={book}
-            onShow={showHit}
-            onClose={() => showPanel(null)}
-            t={t}
-          />
-        )}
-        {panel === "toc" && (
-          <SidePanel
-            tab={sideTab}
-            onTab={setSideTab}
-            ai={
-              <TerminalPanel
-                chats={chats}
-                backend={backend}
-                bookId={book.id}
-                ai={ai}
-                noticeSeen={terminalNoticeSeen}
-                onDismissNotice={onDismissTerminalNotice}
-                t={t}
-              />
-            }
-            noteCount={annotations.highlights.length + annotations.notes.length}
-            notes={
-              <NotesPanel
-                format={book.format}
-                highlights={annotations.highlights}
-                notes={annotations.notes}
-                onGoTo={goToPassage}
-                onExport={() => backend.exportNotesMarkdown(book.id)}
-                onAddCard={
-                  canvasView && canvas.canvas
-                    ? (source, at) => board.current?.addCard(source, at)
-                    : undefined
-                }
-                t={t}
-              />
-            }
-            notebook={<NotebookPanel notebook={notebook} onAllNotes={() => setSideTab("notes")} t={t} />}
-            toc={toc}
-            currentHref={location?.tocHref ?? null}
-            progress={location?.progress ?? Number.NaN}
-            bookSeconds={bookSeconds}
-            approximatePages={location?.page?.approximate ?? false}
-            onGoTo={(href) => {
-              uncover();
-              controls.current?.goTo(href);
-            }}
-            bookmarks={bookmarks}
-            onBookmark={goToPassage}
-            onRemoveBookmark={(id) => void remove(id)}
-            width={panelWidth}
-            windowWidth={beside ? windowWidth - MIN_BOARD : windowWidth}
-            onWidth={setLiveWidth}
-            onWidthSaved={(width) => {
-              setLiveWidth(width);
-              if (width !== settings.sidePanelWidth)
-                changeSettings({ ...settings, sidePanelWidth: width });
-            }}
-            t={t}
-          />
-        )}
+              }
+              noteCount={annotations.highlights.length + annotations.notes.length}
+              notes={
+                <NotesPanel
+                  format={book.format}
+                  highlights={annotations.highlights}
+                  notes={annotations.notes}
+                  onGoTo={goToPassage}
+                  onExport={() => backend.exportNotesMarkdown(book.id)}
+                  onAddCard={
+                    layout.board && canvas.canvas
+                      ? (source, at) => board.current?.addCard(source, at)
+                      : undefined
+                  }
+                  t={t}
+                />
+              }
+              notebook={<NotebookPanel notebook={notebook} onAllNotes={() => panel.setTab("notes")} t={t} />}
+              toc={toc}
+              currentHref={location?.tocHref ?? null}
+              progress={location?.progress ?? Number.NaN}
+              bookSeconds={bookSeconds}
+              approximatePages={location?.page?.approximate ?? false}
+              onGoTo={(href) => {
+                uncover();
+                controls.current?.goTo(href);
+              }}
+              bookmarks={bookmarks}
+              onBookmark={goToPassage}
+              onRemoveBookmark={(id) => void remove(id)}
+              width={layout.panelWidth}
+              windowWidth={layout.panelSpace}
+              onWidth={layout.setPanelWidth}
+              onWidthSaved={(width) => {
+                layout.setPanelWidth(width);
+                if (width !== settings.sidePanelWidth)
+                  changeSettings({ ...settings, sidePanelWidth: width });
+              }}
+              t={t}
+            />
+          )}
+        </div>
       </div>
       {speedReading.screen}
       <WarmLight warm={comfort.warm} />
       {annotationMenu.menu}
       {footnote && <FootnotePopover note={footnote} onClose={closeFootnote} t={t} />}
-      {link && (
-        <LinkDialog
-          url={link}
-          onOpen={openLink}
-          onClose={() => setLink(null)}
-          t={t}
-        />
-      )}
+      {links.dialog}
     </div>
   );
 }
