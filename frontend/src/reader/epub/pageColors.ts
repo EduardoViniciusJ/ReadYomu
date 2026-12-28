@@ -124,6 +124,12 @@ export function highlighted({ highlightBlend, highlightOpacity: alpha }: PageCol
   return `#${mixed.map((value) => value.toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** The red of the letter that guides the eye, or the color of the text where no red reads well. */
+export function guideColor(page: PageColors): string {
+  const reds = page.dark ? ["#F87171", "#FCA5A5"] : ["#DC2626", "#B91C1C", "#991B1B"];
+  return reds.find((red) => contrast(red, page.background) >= MIN_CONTRAST) ?? page.text;
+}
+
 /** WCAG contrast ratio, from 1 to 21. */
 export function contrast(first: string, second: string): number {
   const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a) as [number, number];

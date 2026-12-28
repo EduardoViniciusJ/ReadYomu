@@ -1,7 +1,7 @@
 import type { FoliateView } from "../../vendor/foliate-js/view.js";
 import { markRange, offsetOf, rangeAt } from "../textMatch";
 import { type Sentence, sentencesOf } from "./sentences";
-import type { SpeechCursor, SpeechSource } from "./types";
+import type { SpeechCursor, SpeechSource, SpokenSentence } from "./types";
 
 export const READING_MARK = "reading";
 
@@ -12,12 +12,32 @@ interface Options {
   visible: () => Range | null;
 }
 
-/** EPUB and TXT: the sentences of each section, turning the pages as they are said. */
-export function epubSpeech({ view, language, visible }: Options): SpeechSource {
-  return { open: () => cursor(view, language, visible) };
+/** A sentence that also says where it is in the page. */
+export interface BookSentence extends SpokenSentence {
+  sentence: Sentence;
+  doc: Document;
+  /** The word at `index` of `text` is on the page the book shows. */
+  isOnScreen(index: number): boolean;
 }
 
-function cursor(view: FoliateView, language: string | null, visible: () => Range | null): SpeechCursor {
+interface EpubCursor extends SpeechCursor {
+  next(): Promise<BookSentence | null>;
+}
+
+export interface EpubSpeech extends SpeechSource {
+  open(): EpubCursor;
+  hasSelection(): boolean;
+}
+
+/** EPUB and TXT: the sentences of each section, turning the pages as they are said. */
+export function epubSpeech({ view, language, visible }: Options): EpubSpeech {
+  return {
+    open: () => cursor(view, language, visible),
+    hasSelection: () => view.renderer?.getContents()[0]?.doc.getSelection()?.isCollapsed === false,
+  };
+}
+
+function cursor(view: FoliateView, language: string | null, visible: () => Range | null): EpubCursor {
   const current = () => view.renderer?.getContents()[0];
   let index = -1;
   let queue: Sentence[] = [];
@@ -65,12 +85,15 @@ function cursor(view: FoliateView, language: string | null, visible: () => Range
     return true;
   };
 
+  const isSeen = (range: Range) => {
+    const screen = visible();
+    const sameDoc = screen?.startContainer.ownerDocument === range.startContainer.ownerDocument;
+    return sameDoc && screen?.isPointInRange(range.endContainer, range.endOffset) === true;
+  };
   /** Turns to the page of `offset` when it is not the one on screen. */
   const reveal = (doc: Document, offset: number) => {
     const range = rangeAt(doc.body, offset, offset + 1);
-    const screen = visible();
-    const seen = screen && screen.startContainer.ownerDocument === doc && screen.isPointInRange(range.endContainer, range.endOffset);
-    if (!seen) void view.renderer?.scrollToAnchor(range);
+    if (!isSeen(range)) void view.renderer?.scrollToAnchor(range);
   };
 
   const clear = () => marked?.defaultView?.CSS?.highlights?.delete(READING_MARK);
@@ -85,6 +108,12 @@ function cursor(view: FoliateView, language: string | null, visible: () => Range
       if (!doc) return null;
       return {
         text: sentence.text,
+        sentence,
+        doc,
+        isOnScreen(at) {
+          const offset = sentence.offsetAt(at);
+          return isSeen(rangeAt(doc.body, offset, offset + 1));
+        },
         show() {
           clear();
           marked = doc;

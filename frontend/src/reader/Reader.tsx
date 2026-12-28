@@ -42,6 +42,7 @@ import { SettingsPanel } from "./settings/SettingsPanel";
 import { pausingOnMove } from "./speech/pausingOnMove";
 import { type SpeechEngine, systemSpeech } from "./speech/types";
 import { useReaderSpeech } from "./speech/useReaderSpeech";
+import { useSpeedReading } from "./speed/useSpeedReading";
 import { type SideTab, SidePanel } from "./SidePanel";
 import { useAiPanelEntry, useAiSelection } from "./aiReading";
 import { TerminalPanel, useChats } from "./terminal/TerminalPanel";
@@ -220,12 +221,15 @@ export function Reader({
       annotationMenu.dismiss();
     },
   });
-  const onMoved = () => {
+  const speedReading = useSpeedReading({ controls, annotations, settings, onSettings: changeSettings, error: shownError, t });
+  /** The user went to another place: the voice, speed reading and the jumps start from there. */
+  const moved = () => {
     readAloud.moved();
+    speedReading.moved();
     nav.forget();
   };
-  const userMoved = useRef(onMoved);
-  userMoved.current = onMoved;
+  const userMoved = useRef(moved);
+  userMoved.current = moved;
 
   const history = usePlaceHistory();
   const { remember, arrived } = history;
@@ -349,9 +353,13 @@ export function Reader({
 
   /** The board is over the book: its keys wait. */
   const covered = canvasView === "full";
-  const inBook = (action: () => void) => () => {
-    if (!covered) action();
+  const uncovered = (action: () => void) => () => {
+    if (!speedReading.open) action();
   };
+  const inBook = (action: () => void) =>
+    uncovered(() => {
+      if (!covered) action();
+    });
   const goBack = () => {
     uncover();
     history.back();
@@ -366,11 +374,12 @@ export function Reader({
   const canvasWidth = boardWidth(wantedBoard, space);
 
   useShortcuts({
-    left: inBook(() => controls.current?.goLeft()),
+    // Speed reading has a use of its own for this key.
+    left: speedReading.open ? () => false : inBook(() => controls.current?.goLeft()),
     right: inBook(() => controls.current?.goRight()),
     back: inBook(goBack),
     forward: inBook(goForward),
-    search: () => showPanel("search"),
+    search: uncovered(() => showPanel("search")),
     goTo: inBook(() => setGoToOpen(location !== null && !link)),
     bookmark: inBook(toggleBookmark),
     note: inBook(addNote),
@@ -380,7 +389,7 @@ export function Reader({
     fullScreen: () => setFullScreen(!fullScreen),
     escape: () => {
       // The browser closes the dialog itself.
-      if (link) return false;
+      if (link || speedReading.open) return false;
       if (panel === "settings") showPanel(underSettings.current);
       else if (panel === "search") showPanel(null);
       else if (readAloud.open) readAloud.close();
@@ -396,7 +405,7 @@ export function Reader({
 
   return (
     <div className="relative flex h-screen flex-col overflow-hidden bg-background text-foreground">
-      <div className="shrink-0">
+      <div className="shrink-0" inert={speedReading.open}>
         <TopBar
           title={book.title}
           chapter={location?.chapter ?? null}
@@ -422,13 +431,27 @@ export function Reader({
           onToggleFullScreen={() => setFullScreen(!fullScreen)}
           readingAloud={readAloud.open}
           noVoice={readAloud.missing}
-          onToggleReadAloud={readAloud.toggle}
+          onToggleReadAloud={() => {
+            // Both mark the sentence on the page.
+            speedReading.moved();
+            readAloud.toggle();
+          }}
+          onSpeedReading={
+            book.format === "pdf"
+              ? null
+              : () => {
+                  uncover();
+                  readAloud.close();
+                  speedReading.start();
+                }
+          }
           onClose={onClose}
           history={<HistoryButtons history={history} onBack={goBack} onForward={goForward} t={t} />}
           t={t}
         />
       </div>
       <div
+        inert={speedReading.open}
         className={`relative flex min-h-0 flex-1 ${panelOver ? "[&>#reader-panel]:absolute [&>#reader-panel]:inset-y-0 [&>#reader-panel]:right-0 [&>#reader-panel]:z-20" : ""}`}
       >
         <main
@@ -436,7 +459,7 @@ export function Reader({
           inert={covered}
           className="relative flex min-w-0 flex-1 flex-col"
           // Scrolling a PDF by hand; Ctrl+wheel only zooms.
-          onWheel={(event) => !event.ctrlKey && onMoved()}
+          onWheel={(event) => !event.ctrlKey && moved()}
         >
           {shownError && (
             <p role="alert" className="px-6 pt-4 text-destructive">
@@ -483,7 +506,7 @@ export function Reader({
                   tellAi(selection);
                 }}
                 onFootnote={setFootnote}
-                onMoved={onMoved}
+                onMoved={moved}
                 onLeaving={history.leaving}
                 onAnnotation={annotationMenu.onAnnotation}
                 onHighlightMoved={onHighlightMoved}
@@ -621,6 +644,7 @@ export function Reader({
           />
         )}
       </div>
+      {speedReading.screen}
       <WarmLight warm={comfort.warm} />
       {annotationMenu.menu}
       {footnote && <FootnotePopover note={footnote} onClose={closeFootnote} t={t} />}

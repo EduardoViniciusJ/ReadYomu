@@ -21,7 +21,9 @@ fn settings() -> Value {
         "pdfFlow": "pages",
         "pdfTheme": "dark",
         "pdfKeepImages": false,
-        "pdfZoom": 150
+        "pdfZoom": 150,
+        "speedReadingWpm": 325,
+        "lineColors": true
     })
 }
 
@@ -55,6 +57,7 @@ fn numbers_at_the_limits_are_accepted_and_past_them_refused() {
         ("pdfZoom", 50, 400),
         ("sidePanelWidth", 280, 2000),
         ("fontWeight", 400, 700),
+        ("speedReadingWpm", 100, 600),
     ] {
         for value in [least, most] {
             let checked = serde_json::to_value(with(field, json!(value)).unwrap()).unwrap();
@@ -240,7 +243,7 @@ fn every_named_choice_is_kept_and_any_other_refused() {
 
 #[test]
 fn switches_are_kept_and_must_be_true_or_false() {
-    for field in ["clickToTurn", "pdfKeepImages"] {
+    for field in ["clickToTurn", "pdfKeepImages", "lineColors"] {
         for value in [true, false] {
             assert_eq!(opened(field, json!(value)).unwrap()[field], value);
         }
@@ -270,6 +273,8 @@ fn settings_saved_before_the_new_choices_still_open_as_the_book_was_shown() {
         ("pageMargin", json!(48)),
         ("clickToTurn", json!(true)),
         ("pdfKeepImages", json!(true)),
+        ("speedReadingWpm", json!(250)),
+        ("lineColors", json!(false)),
     ];
     defaults.extend(CHOICES.map(|(field, _, default)| (field, json!(default))));
     let mut saved = settings();

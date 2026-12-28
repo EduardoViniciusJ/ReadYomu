@@ -279,6 +279,15 @@ describe("reading settings", () => {
     expect(settings()).toMatchObject({ pageTheme: "dark", customColor: "#aa3355" });
   });
 
+  it("turns the gradient of the lines on, which starts off", () => {
+    const { settings } = show();
+    fireEvent.click(button("Ajustes de leitura"));
+    tab("Tema");
+    expect(settings().lineColors).toBe(false);
+    fireEvent.click(screen.getByRole("switch", { name: "Gradiente nas linhas" }));
+    expect(settings().lineColors).toBe(true);
+  });
+
   it("closes with its button and with Escape, giving back the panel that was open", () => {
     show();
     fireEvent.click(button("Ajustes de leitura"));

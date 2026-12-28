@@ -1,4 +1,4 @@
-import { ALargeSmallIcon, ArrowLeftIcon, BookmarkIcon, LanguagesIcon, MaximizeIcon, PanelRightIcon, SearchIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
+import { ALargeSmallIcon, ArrowLeftIcon, BookmarkIcon, GaugeIcon, LanguagesIcon, MaximizeIcon, PanelRightIcon, SearchIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../components/ui/button";
 import { IconButton } from "../components/ui/icon-button";
@@ -26,6 +26,8 @@ interface TopBarProps {
   /** Why it cannot read this book; the button then looks off and the bar says it. */
   noVoice: string | null;
   onToggleReadAloud: () => void;
+  /** Null for a book it cannot read one word at a time. */
+  onSpeedReading: (() => void) | null;
   onClose: () => void;
   /** Back and forward between places. */
   history?: ReactNode;
@@ -35,7 +37,7 @@ interface TopBarProps {
 /** UI-SPEC order: back, title · chapter, reading tools, then canvas, panel and full screen. */
 export function TopBar(props: TopBarProps) {
   const { title, chapter, panelOpen, onTogglePanel, searchOpen, onToggleSearch, settingsOpen, onToggleSettings, onClose, t } = props;
-  const { readingAloud, noVoice, onToggleReadAloud } = props;
+  const { readingAloud, noVoice, onToggleReadAloud, onSpeedReading } = props;
   const { bookmarked, onToggleBookmark, onAddNote, fullScreen, onToggleFullScreen, canvasOpen, onToggleCanvas } = props;
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-3">
@@ -77,6 +79,11 @@ export function TopBar(props: TopBarProps) {
       >
         <Volume2Icon />
       </IconButton>
+      {onSpeedReading && (
+        <IconButton aria-label={t.speedReading} onClick={onSpeedReading}>
+          <GaugeIcon />
+        </IconButton>
+      )}
       <Toggle name={t.bookmark} keys="Ctrl+D" pressed={bookmarked} onClick={onToggleBookmark}>
         <BookmarkIcon />
       </Toggle>
