@@ -1,8 +1,11 @@
-use readyomu_domain::{CanvasColor, CanvasNodeKind, CanvasRect, Color, check_canvas_size};
+use readyomu_domain::{
+    CanvasColor, CanvasNodeKind, CanvasRect, CanvasShape, Color, check_canvas_size,
+};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
 use super::canvas_strokes::{CanvasStroke, check_drawing, write_strokes};
-use super::{Library, StoreError, found, now, read_tag};
+use super::notes::{NotePoint, read_point};
+use super::{Library, StoreError, found, now, read_tag, to_json};
 
 /// A card or a group on the board.
 #[derive(Debug, Clone, PartialEq)]
@@ -15,6 +18,10 @@ pub struct CanvasNode {
     pub rect: CanvasRect,
     pub body: String,
     pub color: Option<CanvasColor>,
+    pub image_id: Option<String>,
+    /// Of a page of the book.
+    pub place: Option<NotePoint>,
+    pub shape: Option<CanvasShape>,
 }
 
 /// An arrow between two nodes.
@@ -151,16 +158,21 @@ fn write_nodes(tx: &Transaction, book_id: &str, nodes: &[CanvasNode]) -> Result<
     // No row changes when the id is of another book.
     let mut statement = tx.prepare(
         "INSERT INTO canvas_nodes (id, book_id, kind, highlight_id, note_id, group_id,
-            x, y, w, h, body, color, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
+            x, y, w, h, body, color, image_id, segment, offset, anchor, shape,
+            created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
+            ?18, ?18)
          ON CONFLICT (id) DO UPDATE SET kind = excluded.kind,
             highlight_id = excluded.highlight_id, note_id = excluded.note_id,
             group_id = excluded.group_id, x = excluded.x, y = excluded.y, w = excluded.w,
             h = excluded.h, body = excluded.body, color = excluded.color,
+            image_id = excluded.image_id, segment = excluded.segment,
+            offset = excluded.offset, anchor = excluded.anchor, shape = excluded.shape,
             updated_at = excluded.updated_at
          WHERE canvas_nodes.book_id = excluded.book_id",
     )?;
     for node in nodes {
+        let place = node.place.as_ref();
         found(statement.execute(params![
             node.id,
             book_id,
@@ -174,6 +186,11 @@ fn write_nodes(tx: &Transaction, book_id: &str, nodes: &[CanvasNode]) -> Result<
             node.rect.h,
             node.body,
             node.color.map(|color| color.to_string()),
+            node.image_id,
+            place.map(|place| place.location.segment),
+            place.map(|place| place.location.offset),
+            place.map(|place| to_json(&place.anchor)).transpose()?,
+            node.shape.map(CanvasShape::tag),
             now(),
         ])?)?;
     }
@@ -225,9 +242,11 @@ fn check_references(tx: &Transaction, book_id: &str) -> Result<(), StoreError> {
     let missing = "SELECT 1 FROM canvas_nodes n
          LEFT JOIN highlights h ON h.id = n.highlight_id AND h.book_id = n.book_id
          LEFT JOIN notes t ON t.id = n.note_id AND t.book_id = n.book_id
+         LEFT JOIN canvas_images i ON i.id = n.image_id AND i.book_id = n.book_id
          LEFT JOIN canvas_nodes g ON g.id = n.group_id AND g.book_id = n.book_id
          WHERE n.book_id = ?1 AND ((n.highlight_id IS NOT NULL AND h.id IS NULL)
             OR (n.note_id IS NOT NULL AND t.id IS NULL)
+            OR (n.image_id IS NOT NULL AND i.id IS NULL)
             OR (n.group_id IS NOT NULL AND g.id IS NULL))
          UNION ALL
          SELECT 1 FROM canvas_edges e
@@ -255,6 +274,7 @@ fn check_size(tx: &Transaction, book_id: &str) -> Result<(), StoreError> {
 
 fn read_node(row: &Row) -> rusqlite::Result<CanvasNode> {
     let color: Option<String> = row.get("color")?;
+    let shape: Option<String> = row.get("shape")?;
     Ok(CanvasNode {
         id: row.get("id")?,
         kind: read_tag(row, "kind", CanvasNodeKind::from_tag)?,
@@ -271,6 +291,12 @@ fn read_node(row: &Row) -> rusqlite::Result<CanvasNode> {
         color: match color {
             None => None,
             Some(_) => Some(read_tag(row, "color", CanvasColor::from_tag)?),
+        },
+        image_id: row.get("image_id")?,
+        place: read_point(row)?,
+        shape: match shape {
+            None => None,
+            Some(_) => Some(read_tag(row, "shape", CanvasShape::from_tag)?),
         },
     })
 }

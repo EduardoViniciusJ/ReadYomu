@@ -23,6 +23,19 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("set_ui_language", { language: "en" });
   });
 
+  // After a failed `fetch`, Tauri writes every message as JSON until the app is closed.
+  it("sends a picture and a board as bytes, or as base64 where only text goes", async () => {
+    const bytes = new Uint8Array(100_000).map((_, at) => at % 251);
+    await bridge.addCanvasImage("b1", bytes);
+    await bridge.exportCanvas("b1", bytes);
+    expect(command.mock.calls.map(([name]) => name)).toEqual(["add_canvas_image", "export_canvas"]);
+    for (const [, payload] of command.mock.calls) {
+      expect(payload).toBeInstanceOf(Uint8Array);
+      const asTauri = (_key: string, value: unknown) => (value instanceof Uint8Array ? Array.from(value) : value);
+      expect(JSON.parse(JSON.stringify({ payload }, asTauri)).payload).toBe(Buffer.from(bytes).toString("base64"));
+    }
+  });
+
   it("sends the chosen theme", async () => {
     await bridge.setUiTheme("light");
     expect(command).toHaveBeenCalledWith("set_ui_theme", { theme: "light" });
@@ -141,6 +154,13 @@ describe("bridge", () => {
       expect(pieces()).toEqual([[10, 20]]);
     });
 
+    // After a failed `fetch`, Tauri brings the bytes as a list of numbers until the app is closed.
+    it("reads the pieces also when they come as text", async () => {
+      const whole = command.getMockImplementation();
+      command.mockImplementation((...call) => Array.from(new Uint8Array(whole?.(...call))));
+      expect(await bridge.readBookRange("b1", 10, 20)).toEqual({ size: file.length, bytes: file.slice(10, 20) });
+    });
+
     it("asks again when Rust cannot send everything at once", async () => {
       const { size, bytes } = await bridge.readBookRange("b1", 100, 20 * MIB);
       expect(size).toBe(file.length);
@@ -152,6 +172,18 @@ describe("bridge", () => {
         [100 + 8 * MIB, file.length],
       ]);
     });
+  });
+
+  it("gives the files and the pictures of a book as bytes, also when they come as text", async () => {
+    const bytes = new Uint8Array([60, 0, 255]);
+    for (const answer of [bytes.buffer, Array.from(bytes)]) {
+      command.mockReturnValueOnce(answer).mockReturnValueOnce(answer);
+      const read = [await bridge.readBookFile("b1", "one.xhtml"), await bridge.readCanvasImage("b1", "photo")];
+      for (const one of read) {
+        expect(one).toBeInstanceOf(ArrayBuffer);
+        expect(new Uint8Array(one)).toEqual(bytes);
+      }
+    }
   });
 
   it("reads the files of a book and the reading position", async () => {

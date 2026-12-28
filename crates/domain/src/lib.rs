@@ -40,10 +40,11 @@ pub use book_parts::{
     read_fraction, slice_units,
 };
 pub use canvas::{
-    CanvasColor, CanvasNodeKind, CanvasRect, MAX_CANVAS_EDGES, MAX_CANVAS_LABEL_UNITS,
+    CanvasColor, CanvasImage, CanvasNodeKind, CanvasRect, CanvasShape, MAX_CANVAS_EDGES,
+    MAX_CANVAS_IMAGE_BYTES, MAX_CANVAS_IMAGE_PIXELS, MAX_CANVAS_IMAGES, MAX_CANVAS_LABEL_UNITS,
     MAX_CANVAS_NODES, MAX_CANVAS_POINTS, MAX_CANVAS_STROKES, MAX_CARD_UNITS, MAX_STROKE_POINTS,
-    StrokeShape, StrokeTool, check_canvas_label, check_canvas_size, check_drawing_size,
-    check_drawn_at,
+    StrokeShape, StrokeTool, check_canvas_images, check_canvas_label, check_canvas_size,
+    check_drawing_size, check_drawn_at,
 };
 pub use color::Color;
 pub use comfort::{

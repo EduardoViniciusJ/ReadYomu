@@ -8,8 +8,13 @@ use std::fmt;
 use crate::annotation::units;
 use crate::{Color, DomainError, HighlightColor};
 
+mod image;
 mod stroke;
 
+pub use image::{
+    CanvasImage, MAX_CANVAS_IMAGE_BYTES, MAX_CANVAS_IMAGE_PIXELS, MAX_CANVAS_IMAGES,
+    check_canvas_images,
+};
 pub use stroke::{
     MAX_CANVAS_POINTS, MAX_CANVAS_STROKES, MAX_STROKE_POINTS, StrokeShape, StrokeTool,
     check_drawing_size, check_drawn_at,
@@ -40,6 +45,12 @@ pub enum CanvasNodeKind {
     Text,
     /// A frame with a title, around other cards.
     Group,
+    /// A page of the book: the photo of a PDF's, or the text that was on the screen.
+    Page,
+    /// A picture of the user.
+    Image,
+    /// A drawn shape, with a text inside.
+    Shape,
 }
 
 impl CanvasNodeKind {
@@ -49,24 +60,60 @@ impl CanvasNodeKind {
             Self::Note => "note",
             Self::Text => "text",
             Self::Group => "group",
+            Self::Page => "page",
+            Self::Image => "image",
+            Self::Shape => "shape",
         }
     }
 
     pub fn from_tag(tag: &str) -> Option<Self> {
-        [Self::Highlight, Self::Note, Self::Text, Self::Group]
-            .into_iter()
-            .find(|kind| kind.tag() == tag)
+        let kinds = [
+            Self::Highlight,
+            Self::Note,
+            Self::Text,
+            Self::Group,
+            Self::Page,
+            Self::Image,
+            Self::Shape,
+        ];
+        kinds.into_iter().find(|kind| kind.tag() == tag)
     }
 
     /// The text a node of this kind may hold. A highlight and a note show the
-    /// book's, so they hold none.
+    /// book's, and a picture has only itself, so they hold none.
     pub fn check_body(self, body: &str) -> Result<(), DomainError> {
         match self {
-            Self::Highlight | Self::Note if !body.is_empty() => Err(DomainError::InvalidValue),
-            Self::Highlight | Self::Note => Ok(()),
-            Self::Text => fits(body, MAX_CARD_UNITS),
+            Self::Highlight | Self::Note | Self::Image => {
+                let empty = body.is_empty();
+                empty.then_some(()).ok_or(DomainError::InvalidValue)
+            }
+            Self::Text | Self::Page | Self::Shape => fits(body, MAX_CARD_UNITS),
             Self::Group => check_canvas_label(body),
         }
+    }
+}
+
+/// What a shape card looks like.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasShape {
+    Rectangle,
+    Ellipse,
+    Diamond,
+}
+
+impl CanvasShape {
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::Rectangle => "rectangle",
+            Self::Ellipse => "ellipse",
+            Self::Diamond => "diamond",
+        }
+    }
+
+    pub fn from_tag(tag: &str) -> Option<Self> {
+        [Self::Rectangle, Self::Ellipse, Self::Diamond]
+            .into_iter()
+            .find(|shape| shape.tag() == tag)
     }
 }
 

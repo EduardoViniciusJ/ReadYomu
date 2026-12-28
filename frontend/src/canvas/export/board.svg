@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="280" viewBox="-40 -40 480 280">
+<defs><style>@font-face{font-family:"Inter";src:url(data:font/woff2;base64,d09GMg==);font-weight:400 700}</style><clipPath id="c1"><rect x="1" y="1" width="198" height="98" rx="0"/></clipPath><clipPath id="c2"><rect x="1" y="1" width="198" height="98" rx="9"/></clipPath></defs>
+<rect x="-40" y="-40" width="480" height="280" fill="#ffffff"/>
+<path d="M200,50 C250,50 250,150 300,150" fill="none" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M293.25 144.6L300 150L293.25 155.4Z" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="1.35" stroke-linejoin="round"/>
+<rect x="0.5" y="0.5" width="199" height="99" rx="9.5" fill="#facc15" fill-opacity="0.3" stroke="#1a1a1a" stroke-width="1" stroke-linejoin="round"/>
+<text x="12" y="24" font-size="14" font-weight="400" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" fill="#1a1a1a" clip-path="url(#c1)" xml:space="preserve">&lt;script&gt;alert("1")&lt;/script&gt; &amp; ação</text>
+<text x="12" y="44" font-size="14" font-weight="700" font-family="Reading Serif, Georgia, serif" fill="#1a1a1a" xml:space="preserve">Memórias póstumas, ő</text>
+<path d="M300 130A50 30 0 1 1 400 130A50 30 0 1 1 300 130Z" fill="none" stroke="#1a1a1a" stroke-width="1.5" stroke-linejoin="round"/>
+<image x="1" y="60" width="40" height="30" clip-path="url(#c2)" href="data:image/png;base64,iVBORw0KGgo="/>
+<path d="M0 0Q5 5 9 9Z" fill="#facc15" fill-opacity="0.4"/>
+</svg>

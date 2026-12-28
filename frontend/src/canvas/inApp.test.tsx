@@ -2,13 +2,15 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { useEffect } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
-import type { Backend, BookSummary } from "../contracts";
+import type { AiMemory, Backend, BookFormat, BookSummary } from "../contracts";
 import { sampleAnnotations } from "../dev/sampleAnnotations";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
 import { sampleCanvas } from "../dev/sampleCanvas";
 import { messages } from "../i18n";
 import { Reader } from "../reader/Reader";
 import type { BookViewControls, BookViewProps } from "../reader/types";
+import { fakeSpeech } from "../reader/speech/fakeSpeech";
+import type { SpeechEngine } from "../reader/speech/types";
 import { BOOK_VIEWS } from "../reader/views";
 import { board, fakeLayout, highlight, highlightCard, textCard } from "./fixtures";
 
@@ -34,7 +36,6 @@ function View({ onReady }: BookViewProps) {
   useEffect(() => onReady([], controls), [onReady]);
   return <button type="button">o livro</button>;
 }
-const views = { epub: View, txt: View, pdf: View };
 
 beforeEach(() => {
   fakeLayout();
@@ -58,6 +59,7 @@ const book: BookSummary = {
   importedAt: 0,
   pageCount: null,
 };
+const ASKED: AiMemory = { book: [], user: [], pending: [{ id: "m1", text: "Estuda para uma prova", from: null }], userOn: true, noticeDue: false };
 const place = { segment: 2, offset: 40, cfi: "epubcfi(/6/6!/4/2)" };
 
 const fake = (more: Partial<Backend> = {}): Backend => ({
@@ -87,10 +89,39 @@ it("tells in the library that a board just closed is not saved yet, until it is"
   vi.useRealTimers();
 });
 
+it("shows both that and what the AI asks to remember, one over the other", async () => {
+  const saveCanvas = vi.fn(async () => {}).mockRejectedValueOnce({ code: "database_error" });
+  render(<App backend={fake({ saveCanvas, getMemory: async () => ASKED })} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Canvas" }));
+  fireEvent.click(await within(screen.getByRole("main")).findByRole("button", { name: /cart/ }));
+  await area();
+  fireEvent.click(button("Texto"));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  fireEvent.click(button("Biblioteca"));
+  await act(async () => {});
+  const [asks, board] = ["Memória", "Canvas"].map((name) => screen.getByRole("complementary", { name })) as [HTMLElement, HTMLElement];
+  expect(asks.parentElement).toBe(board.parentElement);
+  // Only the corner has a place on the screen: the cards follow each other in it.
+  expect(asks.parentElement?.className).toMatch(/\bfixed\b.*\bflex-col\b/);
+  for (const card of [asks, board]) expect(card.className).not.toMatch(/\bfixed\b/);
+  // The board that closed goes on trying: this lets it end.
+  await act(() => vi.advanceTimersByTimeAsync(5_000));
+  expect(screen.queryByRole("complementary", { name: "Canvas" })).toBeNull();
+  vi.useRealTimers();
+});
+
 describe("the board in the reader", () => {
-  async function show(backend = fake()) {
+  async function show(backend = fake(), format: BookFormat = "epub", { controls: mine = controls, engine = null as SpeechEngine | null } = {}) {
+    const Mine = ({ onReady, onLocation }: BookViewProps) => {
+      useEffect(() => {
+        onReady([], mine);
+        const at = { segment: 0, offset: 0 };
+        if (mine !== controls) onLocation({ progress: 0, chapter: null, tocHref: null, page: null, visible: { start: at, end: at } });
+      }, [onReady, onLocation]);
+      return <button type="button">o livro</button>;
+    };
     render(
-      <Reader backend={backend} book={book} language="pt-BR" t={messages("pt-BR")} settings={DEFAULT_READING_SETTINGS} onClose={() => {}} views={views} />,
+      <Reader backend={backend} book={{ ...book, format }} language="pt-BR" t={messages("pt-BR")} settings={DEFAULT_READING_SETTINGS} onClose={() => {}} views={{ epub: Mine, txt: Mine, pdf: Mine }} engine={engine} />,
     );
     await act(async () => {});
     fireEvent.click(button("Canvas"));
@@ -129,6 +160,58 @@ describe("the board in the reader", () => {
     fireEvent.click(button("Canvas em tela cheia"));
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(covered?.hasAttribute("inert")).toBe(false);
+  });
+
+  it("comes back from the passage of a card with the keyboard, which the book has again", async () => {
+    vi.mocked(controls.place).mockReturnValue({ segment: 7, offset: 10, cfi: "here", quote: "" });
+    await show();
+    expect(button(/^Voltar ao lugar/)).toHaveProperty("disabled", true);
+    fireEvent.click(button("Capítulo 3 · p. ≈41"));
+    expect(controls.goToPlace).toHaveBeenLastCalledWith(place);
+    expect(controls.focus).toHaveBeenCalled();
+    vi.mocked(controls.place).mockReturnValue({ ...place, quote: "" });
+    fireEvent.keyDown(document.body, { key: "ArrowLeft", altKey: true });
+    expect(controls.goToPlace).toHaveBeenLastCalledWith({ segment: 7, offset: 10, cfi: "here" });
+    vi.mocked(controls.place).mockReturnValue(null);
+  });
+
+  it("goes back to the half of a sheet the page of a card is of", async () => {
+    const half = { ...textCard(3), kind: "page" as const, body: "", place: { segment: 3, offset: 0, anchor: { page: 3, y: 0, x: 0.75 }, chapter: null, page: 4 } };
+    await show(fake(sampleCanvas({ "sample-0": board([half]) })), "pdf");
+    fireEvent.click(button("p. 4"));
+    expect(controls.goToPlace).toHaveBeenLastCalledWith({ segment: 3, offset: 0, cfi: "", x: 750 });
+  });
+
+  it("goes to the half of a sheet the passage of a card is in", async () => {
+    const rects = [{ x: 0.6, y: 0.4, w: 0.3, h: 0.02 }];
+    const passage = { ...highlight("h2"), segment: 3, offset: 400, page: 4, chapter: null, anchor: { parts: [{ page: 3, start: 0, end: 9, rects }] } };
+    await show(fake({ ...sampleAnnotations([passage]), ...sampleCanvas({ "sample-0": board([highlightCard(1, "h2")]) }) }), "pdf");
+    fireEvent.click(button("p. 4"));
+    expect(controls.goToPlace).toHaveBeenLastCalledWith({ segment: 3, offset: 400, cfi: "", x: 750 });
+  });
+
+  it("pauses the voice when a card takes the book somewhere else", async () => {
+    const speech = fakeSpeech();
+    const queue = [{ text: "Um.", show: vi.fn(), follow: vi.fn() }];
+    const source = { open: () => ({ next: async () => queue.shift() ?? null, clear: vi.fn() }) };
+    await show(fake(), "epub", { controls: { ...controls, speech: source }, engine: speech.engine });
+    await act(async () => void fireEvent.click(button(messages("pt-BR").readAloud)));
+    expect(speech.said).toHaveLength(1);
+    speech.synth.cancel.mockClear();
+    await act(async () => void fireEvent.click(button("Capítulo 3 · p. ≈41")));
+    expect(speech.synth.cancel).toHaveBeenCalled();
+    expect(button(messages("pt-BR").play)).toBeTruthy();
+  });
+
+  it("keeps the jumps between highlights for the book", async () => {
+    const showHighlight = vi.fn();
+    await show(fake(), "epub", { controls: { ...controls, showHighlight } });
+    const card = screen.getByRole("group", { name: "Cartão de texto: Texto 2" });
+    fireEvent.keyDown(card, { key: "]" });
+    fireEvent.keyDown(card, { key: "[" });
+    expect(showHighlight).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: "]" });
+    expect(showHighlight).toHaveBeenCalledOnce();
   });
 
   it("keeps the arrow keys and Ctrl with the wheel for itself", async () => {

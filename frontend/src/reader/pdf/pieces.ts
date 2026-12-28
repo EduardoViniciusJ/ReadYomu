@@ -67,6 +67,9 @@ export const isSideways = (turn: PageTurn) => turn === 90 || turn === 270;
 /** The page as it always was: nothing to add to its height. */
 export const isUpright = ({ turn, half }: Piece) => turn === 0 && half === null;
 
+/** Also with its margins. */
+export const isWhole = (piece: Piece) => isUpright(piece) && piece.area.w === 1 && piece.area.h === 1;
+
 /** A point of the original page in the page turned clockwise. */
 export function turnPoint(turn: PageTurn, { x, y }: Point): Point {
   if (turn === 90) return { x: 1 - y, y: x };

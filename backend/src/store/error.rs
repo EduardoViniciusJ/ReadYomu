@@ -22,6 +22,8 @@ pub enum StoreError {
     UserMemoryPending,
     /// The user turned off the memory about them.
     UserMemoryOff,
+    /// It holds no more pictures.
+    CanvasImagesFull,
     Sql(SqlError),
     Io(io::Error),
 }
@@ -41,6 +43,7 @@ impl StoreError {
             Self::UserMemoryFull => "user_memory_full",
             Self::UserMemoryPending => "user_memory_pending",
             Self::UserMemoryOff => "user_memory_off",
+            Self::CanvasImagesFull => "canvas_images_full",
             Self::Sql(_) | Self::Io(_) => "database_error",
         }
     }

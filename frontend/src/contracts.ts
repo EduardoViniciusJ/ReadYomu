@@ -615,7 +615,15 @@ export interface PassagePart {
   text: string;
 }
 
-export type CanvasNodeKind = "highlight" | "note" | "text" | "group";
+export type CanvasNodeKind = "highlight" | "note" | "text" | "group" | "page" | "image" | "shape";
+export type CanvasShape = "rectangle" | "ellipse" | "diamond";
+
+/** Where a page was pulled from. Only Rust names the chapter and the page: what the screen sends of them is ignored. */
+export interface CanvasPagePlace extends NotePlace {
+  chapter: string | null;
+  page: number | null;
+  publisherPage?: string;
+}
 
 /** `#rrggbb`. Rust keeps it in small letters and refuses anything else. */
 export type HexColor = `#${string}`;
@@ -636,10 +644,16 @@ export interface CanvasNode {
   y: number;
   w: number;
   h: number;
-  /** The text of a `text` or the title of a `group`; empty in the others. */
+  /** The text of a `text`, a `shape` or a `page` of an EPUB or a TXT, or the title of a `group`; empty in the others. */
   body: string;
   /** Null: the color of the highlight, or none. */
   color: CanvasColor | null;
+  /** Set only in an `image` and in a `page` of a PDF: a photo of it. */
+  imageId?: string;
+  /** Set only in a `page`. */
+  place?: CanvasPagePlace;
+  /** Set only in a `shape`. */
+  shape?: CanvasShape;
 }
 
 /** An arrow between two nodes. */
@@ -695,6 +709,14 @@ export interface CanvasSummary {
   updatedAt: number;
 }
 
+/** A picture kept for the board of a book. */
+export interface CanvasPicture {
+  id: string;
+  /** In its own pixels. */
+  width: number;
+  height: number;
+}
+
 /** The board of each book. */
 export interface CanvasStore {
   /** The books with something on the board, the last changed first. */
@@ -702,6 +724,13 @@ export interface CanvasStore {
   getCanvas(bookId: string): Promise<Canvas>;
   /** All or nothing. Refused with `canvas_full`, `canvas_text_too_long`, `invalid_value`, `invalid_color` or `not_found`. */
   saveCanvas(bookId: string, changes: CanvasChanges): Promise<void>;
+  /** Asks the user for a PNG, JPEG or WebP file; null when they gave up. Refused as in `addCanvasImage`. */
+  chooseCanvasImage(bookId: string): Promise<CanvasPicture | null>;
+  /** Refused with `invalid_image`, `image_too_large` or `canvas_images_full`. */
+  addCanvasImage(bookId: string, bytes: Uint8Array): Promise<CanvasPicture>;
+  readCanvasImage(bookId: string, imageId: string): Promise<ArrayBuffer>;
+  /** Asks where to save a PNG or an SVG; false when the user gave up. */
+  exportCanvas(bookId: string, bytes: Uint8Array): Promise<boolean>;
 }
 
 export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, PdfViewStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore {

@@ -18,8 +18,9 @@ import { Enlarged, type EnlargedArea } from "./Enlarged";
 import { figureAt } from "./figures";
 import { PagesMenu } from "./PagesMenu";
 import { PdfControls } from "./PdfControls";
+import { photoOf } from "./photo";
 import { PdfPage, type PdfMark } from "./PdfPage";
-import { isBetween, isUpright, placeAt, type PieceSpot, placeAbove, PLAIN_VIEW, progressAt, progressOf, seenUntil, spotOf } from "./pieces";
+import { isBetween, isUpright, isWhole, placeAt, type PieceSpot, placeAbove, PLAIN_VIEW, progressAt, progressOf, seenUntil, spotOf } from "./pieces";
 import { startIn } from "./sheets";
 import { turnOf } from "./turns";
 import { useEdgeTurns } from "./useEdgeTurns";
@@ -41,6 +42,8 @@ type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "
 export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight" | "locate"> {
   /** The PDF's own table of contents; empty when it has none or it cannot be read. */
   outline(): Promise<PdfOutlineItem[]>;
+  /** Of the page `position` tells, as it is on screen: turned, without the margins, or half of a sheet. */
+  photo(): Promise<Uint8Array>;
   /** For reading aloud. */
   pages: PdfPages;
 }
@@ -240,6 +243,11 @@ export function PdfScroller(props: PdfScrollerProps) {
       focus: () => scroller.current?.focus({ preventScroll: true }),
       nextHighlight,
       locate: (passage) => locateInPdf(doc, passage),
+      photo: () => {
+        const { pieces: now } = layoutNow.current;
+        const piece = now[spotOf(now, anchor.current).piece];
+        return photoOf(doc, piece?.page ?? anchor.current.page, piece && isWhole(piece) ? undefined : piece);
+      },
       outline: () => doc.outline?.().catch(() => []) ?? Promise.resolve([]),
       pages: {
         element: () => scroller.current,

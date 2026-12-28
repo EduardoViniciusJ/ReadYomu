@@ -3,8 +3,8 @@
 //! file is only replaced when the app wrote it for the same book.
 
 use std::collections::{HashMap, HashSet};
-use std::fs::{self, OpenOptions};
-use std::io::{self, Read, Write};
+use std::fs;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use readyomu_domain::UiLanguage;
@@ -13,7 +13,8 @@ use serde::Serialize;
 use crate::library::find;
 use crate::notes_document;
 use crate::notes_export::{NotesExport, export};
-use crate::store::{Store, new_id};
+use crate::store::Store;
+use crate::whole_file;
 
 const NOT_SAVED: &str = "notes_not_saved";
 /// Enough of a file to read its properties, even with many added by the user.
@@ -148,23 +149,8 @@ impl Folder {
         name
     }
 
-    /// The whole file or nothing: written aside, then put in place.
     fn write(&self, name: &str, text: &str) -> io::Result<()> {
-        let part = self.path.join(format!(".readyomu-{}.tmp", new_id()));
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&part)?;
-        let written = file
-            .write_all(text.as_bytes())
-            .and_then(|()| file.sync_all());
-        drop(file);
-        let placed = written.and_then(|()| fs::rename(&part, self.path.join(name)));
-        if placed.is_err() {
-            // Only the file made above.
-            let _ = fs::remove_file(&part);
-        }
-        placed
+        whole_file::write(&self.path.join(name), text.as_bytes())
     }
 }
 

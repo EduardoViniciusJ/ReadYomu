@@ -25,6 +25,12 @@ pub enum DomainError {
     CanvasFull,
     /// Of a card, a group or an arrow.
     CanvasTextTooLong,
+    /// Not a PNG, a JPEG or a WebP, or one whose size cannot be read.
+    InvalidImage,
+    /// In bytes or in pixels.
+    ImageTooLarge,
+    /// The board of the book holds no more pictures.
+    CanvasImagesFull,
     InvalidReadingSettings,
     /// Pages turned or cut in a way the book cannot show.
     InvalidPdfView,
@@ -70,6 +76,9 @@ impl DomainError {
             Self::InvalidMemory => "memory_invalid_text",
             Self::CanvasFull => "canvas_full",
             Self::CanvasTextTooLong => "canvas_text_too_long",
+            Self::InvalidImage => "invalid_image",
+            Self::ImageTooLarge => "image_too_large",
+            Self::CanvasImagesFull => "canvas_images_full",
             Self::InvalidReadingSettings => "invalid_reading_settings",
             Self::InvalidPdfView => "invalid_pdf_view",
             Self::InvalidValue => "invalid_value",

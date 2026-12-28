@@ -10,7 +10,7 @@ A desktop study reader: import your books (PDF, EPUB, TXT), translate by hoverin
 - Offline hover translation (OPUS-MT and M2M100), with a dictionary, the system voice and vocabulary flashcards (planned).
 - Highlights and notes, exported to Markdown.
 - A console with a real terminal and a local MCP server: the user's AI agent sees the book, the page and the notes.
-- A canvas for each book, with cards linked to the passage they came from.
+- A canvas for each book: cards linked to the passage they came from, pages of the book, pictures, shapes and freehand drawing. It exports to PNG and SVG.
 - Reading statistics with a grid of reading days.
 - Local-first: books and notes never leave your computer.
 - Windows first, then macOS and Linux. Interface in Portuguese and English.

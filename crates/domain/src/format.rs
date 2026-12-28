@@ -77,6 +77,12 @@ impl ImageKind {
         }
     }
 
+    pub fn from_extension(extension: &str) -> Option<Self> {
+        [Self::Jpeg, Self::Png, Self::Gif, Self::Webp]
+            .into_iter()
+            .find(|kind| kind.extension() == extension)
+    }
+
     /// Recognizes the image by its first bytes, never by its name.
     pub fn sniff(bytes: &[u8]) -> Option<Self> {
         match bytes {

@@ -59,6 +59,8 @@ export function CanvasScreen({ backend, book, onGoTo, onClose, t }: CanvasScreen
           <CanvasPane
             ref={board}
             state={state}
+            store={backend}
+            bookId={book.id}
             highlights={highlights}
             notes={notes}
             format={book.format}

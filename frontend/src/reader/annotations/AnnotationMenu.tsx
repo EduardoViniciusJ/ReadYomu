@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "../../components/ui/popover";
-import type { HighlightColor, NotePlace } from "../../contracts";
+import type { Point } from "../../canvas/model";
+import type { Highlight, HighlightColor, NotePlace } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookSelection, ShownAnnotation } from "../types";
 import { COLORS, lastColor, rememberColor } from "./colors";
@@ -21,11 +22,12 @@ interface AnnotationMenuProps {
   onClose: (backToBook: boolean) => void;
   /** The user started writing: losing the selection no longer closes the menu. */
   onWriting: () => void;
+  onPull?: (highlight: Highlight, at?: Point) => void;
   t: Messages;
 }
 
 /** The menu over the book. Give it a `key` per target, so each one starts fresh. */
-export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: AnnotationMenuProps) {
+export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull, t }: AnnotationMenuProps) {
   const anchor = useRef({ getBoundingClientRect: () => target.rect });
   const content = useRef<HTMLDivElement>(null);
   const [writing, setWriting] = useState(target.kind === "here");
@@ -47,6 +49,12 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: A
     rememberColor(color);
     if (place) void closeIf(annotations.highlight(place, color, null));
     else if (highlight) void annotations.setColor(highlight.id, color);
+  };
+  const pull = async (at?: Point) => {
+    const added = place && (await annotations.add(place, lastColor()));
+    if (!added) return;
+    onPull?.(added, at);
+    onClose(true);
   };
   const saveNote = (text: string): Promise<boolean> => {
     if (place) return annotations.highlight(place, lastColor(), text);
@@ -97,7 +105,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: A
         side="bottom"
         sideOffset={8}
         collisionPadding={8}
-        className="max-w-[28rem] p-1.5"
+        className="max-w-[32rem] p-1.5"
         // The selection stays in the book, ready for Ctrl+C or to be extended.
         onOpenAutoFocus={(event) => target.kind === "selection" && event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
@@ -117,7 +125,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, t }: A
             t={t}
           />
         ) : target.kind === "selection" ? (
-          <SelectionMenu selection={target.selection} onPaint={paint} onWrite={write} onDone={() => onClose(true)} t={t} />
+          <SelectionMenu selection={target.selection} onPaint={paint} onWrite={write} onPull={onPull && ((at) => void pull(at))} onDone={() => onClose(true)} t={t} />
         ) : highlight ? (
           <HighlightMenu
             highlight={highlight}

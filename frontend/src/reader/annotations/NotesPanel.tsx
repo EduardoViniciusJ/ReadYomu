@@ -144,20 +144,23 @@ function Entry({ entry, format, onGoTo, onAddCard, t }: { entry: Item } & Pick<N
   );
 }
 
+/** What tells where a highlight, a note or a page of the canvas is. */
+export type Placed = Pick<BookNote, "segment" | "offset" | "chapter" | "page" | "publisherPage"> & { anchor: Highlight["anchor"] | BookNote["anchor"] };
+
 /** The page the publisher printed, else the exact one of a PDF, else the estimate. */
-function pageName(item: Highlight | BookNote, format: BookFormat, t: Messages): string | null {
+function pageName(item: Placed, format: BookFormat, t: Messages): string | null {
   if (item.publisherPage) return `${t.pageShort} ${item.publisherPage}`;
   return item.page === null ? null : `${t.pageShort} ${format === "pdf" ? "" : "≈"}${item.page}`;
 }
 
 /** The chapter and the page; a note of the whole book says so. */
-export function where(item: Highlight | BookNote, format: BookFormat, t: Messages): string {
+export function where(item: Placed, format: BookFormat, t: Messages): string {
   if (item.segment === null) return t.wholeBook;
   return [item.chapter, pageName(item, format, t)].filter(Boolean).join(" · ");
 }
 
 /** Where a click takes the reader; null for a note of the whole book. */
-export function placeOf(item: Highlight | BookNote): Omit<BookPlace, "quote"> | null {
+export function placeOf(item: Placed): Omit<BookPlace, "quote"> | null {
   if (item.segment === null || item.offset === null) return null;
   const cfi = item.anchor && "cfi" in item.anchor ? item.anchor.cfi : "";
   const x = acrossOf(item);
@@ -165,7 +168,7 @@ export function placeOf(item: Highlight | BookNote): Omit<BookPlace, "quote"> | 
 }
 
 /** In a PDF, how far across the page it is: a sheet may be split in two. */
-function acrossOf({ anchor }: Highlight | BookNote): number | null {
+function acrossOf({ anchor }: Placed): number | null {
   const first = anchor && "parts" in anchor ? anchor.parts[0]?.rects[0] : undefined;
   const x = first ? first.x + first.w / 2 : anchor && "page" in anchor ? anchor.x : undefined;
   return x === undefined ? null : Math.round(x * 1000);

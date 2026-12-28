@@ -74,11 +74,15 @@ export function App({ backend, startBook }: AppProps) {
         closeReader();
       }}
     >
-      <MemoryCenter backend={backend} bookId={reading?.id ?? null} t={t}>
+      <MemoryCenter
+        backend={backend}
+        bookId={reading?.id ?? null}
+        // A board may close with its screen, and any screen may come next.
+        notices={<ClosedBoardNotice t={t} />}
+        t={t}
+      >
         {screen}
       </MemoryCenter>
-      {/* A board may close with its screen, and any screen may come next. */}
-      <ClosedBoardNotice t={t} />
     </Commands>
   );
   if (reading)

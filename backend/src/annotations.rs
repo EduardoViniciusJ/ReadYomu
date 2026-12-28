@@ -28,11 +28,11 @@ pub struct HighlightPlace {
     suffix: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct NotePlace {
-    segment: i64,
-    offset: i64,
-    anchor: Value,
+    pub segment: i64,
+    pub offset: i64,
+    pub anchor: Value,
 }
 
 #[derive(Debug, Serialize)]
@@ -251,7 +251,8 @@ pub fn passage(place: HighlightPlace, book: &Book) -> Result<Passage> {
     })
 }
 
-fn point(place: NotePlace, book: &Book) -> Result<NotePoint> {
+/// The place of a note or of a page on the canvas, checked.
+pub fn point(place: NotePlace, book: &Book) -> Result<NotePoint> {
     let location = location(place.segment, place.offset)?;
     let anchor: NoteAnchor = read_anchor(place.anchor)?;
     let fits = anchor.check(book.format, location, book.page_count);

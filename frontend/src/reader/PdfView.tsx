@@ -68,6 +68,7 @@ export function PdfView(props: BookViewProps) {
         },
         progressOf: async (places) => places.map((place) => navigation.progressOf(positionOf(place))),
         locate: navigation.locate,
+        pagePhoto: navigation.photo,
         speech: pdfSpeech(navigation.pages, book.language),
       });
       startOf.current = navigation.progressOf;

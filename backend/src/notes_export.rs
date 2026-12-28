@@ -223,8 +223,13 @@ fn escape_line(line: &str) -> String {
     escaped
 }
 
-/// The title without what a file name cannot have; "notes.md" if nothing is left.
 fn file_name(title: &str, labels: &Labels) -> String {
+    book_file_name(title, labels.notes, "md")
+}
+
+/// The title, without what a file name cannot have, and what the file is ("notes.md"
+/// if nothing is left of the title).
+pub fn book_file_name(title: &str, what: &str, extension: &str) -> String {
     let kept: String = title
         .chars()
         .filter(|char| !char.is_control() && !NOT_IN_NAMES.contains(char))
@@ -240,7 +245,7 @@ fn file_name(title: &str, labels: &Labels) -> String {
         })
         .collect();
     match trim(&short) {
-        stem if stem.is_empty() => format!("{}.md", labels.notes),
-        stem => format!("{stem} - {}.md", labels.notes),
+        stem if stem.is_empty() => format!("{what}.{extension}"),
+        stem => format!("{stem} - {what}.{extension}"),
     }
 }

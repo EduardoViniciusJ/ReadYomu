@@ -1,11 +1,14 @@
 use super::*;
 use crate::{MAX_NOTE_UNITS, MAX_QUOTE_UNITS};
 
-const KINDS: [CanvasNodeKind; 4] = [
+const KINDS: [CanvasNodeKind; 7] = [
     CanvasNodeKind::Highlight,
     CanvasNodeKind::Note,
     CanvasNodeKind::Text,
     CanvasNodeKind::Group,
+    CanvasNodeKind::Page,
+    CanvasNodeKind::Image,
+    CanvasNodeKind::Shape,
 ];
 
 fn rect(x: f64, y: f64, w: f64, h: f64) -> Result<(), DomainError> {
@@ -17,8 +20,23 @@ fn every_kind_is_read_back_from_its_tag() {
     for kind in KINDS {
         assert_eq!(CanvasNodeKind::from_tag(kind.tag()), Some(kind));
     }
-    for unknown in ["", "Text", "image"] {
+    for unknown in ["", "Text", "Image", "video"] {
         assert_eq!(CanvasNodeKind::from_tag(unknown), None, "{unknown}");
+    }
+}
+
+#[test]
+fn the_shapes_are_few() {
+    for (shape, tag) in [
+        (CanvasShape::Rectangle, "rectangle"),
+        (CanvasShape::Ellipse, "ellipse"),
+        (CanvasShape::Diamond, "diamond"),
+    ] {
+        assert_eq!(shape.tag(), tag);
+        assert_eq!(CanvasShape::from_tag(tag), Some(shape));
+    }
+    for unknown in ["", "Ellipse", "star", "M0 0L9 9"] {
+        assert_eq!(CanvasShape::from_tag(unknown), None, "{unknown}");
     }
 }
 
@@ -82,6 +100,20 @@ fn a_card_that_shows_the_book_holds_no_text_of_its_own() {
     for kind in [CanvasNodeKind::Highlight, CanvasNodeKind::Note] {
         assert_eq!(kind.check_body(""), Ok(()));
         assert_eq!(kind.check_body("copy"), Err(DomainError::InvalidValue));
+    }
+}
+
+#[test]
+fn a_picture_holds_no_text_and_a_page_or_a_shape_as_much_as_a_card() {
+    assert_eq!(CanvasNodeKind::Image.check_body(""), Ok(()));
+    let caption = CanvasNodeKind::Image.check_body("legenda");
+    assert_eq!(caption, Err(DomainError::InvalidValue));
+    let long = "é".repeat(MAX_CARD_UNITS + 1);
+    let most: String = long.chars().skip(1).collect();
+    for kind in [CanvasNodeKind::Page, CanvasNodeKind::Shape] {
+        assert_eq!(kind.check_body(""), Ok(()));
+        assert_eq!(kind.check_body(&most), Ok(()));
+        assert_eq!(kind.check_body(&long), Err(DomainError::CanvasTextTooLong));
     }
 }
 

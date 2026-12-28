@@ -5,6 +5,7 @@ mod ai_chats;
 mod bookmarks;
 mod books;
 mod canvas;
+mod canvas_images;
 mod canvas_strokes;
 mod collections;
 mod content;
@@ -31,10 +32,13 @@ use std::{
 use rusqlite::{Connection, Error as SqlError, Row, types::Type};
 use serde::{Serialize, de::DeserializeOwned};
 
+use crate::canvas_images as image_files;
+
 pub use ai_chats::{AiChat, MAX_AI_CHATS};
 pub use bookmarks::{Bookmark, NewBookmark};
 pub use books::{Added, Annotations, Book, NewBook};
 pub use canvas::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode};
+pub use canvas_images::StoredImage;
 pub use canvas_strokes::CanvasStroke;
 pub use collections::Collection;
 pub use content::{Content, Segment, TocEntry};
@@ -63,6 +67,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v11.sql"),
     include_str!("library_v12.sql"),
     include_str!("library_v13.sql"),
+    include_str!("library_v14.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
@@ -87,7 +92,13 @@ impl Database {
 
     /// The open databases, or why they could not be opened.
     pub fn store(&self) -> Result<&Store, &StoreError> {
-        self.opened.get_or_init(|| Store::open(&self.dir)).as_ref()
+        let open = || {
+            let store = Store::open(&self.dir)?;
+            // Before anyone can add a picture that no card shows yet.
+            image_files::clean(&store, &self.dir);
+            Ok(store)
+        };
+        self.opened.get_or_init(open).as_ref()
     }
 }
 

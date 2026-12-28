@@ -23,7 +23,7 @@ export interface CanvasState {
  * The board of a book. It loads the first time `open` is true and saves by itself, only what
  * changed: a moment after the last change, and at once when it closes or the window hides.
  */
-export function useCanvas(backend: CanvasStore, bookId: string, open: boolean, highlights: Highlight[], notes: BookNote[]): CanvasState {
+export function useCanvas(backend: Pick<CanvasStore, "getCanvas" | "saveCanvas">, bookId: string, open: boolean, highlights: Highlight[], notes: BookNote[]): CanvasState {
   const [history, setHistory] = useState<History<Canvas> | null>(null);
   const [problem, setProblem] = useState<CanvasState["problem"]>(null);
   const latest = useRef<History<Canvas> | null>(null);

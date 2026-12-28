@@ -17,6 +17,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::book_files::{self, BookFile};
 use crate::bookmarks::{self, BookmarkInput, BookmarkSummary};
+use crate::canvas_images;
 use crate::current_book::{CurrentBook, Span};
 use crate::import::{self, Importer, library_dir};
 use crate::indexer::Indexer;
@@ -326,6 +327,9 @@ pub fn remove_book<R: Runtime>(
         &book_id,
         keep_notes,
     )?;
+    if !keep_notes {
+        canvas_images::forget_book(database.dir(), &book_id);
+    }
     indexer.wake();
     Ok(())
 }

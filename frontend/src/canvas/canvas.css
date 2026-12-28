@@ -65,8 +65,71 @@
     0 0 0 5px var(--mark);
 }
 /* The chosen card comes to the front, over the other cards. */
-.canvas-board .react-flow__node-card.selected {
+.canvas-board .react-flow__node:not(.react-flow__node-frame).selected {
   z-index: 2 !important;
+}
+/* A picture fills its card. */
+.canvas-picture {
+  padding: 0;
+}
+.canvas-picture img,
+.canvas-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The drawing is under the text, and as big as the card. */
+.canvas-shape {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  color: var(--foreground);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.canvas-shape svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--paper, var(--background));
+  stroke: var(--line, var(--muted-foreground));
+  stroke-width: 1.5;
+}
+.canvas-shape.canvas-paint {
+  background: none;
+  color: var(--ink);
+}
+.canvas-shape-text {
+  position: relative;
+  margin: auto;
+  max-height: 100%;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  text-align: center;
+}
+/* What fits inside each. */
+[data-shape="ellipse"] .canvas-shape-text {
+  width: 76%;
+  max-height: 76%;
+  padding: 0;
+}
+[data-shape="diamond"] .canvas-shape-text {
+  width: 56%;
+  max-height: 56%;
+  padding: 0;
+}
+.canvas-shape-text .canvas-field {
+  height: 100%;
+  min-width: 0;
+  text-align: center;
+}
+.canvas-board .react-flow__node.selected > .canvas-shape {
+  outline: 2px solid var(--mark);
+  outline-offset: 3px;
 }
 .canvas-board .react-flow__node:focus-visible {
   outline-color: var(--mark);
@@ -170,6 +233,10 @@
   background: var(--background);
   color: var(--foreground);
   cursor: pointer;
+}
+/* The icons of the app are lines; the library fills its own. */
+.canvas-board .react-flow__controls-button .lucide {
+  fill: none;
 }
 .canvas-board .react-flow__controls-button:hover {
   background: var(--accent);

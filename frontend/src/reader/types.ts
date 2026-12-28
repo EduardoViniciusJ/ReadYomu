@@ -123,6 +123,10 @@ export interface BookViewControls {
   progressOf?(places: BookLocator[]): Promise<(number | null)[]>;
   /** Where a passage is on the page, without going there; null when it is not found. */
   locate?(passage: PassageRequest): Promise<PassagePlace>;
+  /** EPUB and TXT: the text on screen, a paragraph a line. */
+  pageText?(): string;
+  /** PDF: a photo of the page `place` tells, as it is on screen but without the highlights. */
+  pagePhoto?(): Promise<Uint8Array>;
   /** What can be read aloud. */
   speech?: SpeechSource;
   /** What can be read one word at a time; a PDF has none. */

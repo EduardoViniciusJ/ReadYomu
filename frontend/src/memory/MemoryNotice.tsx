@@ -13,7 +13,7 @@ interface MemoryNoticeProps {
 }
 
 /**
- * A small card in a corner: the first time the AI saves something, and each time it asks
+ * A small card in the corner: the first time the AI saves something, and each time it asks
  * to remember something about the user. It never takes the focus.
  */
 export function MemoryNotice({ memory: { memory, error, busy, ...actions }, later, onLater, onSee, t }: MemoryNoticeProps) {
@@ -25,7 +25,7 @@ export function MemoryNotice({ memory: { memory, error, busy, ...actions }, late
   return (
     <aside
       aria-label={t.memory}
-      className="fixed bottom-14 left-4 z-30 flex w-80 animate-born flex-col gap-4 rounded-lg border border-border bg-popover p-5 text-sm text-popover-foreground"
+      className="flex w-full shrink-0 animate-born flex-col gap-4 rounded-lg border border-border bg-popover p-5 text-sm text-popover-foreground"
     >
       {memory.noticeDue && (
         <div className="flex flex-col gap-3">
