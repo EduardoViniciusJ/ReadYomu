@@ -293,3 +293,33 @@ describe("a click on the page", () => {
     expect(onEmptyClick).toHaveBeenCalledOnce();
   });
 });
+
+describe("the highlight jumped to", () => {
+  const framed = (overlayer: { add: ReturnType<typeof vi.fn> }, call = -1) => {
+    const draw = overlayer.add.mock.calls.at(call)?.[2] as (rects: DOMRect[]) => SVGElement;
+    return draw([new DOMRect(10, 10, 50, 20)]).querySelector("[data-flash]") !== null;
+  };
+
+  it("blinks once, and not on the next drawing", async () => {
+    const { annotations, overlayer, select } = open([ONE, TWO]);
+    const highlight = saved((await select("O mar")).place);
+    annotations.update([highlight], []);
+    expect(framed(overlayer)).toBe(false);
+    annotations.flash("h1");
+    expect(framed(overlayer)).toBe(true);
+    annotations.update([highlight], []);
+    expect(framed(overlayer)).toBe(false);
+  });
+
+  it("blinks when its chapter shows up", async () => {
+    const { annotations, overlayer, select, go } = open([ONE, TWO]);
+    go(1);
+    const highlight = saved((await select("outras palavras")).place);
+    go(0);
+    annotations.update([highlight], []);
+    annotations.flash("h1");
+    expect(overlayer.add).not.toHaveBeenCalled();
+    go(1);
+    expect(framed(overlayer)).toBe(true);
+  });
+});

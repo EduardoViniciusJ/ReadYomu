@@ -4,6 +4,7 @@ import type { ArrivedBy } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
 import { openErrorKey } from "../../errors";
 import { NoteMarks } from "../annotations/NoteMarks";
+import { epubProgress } from "../highlightNav/epubProgress";
 import { positionSaver } from "../position";
 import type { BookPages } from "../pages";
 import { epubSpeech } from "../speech/epubSpeech";
@@ -157,6 +158,11 @@ export function EpubView(props: BookViewProps) {
       clearSelection: () => annotations.current?.clearSelection(),
       focus: () => view.renderer?.focusView?.(),
       nextHighlight: (id) => annotations.current?.nextHighlight(id) ?? null,
+      showHighlight: ({ id, anchor }) => {
+        if (!("cfi" in anchor)) return;
+        jump(() => Promise.resolve(view.goTo(anchor.cfi)).then(() => annotations.current?.flash(id)));
+      },
+      progressOf: epubProgress(view, () => places),
     };
 
     view.addEventListener("load", (event) => {

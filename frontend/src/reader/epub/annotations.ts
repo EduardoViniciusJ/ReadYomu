@@ -39,6 +39,8 @@ export class EpubAnnotations {
   #closed = false;
   /** This press takes a selection away. */
   #dismissing = false;
+  /** The highlight that blinks once it is drawn. */
+  #flashing: string | null = null;
 
   constructor(
     private readonly view: FoliateView,
@@ -96,6 +98,12 @@ export class EpubAnnotations {
     this.#selecting = false;
   }
 
+  /** Blinks a highlight, now or once its chapter is drawn. */
+  flash(id: string) {
+    this.#flashing = id;
+    this.#paint();
+  }
+
   nextHighlight(id: string | null): ShownAnnotation | null {
     const shown = this.#highlights.flatMap((highlight) => this.#shown(highlight.id) ?? []);
     const at = shown.findIndex((highlight) => highlight.id === id);
@@ -140,8 +148,9 @@ export class EpubAnnotations {
     for (const highlight of here) {
       const range = this.#rangeOf(highlight, page);
       if (!range) continue;
-      page.overlayer.add(highlight.id, { getClientRects: () => textRects(range) as unknown as DOMRectList }, drawHighlight(highlight.color, highlight.note !== null));
+      page.overlayer.add(highlight.id, { getClientRects: () => textRects(range) as unknown as DOMRectList }, drawHighlight(highlight.color, highlight.note !== null, highlight.id === this.#flashing));
       this.#drawn.add(highlight.id);
+      if (highlight.id === this.#flashing) this.#flashing = null;
     }
   }
 

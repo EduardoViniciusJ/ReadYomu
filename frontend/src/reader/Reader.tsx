@@ -24,6 +24,9 @@ import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
 import { NotesPanel } from "./annotations/NotesPanel";
 import { useAnnotations } from "./annotations/useAnnotations";
 import { FootnotePopover } from "./FootnotePopover";
+import { HighlightCounter } from "./highlightNav/HighlightCounter";
+import { ProgressMarks } from "./highlightNav/ProgressMarks";
+import { useHighlightNav } from "./highlightNav/useHighlightNav";
 import { LinkDialog, webLink } from "./LinkDialog";
 import { NotebookPanel } from "./notebook/NotebookPanel";
 import { useNotebook } from "./notebook/useNotebook";
@@ -194,8 +197,24 @@ export function Reader({
     onError: failed,
     t,
   });
-  const userMoved = useRef(readAloud.moved);
-  userMoved.current = readAloud.moved;
+  const nav = useHighlightNav({
+    highlights: annotations.highlights,
+    notes: annotations.notes,
+    bookmarks,
+    location,
+    controls,
+    ready: toc !== null,
+    onLeave: () => {
+      uncover();
+      annotationMenu.dismiss();
+    },
+  });
+  const onMoved = () => {
+    readAloud.moved();
+    nav.forget();
+  };
+  const userMoved = useRef(onMoved);
+  userMoved.current = onMoved;
 
   const start = useRef(startPlace);
   const onReady = useCallback((items: TocItem[], next: BookViewControls) => {
@@ -325,6 +344,8 @@ export function Reader({
     bookmark: inBook(toggleBookmark),
     note: inBook(addNote),
     nextHighlight: inBook(annotationMenu.showNext),
+    prevBookHighlight: inBook(() => nav.jump(-1)),
+    nextBookHighlight: inBook(() => nav.jump(1)),
     fullScreen: () => setFullScreen(!fullScreen),
     escape: () => {
       // The browser closes the dialog itself.
@@ -383,7 +404,7 @@ export function Reader({
           inert={covered}
           className="relative flex min-w-0 flex-1 flex-col"
           // Scrolling a PDF by hand; Ctrl+wheel only zooms.
-          onWheel={(event) => !event.ctrlKey && readAloud.moved()}
+          onWheel={(event) => !event.ctrlKey && onMoved()}
         >
           {shownError && (
             <p role="alert" className="px-6 pt-4 text-destructive">
@@ -428,7 +449,7 @@ export function Reader({
               tellAi(selection);
             }}
             onFootnote={setFootnote}
-            onMoved={readAloud.moved}
+            onMoved={onMoved}
             onAnnotation={annotationMenu.onAnnotation}
             onHighlightMoved={onHighlightMoved}
             onHighlightLost={onHighlightLost}
@@ -448,6 +469,10 @@ export function Reader({
                   : (progress) => controls.current?.goToProgress?.(progress)
               }
               onReadUntilHere={markReadUntilHere}
+              marks={<ProgressMarks clusters={nav.clusters} highlights={annotations.highlights} onGo={nav.goToMark} t={t} />}
+              extra={
+                nav.any && <HighlightCounter {...nav.counter} color={nav.color} onColor={nav.setColor} onJump={nav.jump} t={t} />
+              }
               t={t}
             />
           </div>

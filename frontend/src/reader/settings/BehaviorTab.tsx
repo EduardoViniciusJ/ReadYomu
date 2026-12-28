@@ -19,6 +19,7 @@ const SHORTCUTS: { keys: Shortcut[]; name: MessageKey; onlyPdf?: boolean }[] = [
   { keys: [READER_KEYS.bookmark], name: "bookmark" },
   { keys: [READER_KEYS.note], name: "noteHere" },
   { keys: [READER_KEYS.nextHighlight], name: "nextHighlight" },
+  { keys: [READER_KEYS.prevBookHighlight, READER_KEYS.nextBookHighlight], name: "bookHighlights" },
   { keys: [PDF_KEYS.zoomIn, PDF_KEYS.zoomOut], name: "zoom", onlyPdf: true },
   { keys: [PDF_KEYS.zoomReset], name: "fitPage", onlyPdf: true },
   { keys: [READER_KEYS.fullScreen], name: "fullScreen" },

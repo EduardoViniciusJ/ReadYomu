@@ -9,6 +9,8 @@ export interface Shortcuts {
   bookmark(): void;
   note(): void;
   nextHighlight(): void;
+  prevBookHighlight(): void;
+  nextBookHighlight(): void;
   fullScreen(): void;
   /** Closes one thing; false when there is nothing to close. */
   escape(): boolean;
@@ -41,7 +43,13 @@ function actionOf(event: KeyboardEvent, shortcuts: Shortcuts): (() => boolean | 
   const name = names.find((candidate) => pressed(READER_KEYS[candidate], event));
   if (!name) return null;
   const turnsPage = name === "left" || name === "right";
-  return turnsPage && usesArrows(event.target) ? null : shortcuts[name];
+  // Keys with no Ctrl are also typed.
+  const typed = name === "prevBookHighlight" || name === "nextBookHighlight";
+  return (turnsPage && usesArrows(event.target)) || (typed && typing(event.target)) ? null : shortcuts[name];
+}
+
+function typing(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("input, textarea, select, [contenteditable], [role=dialog]") !== null;
 }
 
 function usesArrows(target: EventTarget | null): boolean {

@@ -72,7 +72,9 @@ export function useAnnotationMenu({ annotations, controls, format, t }: Options)
   const menu = open && (
     <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} t={t} />
   );
-  return { menu, onSelection, onAnnotation, writeHere, showNext };
+  /** Takes the menu away, unless a note is being written in it. */
+  const dismiss = () => setOpen((current) => (current?.writing ? current : null));
+  return { menu, onSelection, onAnnotation, writeHere, showNext, dismiss };
 }
 
 function notePlace(format: BookFormat, { cfi, segment, offset }: BookPlace): NotePlace {
