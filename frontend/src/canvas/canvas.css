@@ -102,6 +102,33 @@
   pointer-events: all;
 }
 
+/* The drawing, over the cards and the texts of the arrows. */
+.canvas-drawing {
+  position: absolute;
+  z-index: 4;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  fill: var(--mark);
+}
+.canvas-drawing [data-tool="marker"] path {
+  opacity: 0.4;
+}
+/* With a pen, a marker or the eraser, nothing under the pointer answers but the board. */
+.canvas-board[data-tool] {
+  touch-action: none;
+}
+.canvas-board[data-tool] .react-flow__viewport * {
+  pointer-events: none !important;
+}
+.canvas-board[data-tool] .react-flow__pane {
+  cursor: crosshair;
+}
+.canvas-board[data-tool="eraser"] .react-flow__pane {
+  cursor: cell;
+}
+
 /* The points to pull an arrow from show on the card under the mouse, or chosen. */
 .canvas-board .react-flow__handle {
   width: 10px;

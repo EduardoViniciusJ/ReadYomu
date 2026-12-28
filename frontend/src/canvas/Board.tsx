@@ -1,14 +1,18 @@
 import {
   Background,
   ConnectionMode,
+  ControlButton,
   Controls,
   type EdgeChangeset,
+  getViewportForBounds,
   MiniMap,
   type NodeChangeset,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  ViewportPortal,
 } from "@xyflow/react";
+import { MaximizeIcon } from "lucide-react";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -22,19 +26,24 @@ import {
   useRef,
   useState,
 } from "react";
-import type { BookFormat, BookNote, Canvas, CanvasNode, Highlight } from "../contracts";
+import type { BookFormat, BookNote, Canvas, CanvasNode, CanvasStroke, Highlight } from "../contracts";
 import type { Messages } from "../i18n";
 import { CANVAS_KEYS, pressed, REDO_WITH_Y } from "../keys";
 import { placeOf } from "../reader/annotations/NotesPanel";
 import { LinkDialog, webLink } from "../reader/LinkDialog";
 import type { BookPlace } from "../reader/types";
+import { type BoardTool, useBrushes } from "./brushes";
 import { Actions, type BoardActions, Arrow, Card, Frame } from "./cards";
 import { holdBook } from "./dragCard";
+import { DrawingTools } from "./DrawingTools";
 import { type FlowEdge, flowEdges, type FlowNode, flowNodes, rectsOf } from "./flow";
 import { add, type CardSource, connect, group, newCard, place, type Point, remove, setBackground, setColor, setText, type Shown } from "./model";
 import { boardPaint } from "./paint";
+import { StrokeLayer } from "./StrokeLayer";
+import { boardBounds } from "./strokes";
 import { SelectionTools, Tools } from "./Tools";
 import type { CanvasState } from "./useCanvas";
+import { useDrawing } from "./useDrawing";
 import "./canvas.css";
 
 export interface BoardHandle {
@@ -61,6 +70,9 @@ const EDGE_TYPES = { arrow: Arrow };
 /** With more than this, only what is on screen is drawn. */
 const MANY = 200;
 const FIT = { padding: 0.15, maxZoom: 1 };
+const ZOOM = { min: 0.1, max: 2.5 };
+const NO_STROKES: CanvasStroke[] = [];
+const TOOL_KEYS = ["select", "pen", "marker", "eraser"] as const;
 
 export default function Board(props: BoardProps) {
   return (
@@ -76,8 +88,14 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
   const [editing, setEditing] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [added, setAdded] = useState(0);
+  const { strokes = NO_STROKES } = canvas;
   const [hadCards] = useState(canvas.nodes.length > 0);
-  const { screenToFlowPosition } = useReactFlow();
+  const [hadStrokes] = useState(strokes.length > 0);
+  const [tool, setTool] = useState<BoardTool>("select");
+  const { brushes, setBrush } = useBrushes();
+  const brush = tool === "pen" || tool === "marker" ? brushes[tool] : null;
+  const drawing = useDrawing(tool, brush, strokes, change);
+  const { screenToFlowPosition, setViewport } = useReactFlow();
   const shown = useMemo<Shown>(
     () => ({ highlights: new Map(highlights.map((item) => [item.id, item])), notes: new Map(notes.map((item) => [item.id, item])) }),
     [highlights, notes],
@@ -112,6 +130,22 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
       nodes: nodes.map((node) => ({ ...node, selected: node.id === id })),
       edges: edges.map((edge) => ({ ...edge, selected: edge.id === id })),
     }));
+
+  const chooseTool = (next: BoardTool) => {
+    setTool(next);
+    if (next === "select") return;
+    // What is selected would answer to Delete, and its buttons cover the board.
+    setEditing(null);
+    select("");
+  };
+  /** The library only knows the cards. */
+  const showAll = () => {
+    const bounds = boardBounds(canvas);
+    const size = frame.current?.getBoundingClientRect();
+    if (!bounds || !size?.width) return;
+    const { x, y, w: width, h: height } = bounds;
+    void setViewport(getViewportForBounds({ x, y, width, height }, size.width, size.height, ZOOM.min, FIT.maxZoom, FIT.padding));
+  };
 
   /** The middle of the board on screen, on the board. Cards in a row do not cover each other. */
   const middle = (): Point => {
@@ -176,15 +210,23 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
     else if (CANVAS_KEYS.remove.keys.includes(key)) {
       event.preventDefault();
       removeChosen();
-    } else if (key === "escape" && chosen.ids.size > 0) {
+    } else if (key === "escape" && (tool !== "select" || chosen.ids.size > 0)) {
       event.preventDefault();
-      select("");
+      // First what is being drawn, then the tool.
+      if (drawing.cancel.current) drawing.cancel.current();
+      else if (tool !== "select") setTool("select");
+      else select("");
     } else if (!event.altKey && (pressed(CANVAS_KEYS.redo, event) || pressed(REDO_WITH_Y, event))) {
       event.preventDefault();
       redo();
     } else if (!event.altKey && pressed(CANVAS_KEYS.undo, event)) {
       event.preventDefault();
       undo();
+    } else if (!event.altKey && !event.shiftKey) {
+      const next = TOOL_KEYS.find((one) => pressed(CANVAS_KEYS[one], event));
+      if (!next) return;
+      event.preventDefault();
+      chooseTool(next);
     }
   };
   useOwnWheel(frame);
@@ -205,6 +247,7 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
         onRedo={state.canRedo ? redo : null}
         background={canvas.background ?? null}
         onBackground={(color, mark) => change((current) => setBackground(current, color), mark)}
+        drawing={<DrawingTools tool={tool} onTool={chooseTool} brush={brush} onBrush={(next) => brush && setBrush(tool as CanvasStroke["tool"], next)} t={t} />}
         t={t}
       >
         {children}
@@ -217,7 +260,11 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
         tabIndex={-1}
         className="canvas-board relative min-h-0 flex-1 outline-none"
         onKeyDown={onKeyDown}
-        onPointerDownCapture={holdBookUntilUp}
+        data-tool={tool === "select" ? undefined : tool}
+        onPointerDownCapture={(event) => {
+          holdBookUntilUp();
+          drawing.start(event);
+        }}
         onClickCapture={(event: MouseEvent) => {
           // The credit of the library: like every link, it asks before leaving the app.
           const anchor = event.target instanceof Element ? event.target.closest("a") : null;
@@ -247,17 +294,28 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
             // A chosen arrow would cover its own text.
             elevateEdgesOnSelect={false}
             onlyRenderVisibleElements={canvas.nodes.length > MANY}
-            minZoom={0.1}
-            maxZoom={2.5}
+            minZoom={ZOOM.min}
+            maxZoom={ZOOM.max}
+            // With a tool in hand, only the middle button and a finger move the board.
+            panOnDrag={tool === "select" ? true : [1]}
+            selectionKeyCode={tool === "select" ? undefined : null}
             // Only a board with cards: an empty one would jump when the first comes.
-            fitView={hadCards}
+            fitView={hadCards && !hadStrokes}
             fitViewOptions={FIT}
+            onInit={hadStrokes ? showAll : undefined}
             defaultMarkerColor={null}
             ariaLabelConfig={useMemo(() => labels(t), [t])}
             attributionPosition="bottom-center"
           >
             <Background gap={24} />
-            <Controls showInteractive={false} fitViewOptions={FIT} />
+            <Controls showInteractive={false} showFitView={false}>
+              <ControlButton onClick={showAll} title={t.showAll} aria-label={t.showAll}>
+                <MaximizeIcon />
+              </ControlButton>
+            </Controls>
+            <ViewportPortal>
+              <StrokeLayer strokes={strokes} live={drawing.live} label={t.drawing} />
+            </ViewportPortal>
             <MiniMap pannable zoomable style={{ width: 140, height: 96 }} />
           </ReactFlow>
         </Actions>
@@ -271,7 +329,7 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
             t={t}
           />
         )}
-        {canvas.nodes.length === 0 && <p style={paint && { color: paint["--mark"] }} className="pointer-events-none absolute inset-x-8 top-1/3 z-10 text-center text-sm text-muted-foreground">{t.canvasEmpty}</p>}
+        {canvas.nodes.length + strokes.length === 0 && tool === "select" && <p style={paint && { color: paint["--mark"] }} className="pointer-events-none absolute inset-x-8 top-1/3 z-10 text-center text-sm text-muted-foreground">{t.canvasEmpty}</p>}
         <p role="status" className="sr-only" key={added}>
           {added > 0 && t.addedToCanvas}
         </p>

@@ -8,6 +8,13 @@ use std::fmt;
 use crate::annotation::units;
 use crate::{Color, DomainError, HighlightColor};
 
+mod stroke;
+
+pub use stroke::{
+    MAX_CANVAS_POINTS, MAX_CANVAS_STROKES, MAX_STROKE_POINTS, StrokeShape, StrokeTool,
+    check_drawing_size, check_drawn_at,
+};
+
 /// The longest highlight with the longest note fits: a card keeps both as text when
 /// the highlight is deleted.
 pub const MAX_CARD_UNITS: usize = 32_000;
@@ -99,12 +106,15 @@ pub struct CanvasRect {
 
 impl CanvasRect {
     pub fn check(self) -> Result<(), DomainError> {
-        // Not a number is in no range.
-        let on_board = |place: f64| (-MAX_PLACE..=MAX_PLACE).contains(&place);
         let side = |length: f64| (MIN_SIDE..=MAX_SIDE).contains(&length);
         let fits = on_board(self.x) && on_board(self.y) && side(self.w) && side(self.h);
         fits.then_some(()).ok_or(DomainError::InvalidValue)
     }
+}
+
+/// Not a number is in no range.
+fn on_board(place: f64) -> bool {
+    (-MAX_PLACE..=MAX_PLACE).contains(&place)
 }
 
 /// The text of an arrow. It may be empty.

@@ -13,9 +13,14 @@ export function sampleCanvas(saved: Record<string, Canvas> = {}): CanvasStore {
     listCanvases: async () =>
       [...boards].map(([bookId, { nodes }]) => ({ bookId, cards: nodes.filter(({ kind }) => kind !== "group").length, updatedAt: 0 })),
     getCanvas: async (bookId) => boards.get(bookId) ?? { nodes: [], edges: [] },
-    saveCanvas: async (bookId, { nodes, edges, removedNodes, removedEdges, background }) => {
+    saveCanvas: async (bookId, { nodes, edges, removedNodes, removedEdges, strokes = [], removedStrokes = [], background }) => {
       const old: Canvas = boards.get(bookId) ?? { nodes: [], edges: [] };
-      boards.set(bookId, { nodes: write(old.nodes, nodes, removedNodes), edges: write(old.edges, edges, removedEdges), background: background === undefined ? old.background : (background ?? undefined) });
+      boards.set(bookId, {
+        nodes: write(old.nodes, nodes, removedNodes),
+        edges: write(old.edges, edges, removedEdges),
+        strokes: write(old.strokes ?? [], strokes, removedStrokes).sort((a, b) => a.drawnAt - b.drawnAt),
+        background: background === undefined ? old.background : (background ?? undefined),
+      });
     },
   };
 }

@@ -22,7 +22,7 @@ A desktop study reader: import your books (PDF, EPUB, TXT), translate by hoverin
 - **Reading:** pdf.js, foliate-js, PDFium.
 - **Translation:** CTranslate2 with OPUS-MT and M2M100.
 - **AI:** xterm.js + portable-pty, MCP with rmcp.
-- **Canvas:** React Flow.
+- **Canvas:** React Flow, perfect-freehand.
 - **Site:** .NET API + Angular + PostgreSQL (planned).
 - **CI:** a local check before each PR; GitHub Actions (Windows and Linux) only when started by hand.
 

@@ -16,8 +16,8 @@ interface ColorMenuProps {
   color: CanvasColor | null | undefined;
   /** What shows without a color. */
   themeColor: ThemeColor;
-  /** What choosing none is called. */
-  noneName: string;
+  /** What choosing none is called; null when there must be one. */
+  noneName: string | null;
   /** `mark`: the many colors of one drag in the picker are one step to undo. */
   onColor: (color: CanvasColor | null, mark?: string) => void;
   t: Messages;
@@ -93,9 +93,11 @@ function Choices({ name, color, themeColor, noneName, onColor, t }: Omit<ColorMe
         </label>
         <HexField hex={hex} onStart={startStep} onHex={onHex} t={t} />
       </div>
-      <Button variant="ghost" chosen={color === null} aria-pressed={color === null} onClick={() => onColor(null)}>
-        {noneName}
-      </Button>
+      {noneName && (
+        <Button variant="ghost" chosen={color === null} aria-pressed={color === null} onClick={() => onColor(null)}>
+          {noneName}
+        </Button>
+      )}
     </div>
   );
 }

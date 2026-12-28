@@ -1,4 +1,5 @@
-import type { BookNote, Canvas, CanvasChanges, CanvasColor, CanvasEdge, CanvasNode, HexColor, Highlight } from "../contracts";
+import type { BookNote, Canvas, CanvasChanges, CanvasColor, CanvasEdge, CanvasNode, CanvasStroke, HexColor, Highlight } from "../contracts";
+import { fitsDrawing } from "./strokes";
 
 // The rules of the board, without a screen. Nothing here changes a canvas in place:
 // whatever did not change is the same object, and that is how `changesBetween` tells.
@@ -42,7 +43,7 @@ export function newCard(source: CardSource | null, center: Point, text = ""): Ca
   return { id: crypto.randomUUID(), kind: source?.kind ?? "text", ...EMPTY, ...shown, ...place, ...size };
 }
 
-export const isFull = ({ nodes, edges }: Canvas) => nodes.length > MAX_NODES || edges.length > MAX_EDGES;
+export const isFull = ({ nodes, edges, strokes }: Canvas) => nodes.length > MAX_NODES || edges.length > MAX_EDGES || !fitsDrawing(strokes ?? []);
 
 /** A card dropped inside a group goes into it. */
 export function add(canvas: Canvas, node: CanvasNode): Canvas {
@@ -172,8 +173,16 @@ export function keepDeletedAsText(canvas: Canvas, now: Shown, seen: Shown): Canv
 export function changesBetween(saved: Canvas, next: Canvas): CanvasChanges {
   const nodes = compare<CanvasNode>(saved.nodes, next.nodes);
   const edges = compare<CanvasEdge>(saved.edges, next.edges);
-  const changes = { nodes: nodes.changed, edges: edges.changed, removedNodes: nodes.removed, removedEdges: edges.removed };
-  return saved.background === next.background ? changes : { ...changes, background: next.background ?? null };
+  const strokes = compare<CanvasStroke>(saved.strokes ?? [], next.strokes ?? []);
+  return {
+    nodes: nodes.changed,
+    edges: edges.changed,
+    removedNodes: nodes.removed,
+    removedEdges: edges.removed,
+    ...(strokes.changed.length > 0 && { strokes: strokes.changed }),
+    ...(strokes.removed.length > 0 && { removedStrokes: strokes.removed }),
+    ...(saved.background !== next.background && { background: next.background ?? null }),
+  };
 }
 
 function compare<T extends { id: string }>(saved: T[], next: T[]) {
@@ -183,5 +192,4 @@ function compare<T extends { id: string }>(saved: T[], next: T[]) {
   return { changed, removed: [...before.keys()] };
 }
 
-export const isEmptyChange = ({ nodes, edges, removedNodes, removedEdges, background }: CanvasChanges) =>
-  background === undefined && nodes.length + edges.length + removedNodes.length + removedEdges.length === 0;
+export const isEmptyChange = ({ background, ...lists }: CanvasChanges) => background === undefined && Object.values(lists).every((list) => list.length === 0);

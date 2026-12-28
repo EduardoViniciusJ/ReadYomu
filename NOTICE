@@ -63,6 +63,12 @@ Shipped together with React Flow:
   Copyright 2010-2026 Mike Bostock
 
 ------------------------------------------------------------------------
+perfect-freehand (1.2.3)
+  https://github.com/steveruizok/perfect-freehand
+  MIT License, Copyright (c) 2021 Stephen Ruiz Ltd
+  Calculates the outline of the strokes drawn on the canvas.
+
+------------------------------------------------------------------------
 webpki-root-certs (1.0.12)
   https://github.com/rustls/webpki-roots
   The Mozilla CA list of trusted certificate authorities, used to check the

@@ -1,6 +1,7 @@
 use readyomu_domain::{CanvasColor, CanvasNodeKind, CanvasRect, Color, check_canvas_size};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
+use super::canvas_strokes::{CanvasStroke, check_drawing, write_strokes};
 use super::{Library, StoreError, found, now, read_tag};
 
 /// A card or a group on the board.
@@ -32,6 +33,8 @@ pub struct CanvasChanges {
     pub edges: Vec<CanvasEdge>,
     pub removed_nodes: Vec<String>,
     pub removed_edges: Vec<String>,
+    pub strokes: Vec<CanvasStroke>,
+    pub removed_strokes: Vec<String>,
     /// `Some(None)`: the one of the theme again.
     pub background: Option<Option<Color>>,
 }
@@ -50,8 +53,10 @@ impl Library {
     pub fn canvases(&self) -> Result<Vec<CanvasCount>, StoreError> {
         let conn = self.conn();
         let mut statement = conn.prepare(
-            "SELECT book_id, SUM(kind <> 'group') AS cards, MAX(n.updated_at) AS changed
-             FROM canvas_nodes n JOIN books b ON b.id = n.book_id
+            "SELECT book_id, SUM(card) AS cards, MAX(i.updated_at) AS changed
+             FROM (SELECT book_id, kind <> 'group' AS card, updated_at FROM canvas_nodes
+                UNION ALL SELECT book_id, 0, updated_at FROM canvas_strokes) i
+             JOIN books b ON b.id = i.book_id
              WHERE b.removed_at IS NULL GROUP BY book_id ORDER BY changed DESC, book_id",
         )?;
         let counts = statement.query_map([], |row| {
@@ -98,11 +103,14 @@ impl Library {
         delete(&tx, "canvas_nodes", book_id, &changes.removed_nodes)?;
         write_nodes(&tx, book_id, &changes.nodes)?;
         write_edges(&tx, book_id, &changes.edges)?;
+        delete(&tx, "canvas_strokes", book_id, &changes.removed_strokes)?;
+        write_strokes(&tx, book_id, &changes.strokes)?;
         if let Some(color) = changes.background {
             write_background(&tx, book_id, color)?;
         }
         check_references(&tx, book_id)?;
         check_size(&tx, book_id)?;
+        check_drawing(&tx, book_id)?;
         Ok(tx.commit()?)
     }
 }

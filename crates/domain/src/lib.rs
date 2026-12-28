@@ -39,7 +39,9 @@ pub use book_parts::{
 };
 pub use canvas::{
     CanvasColor, CanvasNodeKind, CanvasRect, MAX_CANVAS_EDGES, MAX_CANVAS_LABEL_UNITS,
-    MAX_CANVAS_NODES, MAX_CARD_UNITS, check_canvas_label, check_canvas_size,
+    MAX_CANVAS_NODES, MAX_CANVAS_POINTS, MAX_CANVAS_STROKES, MAX_CARD_UNITS, MAX_STROKE_POINTS,
+    StrokeShape, StrokeTool, check_canvas_label, check_canvas_size, check_drawing_size,
+    check_drawn_at,
 };
 pub use color::Color;
 pub use comfort::{
