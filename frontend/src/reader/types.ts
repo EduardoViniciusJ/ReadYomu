@@ -10,6 +10,8 @@ export interface TocItem {
   subitems?: TocItem[];
   /** Where it starts, once the view knows the pages; null when it cannot tell. */
   page?: string | null;
+  /** Where it starts, on the scale of `BookLocation.progress`; absent when the view cannot tell. */
+  start?: number;
 }
 
 /** Where the reader is now, as the view reports it. */

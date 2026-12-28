@@ -234,6 +234,7 @@ export const ptBR = {
   exportMarkdown: "Exportar .md",
   notesExported: "Notas exportadas.",
   noToc: "Este livro não tem sumário.",
+  tocRead: "Lido",
   openingBook: "Abrindo o livro…",
   pdfPages: "Páginas do PDF",
   zoom: "Zoom",

@@ -5,6 +5,7 @@ import { IconButton } from "../components/ui/icon-button";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
 import { PanelEdge } from "./PanelEdge";
+import { TocList } from "./TocList";
 import type { TocItem } from "./types";
 
 export type SideTab = "ai" | "notes" | "notebook" | "toc";
@@ -25,6 +26,9 @@ interface SidePanelProps {
   /** The pages in the table of contents were estimated. */
   approximatePages: boolean;
   onGoTo: (href: string) => void;
+  /** Where the reader is, from 0 to 1, and the time to read the whole book. */
+  progress: number;
+  bookSeconds: number | null;
   bookmarks: Bookmark[];
   onBookmark: (bookmark: Bookmark) => void;
   onRemoveBookmark: (id: string) => void;
@@ -53,6 +57,8 @@ export function SidePanel({
   currentHref,
   approximatePages,
   onGoTo,
+  progress,
+  bookSeconds,
   bookmarks,
   onBookmark,
   onRemoveBookmark,
@@ -147,6 +153,8 @@ export function SidePanel({
                     items={toc}
                     currentHref={currentHref}
                     onGoTo={onGoTo}
+                    progress={progress}
+                    bookSeconds={bookSeconds}
                     t={t}
                   />
                   {paged && approximatePages && (
@@ -225,52 +233,5 @@ function BookmarkList({
         ))}
       </ul>
     </section>
-  );
-}
-
-interface TocListProps {
-  items: TocItem[];
-  currentHref: string | null;
-  onGoTo: (href: string) => void;
-  t: Messages;
-}
-
-function TocList({ items, currentHref, onGoTo, t }: TocListProps) {
-  return (
-    <ul className="flex flex-col gap-0.5">
-      {items.map((item, index) => (
-        <li key={`${index}-${item.href}`}>
-          <button
-            type="button"
-            aria-current={item.href === currentHref ? "location" : undefined}
-            className="flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60 aria-[current]:bg-accent aria-[current]:font-medium aria-[current]:text-accent-foreground"
-            onClick={() => onGoTo(item.href)}
-          >
-            <span className="min-w-0 flex-1">{item.label.trim() || "…"}</span>
-            {item.page && (
-              <>
-                <span className="sr-only">{`, ${t.page} ${item.page}`}</span>
-                <span
-                  aria-hidden="true"
-                  className="shrink-0 tabular-nums opacity-80"
-                >
-                  {item.page}
-                </span>
-              </>
-            )}
-          </button>
-          {item.subitems && item.subitems.length > 0 && (
-            <div className="pl-4">
-              <TocList
-                items={item.subitems}
-                currentHref={currentHref}
-                onGoTo={onGoTo}
-                t={t}
-              />
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
   );
 }

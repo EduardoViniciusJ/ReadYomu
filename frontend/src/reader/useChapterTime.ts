@@ -14,8 +14,8 @@ export function chapterSeconds(bookSeconds: number | null, location: BookLocatio
   return Math.round(bookSeconds * (end - location.progress));
 }
 
-/** The time left in the chapter on screen. The pace is Rust's, asked again at each chapter. */
-export function useChapterTime(backend: Pick<ReadingTime, "getReadingStats">, bookId: string, location: BookLocation | null): number | null {
+/** The time left in the chapter on screen and, for the table of contents, to read the whole book. The pace is Rust's, asked again at each chapter. */
+export function useChapterTime(backend: Pick<ReadingTime, "getReadingStats">, bookId: string, location: BookLocation | null): { chapterSeconds: number | null; bookSeconds: number | null } {
   const [bookSeconds, setBookSeconds] = useState<number | null>(null);
   const latest = useRef(location);
   latest.current = location;
@@ -34,5 +34,5 @@ export function useChapterTime(backend: Pick<ReadingTime, "getReadingStats">, bo
       gone = true;
     };
   }, [backend, bookId, hasChapters, chapter]);
-  return chapterSeconds(bookSeconds, location);
+  return { chapterSeconds: chapterSeconds(bookSeconds, location), bookSeconds };
 }

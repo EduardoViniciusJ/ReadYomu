@@ -724,6 +724,23 @@ describe("time left in the chapter", () => {
     expect(footer()).toContain("Faltam cerca de 5 min no capítulo");
   });
 
+  it("is the same in the table of contents", async () => {
+    const backend = sampleBackend(0);
+    const stats = await backend.getReadingStats();
+    vi.spyOn(backend, "getReadingStats").mockResolvedValue({ ...stats, books: [{ bookId: book.id, secondsLeft: 3600 }] });
+    const { ready, move } = show("pt-BR", backend);
+    ready([
+      { label: "One", href: "one.xhtml", start: 0 },
+      { label: "Two", href: "two.xhtml", start: 0.3 },
+      { label: "Three", href: "three.xhtml", start: 0.5 },
+    ]);
+    move({ ...here, progress: 0.4, chapterEnd: 0.5 });
+    await vi.waitFor(() => expect(footer()).toContain("Faltam cerca de 10 min no capítulo"));
+    tab("Sumário");
+    expect(panel()?.textContent).toContain("50% · Faltam cerca de 10 min");
+    expect(panel()?.textContent).toContain("Lido");
+  });
+
   it("says nothing without enough reading or without chapters", async () => {
     const { ready, move } = show();
     ready();
