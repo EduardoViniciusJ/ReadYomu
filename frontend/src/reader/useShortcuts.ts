@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react";
-import { pressed, READER_KEYS } from "../keys";
+import { pressed, READER_KEYS, type Shortcut } from "../keys";
 
 export interface Shortcuts {
   left(): void;
   right(): void;
+  back(): void;
+  forward(): void;
   search(): void;
   goTo(): void;
   bookmark(): void;
@@ -25,11 +27,11 @@ export function useShortcuts(shortcuts: Shortcuts) {
   latest.current = shortcuts;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.metaKey || event.shiftKey) return;
+      if (event.defaultPrevented || event.metaKey || event.shiftKey) return;
       const action = actionOf(event, latest.current);
       if (!action) return;
       // Holding a key down only turns pages.
-      const held = event.repeat && !event.key.startsWith("Arrow");
+      const held = event.repeat && (event.altKey || !event.key.startsWith("Arrow"));
       if (held || action() !== false) event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
@@ -40,12 +42,15 @@ export function useShortcuts(shortcuts: Shortcuts) {
 /** The action of the key, from the table in keys.ts. */
 function actionOf(event: KeyboardEvent, shortcuts: Shortcuts): (() => boolean | void) | null {
   const names = Object.keys(READER_KEYS) as (keyof typeof READER_KEYS)[];
-  const name = names.find((candidate) => pressed(READER_KEYS[candidate], event));
+  const name = names.find((candidate) => {
+    const shortcut: Shortcut = READER_KEYS[candidate];
+    return event.altKey === Boolean(shortcut.alt) && pressed(shortcut, event);
+  });
   if (!name) return null;
-  const turnsPage = name === "left" || name === "right";
+  const withArrows = event.key.startsWith("Arrow");
   // Keys with no Ctrl are also typed.
   const typed = name === "prevBookHighlight" || name === "nextBookHighlight";
-  return (turnsPage && usesArrows(event.target)) || (typed && typing(event.target)) ? null : shortcuts[name];
+  return (withArrows && usesArrows(event.target)) || (typed && typing(event.target)) ? null : shortcuts[name];
 }
 
 function typing(target: EventTarget | null): boolean {

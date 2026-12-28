@@ -9,6 +9,9 @@ import { sideAt } from "../sideClick";
 import type { OpenPdf, PdfLink, PdfOutlineItem, ReadBytes } from "./engine";
 import { isSpread, type PdfShape, rowScale } from "./fit";
 import { buildLayout, endAt, nextZoom, onlyRow, type PdfPosition, type PdfStep, positionAt, rowOf, scrollTopFor, visiblePages } from "./layout";
+import { PreviewPopover } from "../PreviewPopover";
+import { useHoverPreview } from "../useHoverPreview";
+import { PagePreview } from "./PagePreview";
 import { PdfControls } from "./PdfControls";
 import { PdfPage, type PdfMark } from "./PdfPage";
 import { useEdgeTurns } from "./useEdgeTurns";
@@ -23,7 +26,7 @@ const OVERSCAN = 2;
 
 export type PdfSettings = Pick<ReadingSettings, "pdfFit" | "pdfZoom" | "pdfPages" | "pdfFlow" | "pdfTheme" | "pdfKeepImages" | "clickToTurn">;
 
-type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved">;
+type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved" | "onLeaving">;
 
 export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight"> {
   /** The PDF's own table of contents; empty when it has none or it cannot be read. */
@@ -246,10 +249,21 @@ export function PdfScroller(props: PdfScrollerProps) {
     if (side) step(side === "left" ? -1 : 1);
   };
 
+  const { shown: preview, hover } = useHoverPreview<PdfPosition>();
+  // Another screen: the link may not even be there.
+  useEffect(() => hover.close(), [hover, view.top, row, scale]);
+  const onLinkHover = (target: PdfLink["target"] | null, element: Element) => {
+    // A web address has its own on the title of the link.
+    if (target === null || typeof target === "string") return hover.out();
+    hover.over(target, () => element.getBoundingClientRect(), target);
+  };
   const follow = async (target: PdfLink["target"]) => {
+    hover.close();
     if (typeof target === "string") return onExternalLink(target);
     const place = await target();
-    if (place) navigation.current?.goTo(place);
+    if (!place) return;
+    props.onLeaving?.();
+    navigation.current?.goTo(place);
   };
 
   useEffect(() => {
@@ -291,6 +305,7 @@ export function PdfScroller(props: PdfScrollerProps) {
         notes={notes}
         onAnnotation={onAnnotation}
         onLink={(target) => void follow(target)}
+        onLinkHover={onLinkHover}
         t={t}
         onSize={setSize}
       />,
@@ -320,6 +335,11 @@ export function PdfScroller(props: PdfScrollerProps) {
           {pages}
         </div>
       </div>
+      {doc && preview && (
+        <PreviewPopover rect={preview.rect} hover={hover} t={t}>
+          <PagePreview doc={doc} place={preview.content} dark={dark} t={t} />
+        </PreviewPopover>
+      )}
     </div>
   );
 }

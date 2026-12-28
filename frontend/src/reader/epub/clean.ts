@@ -105,7 +105,7 @@ function renamed(el: Element, name: string, keepAttributes: boolean): Element {
 }
 
 /** Only `blob:` addresses (made by the app) and paths inside the book may load. */
-function loadsFromOutside(url: string): boolean {
+export function loadsFromOutside(url: string): boolean {
   const scheme = schemeOf(url);
   return scheme !== null ? scheme !== "blob:" : /^\s*[\\/]{2}/.test(url);
 }

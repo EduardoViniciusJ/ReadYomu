@@ -15,7 +15,7 @@ const TEXT_SECTION_CHARS = 50_000;
 /** `blob:` URLs the app made for a book, revoked when the reader closes it. */
 export class BlobUrls {
   #urls = new Set<string>();
-  make(content: string, type: string): string {
+  make(content: BlobPart, type: string): string {
     const url = URL.createObjectURL(new Blob([content], { type }));
     this.#urls.add(url);
     return url;
@@ -35,6 +35,8 @@ export interface OpenBook {
   places: Places;
   /** Null when the book has none. Reads the whole book if the publisher marked none; `stop` gives up. */
   pages(stop: () => boolean): Promise<BookPages | null>;
+  /** The address of an image of the book, to revoke after showing it; null when the book has no such image. */
+  image?(path: string): Promise<string | null>;
 }
 
 /**
@@ -110,7 +112,15 @@ export async function openEpub(backend: Backend, bookId: string, urls: BlobUrls)
   await book.init();
   if (book.transformTarget) cleanContent(book.transformTarget, urls);
   const places = epubPlaces(book.resources);
-  return { book, places, pages: async (stop) => publisherPages(book.pageList) ?? (await countPages(book, places, stop)) };
+  const image = async (path: string) => {
+    const type = book.resources.getItemByHref(path)?.mediaType ?? "";
+    const bytes = type.startsWith("image/") ? await read(path) : null;
+    if (!bytes) return null;
+    // As on the page itself. Inside an <img> a drawing runs nothing and loads nothing, anyway.
+    const content = type === "image/svg+xml" ? cleanMarkup(new TextDecoder().decode(bytes), type, () => "") : bytes;
+    return urls.make(content, type);
+  };
+  return { book, places, image, pages: async (stop) => publisherPages(book.pageList) ?? (await countPages(book, places, stop)) };
 }
 
 /** Each page of a fixed layout is a picture, so its text says nothing about pages. */

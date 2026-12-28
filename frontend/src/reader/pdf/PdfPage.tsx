@@ -44,13 +44,15 @@ interface PdfPageProps {
   notes: BookNote[];
   onAnnotation: (annotation: ShownAnnotation) => void;
   onLink: (target: PdfLink["target"]) => void;
+  /** The mouse is on a link, or left it. */
+  onLinkHover?: (target: PdfLink["target"] | null, element: Element) => void;
   t: Messages;
   onSize: (index: number, size: PageSize) => void;
 }
 
 /** One page on screen. Leaving the screen unmounts it, which frees its canvas. */
 export function PdfPage(props: PdfPageProps) {
-  const { doc, index, box, outlined, rightOfPair, dark, keepImages, withText, label, mark, onMarked, onTextReady, highlights, notes, onAnnotation, onLink, t, onSize } = props;
+  const { doc, index, box, outlined, rightOfPair, dark, keepImages, withText, label, mark, onMarked, onTextReady, highlights, notes, onAnnotation, onLink, onLinkHover, t, onSize } = props;
   const handle = usePageHandle(doc, index, onSize);
   const links = useLinks(handle, withText);
   const drawnScale = useRef(props.scale);
@@ -149,6 +151,8 @@ export function PdfPage(props: PdfPageProps) {
           className="absolute cursor-pointer hover:bg-page-hover"
           style={{ left: percent(area.left), top: percent(area.top), width: percent(area.width), height: percent(area.height) }}
           onClick={() => onLink(target)}
+          onMouseEnter={(event) => event.buttons === 0 && onLinkHover?.(target, event.currentTarget)}
+          onMouseLeave={(event) => onLinkHover?.(null, event.currentTarget)}
         />
       ))}
       <PageNotes page={index} height={box.height} notes={notes} onOpen={onAnnotation} t={t} />

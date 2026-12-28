@@ -13,7 +13,7 @@ export class EPUB implements FoliateBook {
   pageList?: FoliateBook["pageList"];
   rendition?: FoliateBook["rendition"];
   /** Exists after `init()`. */
-  resources: { spine: { idref?: string | null }[]; getItemByID(id: string): unknown };
+  resources: { spine: { idref?: string | null }[]; getItemByID(id: string): unknown; getItemByHref(path: string): { mediaType?: string } | undefined };
   /** Exists after `init()`: events to change each file before it becomes a `blob:`. */
   transformTarget?: EventTarget;
   init(): Promise<this>;

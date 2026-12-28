@@ -1,3 +1,4 @@
+import { LEAVE_DELAY_MS, PREVIEW_DELAY_MS } from "../useHoverPreview";
 import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -242,6 +243,78 @@ describe("PdfScroller", () => {
     expect(scroller.scrollTop).toBe(0);
     await act(async () => fireEvent.click(inside as HTMLElement));
     expect(scroller.scrollTop).toBe(top({ page: 12, offset: 250 }));
+  });
+
+  it("tells that it is leaving only for a link that leads somewhere", async () => {
+    const area = { left: 0.1, top: 0.2, width: 0.5, height: 0.05 };
+    const links = [{ area, target: async () => null }, { area, target: async () => ({ page: 12, offset: 0 }) }];
+    const onLeaving = vi.fn();
+    await show({ onLeaving }, fakePdf(1000, { 0: links }));
+    const [broken, inside] = await screen.findAllByRole("button", { name: t.link });
+    await act(async () => fireEvent.click(broken as HTMLElement));
+    expect(onLeaving).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(inside as HTMLElement));
+    expect(onLeaving).toHaveBeenCalledOnce();
+  });
+
+  describe("the preview of a link", () => {
+    const area = { left: 0.1, top: 0.2, width: 0.5, height: 0.05 };
+    const rest = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const balloon = () => screen.queryByRole("dialog", { name: t.linkPreview });
+    const links = [{ area, target: async () => ({ page: 500, offset: 250 }) }, { area, target: "https://example.com/" }, { area, target: async () => null }];
+
+    it("shows the page it leads to, without moving the book, and lets it go", async () => {
+      const pdf = fakePdf(1000, { 0: links });
+      const { scroller } = await show({}, pdf);
+      const [inside] = await screen.findAllByRole("button", { name: t.link });
+      fireEvent.mouseEnter(inside as HTMLElement);
+      expect(balloon()).toBeNull();
+      const shown = await screen.findByRole("dialog", { name: t.linkPreview });
+      const page = await screen.findByRole("img", { name: `${t.page} 501` });
+      await waitFor(() => expect(pdf.drawn).toContainEqual({ index: 500, canvas: true, text: false }));
+      // Drawn as wide as the balloon, from the place of the link.
+      expect(page.style.width).toBe("480px");
+      expect((page.parentElement as HTMLElement).scrollTop).toBeCloseTo((480 / SIZE.width) * SIZE.height * 0.25 - 12);
+      expect(scroller.scrollTop).toBe(0);
+      // The mouse goes over to the balloon, which stays.
+      fireEvent.mouseLeave(inside as HTMLElement);
+      fireEvent.mouseEnter(shown);
+      await act(() => rest(LEAVE_DELAY_MS + 50));
+      expect(balloon()).toBeTruthy();
+      fireEvent.mouseLeave(shown);
+      await waitFor(() => expect(balloon()).toBeNull());
+      expect(pdf.released).toContain(500);
+    });
+
+    it("opens nothing for a web address, a broken link or while selecting", async () => {
+      await show({}, fakePdf(1000, { 0: links }));
+      const [inside, broken] = await screen.findAllByRole("button", { name: t.link });
+      const hover = async (link: HTMLElement | undefined, buttons = 0) => {
+        fireEvent.mouseEnter(link as HTMLElement, { buttons });
+        await act(() => rest(PREVIEW_DELAY_MS + 50));
+        expect(balloon()).toBeNull();
+        fireEvent.mouseLeave(link as HTMLElement);
+      };
+      await hover(screen.getByRole("button", { name: "https://example.com/" }));
+      await hover(broken);
+      await hover(inside, 1);
+    });
+
+    it("closes on a click, which follows the link, and on scrolling", async () => {
+      const { scroller } = await show({}, fakePdf(1000, { 0: links }));
+      const [inside] = await screen.findAllByRole("button", { name: t.link });
+      fireEvent.mouseEnter(inside as HTMLElement);
+      await screen.findByRole("dialog", { name: t.linkPreview });
+      scroller.scrollTop = 30;
+      fireEvent.scroll(scroller);
+      expect(balloon()).toBeNull();
+      fireEvent.mouseLeave(inside as HTMLElement);
+      fireEvent.mouseEnter(inside as HTMLElement);
+      await screen.findByRole("dialog", { name: t.linkPreview });
+      await act(async () => fireEvent.click(inside as HTMLElement));
+      expect(balloon()).toBeNull();
+      expect(scroller.scrollTop).toBe(top({ page: 500, offset: 250 }));
+    });
   });
 
   it("marks a search result once the text of its page is there", async () => {

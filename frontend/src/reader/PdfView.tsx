@@ -111,6 +111,7 @@ export function PdfView(props: BookViewProps) {
       onAnnotation={props.onAnnotation}
       onHighlightMoved={props.onHighlightMoved}
       onMoved={props.onMoved}
+      onLeaving={props.onLeaving}
       t={t}
     />
   );

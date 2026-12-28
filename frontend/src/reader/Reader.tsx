@@ -53,6 +53,7 @@ import type {
 import { bookmarksOn, useBookmarks } from "./useBookmarks";
 import { useChapterTime } from "./useChapterTime";
 import { useCtrlWheel, resized } from "./useCtrlWheel";
+import { HistoryButtons, useMouseHistory, usePlaceHistory } from "./usePlaceHistory";
 import { useReaderSettings } from "./useReaderSettings";
 import { useShortcuts } from "./useShortcuts";
 import { useFullScreen, useWindowWidth } from "./useWindow";
@@ -216,15 +217,24 @@ export function Reader({
   const userMoved = useRef(onMoved);
   userMoved.current = onMoved;
 
+  const history = usePlaceHistory();
+  const { remember, arrived } = history;
+  const onLocation = useCallback(
+    (next: BookLocation) => {
+      setLocation(next);
+      arrived();
+    },
+    [arrived],
+  );
   const start = useRef(startPlace);
   const onReady = useCallback((items: TocItem[], next: BookViewControls) => {
-    controls.current = pausingOnMove(next, () => userMoved.current());
-    if (start.current) next.goToPlace(start.current);
+    controls.current = remember(pausingOnMove(next, () => userMoved.current()));
+    if (start.current) controls.current.goToPlace(start.current);
     start.current = undefined;
     setToc(items);
     // The second click of a double click that opened the book selects text here.
     document.getSelection()?.removeAllRanges();
-  }, []);
+  }, [remember]);
 
   // After the view reported where the user stopped: this is a jump, not reading.
   const pending = useRef(startAt);
@@ -332,6 +342,15 @@ export function Reader({
   const inBook = (action: () => void) => () => {
     if (!covered) action();
   };
+  const goBack = () => {
+    uncover();
+    history.back();
+  };
+  const goForward = () => {
+    uncover();
+    history.forward();
+  };
+  useMouseHistory(inBook(goBack), inBook(goForward));
   const besidePanel = panel === null || panelOver ? 0 : panel === "toc" ? panelWidth : DEFAULT_PANEL_WIDTH;
   const space = windowWidth - besidePanel;
   const canvasWidth = boardWidth(wantedBoard, space);
@@ -339,6 +358,8 @@ export function Reader({
   useShortcuts({
     left: inBook(() => controls.current?.goLeft()),
     right: inBook(() => controls.current?.goRight()),
+    back: inBook(goBack),
+    forward: inBook(goForward),
     search: () => showPanel("search"),
     goTo: inBook(() => setGoToOpen(location !== null && !link)),
     bookmark: inBook(toggleBookmark),
@@ -393,6 +414,7 @@ export function Reader({
           noVoice={readAloud.missing}
           onToggleReadAloud={readAloud.toggle}
           onClose={onClose}
+          history={<HistoryButtons history={history} onBack={goBack} onForward={goForward} t={t} />}
           t={t}
         />
       </div>
@@ -439,7 +461,7 @@ export function Reader({
             onSettings={changeSettings}
             onReady={onReady}
             onToc={setToc}
-            onLocation={setLocation}
+            onLocation={onLocation}
             onError={setError}
             onExternalLink={onExternalLink}
             highlights={annotations.highlights}
@@ -450,6 +472,7 @@ export function Reader({
             }}
             onFootnote={setFootnote}
             onMoved={onMoved}
+            onLeaving={history.leaving}
             onAnnotation={annotationMenu.onAnnotation}
             onHighlightMoved={onHighlightMoved}
             onHighlightLost={onHighlightLost}

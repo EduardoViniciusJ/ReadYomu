@@ -136,6 +136,8 @@ export interface BookViewProps {
   notes: BookNote[];
   /** Once the user finishes selecting, and null when nothing is selected anymore. */
   onSelection(selection: BookSelection | null): void;
+  /** A link inside the book is about to be followed. */
+  onLeaving?(): void;
   /** The user clicked the sign of a note of the book. */
   onFootnote?(note: ShownFootnote): void;
   /** The user moved by hand on the page itself: a click on its sides, the wheel or the keyboard. */

@@ -1,7 +1,8 @@
 /**
  * Runs from the app on every page the book shows (the page itself runs nothing):
  * applies the styles the cleaning moved aside, keeps links from navigating the
- * frame, and passes the keys and Ctrl with the mouse wheel on to the app.
+ * frame, and passes the keys, the side buttons of the mouse and Ctrl with the
+ * wheel on to the app.
  */
 export function protectPage(doc: Document) {
   applyMovedStyles(doc);
@@ -20,6 +21,14 @@ export function protectPage(doc: Document) {
     // On the app's <body>, so an open popover hears Escape too.
     if (!document.body.dispatchEvent(copy)) event.preventDefault();
   });
+  // The side buttons of the mouse go back and forward in the book, never in the frame.
+  const passButton = (event: MouseEvent) => {
+    if (event.button < 3) return;
+    event.preventDefault();
+    document.body.dispatchEvent(new MouseEvent(event.type, { button: event.button, bubbles: true, cancelable: true }));
+  };
+  doc.addEventListener("mousedown", passButton);
+  doc.addEventListener("mouseup", passButton);
   // Ctrl with the wheel changes the size of the text, never the zoom of the WebView.
   doc.addEventListener(
     "wheel",

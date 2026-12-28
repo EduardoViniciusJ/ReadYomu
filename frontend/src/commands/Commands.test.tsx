@@ -12,7 +12,7 @@ import type { BookViewControls, BookViewProps } from "../reader/types";
 const view = vi.hoisted(() => ({ goTo: vi.fn(), focus: vi.fn() }));
 vi.mock("../reader/views", async () => {
   const { useEffect } = await import("react");
-  const controls = { goTo: view.goTo, focus: view.focus, clearMark: () => {}, show: () => {} } as unknown as BookViewControls;
+  const controls = { goTo: view.goTo, focus: view.focus, clearMark: () => {}, place: () => null, show: () => {} } as unknown as BookViewControls;
   function View({ onReady }: BookViewProps) {
     useEffect(() => {
       onReady([{ label: "Capítulo um", href: "one", subitems: [{ label: "Seção dois", href: "two", page: "7" }] }], controls);
