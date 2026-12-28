@@ -1,4 +1,3 @@
-import { TargetIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Input } from "../components/ui/input";
 import { Progress } from "../components/ui/progress";
@@ -20,13 +19,12 @@ interface DailyGoalProps {
 /** Optional, off by default. It never changes the streak. */
 export function DailyGoal({ goal, secondsToday, onGoal, t }: DailyGoalProps) {
   return (
-    <section aria-label={t.dailyGoal} className="tile flex min-h-14 flex-wrap items-center gap-x-6 gap-y-3 py-3">
-      <label className="flex min-h-8 cursor-pointer items-center gap-2">
+    <section aria-label={t.dailyGoal} className="flex min-h-8 flex-wrap items-center gap-x-6 gap-y-3">
+      <label className="flex min-h-8 cursor-pointer items-center gap-3 font-medium">
         <Switch
           checked={goal !== null}
           onChange={(event) => onGoal(event.target.checked ? FIRST_GOAL : null)}
         />
-        <TargetIcon />
         {t.dailyGoal}
       </label>
       {goal !== null && (

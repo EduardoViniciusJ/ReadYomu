@@ -1,6 +1,6 @@
 // What the palette lists, for the screen below it and for what was typed.
 import { BookOpenIcon, KeyboardIcon, type LucideIcon, MoonIcon, SearchIcon, SettingsIcon, SparklesIcon, StickyNoteIcon, TableOfContentsIcon } from "lucide-react";
-import type { BookSummary, UiTheme } from "../contracts";
+import type { BookSummary, ShownTheme } from "../contracts";
 import type { Messages } from "../i18n";
 import { plain } from "../library/query";
 import type { TocItem } from "../reader/types";
@@ -40,7 +40,7 @@ export interface Sources {
   t: Messages;
   screen: Screen | null;
   books: BookSummary[];
-  theme: UiTheme;
+  theme: ShownTheme;
   openBook(book: BookSummary): Promise<Outcome>;
   toggleTheme(): void;
   openSettings(): void;

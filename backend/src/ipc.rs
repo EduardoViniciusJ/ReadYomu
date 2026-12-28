@@ -27,6 +27,7 @@ use crate::reading::{self, ReadingStats};
 use crate::search;
 use crate::store::{Database, Store, now};
 use crate::update::{self, UpdateInfo};
+use crate::window;
 use readyomu_domain::stats::daily_goal;
 use readyomu_domain::{
     AppSnapshot, AppState, DomainError, ReadingSettingsInput, SearchPage, SpeechSettingsInput,
@@ -183,7 +184,10 @@ pub fn set_ui_theme<R: Runtime>(
     let theme = UiTheme::from_tag(&theme)?;
     controller.update(
         |state| state.set_ui_theme(theme),
-        |snapshot| emit_state(&window, snapshot),
+        |snapshot| {
+            window::paint(&window, theme);
+            emit_state(&window, snapshot);
+        },
     )
 }
 

@@ -1,5 +1,5 @@
-import { DownloadIcon, LibraryIcon, MenuIcon, UploadIcon, XIcon } from "lucide-react";
-import { type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { MenuIcon } from "lucide-react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { CanvasList } from "../canvas/CanvasList";
 import { CanvasScreen } from "../canvas/CanvasScreen";
 import { useScreenCommands } from "../commands/screen";
@@ -12,20 +12,16 @@ import type { BookPlace, StartAt } from "../reader/types";
 import { Statistics } from "../stats/Statistics";
 import { BookDetail } from "./BookDetail";
 import type { BookActions } from "./BookMenu";
-import { BookShelf, type View } from "./BookShelf";
+import type { View } from "./BookShelf";
 import { CollectionDialog } from "./CollectionDialog";
 import { CollectionList } from "./CollectionList";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { ContinueReading } from "./ContinueReading";
 import { ExportDialog } from "./ExportDialog";
-import { ImportPanel } from "./ImportPanel";
-import { bookToContinue, DEFAULT_QUERY, languagesOf, type Query, selectBooks, showsAll } from "./query";
+import { DEFAULT_QUERY, type Query } from "./query";
 import { RemoveDialog } from "./RemoveDialog";
-import { isSearchShortcut, LibrarySearch } from "./search/LibrarySearch";
 import type { LibrarySearch as Search } from "./search/useLibrarySearch";
-import { Sidebar } from "./Sidebar";
-import { SHELVES } from "./shelves";
-import { Toolbar } from "./Toolbar";
+import { ShelfPage } from "./ShelfPage";
+import { type Page, Sidebar } from "./Sidebar";
 import { useDrops } from "./useDrops";
 import type { Imports } from "./useImports";
 import { useList } from "./useList";
@@ -40,11 +36,9 @@ interface LibraryProps {
   /** Daily goal in minutes; `null` is off. */
   goal: number | null;
   onGoal: (minutes: number | null) => void;
-  /** Language and theme, in the sidebar. */
-  settings: ReactNode;
   /** The Settings screen; `menu` opens the sidebar in a narrow window. */
   settingsPage: (menu: ReactNode, onExportNotes: () => void) => ReactNode;
-  /** The search in every book. */
+  /** The text of the search and what it found inside the books. */
   search: Search;
   /** The book is already marked as opened; show it in the reader: at a search result, at a place or where the user stopped. */
   onRead: (book: BookSummary, at: StartAt | null, place?: Omit<BookPlace, "quote">) => void;
@@ -55,15 +49,14 @@ interface LibraryProps {
 /** What the dialog that asks a name is for. A new collection may start with a book. */
 type Naming = { type: "new"; book: BookSummary | null } | { type: "rename"; collection: Collection };
 
-export function Library({ backend, imports, language, t, error, goal, onGoal, settings, settingsPage, search, onRead, startInSettings = false }: LibraryProps) {
+export function Library({ backend, imports, language, t, error, goal, onGoal, settingsPage, search, onRead, startInSettings = false }: LibraryProps) {
   const { items: books, error: booksError, reload: reloadBooks } = useList(backend.listBooks, imports.version);
   const collectionList = useList(backend.listCollections, imports.version);
-  const [query, setQuery] = useState<Query>(DEFAULT_QUERY);
+  const [filters, setFilters] = useState<Query>(DEFAULT_QUERY);
+  const query = { ...filters, text: search.query };
   const [view, setView] = useState<View>({ layout: "grid", coverSize: "medium" });
-  const [inStatistics, setInStatistics] = useState(false);
-  const [inSettings, setInSettings] = useState(startInSettings);
-  const { open: inSearch, setOpen: setInSearch } = search;
-  const [inCanvases, setInCanvases] = useState(false);
+  /** One page at a time beside the sidebar. */
+  const [page, setPage] = useState<Page>(startInSettings ? "settings" : "books");
   /** The book whose board is on the screen, in the place of the library. */
   const [board, setBoard] = useState<BookSummary | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -74,69 +67,61 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   const [deleting, setDeleting] = useState<Collection | null>(null);
   const [actionError, setActionError] = useState<MessageKey | null>(null);
   const [exporting, setExporting] = useState(false);
-  /** One page at a time beside the sidebar. */
-  const goTo = useCallback(
-    (page: "books" | "search" | "statistics" | "canvases" | "settings") => {
-      setInSearch(page === "search");
-      setInStatistics(page === "statistics");
-      setInCanvases(page === "canvases");
-      setInSettings(page === "settings");
-    },
-    [setInSearch],
-  );
   const { start } = imports;
   const importDropped = useCallback(
     (paths: string[]) => {
       // The progress of the import is with the books.
-      goTo("books");
+      setPage("books");
       start(paths);
     },
-    [start, goTo],
+    [start],
   );
   const dropping = useDrops(backend, importDropped);
+  const field = useRef<HTMLInputElement>(null);
+  /** Counts the times the shortcut asked for the field, which may still have to come to the screen. */
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    if (asked === 0) return;
+    field.current?.focus();
+    field.current?.select();
+  }, [asked]);
+  const onBoard = board !== null;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (pressed(LIBRARY_KEYS.settings, event)) {
-        event.preventDefault();
-        setBoard(null);
-        goTo("settings");
-      } else if (isSearchShortcut(event)) {
-        event.preventDefault();
-        setBoard(null);
-        goTo("search");
-      }
+      const settings = pressed(LIBRARY_KEYS.settings, event);
+      // Over a board only with Shift, as it always was: Ctrl+F alone would drop the board by accident.
+      const search = !event.altKey && pressed(LIBRARY_KEYS.search, event) && (!onBoard || event.shiftKey);
+      if (!settings && !search) return;
+      event.preventDefault();
+      setBoard(null);
+      setPage(settings ? "settings" : "books");
+      if (search) setAsked((times) => times + 1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goTo]);
+  }, [onBoard]);
 
   useScreenCommands({
     kind: "library",
     openSettings: () => {
       setBoard(null);
-      goTo("settings");
+      setPage("settings");
     },
   });
 
-  // Typing stays smooth while a long list catches up.
-  const shownQuery = useDeferredValue(query);
-  const all = useMemo(() => books ?? [], [books]);
+  const all = books ?? [];
   const collections = collectionList.items ?? [];
   const collection = collections.find(({ id }) => id === collectionId);
-  const onShelf = useMemo(() => {
-    const ids = collection && new Set(collection.bookIds);
-    return ids ? all.filter(({ id }) => ids.has(id)) : all;
-  }, [all, collection]);
-  const found = useMemo(() => selectBooks(onShelf, shownQuery, language), [onShelf, shownQuery, language]);
-  const changeQuery = (change: Partial<Query>) => setQuery((current) => ({ ...current, ...change }));
-  /** The sidebar chooses a shelf or searches: both show the books. A shelf leaves the collection. */
-  const showBooks = (change: Partial<Query>) => {
-    goTo("books");
-    if (change.status) setCollectionId(null);
-    changeQuery(change);
+  const changeQuery = ({ text, ...change }: Partial<Query>) => {
+    if (text !== undefined) search.setQuery(text);
+    setFilters((current) => ({ ...current, ...change }));
   };
-  const changeView = (change: Partial<View>) => setView((current) => ({ ...current, ...change }));
-  const inProgress = useMemo(() => bookToContinue(all), [all]);
+  /** A shelf leaves the collection, and a collection has the books of every shelf. */
+  const showBooks = (status: Query["status"], collection: string | null = null) => {
+    setPage("books");
+    setCollectionId(collection);
+    changeQuery({ status });
+  };
   const selected = all.find(({ id }) => id === selectedId);
   const problem = error ?? booksError ?? collectionList.error ?? imports.error ?? actionError;
 
@@ -149,8 +134,15 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       setActionError(errorKey(reason));
     }
   };
-  const open = (book: BookSummary, at: StartAt | null = null, place?: Omit<BookPlace, "quote">) =>
-    void attempt(async () => onRead(await backend.openBook(book.id), at, place));
+  const opening = useRef(false);
+  const open = (book: BookSummary, at: StartAt | null = null, place?: Omit<BookPlace, "quote">) => {
+    // One click is enough: the second of a double one is for nothing.
+    if (opening.current) return;
+    opening.current = true;
+    void attempt(async () => onRead(await backend.openBook(book.id), at, place)).finally(() => {
+      opening.current = false;
+    });
+  };
   const exportNotes = (book: BookSummary) => void attempt(async () => void (await backend.exportNotesMarkdown(book.id)));
   const choose = () => void attempt(async () => imports.start(await backend.chooseFiles(t.bookFiles)));
   const collect = (book: BookSummary, { id }: Collection, included: boolean) =>
@@ -202,18 +194,16 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
     <div className="flex h-screen flex-col bg-background text-foreground md:flex-row">
       <Sidebar
         books={all}
-        query={query}
-        onQuery={showBooks}
-        inCollection={collection !== undefined}
+        shelf={page === "books" && !collection ? query.status : null}
+        onShelf={(shelf) => showBooks(shelf)}
+        page={page}
+        onPage={setPage}
         collections={
           <CollectionList
             collections={collections}
-            shownId={inStatistics || inSettings || inSearch || inCanvases ? null : collectionId}
+            shownId={page === "books" ? collectionId : null}
             actions={{
-              onShow: ({ id }) => {
-                showBooks({ status: "all" });
-                setCollectionId(id);
-              },
+              onShow: ({ id }) => showBooks("all", id),
               onCreate: () => setNaming({ type: "new", book: null }),
               onRename: (chosen) => setNaming({ type: "rename", collection: chosen }),
               onDelete: setDeleting,
@@ -222,111 +212,38 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
             t={t}
           />
         }
-        inSearch={inSearch}
-        onSearch={() => {
-          goTo("search");
-        }}
-        inStatistics={inStatistics}
-        onStatistics={() => {
-          goTo("statistics");
-        }}
-        inCanvases={inCanvases}
-        onCanvases={() => {
-          goTo("canvases");
-        }}
-        inSettings={inSettings}
-        onSettings={() => {
-          goTo("settings");
-        }}
         open={menuOpen}
         language={language}
         t={t}
-      >
-        {settings}
-      </Sidebar>
-      {inSettings ? (
-        settingsPage(menu, () => setExporting(true))
-      ) : inStatistics ? (
-        <Statistics backend={backend} goal={goal} onGoal={onGoal} error={problem} language={language} t={t} menu={menu} />
-      ) : inSearch ? (
-        <LibrarySearch search={search} onOpen={open} error={problem} t={t} menu={menu} />
-      ) : inCanvases ? (
-        <CanvasList backend={backend} books={all} error={problem} onOpen={setBoard} language={language} t={t} menu={menu} />
-      ) : (
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <header className="flex flex-col gap-5 px-6 pt-6 pb-4">
-            <div className="flex flex-wrap items-center gap-3">
-              {menu}
-              <h1 className="line-clamp-2 min-w-0 text-2xl font-semibold tracking-tight break-words">
-                {collection?.name ?? t[SHELVES[query.status]]}
-              </h1>
-              <p role="status" className="shrink-0 text-sm text-muted-foreground">
-                {books && bookCount(found.length, language, t)}
-              </p>
-              <div className="ml-auto flex gap-2">
-                {all.length > 0 && (
-                  <Button onClick={() => setExporting(true)}>
-                    <UploadIcon />
-                    {t.exportNotes}…
-                  </Button>
-                )}
-                <ImportButton onClick={choose} t={t} />
-              </div>
-            </div>
-            {all.length > 0 && (
-              <Toolbar
-                query={query}
-                onQuery={changeQuery}
-                view={view}
-                onView={changeView}
-                languages={languagesOf(all)}
-                language={language}
-                t={t}
-              />
-            )}
-          </header>
-          {problem && (
-            <p role="alert" className="px-6 pt-4 text-destructive">
-              {t[problem]}
-            </p>
-          )}
-          {!collection && showsAll(query) && inProgress && <ContinueReading book={inProgress} onOpen={(book) => open(book)} language={language} t={t} />}
-          <ImportPanel imports={imports} language={language} t={t} />
-          {!books && !booksError && <p className="p-6 text-muted-foreground">{t.loadingBooks}</p>}
-          {books?.length === 0 && (
-            <Message title={t.emptyTitle} text={t.emptyText}>
-              <div className="text-muted-foreground [&_svg]:size-12 [&_svg]:stroke-1">
-                <LibraryIcon />
-              </div>
-              <div className="order-last flex flex-col items-center gap-3">
-                <ImportButton onClick={choose} t={t} />
-                <p className="text-sm text-muted-foreground">{t.dropHint}</p>
-              </div>
-            </Message>
-          )}
-          {all.length > 0 && onShelf.length === 0 && <Message title={t.emptyCollectionTitle} text={t.emptyCollectionText} />}
-          {onShelf.length > 0 && found.length === 0 && (
-            <Message title={t.notFoundTitle} text={t.notFoundText}>
-              <Button variant="default" size="default" className="order-last" onClick={() => setQuery({ ...DEFAULT_QUERY, sort: query.sort })}>
-                <XIcon />
-                {t.clearFilters}
-              </Button>
-            </Message>
-          )}
-          {found.length > 0 && (
-            <BookShelf
-              books={found}
-              query={shownQuery}
-              view={view}
-              selectedId={selectedId}
-              actions={actions}
-              language={language}
-              t={t}
-            />
-          )}
-        </main>
+      />
+      {page === "settings" && settingsPage(menu, () => setExporting(true))}
+      {page === "statistics" && <Statistics backend={backend} goal={goal} onGoal={onGoal} error={problem} language={language} t={t} menu={menu} />}
+      {page === "canvases" && <CanvasList backend={backend} books={all} error={problem} onOpen={setBoard} language={language} t={t} menu={menu} />}
+      {page === "books" && (
+        <ShelfPage
+          backend={backend}
+          books={books}
+          collection={collection}
+          query={query}
+          onQuery={changeQuery}
+          onClear={() => changeQuery({ ...DEFAULT_QUERY, sort: query.sort })}
+          view={view}
+          onView={(change) => setView((current) => ({ ...current, ...change }))}
+          search={search}
+          field={field}
+          imports={imports}
+          onImport={choose}
+          onExportNotes={() => setExporting(true)}
+          onOpen={open}
+          actions={actions}
+          selectedId={selectedId}
+          problem={problem}
+          language={language}
+          t={t}
+          menu={menu}
+        />
       )}
-      {selected && !inStatistics && !inSettings && !inSearch && !inCanvases && (
+      {selected && page === "books" && (
         <BookDetail
           backend={backend}
           book={selected}
@@ -384,35 +301,12 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
   );
 }
 
-function bookCount(count: number, language: UiLanguage, t: Messages): string {
-  return `${count.toLocaleString(language)} ${count === 1 ? t.bookOne : t.bookMany}`;
-}
-
-function ImportButton({ onClick, t }: { onClick: () => void; t: Messages }) {
-  return (
-    <Button variant="default" onClick={onClick}>
-      <DownloadIcon />
-      {t.importBooks}
-    </Button>
-  );
-}
-
 /** Covers the window while files are over it. The drop itself comes from the system, with the paths. */
 function DropOverlay({ t }: { t: Messages }) {
   return (
     <div className="pointer-events-none fixed inset-0 z-50 grid place-content-center m-4 animate-born rounded-lg border-2 border-dashed border-primary bg-accent/95 text-center">
       <p className="text-2xl font-semibold tracking-tight">{t.dropTitle}</p>
       <p className="mt-2 text-muted-foreground">{t.dropText}</p>
-    </div>
-  );
-}
-
-function Message({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-      {children}
-      <h2 className="text-2xl font-medium tracking-tight">{title}</h2>
-      <p className="text-muted-foreground">{text}</p>
     </div>
   );
 }

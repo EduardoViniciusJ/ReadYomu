@@ -23,6 +23,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   show.mockClear();
   clearMark.mockClear();
 });
@@ -47,13 +48,16 @@ const page = (books: BookHits[], nextCursor: string | null = null): LibraryPage 
 async function start(searchLibrary: Backend["searchLibrary"], more: Partial<Backend> = {}) {
   const backend: Backend = { ...sampleBackend(0), openBook: async (id) => book(id), searchLibrary, ...more };
   await act(async () => void render(<App backend={backend} />));
-  fireEvent.keyDown(window, { key: "F", ctrlKey: true, shiftKey: true });
 }
 
+const field = () => screen.getByRole<HTMLInputElement>("searchbox");
+const type = (query: string) => fireEvent.change(field(), { target: { value: query } });
+const enter = () => act(async () => void fireEvent.submit(screen.getByRole("search")));
 async function search(query: string) {
-  fireEvent.change(screen.getByRole("searchbox", { name: "Palavra ou frase" }), { target: { value: query } });
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Buscar" })));
+  type(query);
+  await enter();
 }
+const inside = () => screen.queryByRole("region", { name: "Dentro dos livros" });
 
 const hitsOf = (title: string) => within(screen.getByRole("list", { name: title })).getAllByRole("button");
 
@@ -76,7 +80,7 @@ it("opens the book at the result, and the results are still there on the way bac
 
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Biblioteca" })));
   expect(hitsOf("Farol")).toHaveLength(2);
-  expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Palavra ou frase" }).value).toBe("sol");
+  expect(field().value).toBe("sol");
 });
 
 it("goes on by itself while the answers have few books", async () => {
@@ -132,14 +136,43 @@ it("tells when nothing was found and when the search was refused", async () => {
   expect(screen.getByRole("alert").textContent).toBe("Esta busca é longa demais.");
 });
 
-it("leaves for another page from the sidebar and from Ctrl+,", async () => {
+it("filters the titles at each letter and looks inside the books only when asked", async () => {
+  // jsdom has no layout: pretend the shelf is a 800 x 600 box.
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
+  const searchLibrary = vi.fn<Backend["searchLibrary"]>(async () => page([found("Mapa")]));
+  await start(searchLibrary, { listBooks: async () => [book("Farol"), book("O sol")] });
+  type("sol");
+  const shelf = () => within(screen.getByRole("region", { name: "Livros" })).queryAllByRole("button", { name: /^(Farol|O sol)$/ }).map(({ textContent }) => textContent);
+  expect(shelf()).toEqual(["O sol"]);
+  expect(searchLibrary).not.toHaveBeenCalled();
+  expect(inside()).toBeNull();
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Buscar “sol” dentro dos livros" })));
+  // The titles stay, and the passages come after them.
+  expect(shelf()).toEqual(["O sol"]);
+  expect(hitsOf("Mapa")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: /dentro dos livros$/ })).toBeNull();
+});
+
+it("takes the results away while the text is another one", async () => {
+  const searchLibrary = vi.fn<Backend["searchLibrary"]>(async () => page([found("Farol")]));
+  await start(searchLibrary);
+  await search("sol");
+  expect(inside()).toBeTruthy();
+  type("sola");
+  expect(inside()).toBeNull();
+  type("");
+  await enter();
+  expect(searchLibrary).toHaveBeenCalledOnce();
+  expect(inside()).toBeNull();
+});
+
+it.each([false, true])("goes to the field from another page with Ctrl+F (with Shift: %s), and Ctrl+, leaves", async (shiftKey) => {
   await start(async () => page([]));
-  const searching = () => screen.queryByRole("heading", { name: "Buscar nos livros" });
-  expect(searching()).toBeTruthy();
   await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Estatísticas" })));
-  expect(searching()).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Buscar nos livros" }));
-  expect(searching()).toBeTruthy();
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  fireEvent.keyDown(window, { key: "f", ctrlKey: true, shiftKey });
+  expect(document.activeElement).toBe(field());
   fireEvent.keyDown(window, { key: ",", ctrlKey: true });
-  expect(searching()).toBeNull();
+  expect(screen.queryByRole("searchbox")).toBeNull();
 });

@@ -75,13 +75,13 @@ const card = () => within(shelf()).getByRole("button", { name: "O Farol" });
 describe("importing", () => {
   it("sends the files chosen in the dialog", async () => {
     const { backend } = await show();
-    await click(button("Importar"));
+    await click(button("Adicionar livro"));
     expect(backend.importFiles).toHaveBeenCalledExactlyOnceWith(["C:\\Livros\\um.epub"]);
   });
 
   it("does nothing when the dialog is cancelled", async () => {
     const { backend } = await show([farol], { chooseFiles: async () => [] });
-    await click(button("Importar"));
+    await click(button("Adicionar livro"));
     expect(backend.importFiles).not.toHaveBeenCalled();
     expect(screen.queryByRole("region", { name: "Importação" })).toBeNull();
   });
@@ -136,18 +136,22 @@ describe("importing", () => {
 
   it("explains when the whole request is refused", async () => {
     await show([farol], { importFiles: () => Promise.reject({ code: "too_many_files" }) });
-    await click(button("Importar"));
+    await click(button("Adicionar livro"));
     expect(screen.getByRole("alert").textContent).toContain("São arquivos demais");
   });
 });
 
 describe("details and menu", () => {
+  const openDetails = async () => {
+    fireEvent.contextMenu(card());
+    await click(screen.getByRole("menuitem", { name: "Detalhes do livro" }));
+  };
   const details = () => screen.getByRole("complementary", { name: "Detalhes do livro" });
 
   it("shows the details of the chosen book", async () => {
-    await show();
-    await click(card());
-    expect(card().getAttribute("aria-pressed")).toBe("true");
+    const { backend } = await show();
+    await openDetails();
+    expect(backend.openBook).not.toHaveBeenCalled();
     expect(details().textContent).toContain("Nell Ashgrove");
     expect(details().textContent).toContain("1.200 páginas");
     expect(within(details()).getByRole<HTMLButtonElement>("button", { name: "Abrir canvas" }).disabled).toBe(false);
@@ -161,6 +165,7 @@ describe("details and menu", () => {
     const names = items.map((item) => [item.textContent, item.getAttribute("aria-disabled")]);
     expect(names).toEqual([
       ["Abrir", null],
+      ["Detalhes do livro", null],
       ["Abrir canvas", null],
       ["Exportar notas…", null],
       ["Adicionar à coleção", null],
@@ -183,7 +188,7 @@ describe("details and menu", () => {
   it("exports the notes from the details and from the menu", async () => {
     const exportNotesMarkdown = vi.fn(async () => true);
     await show([farol], { exportNotesMarkdown });
-    await click(card());
+    await openDetails();
     await click(within(details()).getByRole("button", { name: "Exportar notas…" }));
     expect(exportNotesMarkdown).toHaveBeenCalledExactlyOnceWith("b1");
     fireEvent.contextMenu(card());
@@ -195,7 +200,7 @@ describe("details and menu", () => {
   it("says why the notes were not exported", async () => {
     const exportNotesMarkdown = vi.fn(async () => Promise.reject({ code: "notes_not_saved" }));
     await show([farol], { exportNotesMarkdown });
-    await click(card());
+    await openDetails();
     await click(within(details()).getByRole("button", { name: "Exportar notas…" }));
     expect(screen.getByRole("alert").textContent).toBe("Não foi possível salvar o arquivo. Escolha outra pasta.");
   });
@@ -266,9 +271,13 @@ describe("opening", () => {
   // The bar of the reader; the book itself is tested with the views.
   const inReader = () => screen.findByRole("button", { name: "Biblioteca" });
 
-  it("opens with a double click", async () => {
+  it("opens with one click, and only once with a double one", async () => {
     const { backend } = await show();
-    await act(async () => void fireEvent.doubleClick(card()));
+    await act(async () => {
+      fireEvent.click(card());
+      fireEvent.click(card());
+      fireEvent.doubleClick(card());
+    });
     expect(backend.openBook).toHaveBeenCalledExactlyOnceWith("b1");
     expect(await inReader()).toBeTruthy();
   });
@@ -276,16 +285,20 @@ describe("opening", () => {
   it("opens from Continue reading and comes back to a fresh library", async () => {
     const { backend } = await show();
     const last = screen.getByRole("region", { name: "Continuar lendo" });
-    await click(within(last).getByRole("button", { name: "Continuar: O Farol" }));
+    await click(within(last).getByRole("button", { name: /^Continuar: O Farol/ }));
     await click(await inReader());
     expect(shelf()).toBeTruthy();
     expect(backend.listBooks).toHaveBeenCalledTimes(2);
   });
 
   it("stays in the library when the book cannot be opened", async () => {
-    await show([farol], { openBook: () => Promise.reject({ code: "not_found" }) });
-    await act(async () => void fireEvent.doubleClick(card()));
+    const tries = vi.fn(() => Promise.reject({ code: "not_found" }));
+    await show([farol], { openBook: tries });
+    await click(card());
     expect(screen.getByRole("alert").textContent).toBe("Este livro não está mais na biblioteca.");
     expect(shelf()).toBeTruthy();
+    // A second try is not taken for a double click.
+    await click(card());
+    expect(tries).toHaveBeenCalledTimes(2);
   });
 });

@@ -13,6 +13,10 @@ export function dateOfDay(day: number): Date {
   return new Date(day * DAY_MS);
 }
 
+export function yearOf(day: number): number {
+  return dateOfDay(day).getUTCFullYear();
+}
+
 /** 0 is Sunday; 1970-01-01 was a Thursday. */
 export function weekdayOf(day: number): number {
   return (day + 4) % 7;

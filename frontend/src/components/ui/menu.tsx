@@ -1,6 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { CheckIcon, ChevronRightIcon, EllipsisVerticalIcon, type LucideIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, EllipsisIcon, EllipsisVerticalIcon, type LucideIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { cn } from "../../lib/utils";
 import { IconButton } from "./icon-button";
@@ -56,11 +56,13 @@ interface MenuButtonProps {
   label: string;
   title: string;
   variant?: "ghost" | "outline";
+  /** The dots in a line: a menu of the screen, not of one thing in it. */
+  wide?: boolean;
   className?: string;
 }
 
 /** The same menu on a button, for the keyboard and for who does not right click. */
-export function MenuButton({ items, label, title, variant = "ghost", className }: MenuButtonProps) {
+export function MenuButton({ items, label, title, variant = "ghost", wide = false, className }: MenuButtonProps) {
   const { afterClose, onCloseAutoFocus } = useAfterClose();
   return (
     <DropdownMenu.Root modal={false}>
@@ -73,7 +75,7 @@ export function MenuButton({ items, label, title, variant = "ghost", className }
           // Two quick clicks here are not a double click on what is behind.
           onDoubleClick={(event) => event.stopPropagation()}
         >
-          <EllipsisVerticalIcon />
+          {wide ? <EllipsisIcon /> : <EllipsisVerticalIcon />}
         </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -136,6 +138,34 @@ export function MenuCheck({ menu: { CheckboxItem, ItemIndicator }, checked, onCh
         {children}
       </span>
     </CheckboxItem>
+  );
+}
+
+interface MenuChoiceProps<T extends string> extends Parts {
+  label: string;
+  value: T;
+  options: Record<T, string>;
+  onChoose: (value: T) => void;
+}
+
+/** One of a few. */
+export function MenuChoice<T extends string>({ menu, label, value, options, onChoose }: MenuChoiceProps<T>) {
+  const { RadioGroup, RadioItem, ItemIndicator } = menu;
+  return (
+    <RadioGroup aria-label={label} value={value} onValueChange={(chosen) => onChoose(chosen as T)}>
+      {Object.entries<string>(options).map(([option, text]) => (
+        <RadioItem key={option} className={ITEM} value={option}>
+          <span className="w-4 shrink-0">
+            <ItemIndicator>
+              <CheckIcon />
+            </ItemIndicator>
+          </span>
+          <span className="truncate" title={text}>
+            {text}
+          </span>
+        </RadioItem>
+      ))}
+    </RadioGroup>
   );
 }
 

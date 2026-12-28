@@ -16,7 +16,7 @@ export function Appearance({ language, theme, onLanguage, onTheme, t }: Appearan
   return (
     <>
       <Choice Icon={GlobeIcon} label={t.language} value={language} options={LANGUAGE_NAMES} onChoose={onLanguage} />
-      <Choice Icon={MoonIcon} label={t.theme} value={theme} options={{ light: t.themeLight, dark: t.themeDark, blue: t.themeBlue }} onChoose={onTheme} />
+      <Choice Icon={MoonIcon} label={t.theme} value={theme} options={{ light: t.themeLight, dark: t.themeDark, blue: t.themeBlue, system: t.themeSystem }} onChoose={onTheme} />
     </>
   );
 }

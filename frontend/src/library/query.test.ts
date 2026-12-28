@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookSummary } from "../contracts";
-import { bookToContinue, countByStatus, DEFAULT_QUERY, languageName, languagesOf, type Query, selectBooks } from "./query";
+import { booksToContinue, countByStatus, DEFAULT_QUERY, languageName, languagesOf, type Query, selectBooks } from "./query";
 
 const book = (id: string, fields: Partial<BookSummary> = {}): BookSummary => ({
   id,
@@ -65,14 +65,16 @@ it("counts the books of each status", () => {
   expect(countByStatus(books)).toEqual({ all: 3, unread: 2, reading: 1, finished: 0 });
 });
 
-it("continues the last opened book, unless it is finished", () => {
+it("continues the last 3 opened books, without the finished ones", () => {
   const books = [
-    book("old", { status: "reading", lastOpenedAt: 1 }),
+    book("oldest", { status: "reading", lastOpenedAt: 1 }),
+    book("old", { status: "reading", lastOpenedAt: 3 }),
     book("last", { status: "reading", lastOpenedAt: 5 }),
     book("done", { status: "finished", lastOpenedAt: 9 }),
+    book("before", { status: "reading", lastOpenedAt: 4 }),
   ];
-  expect(bookToContinue(books)?.id).toBe("last");
-  expect(bookToContinue([book("a")])).toBeUndefined();
+  expect(booksToContinue(books).map(({ id }) => id)).toEqual(["last", "before", "old"]);
+  expect(booksToContinue([book("a")])).toEqual([]);
 });
 
 it("lists each language once", () => {

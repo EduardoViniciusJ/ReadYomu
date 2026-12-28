@@ -1,12 +1,12 @@
-import { useLayoutEffect, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import { BookCover } from "./BookCover";
 import { type BookActions, BookContextMenu, BookMenuButton } from "./BookMenu";
-import { type BookProps, BookProgress, BookTags, lastRead } from "./BookMeta";
+import { type BookProps, BookProgress, BookTags, lastRead, ReadSoFar } from "./BookMeta";
 import type { Query } from "./query";
 import { useWidth } from "./useWidth";
-import { VirtualRows } from "./VirtualRows";
+import { topIn, VirtualRows } from "./VirtualRows";
 
 export type CoverSize = "small" | "medium" | "large";
 export interface View {
@@ -15,15 +15,17 @@ export interface View {
 }
 
 // In pixels; they match the classes below.
-const MIN_COVER_WIDTH: Record<CoverSize, number> = { small: 120, medium: 168, large: 216 };
-const CAPTION_HEIGHT = 136;
-const GAP = 24;
-const LIST_ROW_HEIGHT = 88;
-const PADDING = 24;
-
-const SELECTED = "outline-2 outline-offset-6 outline-foreground";
+const MIN_COVER_WIDTH: Record<CoverSize, number> = { small: 108, medium: 138, large: 190 };
+/** The title, how far the reading is and the space until the next row. */
+const CAPTION_HEIGHT = 74;
+const GAP = 20;
+const LIST_ROW_HEIGHT = 84;
+/** The title and the choices above the books. */
+const HEADING = 72;
 
 interface BookShelfProps {
+  /** What scrolls, with the books and whatever is above them. */
+  scroller: RefObject<HTMLElement | null>;
   books: BookSummary[];
   query: Query;
   view: View;
@@ -40,16 +42,17 @@ interface ItemProps extends BookProps {
 }
 
 /** The books, as a grid of covers or as a list. */
-export function BookShelf({ books, query, view, selectedId, actions, language, t }: BookShelfProps) {
-  const scroller = useRef<HTMLDivElement>(null);
-  const width = useWidth(scroller) - 2 * PADDING;
+export function BookShelf({ scroller, books, query, view, selectedId, actions, language, t }: BookShelfProps) {
+  const shelf = useRef<HTMLDivElement>(null);
+  const width = useWidth(shelf);
   const grid = view.layout === "grid";
   const { columns, cover } = grid ? gridOf(width, MIN_COVER_WIDTH[view.coverSize]) : { columns: 1, cover: 0 };
 
-  // A new search or layout starts from the top.
-  useLayoutEffect(() => {
-    if (scroller.current) scroller.current.scrollTop = 0;
-  }, [query, view]);
+  // A new search or layout starts from the first book, without jumping if it is on the screen.
+  useEffect(() => {
+    const box = scroller.current;
+    if (box && shelf.current) box.scrollTop = Math.min(box.scrollTop, Math.max(0, topIn(box, shelf.current) - HEADING));
+  }, [scroller, query, view]);
 
   const item = (index: number) => {
     const book = books[index];
@@ -58,7 +61,7 @@ export function BookShelf({ books, query, view, selectedId, actions, language, t
     return (
       <div key={book.id} role="listitem" aria-setsize={books.length} aria-posinset={index + 1} className="min-w-0">
         <BookContextMenu book={book} actions={actions} t={t}>
-          <div onDoubleClick={() => actions.onOpen(book)} className={`group/book @container relative rounded-md ${props.selected ? SELECTED : ""}`}>
+          <div data-book={book.id} data-chosen={props.selected || undefined} className="group/book @container relative">
             {grid ? <Card {...props} /> : <Line {...props} />}
           </div>
         </BookContextMenu>
@@ -66,30 +69,19 @@ export function BookShelf({ books, query, view, selectedId, actions, language, t
     );
   };
 
-  // Focusable, so the arrow and page keys scroll it. The scroll bar always takes its
-  // place: if it came and went, the covers would change size with it, and that could
-  // bring it back, in an endless loop.
   return (
-    <div
-      ref={scroller}
-      tabIndex={0}
-      role="region"
-      aria-label={t.books}
-      className="min-h-0 flex-1 overflow-y-scroll p-6 -outline-offset-2"
-    >
+    <div ref={shelf} role="region" aria-label={t.books} className="mb-6">
       <VirtualRows
         scroller={scroller}
         label={t.books}
         count={Math.ceil(books.length / columns)}
         rowHeight={grid ? cover * 1.5 + CAPTION_HEIGHT : LIST_ROW_HEIGHT}
       >
-        {/* Centered: what the covers do not fill is the same on both sides, also when the
-            books are fewer than the columns that fit. */}
         {(row) => (
           <div
             role="presentation"
-            className={grid ? "grid justify-center-safe gap-6" : undefined}
-            style={grid ? { gridTemplateColumns: `repeat(${Math.min(columns, books.length)}, ${cover}px)` } : undefined}
+            className={grid ? "grid gap-5" : undefined}
+            style={grid ? { gridTemplateColumns: `repeat(${columns}, ${cover}px)` } : undefined}
           >
             {Array.from({ length: columns }, (_, column) => item(row * columns + column))}
           </div>
@@ -102,19 +94,18 @@ export function BookShelf({ books, query, view, selectedId, actions, language, t
 /** As many covers as fit, then a little wider to fill the row. */
 function gridOf(width: number, minCover: number) {
   const columns = Math.max(1, Math.floor((width + GAP) / (minCover + GAP)));
-  const fill = Math.floor((width - GAP * (columns - 1)) / columns);
+  const fill = (width - GAP * (columns - 1)) / columns;
   return { columns, cover: Math.max(minCover, Math.min(fill, minCover * 1.4)) };
 }
 
-/** The title is the button, and its area covers the whole book. A double click opens it. */
-function Title({ book, selected, actions, className }: ItemProps & { className: string }) {
+/** The title is the button, and its area covers the whole book: one click opens it. */
+function Title({ book, actions, className }: ItemProps & { className: string }) {
   return (
     <button
       type="button"
       title={book.title}
-      aria-pressed={selected}
-      onClick={() => actions.onSelect(book)}
-      className={`cursor-pointer text-left text-sm font-medium after:absolute after:inset-0 ${className}`}
+      onClick={() => actions.onOpen(book)}
+      className={`block w-full cursor-pointer truncate text-left text-sm font-semibold after:absolute after:inset-0 ${className}`}
     >
       {book.title}
     </button>
@@ -125,14 +116,12 @@ function Card(props: ItemProps) {
   const { book, actions, language, t } = props;
   return (
     <>
-      <BookCover book={book} />
-      <BookMenuButton book={book} actions={actions} t={t} variant="outline" className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" />
-      <Title {...props} className="mt-3 mb-0.5 line-clamp-2 leading-tight" />
-      <p className="mb-1.5 truncate text-xs text-muted-foreground">{book.author ?? t.unknownAuthor}</p>
-      <BookTags book={book} language={language} />
-      <div className="mt-1.5">
-        <BookProgress book={book} language={language} t={t} />
+      <div className="book-cover">
+        <BookCover book={book} />
       </div>
+      <BookMenuButton book={book} actions={actions} t={t} variant="outline" className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" />
+      <Title {...props} className="mt-2.5" />
+      <ReadSoFar book={book} language={language} t={t} />
     </>
   );
 }
@@ -140,12 +129,12 @@ function Card(props: ItemProps) {
 function Line(props: ItemProps) {
   const { book, actions, language, t } = props;
   return (
-    <div className="slip flex h-20 items-center gap-4 px-4">
+    <div className="flex h-21 items-center gap-4 border-b border-border px-1 transition-colors group-hover/book:bg-accent/50">
       <div className="w-9 shrink-0">
         <BookCover book={book} blank />
       </div>
       <div className="min-w-0 flex-1">
-        <Title {...props} className="block w-full truncate" />
+        <Title {...props} className="" />
         <p className="truncate text-xs text-muted-foreground">{book.author ?? t.unknownAuthor}</p>
         <p className="truncate text-xs text-muted-foreground">{lastRead(book, language, t)}</p>
       </div>

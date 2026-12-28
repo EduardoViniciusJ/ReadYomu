@@ -1,4 +1,4 @@
-import { XIcon } from "lucide-react";
+import { TriangleAlertIcon, XIcon } from "lucide-react";
 import { IconButton } from "../components/ui/icon-button";
 import { Progress } from "../components/ui/progress";
 import type { ImportProgress, ImportStatus, UiLanguage } from "../contracts";
@@ -16,7 +16,7 @@ const STEPS: Record<Exclude<ImportStatus, "failed">, MessageKey> = {
 const COLORS: Partial<Record<ImportStatus, string>> = {
   imported: "text-success",
   restored: "text-success",
-  already_there: "text-warning",
+  already_there: "text-foreground",
   failed: "text-destructive",
 };
 
@@ -33,7 +33,7 @@ export function ImportPanel({ imports, language, t }: ImportPanelProps) {
   const done = files.filter(isDone).length;
   const count = (value: number) => value.toLocaleString(language);
   return (
-    <section aria-label={t.importing} className="tile mx-6 mt-4 animate-born">
+    <section aria-label={t.importing} className="tile mb-6 shrink-0 animate-born">
       <div className="flex items-center gap-3">
         <h2 className="text-sm font-medium">{t.importing}</h2>
         <p className="text-sm text-muted-foreground">
@@ -55,7 +55,10 @@ export function ImportPanel({ imports, language, t }: ImportPanelProps) {
             <span className="min-w-24 flex-1 truncate" title={file.fileName}>
               {file.fileName}
             </span>
-            <span className={`min-w-0 text-right text-xs ${COLORS[file.status] ?? "text-muted-foreground"}`}>{t[stepOf(file)]}</span>
+            <span className={`min-w-0 text-right text-xs ${COLORS[file.status] ?? "text-muted-foreground"}`}>
+              {file.status === "already_there" && <TriangleAlertIcon className="mr-1.5 inline size-3.5 align-[-0.15em]" />}
+              {t[stepOf(file)]}
+            </span>
           </li>
         ))}
       </ul>

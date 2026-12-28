@@ -28,12 +28,12 @@ export function CanvasList({ backend, books, error, onOpen, language, t, menu }:
   });
   return (
     <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-      <header className="flex items-center gap-3 px-6 pt-6 pb-4">
+      <header className="flex items-center gap-3 px-8 pt-6 pb-4">
         {menu}
         <h1 className="text-2xl font-semibold tracking-tight">{t.canvas}</h1>
       </header>
       {problem && (
-        <p role="alert" className="px-6 pb-4 text-destructive">
+        <p role="alert" className="px-8 pb-4 text-destructive">
           {t[problem]}
         </p>
       )}
@@ -43,7 +43,7 @@ export function CanvasList({ backend, books, error, onOpen, language, t, menu }:
           <p className="text-muted-foreground">{t.canvasListEmptyText}</p>
         </div>
       )}
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3 px-6 pb-6">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3 px-8 pb-6">
         {shown.map(({ book, cards }) => (
           <li key={book.id}>
             <button type="button" className="slip flex w-full cursor-pointer items-center gap-3 p-3 text-left" onClick={() => onOpen(book)}>

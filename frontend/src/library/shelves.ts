@@ -1,4 +1,4 @@
-import { BookOpenIcon, CheckIcon, CircleIcon, LibraryIcon, type LucideIcon } from "lucide-react";
+import { BookmarkIcon, BookOpenIcon, CircleCheckIcon, LibraryIcon, type LucideIcon } from "lucide-react";
 import type { MessageKey } from "../i18n";
 import type { Query } from "./query";
 
@@ -13,6 +13,6 @@ export const SHELVES: Record<Query["status"], MessageKey> = {
 export const SHELF_ICONS: Record<Query["status"], LucideIcon> = {
   all: LibraryIcon,
   reading: BookOpenIcon,
-  unread: CircleIcon,
-  finished: CheckIcon,
+  unread: BookmarkIcon,
+  finished: CircleCheckIcon,
 };
