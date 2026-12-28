@@ -8,6 +8,7 @@ mod canvas;
 mod color;
 mod error;
 mod format;
+mod language;
 mod notebook;
 mod pages;
 mod reading;
@@ -43,6 +44,7 @@ pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
     pick_reader,
 };
+pub use language::book_language;
 pub use notebook::{MAX_NOTEBOOK_UNITS, check_notebook};
 pub use pages::{PageMark, page_at};
 pub use reading::{

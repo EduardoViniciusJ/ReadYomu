@@ -39,6 +39,10 @@ tokio = { version = "1", default-features = false, features = ["io-util", "net",
 # The token of each run (same version uuid already brings).
 getrandom = "=0.4.4"
 
+# The gender of the voices of the system, which only the registry tells.
+[target.'cfg(windows)'.dependencies]
+winreg = "=0.56.0"
+
 [dev-dependencies]
 tauri = { version = "=2.13.0", default-features = false, features = ["test"] }
 # Builds the EPUBs of the import tests.

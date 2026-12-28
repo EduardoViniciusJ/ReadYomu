@@ -7,6 +7,7 @@ pub mod canvas;
 pub mod collections;
 pub mod notebook;
 pub mod reader;
+pub mod speech;
 pub mod terminal;
 
 use std::sync::{Mutex, MutexGuard};

@@ -192,6 +192,7 @@ export function Reader({
     backend,
     engine,
     saved: speech,
+    bookId: book.id,
     bookLanguage: book.language,
     language,
     source: () => controls.current?.speech,

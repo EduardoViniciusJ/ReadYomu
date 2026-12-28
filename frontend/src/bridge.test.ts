@@ -36,6 +36,10 @@ describe("bridge", () => {
     const speech = { rate: 150, voices: { en: "A voice" } };
     await bridge.setSpeechSettings(speech);
     expect(command).toHaveBeenCalledWith("set_speech_settings", { settings: speech });
+    await bridge.getBookLanguage("b1");
+    expect(command).toHaveBeenLastCalledWith("get_book_language", { bookId: "b1" });
+    await bridge.getVoiceGenders();
+    expect(command).toHaveBeenLastCalledWith("get_voice_genders", {});
   });
 
   it("lists, opens, closes and removes books", async () => {

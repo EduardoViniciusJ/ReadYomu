@@ -74,6 +74,9 @@ export interface SpeechSettings {
   voices: Record<string, string>;
 }
 
+/** As the system describes a voice; never guessed from its name. */
+export type VoiceGender = "male" | "female";
+
 /** The AI programs the app connects: the user's own, with their own login. */
 export type AiAgent = "claude" | "codex" | "opencode";
 
@@ -573,6 +576,10 @@ export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Co
   setCheckUpdates(enabled: boolean): Promise<AppSnapshot>;
   setReadingSettings(settings: ReadingSettings): Promise<AppSnapshot>;
   setSpeechSettings(settings: SpeechSettings): Promise<AppSnapshot>;
+  /** The primary tag (`en`, `pt`) of a book's language, from its text or its file; null when unknown. */
+  getBookLanguage(bookId: string): Promise<string | null>;
+  /** The voices whose gender the system knows, by name. */
+  getVoiceGenders(): Promise<Record<string, VoiceGender>>;
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */
   openBook(bookId: string): Promise<BookSummary>;

@@ -20,6 +20,7 @@ import { sampleChats } from "./sampleChats";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
 import { sampleTerminal } from "./sampleTerminal";
+import { primaryLanguage } from "../reader/speech/voices";
 
 const THINGS = [
   "O Farol", "A Última Chuva", "Cartas", "O Relógio", "The Glass Orchard", "A Quiet Engine", "O Jardim", "Notes",
@@ -131,6 +132,12 @@ export function sampleBackend(count: number): Backend {
     setUiTheme: async (uiTheme) => change({ uiTheme }),
     setReadingSettings: async (readingSettings) => change({ readingSettings }),
     setSpeechSettings: async (speech) => change({ speech }),
+    getBookLanguage: async (id) => {
+      const book = books.find((candidate) => candidate.id === id);
+      if (!book) throw { code: "not_found" };
+      return primaryLanguage(book.language);
+    },
+    getVoiceGenders: async () => ({}),
     listBooks: async () => books,
     openBook: async (id) => {
       const book = books.find((candidate) => candidate.id === id);
