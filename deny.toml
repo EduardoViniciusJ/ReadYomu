@@ -7,7 +7,12 @@ all-features = true
 [advisories]
 # RustSec database. Unmaintained crates are reported for workspace deps only.
 unmaintained = "workspace"
-ignore = []
+ignore = [
+  # Linux only (tauri-plugin-single-instance -> zbus 5): not in the Windows app, the
+  # only one we ship for now. Remove before a Linux release (#36), when the plugin
+  # accepts zbus 6.9 or newer.
+  "RUSTSEC-2026-0724",
+]
 
 [licenses]
 # Permissive licenses only. MPL-2.0 is file-level copyleft (used by Tauri's

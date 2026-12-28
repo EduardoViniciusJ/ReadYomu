@@ -417,7 +417,9 @@ class View {
         return this.#overlayer
     }
     destroy() {
-        if (this.document) this.#observer.unobserve(this.document.body)
+        // ReadYomu: a chapter that is only a drawing has no body, and the
+        // observer refuses anything that is not an element
+        if (this.document?.body) this.#observer.unobserve(this.document.body)
     }
 }
 
@@ -1134,7 +1136,8 @@ export class Paginator extends HTMLElement {
     }
     destroy() {
         this.#observer.unobserve(this)
-        this.#view.destroy()
+        // ReadYomu: there is no view yet, or ever, when no chapter loaded
+        this.#view?.destroy()
         this.#view = null
         this.sections[this.#index]?.unload?.()
         this.#mediaQuery.removeEventListener('change', this.#mediaQueryListener)
