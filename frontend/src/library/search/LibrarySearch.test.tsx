@@ -174,5 +174,6 @@ it.each([false, true])("goes to the field from another page with Ctrl+F (with Sh
   fireEvent.keyDown(window, { key: "f", ctrlKey: true, shiftKey });
   expect(document.activeElement).toBe(field());
   fireEvent.keyDown(window, { key: ",", ctrlKey: true });
-  expect(screen.queryByRole("searchbox")).toBeNull();
+  // The settings have a search of their own.
+  expect(screen.getByRole("searchbox").getAttribute("aria-label")).toBe("Buscar nas configurações");
 });

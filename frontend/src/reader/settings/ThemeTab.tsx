@@ -22,7 +22,7 @@ export function ThemeTab({ settings, format, change, t }: TabProps) {
   if (format === "pdf") {
     const dark = settings.pdfTheme === "dark";
     return (
-      <Group title={t.pageTheme}>
+      <Group>
         <Tiles
           title={t.pageTheme}
           tiles={PDF_THEMES.map(({ theme, name }) => ({ value: theme, name, colors: pageColors({ ...settings, pageTheme: theme }) }))}
@@ -35,7 +35,7 @@ export function ThemeTab({ settings, format, change, t }: TabProps) {
     );
   }
   return (
-    <Group title={t.pageTheme}>
+    <Group>
       <Tiles
         title={t.pageTheme}
         tiles={THEMES.map(({ theme, name }) => ({ value: theme, name, colors: pageColors({ ...settings, pageTheme: theme }) }))}

@@ -7,6 +7,7 @@ import { SAMPLE_EPUB } from "../../dev/sampleBooks";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../../dev/sampleBackend";
 import { ErrorBoundary } from "../../ErrorBoundary";
 import { messages } from "../../i18n";
+import { UiScaleContext } from "../uiScale";
 import { EpubView } from "./EpubView";
 import { stubFoliateDom } from "./fixtures/foliateDom";
 
@@ -133,5 +134,51 @@ describe("a book that does not open", () => {
     await settled(shown);
     shown.leave();
     expectLibrary();
+  });
+});
+
+describe("the letter at another size of the interface", () => {
+  it.each([
+    [100, 18],
+    [150, 12],
+  ])("draws it for an interface of %i with %i pixels", async (percent, pixels) => {
+    const props = {
+      backend: epubBackend(SAMPLE_EPUB),
+      book,
+      t,
+      settings: DEFAULT_READING_SETTINGS,
+      onSettings: vi.fn(),
+      onReady: vi.fn(),
+      onToc: vi.fn(),
+      onLocation: vi.fn(),
+      onError: vi.fn(),
+      onExternalLink: vi.fn(),
+      highlights: [],
+      notes: [],
+      onSelection: vi.fn(),
+      onAnnotation: vi.fn(),
+      onHighlightMoved: vi.fn(),
+      onHighlightLost: vi.fn(),
+    };
+    const ui = (settings: typeof DEFAULT_READING_SETTINGS) => (
+      <UiScaleContext value={percent}>
+        <EpubView {...props} settings={settings} />
+      </UiScaleContext>
+    );
+    const view = render(ui(DEFAULT_READING_SETTINGS));
+    // jsdom never finishes laying a chapter out; the style sheet goes on before that.
+    type Opened = Element & { renderer?: { setStyles: (css: string) => void } };
+    const renderer = await waitFor(() => {
+      const found = (document.querySelector("foliate-view") as Opened | null)?.renderer;
+      expect(found).toBeTruthy();
+      return found as NonNullable<Opened["renderer"]>;
+    });
+    const styles = vi.spyOn(renderer, "setStyles");
+    // A new object draws again, as a change in the "Aa" panel does.
+    await waitFor(() => {
+      view.rerender(ui({ ...DEFAULT_READING_SETTINGS }));
+      expect(styles).toHaveBeenCalled();
+    });
+    expect(styles.mock.calls.at(-1)?.[0]).toContain(`font-size: ${pixels}px !important`);
   });
 });

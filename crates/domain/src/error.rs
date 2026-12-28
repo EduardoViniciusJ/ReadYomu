@@ -3,6 +3,9 @@
 pub enum DomainError {
     UnsupportedLanguage,
     UnsupportedTheme,
+    InvalidUiScale,
+    InvalidTerminalFontSize,
+    UnknownSettingsSection,
     RevisionExhausted,
     EmptyQuery,
     QueryTooLong,
@@ -59,6 +62,9 @@ impl DomainError {
         match self {
             Self::UnsupportedLanguage => "unsupported_language",
             Self::UnsupportedTheme => "unsupported_theme",
+            Self::InvalidUiScale => "invalid_ui_scale",
+            Self::InvalidTerminalFontSize => "invalid_terminal_font_size",
+            Self::UnknownSettingsSection => "unknown_settings_section",
             Self::RevisionExhausted => "revision_exhausted",
             Self::EmptyQuery => "search_query_empty",
             Self::QueryTooLong => "search_query_too_long",

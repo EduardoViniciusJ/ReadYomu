@@ -7,7 +7,8 @@ use std::{
 };
 
 use readyomu_domain::{
-    AiSettings, AppSnapshot, ComfortSettings, ReadingSettings, SpeechSettings, UiLanguage, UiTheme,
+    AiSettings, AppSnapshot, ComfortSettings, ReadingSettings, SpeechSettings, TerminalFontSize,
+    UiLanguage, UiScale, UiTheme,
 };
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +34,9 @@ pub struct Preferences {
     pub speech: SpeechSettings,
     /// Ruler, warm light and reminder to rest.
     pub comfort: ComfortSettings,
+    /// Percent: how large the menus and screens are.
+    pub ui_scale: UiScale,
+    pub terminal_font_size: TerminalFontSize,
 }
 
 impl Default for Preferences {
@@ -47,6 +51,8 @@ impl Default for Preferences {
             ai: AiSettings::default(),
             speech: SpeechSettings::default(),
             comfort: ComfortSettings::default(),
+            ui_scale: UiScale::default(),
+            terminal_font_size: TerminalFontSize::default(),
         }
     }
 }
@@ -63,6 +69,8 @@ impl From<&AppSnapshot> for Preferences {
             ai: snapshot.ai.clone(),
             speech: snapshot.speech.clone(),
             comfort: snapshot.comfort,
+            ui_scale: snapshot.ui_scale,
+            terminal_font_size: snapshot.terminal_font_size,
         }
     }
 }
@@ -115,6 +123,14 @@ mod tests {
         serde_json::from_value(serde_json::json!({ "rate": rate, "voices": voices })).unwrap()
     }
 
+    fn scale(percent: u16) -> UiScale {
+        serde_json::from_value(percent.into()).unwrap()
+    }
+
+    fn letter(size: u16) -> TerminalFontSize {
+        serde_json::from_value(size.into()).unwrap()
+    }
+
     /// Folder of one test, inside the system temp folder; removed at the end.
     struct TempDir(PathBuf);
 
@@ -158,6 +174,8 @@ mod tests {
                 },
             },
             speech: speech(150, &[("en", "A voice")]),
+            ui_scale: scale(125),
+            terminal_font_size: letter(18),
             comfort: comfort(),
         }
     }
@@ -193,6 +211,8 @@ mod tests {
                 "daily_goal_minutes": 20,
                 "terminal_notice_seen": true,
                 "check_updates": false,
+                "ui_scale": 125,
+                "terminal_font_size": 18,
                 "speech": { "rate": 150, "voices": { "en": "A voice" } },
                 "comfort": {
                     "ruler": { "enabled": true, "height": 48 },
@@ -257,6 +277,23 @@ mod tests {
     }
 
     #[test]
+    fn a_file_without_the_new_sizes_keeps_the_rest() {
+        let dir = TempDir::new("before-sizes");
+        let loaded = load_text(&dir, r#"{ "ui_language": "en", "ui_theme": "light" }"#);
+        assert_eq!(loaded.ui_theme, UiTheme::Light);
+        assert_eq!(loaded.ui_scale, scale(100));
+        assert_eq!(loaded.terminal_font_size, letter(13));
+    }
+
+    #[test]
+    fn saved_sizes_are_read_back() {
+        let dir = TempDir::new("sizes");
+        let loaded = load_text(&dir, r#"{ "ui_scale": 150, "terminal_font_size": 20 }"#);
+        assert_eq!(u16::from(loaded.ui_scale), 150);
+        assert_eq!(u16::from(loaded.terminal_font_size), 20);
+    }
+
+    #[test]
     fn missing_file_uses_the_defaults() {
         let dir = TempDir::new("missing");
         let loaded = PreferencesFile::in_dir(&dir.0).load();
@@ -305,6 +342,9 @@ mod tests {
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "sidePanelWidth": 100, "pdfZoom": 100 } }"#,
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "pdfFit": "height", "pdfZoom": 100 } }"#,
             r#"{ "ui_language": "en", "ui_theme": "light", "extra": true }"#,
+            r#"{ "ui_language": "en", "ui_scale": 120 }"#,
+            r#"{ "ui_language": "en", "ui_scale": "125" }"#,
+            r#"{ "ui_language": "en", "terminal_font_size": 9 }"#,
             r#"{ "ui_language": "en", "comfort": { "ruler": { "enabled": true, "height": 900 }, "warm": { "mode": "off", "from": 0, "to": 0, "intensity": 30 }, "rest": { "enabled": false, "minutes": 25 } } }"#,
         ];
         for text in invalid {
@@ -315,7 +355,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } }, "comfort": { "ruler": { "enabled": true, "height": 48 }, "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 }, "rest": { "enabled": true, "minutes": 45 } } }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ui_scale": 125, "terminal_font_size": 18, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } }, "comfort": { "ruler": { "enabled": true, "height": 48 }, "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 }, "rest": { "enabled": true, "minutes": 45 } } }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(

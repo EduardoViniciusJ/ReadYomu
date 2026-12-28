@@ -26,17 +26,36 @@ const SHORTCUTS: { keys: Shortcut[]; name: MessageKey; onlyPdf?: boolean }[] = [
   { keys: [READER_KEYS.escape], name: "closeOne" },
 ];
 
-export function BehaviorTab({ settings, format, change, t }: TabProps) {
+type FlowProps = Pick<TabProps, "settings" | "format" | "change" | "t">;
+
+/** Pages or scroll, for this kind of book. */
+export function FlowCards({ settings, format, change, t }: FlowProps) {
+  const pdf = format === "pdf";
+  const flow = pdf ? settings.pdfFlow : settings.textFlow;
+  return <Cards title={t.howToTurn} cards={FLOWS} chosen={flow} onChoose={(next) => change(pdf ? { pdfFlow: next } : { textFlow: next })} t={t} />;
+}
+
+/** The same for every kind of book, and only about pages. */
+export function ClickToTurn({ settings, change, t }: FlowProps) {
+  return <Switch title={t.clickToTurn} hint={t.clickToTurnHint} on={settings.clickToTurn} onChange={(clickToTurn) => change({ clickToTurn })} />;
+}
+
+export function BarsSwitch({ settings, change, t }: FlowProps) {
+  return <Switch title={t.barsAlwaysVisible} hint={t.barsAlwaysVisibleHint} on={settings.barsAlwaysVisible} onChange={(barsAlwaysVisible) => change({ barsAlwaysVisible })} />;
+}
+
+export function BehaviorTab(props: TabProps) {
+  const { settings, format, t } = props;
   const pdf = format === "pdf";
   const flow = pdf ? settings.pdfFlow : settings.textFlow;
   return (
     <>
       <Group title={t.turning}>
-        <Cards title={t.howToTurn} cards={FLOWS} chosen={flow} onChoose={(next) => change(pdf ? { pdfFlow: next } : { textFlow: next })} t={t} />
-        {flow === "pages" && <Switch title={t.clickToTurn} hint={t.clickToTurnHint} on={settings.clickToTurn} onChange={(clickToTurn) => change({ clickToTurn })} />}
+        <FlowCards {...props} />
+        {flow === "pages" && <ClickToTurn {...props} />}
       </Group>
       <Group title={t.readerBars}>
-        <Switch title={t.barsAlwaysVisible} hint={t.barsAlwaysVisibleHint} on={settings.barsAlwaysVisible} onChange={(barsAlwaysVisible) => change({ barsAlwaysVisible })} />
+        <BarsSwitch {...props} />
       </Group>
       <Group title={t.shortcuts}>
         <dl>

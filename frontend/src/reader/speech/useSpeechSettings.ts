@@ -3,7 +3,7 @@ import type { Backend, SpeechSettings } from "../../contracts";
 import { inOrder } from "../position";
 
 /** As many as Rust keeps. */
-const MAX_VOICES = 8;
+const MAX_VOICES = 24;
 const MAX_VOICE_BYTES = 200;
 
 /** The new speed or voice shows at once; the disk follows. */
@@ -18,6 +18,11 @@ export function useSpeechSettings(backend: Backend, saved: SpeechSettings, onErr
     [save, onError],
   );
   return [settings, change] as const;
+}
+
+/** The same settings, leaving `language` to the system's choice. */
+export function withoutVoice(settings: SpeechSettings, language: string): SpeechSettings {
+  return { ...settings, voices: Object.fromEntries(Object.entries(settings.voices).filter(([key]) => key !== language)) };
 }
 
 /** The same settings with `name` as the voice of `language`, the oldest one giving up its place. */

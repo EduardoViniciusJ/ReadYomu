@@ -6,7 +6,7 @@ import type { Messages } from "../../i18n";
 import type { ReadingStatus } from "./useReadAloud";
 import { voiceLabel } from "./voices";
 
-const RATES = [50, 75, 100, 125, 150, 200, 250, 300];
+export const RATES = [50, 75, 100, 125, 150, 200, 250, 300];
 
 interface ReadAloudBarProps {
   status: ReadingStatus;

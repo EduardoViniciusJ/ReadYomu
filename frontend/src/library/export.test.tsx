@@ -96,6 +96,7 @@ describe("export to a folder", () => {
   it("opens from the settings too", async () => {
     await show();
     await click(screen.getByRole("button", { name: "Configurações" }));
+    await click(screen.getByRole("button", { name: "Dados" }));
     await click(screen.getByRole("button", { name: "Exportar notas…" }));
     expect(dialog().getAllByRole("checkbox")).toHaveLength(2);
   });

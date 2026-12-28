@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState, useMemo } from "react";
 import "../../vendor/foliate-js/view.js";
 import type { ArrivedBy } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
@@ -16,6 +16,8 @@ import { sideAt } from "../sideClick";
 import { withStarts } from "../tocProgress";
 import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
 import { EpubAnnotations, type NoteMark } from "./annotations";
+import { bookScale } from "../bookScale";
+import { useUiScale } from "../uiScale";
 import { bookStyle } from "./bookStyle";
 import { BlobUrls, type OpenBook, openEpub, openText, pagesOf } from "./books";
 import { clearOfBars, type ColumnLayout, columnLayout } from "./columns";
@@ -39,9 +41,12 @@ const TIMEOUT_MS = 20_000;
 export function EpubView(props: BookViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const opened = useRef<FoliateView | null>(null);
+  // What is drawn: the letter, margin and width stay the same whatever the size of the interface.
+  const uiScale = useUiScale();
+  const settings = useMemo(() => bookScale(props.settings, uiScale), [props.settings, uiScale]);
   const latest = useRef(props);
-  latest.current = props;
-  const { backend, book, settings, highlights, notes, onAnnotation, underBars = false, t } = props;
+  latest.current = { ...props, settings };
+  const { backend, book, highlights, notes, onAnnotation, underBars = false, t } = props;
   const annotations = useRef<EpubAnnotations | null>(null);
   const { shown: preview, hover } = useHoverPreview<LinkPreview>();
   const [noteMarks, setNoteMarks] = useState<NoteMark[]>([]);

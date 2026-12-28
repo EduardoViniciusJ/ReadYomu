@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Highlight } from "../../contracts";
 import { messages } from "../../i18n";
 import { FLASH_MS } from "../highlightNav/flash";
+import { UiScaleContext } from "../uiScale";
 import type { OpenPdf, PdfDocument, PdfLink } from "./engine";
 import { buildLayout, type PdfPosition, scrollTopFor } from "./layout";
 import { type PdfNavigation, PdfScroller, type PdfScrollerProps, type PdfSettings } from "./PdfScroller";
@@ -54,7 +55,7 @@ function Zoomable({ start, ...props }: ShownProps) {
   return <PdfScroller {...props} settings={settings} onSettings={(next) => setSettings((current) => ({ ...current, ...next }))} />;
 }
 
-async function show(props: Partial<ShownProps> = {}, pdf = fakePdf()) {
+async function show(props: Partial<ShownProps> = {}, pdf = fakePdf(), uiScale = 100) {
   const onPosition = vi.fn();
   const onError = vi.fn();
   const onExternalLink = vi.fn();
@@ -73,6 +74,7 @@ async function show(props: Partial<ShownProps> = {}, pdf = fakePdf()) {
       {...NO_ANNOTATIONS}
       {...props}
     />,
+    { wrapper: ({ children }) => <UiScaleContext value={uiScale}>{children}</UiScaleContext> },
   );
   await screen.findByRole("toolbar");
   await waitFor(() => expect(document.querySelector("[data-page]")).not.toBeNull());
@@ -125,6 +127,16 @@ describe("PdfScroller", () => {
     expect(scroller.scrollTop).toBe(top({ page: 10, offset: 0 }, 1.1));
     fireEvent.click(screen.getByRole("button", { name: `${t.zoomReset} (110%)` }));
     expect(scroller.scrollTop).toBe(top({ page: 10, offset: 0 }));
+  });
+
+  it("keeps the zoom the user sees when the interface is larger", async () => {
+    const { scroller } = await show({ initialPosition: { page: 10, offset: 0 } }, fakePdf(), 150);
+    // Drawn at two thirds, which the window then enlarges back to 100%.
+    expect(scroller.scrollTop).toBeCloseTo(top({ page: 10, offset: 0 }, 100 / 150));
+    expect(screen.getByRole("button", { name: `${t.zoomReset} (100%)` })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: t.zoomIn }));
+    expect(screen.getByRole("button", { name: `${t.zoomReset} (110%)` })).toBeTruthy();
+    expect(scroller.scrollTop).toBeCloseTo(top({ page: 10, offset: 0 }, 110 / 150));
   });
 
   it("zooms with Ctrl + and Ctrl -, and stops at the ends", async () => {

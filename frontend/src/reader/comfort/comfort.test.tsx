@@ -6,6 +6,7 @@ import type { Backend, BookFormat, BookSummary, ComfortSettings } from "../../co
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../../dev/sampleBackend";
 import { messages } from "../../i18n";
 import { Reader } from "../Reader";
+import { UiScaleContext } from "../uiScale";
 import type { BookViewProps } from "../types";
 import { NO_COMFORT } from "./defaults";
 import { followPointer } from "./followPointer";
@@ -178,5 +179,17 @@ describe("reminder to rest", () => {
     fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
     await reading(6);
     expect(notice()).toBeNull();
+  });
+});
+
+describe("the ruler at another size of the interface", () => {
+  it("keeps the height it has on the screen", () => {
+    const comfort = { ...NO_COMFORT, ruler: { enabled: true, height: 48 } };
+    render(
+      <UiScaleContext value={150}>
+        <Reader backend={sampleBackend(0)} book={book} language="pt-BR" t={messages("pt-BR")} settings={DEFAULT_READING_SETTINGS} comfort={comfort} onClose={() => {}} views={views} />
+      </UiScaleContext>,
+    );
+    expect(ruler()?.style.height).toBe("32px");
   });
 });

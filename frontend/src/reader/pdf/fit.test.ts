@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isSpread, type PdfShape, rowScale } from "./fit";
-import { buildLayout, PAGE_GAP } from "./layout";
+import { buildLayout, MAX_ZOOM, PAGE_GAP } from "./layout";
 
 const PAGE = { width: 600, height: 800 };
 const shape = (next: Partial<PdfShape>): PdfShape => ({ fit: "page", zoom: 1, pages: "auto", ...next });
@@ -64,5 +64,20 @@ describe("two pages by the width of the window", () => {
   it("obeys the user in any window", () => {
     expect(spreadAt(400, { pages: "two" })).toBe(true);
     expect(spreadAt(2000, { pages: "one" })).toBe(false);
+  });
+});
+
+describe("fit with a larger interface", () => {
+  // The same window of 1200 by 500 screen pixels, seen by the page as 800 by 333.
+  const viewport = { width: 800, height: 333 };
+
+  it("keeps the two pages that had room at 100%", () => {
+    expect(isSpread(shape({ fit: "width" }), { width: 1200, height: 500 }, PAGE)).toBe(true);
+    expect(isSpread(shape({ fit: "width", uiScale: 150 }), viewport, PAGE)).toBe(true);
+  });
+
+  it("stops at the largest zoom as seen on the screen", () => {
+    const scale = rowScale(shape({ fit: "width", pages: "one", uiScale: 150 }), { width: 100_000, height: 500 }, false);
+    expect(scale([PAGE])).toBeCloseTo(MAX_ZOOM / 1.5);
   });
 });

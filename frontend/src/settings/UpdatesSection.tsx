@@ -1,4 +1,4 @@
-import { RefreshCwIcon, SearchIcon } from "lucide-react";
+import { SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { version } from "../../package.json";
 import { Button } from "../components/ui/button";
@@ -54,7 +54,7 @@ export function UpdatesSection({ backend, checkOnOpen, onCheckOnOpen, checkNow, 
   };
 
   return (
-    <SettingsCard id="settings-updates" Icon={RefreshCwIcon} title={t.updates}>
+    <SettingsCard title={t.updates}>
       <label className="flex min-h-13 cursor-pointer items-center justify-between gap-4 py-2.5">
         {t.checkOnOpen}
         <Switch checked={checkOnOpen} onChange={(event) => onCheckOnOpen(event.target.checked)} />

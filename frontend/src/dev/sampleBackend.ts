@@ -2,6 +2,7 @@
 // production build has it. Open http://127.0.0.1:1420/?books=1000 in a browser.
 import type {
   AppSnapshot,
+  PreferencesSection,
   Backend,
   BookFormat,
   BookStatus,
@@ -106,6 +107,16 @@ function sampleStats(): ReadingStats {
   };
 }
 
+/** What Rust brings back to the default in each section, for a browser without it. */
+function restored(section: PreferencesSection, state: AppSnapshot): Partial<AppSnapshot> {
+  if (section === "general") return { uiLanguage: "pt-BR", checkUpdates: true, dailyGoalMinutes: null };
+  if (section === "appearance") return { uiTheme: "dark", uiScale: 100 };
+  if (section === "voice") return { speech: { rate: 100, voices: {} } };
+  if (section === "ai") return { terminalFontSize: 13 };
+  const { sidePanelWidth, speedReadingWpm } = state.readingSettings;
+  return { readingSettings: { ...DEFAULT_READING_SETTINGS, sidePanelWidth, speedReadingWpm }, comfort: NO_COMFORT };
+}
+
 /** Everything in memory, so it works in a plain browser, without Rust. */
 export function sampleBackend(count: number): Backend {
   let state: AppSnapshot = {
@@ -118,9 +129,14 @@ export function sampleBackend(count: number): Backend {
     speech: { rate: 100, voices: {} },
     comfort: NO_COMFORT,
     checkUpdates: true,
+    uiScale: 100,
+    terminalFontSize: 13,
     ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
   };
   const change = (next: Partial<AppSnapshot>) => {
+    // As in Rust: the same values are not a change.
+    const same = Object.entries(next).every(([key, value]) => JSON.stringify(state[key as keyof AppSnapshot]) === JSON.stringify(value));
+    if (same) return state;
     state = { ...state, ...next, revision: state.revision + 1 };
     return state;
   };
@@ -147,6 +163,10 @@ export function sampleBackend(count: number): Backend {
     },
     getVoiceGenders: async () => ({}),
     setComfortSettings: async (comfort) => change({ comfort }),
+    setUiScale: async (uiScale) => change({ uiScale }),
+    setTerminalFontSize: async (terminalFontSize) => change({ terminalFontSize }),
+    restorePreferences: async (section) => change(restored(section, state)),
+    openDataDir: async () => {},
     listBooks: async () => books,
     openBook: async (id) => {
       const book = books.find((candidate) => candidate.id === id);

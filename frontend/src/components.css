@@ -216,8 +216,12 @@
     pointer-events: auto;
   }
 
-  /* The terminal fills the AI tab; the library measures it to count rows and columns. */
+  /* The terminal fills the AI tab; the library measures it to count rows and columns.
+     The padding is on its own element, the only one the library takes off the space. */
   .terminal-host {
+    height: 100%;
+  }
+  .terminal-host .xterm {
     height: 100%;
     padding: 0.75rem;
   }

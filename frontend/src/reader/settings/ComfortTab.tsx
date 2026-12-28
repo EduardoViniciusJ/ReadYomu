@@ -18,7 +18,7 @@ export function ComfortTab({ comfort, changeComfort, t }: TabProps) {
     changeComfort({ ...comfort, [part]: { ...comfort[part], ...next } });
   return (
     <>
-      <Group title={t.ruler}>
+      <Group>
         <Switch title={t.ruler} hint={t.rulerHint} on={ruler.enabled} onChange={(enabled) => change("ruler", { enabled })} />
         {ruler.enabled && <Steps title={t.rulerHeight} value={ruler.height} least={24} most={96} step={4} unit=" px" onChange={(height) => change("ruler", { height })} t={t} />}
       </Group>
@@ -32,7 +32,7 @@ export function ComfortTab({ comfort, changeComfort, t }: TabProps) {
         )}
         {warm.mode !== "off" && <Steps title={t.warmStrength} value={warm.intensity} least={10} most={60} step={5} unit="%" onChange={(intensity) => change("warm", { intensity })} t={t} />}
       </Group>
-      <Group title={t.restReminder}>
+      <Group>
         <Switch title={t.restReminder} hint={t.restHint} on={rest.enabled} onChange={(enabled) => change("rest", { enabled })} />
         {rest.enabled && <Steps title={t.restEvery} value={rest.minutes} least={5} most={120} step={5} unit=" min" onChange={(minutes) => change("rest", { minutes })} t={t} />}
       </Group>

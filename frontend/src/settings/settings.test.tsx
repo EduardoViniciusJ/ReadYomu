@@ -26,21 +26,25 @@ function open({ enabled = true, found = null }: Options = {}, overrides: Partial
 }
 
 const screenOfSettings = () => screen.getByRole("heading", { level: 1, name: "Configurações" }).closest("main") as HTMLElement;
-const goToSettings = async () => {
+const goTo = (section: string) => fireEvent.click(within(screen.getByRole("navigation", { name: /Seções|Sections/ })).getByRole("button", { name: section }));
+const goToSettings = async (section?: string) => {
   await screen.findByRole("heading", { level: 1 });
   fireEvent.click(screen.getByRole("button", { name: "Configurações" }));
+  if (section) goTo(section);
   return within(screenOfSettings());
 };
 
 describe("settings screen", () => {
-  it("opens from the sidebar, with the three sections and the version", async () => {
+  it("opens from the sidebar on General, with the seven sections on the left", async () => {
     open();
     const settings = await goToSettings();
-    for (const name of ["Aparência", "Atualizações", "Sobre"]) {
-      expect(settings.getByRole("heading", { level: 2, name })).toBeTruthy();
-    }
-    expect(settings.getAllByText(/Versão/).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Configurações" }).getAttribute("aria-current")).toBe("true");
+    const nav = within(settings.getByRole("navigation", { name: "Seções das configurações" }));
+    expect(nav.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Geral", "Aparência", "Leitura", "Voz", "IA", "Dados", "Sobre"]);
+    expect(nav.getByRole("button", { name: "Geral" }).getAttribute("aria-current")).toBe("page");
+    expect(settings.getByRole("combobox", { name: "Idioma" })).toBeTruthy();
+    expect(settings.getByLabelText("Meta diária")).toBeTruthy();
+    expect(settings.getByRole("heading", { level: 2, name: "Atualizações" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Configurações" })[0]?.getAttribute("aria-current")).toBe("true");
   });
 
   it("opens with Ctrl+, and goes back to the books from the sidebar", async () => {
@@ -56,18 +60,19 @@ describe("settings screen", () => {
 
   it("changes the language and the theme at once", async () => {
     const backend = open();
-    const settings = await goToSettings();
+    const settings = await goToSettings("Aparência");
     fireEvent.change(settings.getByLabelText("Tema"), { target: { value: "light" } });
     await waitFor(() => expect(backend.setUiTheme).toHaveBeenCalledWith("light"));
     await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("readyomu-light"));
-    fireEvent.change(settings.getByLabelText("Idioma"), { target: { value: "en" } });
+    goTo("Geral");
+    fireEvent.change(settings.getByRole("combobox", { name: "Idioma" }), { target: { value: "en" } });
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Appearance" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Updates" })).toBeTruthy();
   });
 
   it("offers the three themes and the one of the system, and blue changes the colors", async () => {
     const backend = open();
-    const settings = await goToSettings();
+    const settings = await goToSettings("Aparência");
     const select = settings.getByLabelText("Tema") as HTMLSelectElement;
     expect([...select.options].map(({ text }) => text)).toEqual(["Claro", "Escuro", "Azul", "Igual ao Windows"]);
     fireEvent.change(select, { target: { value: "blue" } });
@@ -117,6 +122,162 @@ describe("settings screen", () => {
     expect(await settings.findByText("As atualizações estão desligadas nesta versão do app.")).toBeTruthy();
     const button = settings.getByRole("button", { name: "Procurar agora" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
+  });
+});
+
+const type = (text: string) => fireEvent.change(screen.getByRole("searchbox", { name: "Buscar nas configurações" }), { target: { value: text } });
+
+describe("search", () => {
+  it("shows the matching groups of any section, accents aside", async () => {
+    open();
+    const settings = await goToSettings();
+    type("regua");
+    expect(settings.getByRole("heading", { level: 2, name: "Conforto" })).toBeTruthy();
+    expect(settings.queryByRole("combobox", { name: "Idioma" })).toBeNull();
+    expect(settings.queryByRole("button", { name: "Restaurar padrão" })).toBeNull();
+    type("exportar");
+    expect(settings.getByRole("button", { name: "Exportar notas…" })).toBeTruthy();
+    goTo("Voz");
+    expect(settings.getByRole("combobox", { name: "Velocidade" })).toBeTruthy();
+  });
+
+  it("says when nothing matches", async () => {
+    open();
+    const settings = await goToSettings();
+    type("zzzz");
+    expect(settings.getByText("Nenhum ajuste encontrado.")).toBeTruthy();
+  });
+});
+
+describe("restore default", () => {
+  it("brings the theme back and offers to undo", async () => {
+    open();
+    const settings = await goToSettings("Aparência");
+    const theme = () => settings.getByLabelText("Tema") as HTMLSelectElement;
+    fireEvent.change(theme(), { target: { value: "light" } });
+    await waitFor(() => expect(theme().value).toBe("light"));
+    fireEvent.click(settings.getByRole("button", { name: "Restaurar padrão" }));
+    await waitFor(() => expect(theme().value).toBe("dark"));
+    fireEvent.click(await settings.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(theme().value).toBe("light"));
+    expect(settings.queryByRole("button", { name: "Desfazer" })).toBeNull();
+  });
+
+  it("withdraws the offer when something else changes, and offers nothing when nothing did", async () => {
+    open();
+    const settings = await goToSettings("Aparência");
+    fireEvent.click(settings.getByRole("button", { name: "Restaurar padrão" }));
+    await act(async () => {});
+    expect(settings.queryByRole("button", { name: "Desfazer" })).toBeNull();
+    fireEvent.change(settings.getByLabelText("Tema"), { target: { value: "light" } });
+    await act(async () => {});
+    fireEvent.click(settings.getByRole("button", { name: "Restaurar padrão" }));
+    await settings.findByRole("button", { name: "Desfazer" });
+    fireEvent.change(settings.getByLabelText("Tema"), { target: { value: "blue" } });
+    await waitFor(() => expect(settings.queryByRole("button", { name: "Desfazer" })).toBeNull());
+  });
+
+  it("starts the controls of the reading again from the restored values", async () => {
+    open();
+    const settings = await goToSettings("Leitura");
+    const size = () => settings.getByRole("slider", { name: "Tamanho da letra" }) as HTMLInputElement;
+    fireEvent.change(size(), { target: { value: "24" } });
+    await waitFor(() => expect(size().value).toBe("24"));
+    fireEvent.click(settings.getByRole("button", { name: "Restaurar padrão" }));
+    await waitFor(() => expect(size().value).toBe("18"));
+    fireEvent.click(await settings.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(size().value).toBe("24"));
+  });
+});
+
+describe("the other sections", () => {
+  it("keeps the reading choices when the screen is left", async () => {
+    open();
+    const settings = await goToSettings("Leitura");
+    fireEvent.click(settings.getByRole("switch", { name: "Régua de leitura" }));
+    await act(async () => {});
+    goTo("Geral");
+    goTo("Leitura");
+    expect((settings.getByRole("switch", { name: "Régua de leitura" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("changes the letter of the terminal", async () => {
+    const backend = open();
+    const settings = await goToSettings("IA");
+    fireEvent.click(settings.getByRole("button", { name: "Mais: Tamanho da letra do terminal" }));
+    await waitFor(() => expect(document.documentElement.dataset.terminalFont).toBe("14"));
+    expect((await backend.getState()).terminalFontSize).toBe(14);
+  });
+
+  it("saves the path of an AI program", async () => {
+    const backend = open();
+    const settings = await goToSettings("IA");
+    const codex = within(settings.getByRole("group", { name: "Codex" }));
+    fireEvent.click(codex.getByRole("button", { name: "Definir caminho: Codex" }));
+    fireEvent.change(codex.getByRole("textbox"), { target: { value: "C:\\tools\\codex.exe" } });
+    fireEvent.click(codex.getByRole("button", { name: "Salvar" }));
+    await waitFor(async () => expect((await backend.getState()).ai.paths.codex).toBe("C:\\tools\\codex.exe"));
+  });
+
+  it("keeps a program's path behind a button, open only when saved or missing", async () => {
+    open();
+    const settings = await goToSettings("IA");
+    const program = (name: string) => within(settings.getByRole("group", { name }));
+    // The sample backend: Claude Code is ready and OpenCode is not installed.
+    await waitFor(() => expect(program("OpenCode").getByRole("textbox")).toBeTruthy());
+    expect(program("Claude Code").queryByRole("textbox")).toBeNull();
+    fireEvent.click(program("Claude Code").getByRole("button", { name: "Definir caminho: Claude Code" }));
+    expect(program("Claude Code").getByRole("textbox")).toBeTruthy();
+  });
+
+  it("opens the data folder, and says when it could not", async () => {
+    const openDataDir = vi.fn(() => Promise.reject({ code: "data_folder_not_opened" }));
+    open({}, { openDataDir });
+    const settings = await goToSettings("Dados");
+    fireEvent.click(settings.getByRole("button", { name: "Abrir a pasta de dados" }));
+    expect((await settings.findByRole("alert")).textContent).toBe("Não foi possível abrir a pasta de dados.");
+    expect(openDataDir).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the version and, on demand, the licenses", async () => {
+    open();
+    const settings = await goToSettings("Sobre");
+    expect(settings.getByText(/Versão/)).toBeTruthy();
+    fireEvent.click(settings.getByRole("button", { name: "Ver licenças" }));
+    expect((await settings.findByLabelText("Licenças")).textContent).toContain("foliate-js");
+  });
+});
+
+describe("the choices of the reader and of the interface", () => {
+  it("chooses how to turn the pages of each format, and the bars", async () => {
+    const backend = open();
+    const settings = await goToSettings("Leitura");
+    // One for EPUB and TXT, one for PDF, under "Virar páginas".
+    expect(settings.getAllByRole("radiogroup", { name: "Modo" })).toHaveLength(2);
+    fireEvent.click(settings.getByRole("switch", { name: "Barras sempre visíveis" }));
+    await waitFor(async () => expect((await backend.getState()).readingSettings.barsAlwaysVisible).toBe(true));
+    fireEvent.click(settings.getByRole("button", { name: "Restaurar padrão" }));
+    await waitFor(async () => expect((await backend.getState()).readingSettings.barsAlwaysVisible).toBe(false));
+  });
+
+  it("offers the sizes of the interface, saying what stays as it is", async () => {
+    const backend = open();
+    const settings = await goToSettings("Aparência");
+    const size = settings.getByRole("combobox", { name: "Tamanho da interface" }) as HTMLSelectElement;
+    expect([...size.options].map(({ value }) => value)).toEqual(["90", "100", "110", "125", "150"]);
+    expect(settings.getByText(/A letra do livro continua igual/)).toBeTruthy();
+    fireEvent.change(size, { target: { value: "125" } });
+    await waitFor(async () => expect((await backend.getState()).uiScale).toBe(125));
+  });
+
+  it.each([
+    ["barras", "switch", "Barras sempre visíveis"],
+    ["tamanho da interface", "combobox", "Tamanho da interface"],
+  ])("finds %s by the search", async (typed, role, name) => {
+    open();
+    const settings = await goToSettings();
+    type(typed);
+    expect(settings.getByRole(role, { name })).toBeTruthy();
   });
 });
 
