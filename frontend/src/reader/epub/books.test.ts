@@ -58,6 +58,31 @@ describe("openText", () => {
   });
 });
 
+describe("the images of a book", () => {
+  const opened = () => {
+    const opf = (SAMPLE_EPUB["OEBPS/content.opf"] ?? "").replace("</manifest>", '<item id="map" href="map.png" media-type="image/png"/><item id="chart" href="chart.svg" media-type="image/svg+xml"/><item id="lost" href="lost.png" media-type="image/png"/></manifest>');
+    const chart = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><script>alert(2)</script><image href="https://tracker.invalid/a.png"/><rect/></svg>';
+    const files: Record<string, string> = { ...SAMPLE_EPUB, "OEBPS/content.opf": opf, "OEBPS/map.png": "pixels", "OEBPS/chart.svg": chart };
+    const read = async (_id: string, path: string) => new TextEncoder().encode(files[path]).buffer;
+    const listBookFiles = async () => Object.entries(files).map(([path, text]) => ({ path, mediaType: null, size: text.length }));
+    return openEpub({ listBookFiles, readBookFile: read } as unknown as Backend, "b1", new BlobUrls());
+  };
+
+  it("come as an address of the app, a drawing without its scripts", async () => {
+    const { image } = await opened();
+    const map = made.get((await image?.("OEBPS/map.png")) ?? "") as Blob;
+    expect([map.type, await map.text()]).toEqual(["image/png", "pixels"]);
+    const chart = await (made.get((await image?.("OEBPS/chart.svg")) ?? "") as Blob).text();
+    expect(chart).toContain("<rect");
+    expect(chart).not.toMatch(/alert|onload|tracker/);
+  });
+
+  it("are only the ones the book has, and only images", async () => {
+    const { image } = await opened();
+    for (const path of ["OEBPS/gone.png", "OEBPS/lost.png", "../map.png", "OEBPS/one.xhtml"]) expect(await image?.(path), path).toBeNull();
+  });
+});
+
 describe("the pages of a book", () => {
   const never = () => false;
   const epub = (files: Record<string, string>) => {

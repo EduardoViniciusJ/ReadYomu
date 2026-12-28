@@ -5,7 +5,7 @@ import { sampleAnnotations } from "../../dev/sampleAnnotations";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../../dev/sampleBackend";
 import { messages } from "../../i18n";
 import { Reader } from "../Reader";
-import type { BookViewControls, BookViewProps } from "../types";
+import type { BookPlace, BookViewControls, BookViewProps } from "../types";
 import { highlight } from "./testHighlight";
 
 const t = messages("pt-BR");
@@ -24,10 +24,13 @@ afterEach(() => {
 
 async function open(highlights: Highlight[] = [first, second, third], notes: BookNote[] = []) {
   const backend: Backend = { ...sampleBackend(0), ...sampleAnnotations(highlights, notes) };
+  let here = 1;
   const controls = {
     goLeft: vi.fn(),
     goRight: vi.fn(),
     goToPlace: vi.fn(),
+    // The history of places asks for it on every arrival.
+    place: vi.fn((): BookPlace => ({ segment: here, offset: 0, cfi: "", quote: "" })),
     clearSelection: vi.fn(),
     clearMark: vi.fn(),
     focus: vi.fn(),
@@ -46,7 +49,7 @@ async function open(highlights: Highlight[] = [first, second, third], notes: Boo
   await act(async () => view().onReady([], controls as unknown as BookViewControls));
   /** The book stops on the screen that goes from the start to the end of a segment. */
   const at = (segment: number) =>
-    act(async () => view().onLocation({ progress: segment / 10, chapter: null, tocHref: null, page: null, visible: { start: { segment, offset: 0 }, end: { segment, offset: 100 } } }));
+    act(async () => (here = segment) && view().onLocation({ progress: segment / 10, chapter: null, tocHref: null, page: null, visible: { start: { segment, offset: 0 }, end: { segment, offset: 100 } } }));
   await at(1);
   return { controls, view, at };
 }

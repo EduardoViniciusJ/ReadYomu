@@ -10,7 +10,7 @@ const show = vi.hoisted(() => vi.fn());
 const clearMark = vi.hoisted(() => vi.fn());
 vi.mock("../../reader/views", () => {
   function View({ onReady }: BookViewProps) {
-    useEffect(() => onReady([], { show, clearMark } as Partial<BookViewControls> as BookViewControls), [onReady]);
+    useEffect(() => onReady([], { show, clearMark, place: () => null } as Partial<BookViewControls> as BookViewControls), [onReady]);
     return null;
   }
   return { BOOK_VIEWS: { epub: View, txt: View, pdf: View } };

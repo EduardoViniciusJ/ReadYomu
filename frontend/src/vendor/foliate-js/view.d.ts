@@ -8,13 +8,19 @@ export interface FoliateTocItem {
 
 /** What `<foliate-view>` opens: an EPUB from epub.js, or a book the app builds. */
 export interface FoliateBook {
-  sections: { createDocument(): Document | Promise<Document>; linear?: string | null }[];
+  sections: {
+    createDocument(): Document | Promise<Document>;
+    linear?: string | null;
+    /** A path written in the section, as a path of the book. */
+    resolveHref?(href: string): string;
+  }[];
   toc?: FoliateTocItem[];
   /** The printed pages the publisher marked. */
   pageList?: FoliateTocItem[] | null;
   rendition?: { layout?: string };
   /** The section of a link and where in it; null when the book has no such file. */
   resolveHref?(href: string): { index: number; anchor(doc: Document): Element | Range | number | null } | null;
+  isExternal?(href: string): boolean;
   dir?: string;
   metadata?: { title?: string; language?: string };
   transformTarget?: EventTarget;

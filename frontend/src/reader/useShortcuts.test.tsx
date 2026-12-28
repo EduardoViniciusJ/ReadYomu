@@ -9,6 +9,6 @@ afterEach(cleanup);
 it.each(Object.entries(READER_KEYS))("runs %s with its key", (name, shortcut) => {
   const actions = Object.fromEntries(Object.keys(READER_KEYS).map((key) => [key, vi.fn()])) as unknown as Shortcuts;
   renderHook(() => useShortcuts(actions));
-  fireEvent.keyDown(window, { key: shortcut.keys[0], ctrlKey: "ctrl" in shortcut });
+  fireEvent.keyDown(window, { key: shortcut.keys[0], ctrlKey: "ctrl" in shortcut, altKey: "alt" in shortcut });
   expect(actions[name as keyof Shortcuts]).toHaveBeenCalledOnce();
 });

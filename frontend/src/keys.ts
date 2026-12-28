@@ -11,12 +11,14 @@ export interface Shortcut {
   ctrl?: boolean;
   /** Shift too. Without it, Shift is not looked at. */
   shift?: boolean;
+  /** Alt too. Without it, whoever listens decides about Alt. */
+  alt?: boolean;
   /** How the screen writes it. */
   shown: string;
 }
 
-export function pressed(shortcut: Shortcut, event: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey?: boolean }): boolean {
-  if (shortcut.shift && !event.shiftKey) return false;
+export function pressed(shortcut: Shortcut, event: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey?: boolean; altKey?: boolean }): boolean {
+  if ((shortcut.shift && !event.shiftKey) || (shortcut.alt && !event.altKey)) return false;
   return (event.ctrlKey || event.metaKey) === Boolean(shortcut.ctrl) && shortcut.keys.includes(event.key.toLowerCase());
 }
 
@@ -35,6 +37,8 @@ export const LIBRARY_KEYS = {
 export const READER_KEYS = {
   left: { label: "keyLeft", keys: ["arrowleft"], shown: "←" },
   right: { label: "keyRight", keys: ["arrowright"], shown: "→" },
+  back: { label: "placeBack", keys: ["arrowleft"], alt: true, shown: "Alt + ←" },
+  forward: { label: "placeForward", keys: ["arrowright"], alt: true, shown: "Alt + →" },
   search: { label: "keySearch", keys: ["f"], ctrl: true, shown: "Ctrl + F" },
   goTo: { label: "keyGoTo", keys: ["g"], ctrl: true, shown: "Ctrl + G" },
   bookmark: { label: "keyBookmark", keys: ["d"], ctrl: true, shown: "Ctrl + D" },

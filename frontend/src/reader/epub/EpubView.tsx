@@ -6,6 +6,8 @@ import { openErrorKey } from "../../errors";
 import { NoteMarks } from "../annotations/NoteMarks";
 import { epubProgress } from "../highlightNav/epubProgress";
 import { positionSaver } from "../position";
+import { PreviewPopover, TextPreview } from "../PreviewPopover";
+import { useHoverPreview } from "../useHoverPreview";
 import type { BookPages } from "../pages";
 import { epubSpeech } from "../speech/epubSpeech";
 import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
@@ -14,13 +16,16 @@ import { withStarts } from "../tocProgress";
 import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
 import { EpubAnnotations, type NoteMark } from "./annotations";
 import { bookStyle } from "./bookStyle";
-import { BlobUrls, openEpub, openText, pagesOf } from "./books";
+import { BlobUrls, type OpenBook, openEpub, openText, pagesOf } from "./books";
 import { type ColumnLayout, columnLayout } from "./columns";
 import { edgeTurns } from "./edgeTurns";
 import { footnoteOf } from "./footnotes";
+import { hoveredLink } from "./hoveredLink";
+import { type LinkPreview, previewOf } from "./preview";
 import { pageColors } from "./pageColors";
 import type { Places } from "./places";
 import { protectPage } from "./protect";
+import { topOfScreen } from "./topOfScreen";
 
 const SAVE_DELAY_MS = 1000;
 /** A chapter foliate cannot lay out (pure SVG, T10) would otherwise hang forever. */
@@ -34,6 +39,7 @@ export function EpubView(props: BookViewProps) {
   latest.current = props;
   const { backend, book, settings, highlights, notes, onAnnotation, t } = props;
   const annotations = useRef<EpubAnnotations | null>(null);
+  const { shown: preview, hover } = useHoverPreview<LinkPreview>();
   const [noteMarks, setNoteMarks] = useState<NoteMark[]>([]);
   // How wide the text is: for the highlights on screen and the marks of the notes beside it.
   const [textWidth, setTextWidth] = useState(settings.columnWidth);
@@ -86,7 +92,11 @@ export function EpubView(props: BookViewProps) {
     );
     let closed = false;
     let places: Places | null = null;
+    let imageOf: OpenBook["image"];
+    let previewed: { image: string | null } = { image: null };
     let here: BookPlace | null = null;
+    /** Where the scroll was when foliate told the place. */
+    let toldAt: number | undefined;
     let arrivedBy: ArrivedBy = "reading";
     let visible: Range | null = null;
     let pages: BookPages | null = null;
@@ -106,6 +116,16 @@ export function EpubView(props: BookViewProps) {
         progress: asked?.progress ?? location.progress,
         page: pages && { current, last: pages.last, approximate: pages.approximate },
       });
+    };
+    /** While scrolling, foliate is late to tell the place. */
+    const placeNow = (): BookPlace | null => {
+      if (!here || view.renderer?.start === toldAt) return null;
+      const found = topOfScreen({ renderer: view.renderer, top: view.getBoundingClientRect().top });
+      const body = found?.range.startContainer.ownerDocument?.body;
+      if (!found || !places || !body) return null;
+      const { index, range } = found;
+      const offset = offsetOf(body, range.startContainer, range.startOffset);
+      return { cfi: view.getCFI(index, range), ...places.locate({ index, offset }), quote: here.quote };
     };
     const fail = () => {
       if (!closed) latest.current.onError("errorBookNotOpened");
@@ -140,7 +160,7 @@ export function EpubView(props: BookViewProps) {
         return true;
       },
       goToPlace: ({ cfi }) => jump(() => view.goTo(cfi)),
-      place: () => here,
+      place: () => placeNow() ?? here,
       savePosition: () => saver.flush(),
       show: ({ locator, snippet }) => {
         const place = places?.find(locator);
@@ -166,18 +186,42 @@ export function EpubView(props: BookViewProps) {
     };
 
     view.addEventListener("load", (event) => {
-      const { doc } = (event as CustomEvent<{ doc: Document }>).detail;
+      const { doc, index } = (event as CustomEvent<{ doc: Document; index: number }>).detail;
       protectPage(doc);
+      // The pages of a fixed layout are pictures: there is no text to show.
+      if (view.book.rendition?.layout !== "pre-paginated") {
+        hoveredLink(doc, hover, (link) => {
+          const written = link.getAttribute("href") ?? "";
+          const href = view.book.sections[index]?.resolveHref?.(written) ?? written;
+          if (view.book.isExternal?.(href)) return null;
+          return { rect: () => onApp(link), load: () => previewWithImage(link, href) };
+        });
+      }
       annotations.current?.watch(doc);
       doc.addEventListener("wheel", turnAtEdge, { passive: true });
       doc.addEventListener("wheel", ({ ctrlKey }) => !ctrlKey && latest.current.onMoved?.(), { passive: true });
       view.renderer?.addEventListener("scroll", updateMarks);
     });
+    const previewWithImage = async (link: Element, href: string): Promise<LinkPreview | null> => {
+      // One image at a time: the last one goes when another preview opens, or with the book.
+      if (previewed.image) urls.revoke(previewed.image);
+      previewed = { image: null };
+      const mine = previewed;
+      const found = await previewOf(link, href, view.book);
+      if (!found?.image) return found;
+      const image = (await imageOf?.(found.image).catch(() => null)) ?? null;
+      if (image && (closed || mine !== previewed)) urls.revoke(image);
+      else mine.image = image;
+      return image || found.paragraphs.length > 0 ? { ...found, image } : null;
+    };
     // A link inside the book: a note opens over the page; the others jump, as the table of contents.
     view.addEventListener("link", (event) => {
       event.preventDefault();
       const { a: link, href } = (event as CustomEvent<{ a: Element; href: string }>).detail;
-      const go = () => controls.goTo(href);
+      const go = () => {
+        latest.current.onLeaving?.();
+        controls.goTo(href);
+      };
       const rect = onApp(link);
       footnoteOf(link, href, view.book).then(
         (note) => {
@@ -194,9 +238,11 @@ export function EpubView(props: BookViewProps) {
     });
     view.addEventListener("relocate", (event) => {
       const { fraction, cfi, tocItem, pageItem, range } = (event as CustomEvent<FoliateRelocate>).detail;
+      hover.close();
       if (!places) return;
       const { visibleEnd, ...start } = onScreen(view, places, range ?? null);
       visible = range ?? null;
+      toldAt = view.renderer?.start;
       here = { cfi, ...start, quote: range?.toString() ?? "" };
       const spot = `${start.segment}:${start.offset}`;
       if (asked && arrivedBy === "jump") asked.spot = spot;
@@ -224,6 +270,7 @@ export function EpubView(props: BookViewProps) {
       const [content, saved] = await Promise.all([opening, backend.getReadingPosition(book.id)]);
       if (closed) return;
       places = content.places;
+      imageOf = content.image;
       chapterStarts = hrefsOf(tocOf(content.book.toc ?? [])).flatMap((href) => content.book.resolveHref?.(href)?.index ?? []);
       annotations.current = new EpubAnnotations(view, places, book.format, () => textWidthNow.current, () => latest.current, turnAt);
       annotations.current.update(latest.current.highlights, latest.current.notes);
@@ -263,7 +310,7 @@ export function EpubView(props: BookViewProps) {
       view.remove();
       urls.revokeAll();
     };
-  }, [backend, book, updateMarks, layOut, turnAt]);
+  }, [backend, book, updateMarks, layOut, turnAt, hover]);
 
   useEffect(() => {
     if (!opened.current) return;
@@ -292,6 +339,11 @@ export function EpubView(props: BookViewProps) {
       {/* The clicks on the page itself come from its frame. */}
       <div ref={host} className="reader-view min-h-0 flex-1" style={{ paddingInline: settings.textFlow === "scroll" ? 0 : margin }} onClick={(event) => turnAt(event.clientX)} />
       <NoteMarks marks={noteMarks} left={marksLeft} onOpen={onAnnotation} t={t} />
+      {preview && (
+        <PreviewPopover rect={preview.rect} hover={hover} t={t}>
+          <TextPreview {...preview.content} />
+        </PreviewPopover>
+      )}
     </div>
   );
 }

@@ -27,6 +27,8 @@ interface TopBarProps {
   noVoice: string | null;
   onToggleReadAloud: () => void;
   onClose: () => void;
+  /** Back and forward between places. */
+  history?: ReactNode;
   t: Messages;
 }
 
@@ -41,6 +43,7 @@ export function TopBar(props: TopBarProps) {
         <ArrowLeftIcon />
         {t.library}
       </Button>
+      {props.history}
       <div className="flex min-w-0 flex-1 items-baseline gap-2 px-2">
         <h1 className="truncate text-sm font-medium" title={title}>
           {title}
