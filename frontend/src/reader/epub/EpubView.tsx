@@ -27,6 +27,7 @@ import { clearLines, paintLines } from "./linePaint";
 import { pageColors } from "./pageColors";
 import type { Places } from "./places";
 import { protectPage } from "./protect";
+import { textOfRange } from "./rangeText";
 import { topOfScreen } from "./topOfScreen";
 import { followPointer } from "../comfort/followPointer";
 
@@ -173,6 +174,7 @@ export function EpubView(props: BookViewProps) {
       },
       goToPlace: ({ cfi }) => jump(() => view.goTo(cfi)),
       place: () => placeNow() ?? here,
+      pageText: () => (visible ? textOfRange(visible) : ""),
       savePosition: () => saver.flush(),
       show: ({ locator, snippet }) => {
         const place = places?.find(locator);

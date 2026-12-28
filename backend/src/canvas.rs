@@ -1,14 +1,18 @@
 //! The canvas of a book, as the interface sends and shows it.
 
 use readyomu_domain::{
-    CanvasColor, CanvasNodeKind, CanvasRect, Color, DomainError, MAX_CANVAS_STROKES, StrokeShape,
-    StrokeTool, check_canvas_label, check_canvas_size, check_drawing_size, check_drawn_at,
+    BookFormat, CanvasColor, CanvasNodeKind, CanvasRect, CanvasShape, Color, DomainError,
+    MAX_CANVAS_STROKES, StrokeShape, StrokeTool, check_canvas_label, check_canvas_size,
+    check_drawing_size, check_drawn_at,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
+use crate::annotations::{NotePlace, point};
 use crate::library::{check_id, find};
+use crate::places::Places;
 use crate::store::{
-    CanvasChanges, CanvasCount, CanvasEdge, CanvasNode, CanvasStroke, Store, StoreError,
+    Book, CanvasChanges, CanvasCount, CanvasEdge, CanvasNode, CanvasStroke, NotePoint, Store,
+    StoreError,
 };
 
 /// Every failure is the stable code the interface translates.
@@ -32,6 +36,29 @@ pub struct NodeData {
     h: f64,
     body: String,
     color: Option<String>,
+    /// Of a picture, and of a page of a PDF.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    image_id: Option<String>,
+    /// Of a page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    place: Option<PageData>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shape: Option<String>,
+}
+
+/// Where a page is in the book. Its names only come from here: what the window sends of
+/// them is ignored.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PageData {
+    #[serde(flatten)]
+    at: NotePlace,
+    #[serde(skip_deserializing)]
+    chapter: Option<String>,
+    #[serde(skip_deserializing)]
+    page: Option<u32>,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    publisher_page: Option<String>,
 }
 
 /// An arrow between two nodes.
@@ -114,8 +141,13 @@ pub fn get(store: &Store, book_id: &str) -> Result<CanvasView> {
     let edges = store.library.canvas_edges(&book.id).map_err(code)?;
     let strokes = store.library.canvas_strokes(&book.id).map_err(code)?;
     let background = store.library.canvas_background(&book.id).map_err(code)?;
+    // Only a page needs them.
+    let named = nodes.iter().any(|node| node.place.is_some());
+    let places = named.then(|| Places::of(store, &book)).transpose();
+    let places = places.map_err(code)?;
+    let nodes = nodes.into_iter();
     Ok(CanvasView {
-        nodes: nodes.into_iter().map(NodeData::from).collect(),
+        nodes: nodes.map(|node| shown(node, places.as_ref())).collect(),
         edges: edges.into_iter().map(EdgeData::from).collect(),
         strokes: strokes.into_iter().map(StrokeData::from).collect(),
         background,
@@ -134,7 +166,7 @@ pub fn save(store: &Store, book_id: &str, changes: CanvasChangesInput) -> Result
         return Err(INVALID);
     }
     check_ids(&changes.removed_strokes)?;
-    let nodes = changes.nodes.into_iter().map(node);
+    let nodes = changes.nodes.into_iter().map(|data| node(data, &book));
     let edges = changes.edges.into_iter().map(edge);
     let strokes = changes.strokes.into_iter().map(stroke);
     let changes = CanvasChanges {
@@ -159,8 +191,13 @@ fn check_ids<'a>(ids: impl IntoIterator<Item = &'a String>) -> Result<()> {
     ids.try_for_each(|id| check_id(id).map_err(|_| INVALID))
 }
 
-fn node(data: NodeData) -> Result<CanvasNode> {
-    let points_to = [&data.highlight_id, &data.note_id, &data.group_id];
+fn node(data: NodeData, book: &Book) -> Result<CanvasNode> {
+    let points_to = [
+        &data.highlight_id,
+        &data.note_id,
+        &data.group_id,
+        &data.image_id,
+    ];
     check_ids(points_to.into_iter().flatten().chain([&data.id]))?;
     let kind = CanvasNodeKind::from_tag(&data.kind).ok_or(INVALID)?;
     let color = data.color.as_deref().map(parse_color).transpose()?;
@@ -171,16 +208,11 @@ fn node(data: NodeData) -> Result<CanvasNode> {
         h: data.h,
     };
     rect.check().map_err(DomainError::code)?;
-    // Each kind points only to what it shows, and a group is in no group.
-    let shows_highlight = kind == CanvasNodeKind::Highlight;
-    let shows_note = kind == CanvasNodeKind::Note;
-    let nested = kind == CanvasNodeKind::Group && data.group_id.is_some();
-    if data.highlight_id.is_some() != shows_highlight
-        || data.note_id.is_some() != shows_note
-        || nested
-    {
+    if !has_only_what_it_shows(kind, &data, book.format) {
         return Err(INVALID);
     }
+    let shape = data.shape.as_deref();
+    let shape = shape.map(|tag| CanvasShape::from_tag(tag).ok_or(INVALID));
     kind.check_body(&data.body).map_err(DomainError::code)?;
     Ok(CanvasNode {
         id: data.id,
@@ -191,7 +223,25 @@ fn node(data: NodeData) -> Result<CanvasNode> {
         rect,
         body: data.body,
         color,
+        image_id: data.image_id,
+        place: data.place.map(|place| point(place.at, book)).transpose()?,
+        shape: shape.transpose()?,
     })
+}
+
+/// Each kind points only to what it shows, and a group is in no group. A page of a PDF is
+/// a photo; of the others, a text.
+fn has_only_what_it_shows(kind: CanvasNodeKind, data: &NodeData, format: BookFormat) -> bool {
+    let page = kind == CanvasNodeKind::Page;
+    let photo = page && format == BookFormat::Pdf;
+    let nested = kind == CanvasNodeKind::Group && data.group_id.is_some();
+    data.highlight_id.is_some() == (kind == CanvasNodeKind::Highlight)
+        && data.note_id.is_some() == (kind == CanvasNodeKind::Note)
+        && data.image_id.is_some() == (photo || kind == CanvasNodeKind::Image)
+        && data.place.is_some() == page
+        && data.shape.is_some() == (kind == CanvasNodeKind::Shape)
+        && !(photo && !data.body.is_empty())
+        && !nested
 }
 
 fn edge(data: EdgeData) -> Result<CanvasEdge> {
@@ -233,21 +283,37 @@ fn parse_hex(color: Option<String>) -> Result<Option<Color>> {
     color.map(parse).transpose()
 }
 
-impl From<CanvasNode> for NodeData {
-    fn from(node: CanvasNode) -> Self {
-        Self {
-            id: node.id,
-            kind: node.kind.tag().into(),
-            highlight_id: node.highlight_id,
-            note_id: node.note_id,
-            group_id: node.group_id,
-            x: node.rect.x,
-            y: node.rect.y,
-            w: node.rect.w,
-            h: node.rect.h,
-            body: node.body,
-            color: node.color.map(|color| color.to_string()),
-        }
+fn shown(node: CanvasNode, places: Option<&Places>) -> NodeData {
+    NodeData {
+        id: node.id,
+        kind: node.kind.tag().into(),
+        highlight_id: node.highlight_id,
+        note_id: node.note_id,
+        group_id: node.group_id,
+        x: node.rect.x,
+        y: node.rect.y,
+        w: node.rect.w,
+        h: node.rect.h,
+        body: node.body,
+        color: node.color.map(|color| color.to_string()),
+        image_id: node.image_id,
+        place: node.place.map(|place| page_data(place, places)),
+        shape: node.shape.map(|shape| shape.tag().into()),
+    }
+}
+
+fn page_data(point: NotePoint, places: Option<&Places>) -> PageData {
+    let at = point.location;
+    let place = places.map(|places| places.at(at)).unwrap_or_default();
+    PageData {
+        at: NotePlace {
+            segment: at.segment.into(),
+            offset: at.offset.into(),
+            anchor: serde_json::json!(point.anchor),
+        },
+        chapter: place.chapter,
+        page: place.page,
+        publisher_page: place.publisher_page,
     }
 }
 

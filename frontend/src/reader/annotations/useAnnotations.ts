@@ -6,6 +6,8 @@ export interface Annotations {
   highlights: Highlight[];
   notes: BookNote[];
   highlight(place: HighlightPlace, color: HighlightColor, note: string | null): Promise<boolean>;
+  /** The same, for whoever needs it: null when it was not saved. */
+  add(place: HighlightPlace, color: HighlightColor): Promise<Highlight | null>;
   setColor(id: string, color: HighlightColor): Promise<boolean>;
   /** An empty note takes it away. */
   setHighlightNote(id: string, note: string): Promise<boolean>;
@@ -78,9 +80,17 @@ export function useAnnotations(backend: Backend, bookId: string, onError: (reaso
   const actions = useMemo(() => {
     const changeHighlight = (id: string, change: Partial<Highlight>) =>
       setHighlights((current) => current.map((item) => (item.id === id ? { ...item, ...change } : item)).sort(compare));
+    const create = async (place: HighlightPlace, color: HighlightColor, note: string | null) => {
+      let created: Highlight | null = null;
+      await save(backend.createHighlight(bookId, place, color, note), (added) => {
+        created = added;
+        setHighlights((current) => [...without(current, added.id), added].sort(compare));
+      });
+      return created;
+    };
     return {
-      highlight: (place, color, note) =>
-        save(backend.createHighlight(bookId, place, color, note), (added) => setHighlights((current) => [...without(current, added.id), added].sort(compare))),
+      highlight: async (place, color, note) => (await create(place, color, note)) !== null,
+      add: (place, color) => create(place, color, null),
       setColor: (id, color) => save(backend.setHighlightColor(id, color), () => changeHighlight(id, { color })),
       setHighlightNote: (id, text) => {
         const note = text.trim() ? text : null;

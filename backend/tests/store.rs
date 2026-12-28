@@ -220,7 +220,7 @@ fn version_4_library_drops_the_no_spoiler_column_with_a_backup() {
     assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 13);
+    assert_eq!(user_version(&conn), 14);
     assert!(!has_column(&conn, "books", "no_spoiler"));
     let backup = Connection::open(dir.join("backups/readyomu-v4.db")).unwrap();
     let kept: (String, bool) = backup
@@ -236,7 +236,7 @@ fn a_new_library_has_no_no_spoiler_column() {
     let dir = data_dir("new-v5");
     drop(Store::open(&dir).unwrap());
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 13);
+    assert_eq!(user_version(&conn), 14);
     assert!(!has_column(&conn, "books", "no_spoiler"));
 }
 
@@ -268,7 +268,7 @@ fn version_7_library_gets_the_canvas_with_a_backup() {
     assert_eq!(store.library.note("note").unwrap().body, "Minha nota");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 13);
+    assert_eq!(user_version(&conn), 14);
     for table in ["canvas_nodes", "canvas_edges", "canvas_backgrounds"] {
         assert!(has_column(&conn, table, "book_id"), "{table}");
     }
@@ -326,11 +326,12 @@ fn version_9_library_without_board_colors_gets_them_and_keeps_its_cards() {
     );
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 13);
+    assert_eq!(user_version(&conn), 14);
     assert!(dir.join("backups/readyomu-v9.db").is_file());
 }
 
-/// What versions 11 to 13 bring is only added next to what was there.
+/// What versions 11 to 14 bring is only added next to what was there: new tables, and
+/// new columns after the ones the cards had.
 #[test]
 fn version_10_changes_nothing_in_a_library_with_board_colors() {
     let dir = data_dir("version-9-new");
@@ -341,6 +342,10 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
     conn.execute_batch(include_str!("../src/store/library_v10.sql"))
         .unwrap();
     assert_eq!(schema(&conn), before);
+    let card = columns(&conn, "canvas_nodes");
+    let points_to = references(&conn, "canvas_nodes");
+    assert_eq!(points_to.len(), 4);
+    let checks = checks(&conn, "canvas_nodes");
     drop(conn);
 
     let store = Store::open(&dir).unwrap();
@@ -349,11 +354,17 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
     assert_eq!(store.library.canvas_nodes("book").unwrap().len(), 1);
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 13);
+    assert_eq!(user_version(&conn), 14);
     let mut after = schema(&conn);
-    // The memory of version 13 has its own tests (`memory.rs`).
-    let added = ["canvas_strokes", "pdf_views", "memor"];
-    after.retain(|(name, _)| !added.iter().any(|new| name.contains(new)));
+    // The memory of version 14 has its own tests (`memory.rs`).
+    let new = [
+        "canvas_strokes",
+        "pdf_views",
+        "canvas_images",
+        "canvas_nodes_by_image",
+        "memor",
+    ];
+    after.retain(|(name, _)| !new.iter().any(|new| name.contains(new)));
     for (name, sql) in &mut after {
         if ["positions", "bookmarks"].contains(&name.as_str()) {
             let whole = sql.take().unwrap();
@@ -362,7 +373,18 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
             *sql = Some(old);
         }
     }
-    assert_eq!(after, before);
+    let others = |all: Vec<(String, Option<String>)>| -> Vec<_> {
+        let others = all.into_iter().filter(|(name, _)| name != "canvas_nodes");
+        others.collect()
+    };
+    assert_eq!(others(after), others(before));
+    let card_now = columns(&conn, "canvas_nodes");
+    assert_eq!(card_now[..card.len()], card);
+    // The old ones as they were, with the same ON DELETE; only the picture may be new.
+    let mut points_to_now = references(&conn, "canvas_nodes");
+    points_to_now.retain(|reference| reference[1] != "image_id");
+    assert_eq!(points_to_now, points_to);
+    assert_eq!(self::checks(&conn, "canvas_nodes"), checks);
 }
 
 #[test]
@@ -382,7 +404,7 @@ fn version_10_library_gets_the_drawings_with_a_backup() {
     assert_eq!(cards[0].body, "Capitu");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 13);
+    assert_eq!(user_version(&conn), 14);
     assert!(has_column(&conn, "canvas_strokes", "book_id"));
     let backup = Connection::open(dir.join("backups/readyomu-v10.db")).unwrap();
     assert_eq!(user_version(&backup), 10);
@@ -422,7 +444,7 @@ fn version_11_library_gets_the_pages_of_the_pdfs_with_a_backup() {
     assert_eq!(store.library.pdf_view("book").unwrap(), None);
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 13);
+    assert_eq!(user_version(&conn), 14);
     let strokes =
         "SELECT COUNT(*) FROM canvas_strokes WHERE id = 'stroke' AND points = '[1,2,3,4]'";
     let kept: u32 = conn.query_row(strokes, [], |row| row.get(0)).unwrap();
@@ -433,16 +455,60 @@ fn version_11_library_gets_the_pages_of_the_pdfs_with_a_backup() {
     assert!(!has_column(&backup, "positions", "x"));
 }
 
-/// Version 13 only adds the memory of the AI.
+/// Version 13 adds the pictures, the pages and the shapes, and touches no card.
 #[test]
-fn version_12_library_gets_the_memory_with_a_backup() {
+fn version_12_library_gets_the_pictures_with_a_backup() {
     let dir = data_dir("version-12");
+    let path = dir.join("readyomu.db");
+    drop(version_9_library(&dir));
+    let conn = Connection::open(&path).unwrap();
+    for version in [
+        include_str!("../src/store/library_v10.sql"),
+        include_str!("../src/store/library_v11.sql"),
+        include_str!("../src/store/library_v12.sql"),
+    ] {
+        conn.execute_batch(version).unwrap();
+    }
+    conn.pragma_update(None, "user_version", 12).unwrap();
+    conn.execute_batch(
+        "INSERT INTO canvas_strokes (id, book_id, tool, size, points, point_count, drawn_at,
+            created_at, updated_at) VALUES ('stroke', 'book', 'pen', 4, '[1.0,2.0]', 1, 1, 1, 2)",
+    )
+    .unwrap();
+    drop(conn);
+
+    let store = Store::open(&dir).unwrap();
+    assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
+    let cards = store.library.canvas_nodes("book").unwrap();
+    assert_eq!((cards.len(), cards[0].body.as_str()), (1, "Capitu"));
+    assert_eq!(store.library.canvas_strokes("book").unwrap().len(), 1);
+    drop(store);
+    let new = ["image_id", "segment", "offset", "anchor", "shape"];
+    let conn = Connection::open(&path).unwrap();
+    assert_eq!(user_version(&conn), 14);
+    assert!(has_column(&conn, "canvas_images", "book_id"));
+    for column in new {
+        assert!(has_column(&conn, "canvas_nodes", column), "{column}");
+        let sql = format!("SELECT count({column}) FROM canvas_nodes");
+        let filled = conn.query_row(&sql, [], |row| row.get::<_, u32>(0));
+        assert_eq!(filled.unwrap(), 0, "{column}");
+    }
+    let backup = Connection::open(dir.join("backups/readyomu-v12.db")).unwrap();
+    assert_eq!(user_version(&backup), 12);
+    assert!(!has_column(&backup, "canvas_images", "book_id"));
+}
+
+/// Version 14 only adds the memory of the AI.
+#[test]
+fn version_13_library_gets_the_memory_with_a_backup() {
+    let dir = data_dir("version-13");
     let path = dir.join("readyomu.db");
     let conn = version_9_library(&dir);
     for sql in [
         include_str!("../src/store/library_v10.sql"),
         include_str!("../src/store/library_v11.sql"),
         include_str!("../src/store/library_v12.sql"),
+        include_str!("../src/store/library_v13.sql"),
     ] {
         conn.execute_batch(sql).unwrap();
     }
@@ -452,10 +518,13 @@ fn version_12_library_gets_the_memory_with_a_backup() {
          INSERT INTO pdf_views (book_id, crop_margins, split_pages, turn, page_turns, created_at, updated_at)
             VALUES ('book', 1, 0, 90, '[]', 1, 2);
          INSERT INTO bookmarks (id, book_id, segment, offset, quote, x, created_at, updated_at)
-            VALUES ('mark', 'book', 3, 250, 'Capitu', 400, 1, 2);",
+            VALUES ('mark', 'book', 3, 250, 'Capitu', 400, 1, 2);
+         INSERT INTO canvas_images (id, book_id, kind, width, height, bytes, created_at)
+            VALUES ('photo', 'book', 'png', 4, 3, 9, 1);
+         UPDATE canvas_nodes SET kind = 'image', image_id = 'photo';",
     )
     .unwrap();
-    conn.pragma_update(None, "user_version", 12).unwrap();
+    conn.pragma_update(None, "user_version", 13).unwrap();
     let before = schema(&conn);
     drop(conn);
 
@@ -465,6 +534,8 @@ fn version_12_library_gets_the_memory_with_a_backup() {
     let marks = library.bookmarks("book").unwrap();
     assert_eq!((marks[0].quote.as_str(), marks[0].x), ("Capitu", Some(400)));
     assert!(library.pdf_view("book").unwrap().is_some());
+    let cards = library.canvas_nodes("book").unwrap();
+    assert_eq!(cards[0].image_id.as_deref(), Some("photo"));
     assert_eq!(library.book_memories("book").unwrap(), []);
     assert!(library.is_user_memory_on().unwrap());
     let saved = library.save_book_memory("book", "Who is Capitu?", None);
@@ -472,16 +543,57 @@ fn version_12_library_gets_the_memory_with_a_backup() {
     drop(store);
 
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 13);
+    assert_eq!(user_version(&conn), 14);
     let mut after = schema(&conn);
     after.retain(|(name, _)| !name.contains("memor"));
     assert_eq!(after, before);
     let strokes = "SELECT COUNT(*) FROM canvas_strokes WHERE id = 'stroke'";
     let kept: u32 = conn.query_row(strokes, [], |row| row.get(0)).unwrap();
     assert_eq!(kept, 1);
-    let backup = Connection::open(dir.join("backups/readyomu-v12.db")).unwrap();
-    assert_eq!(user_version(&backup), 12);
+    let backup = Connection::open(dir.join("backups/readyomu-v13.db")).unwrap();
+    assert_eq!(user_version(&backup), 13);
     assert!(!has_column(&backup, "book_memories", "book_id"));
+}
+
+/// Name, type, whether it must be there, default and place in the key, in order.
+fn columns(conn: &Connection, table: &str) -> Vec<(String, String, bool, Option<String>, u32)> {
+    let sql = "SELECT name, type, \"notnull\", dflt_value, pk FROM pragma_table_info(?1)";
+    let mut query = conn.prepare(sql).unwrap();
+    let rows = query.query_map([table], |row| {
+        let (name, kind, required) = (row.get(0)?, row.get(1)?, row.get(2)?);
+        Ok((name, kind, required, row.get(3)?, row.get(4)?))
+    });
+    rows.unwrap().collect::<Result<_, _>>().unwrap()
+}
+
+/// Table, column, column there, ON UPDATE, ON DELETE and MATCH of each reference, sorted.
+fn references(conn: &Connection, table: &str) -> Vec<[String; 6]> {
+    let sql = "SELECT \"table\", \"from\", \"to\", on_update, on_delete, \"match\"
+         FROM pragma_foreign_key_list(?1) ORDER BY \"from\"";
+    let mut query = conn.prepare(sql).unwrap();
+    let rows = query.query_map([table], |row| {
+        let text = |at: usize| row.get::<_, String>(at);
+        Ok([text(0)?, text(1)?, text(2)?, text(3)?, text(4)?, text(5)?])
+    });
+    rows.unwrap().collect::<Result<_, _>>().unwrap()
+}
+
+/// Every CHECK in the SQL of a table, without its comments. SQLite has no list of them.
+fn checks(conn: &Connection, table: &str) -> Vec<String> {
+    let sql = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?1";
+    let sql: String = conn.query_row(sql, [table], |row| row.get(0)).unwrap();
+    let lines = sql.lines().map(|line| line.split("--").next().unwrap());
+    let sql = lines.collect::<Vec<_>>().join(" ").to_uppercase();
+    let starts = sql.match_indices("CHECK").map(|(at, _)| &sql[at..]);
+    let whole = |text: &str| {
+        let mut depth = 0;
+        let end = text.find(|char| {
+            depth += i32::from(char == '(') - i32::from(char == ')');
+            char == ')' && depth == 0
+        });
+        text[..=end.expect("a closed CHECK")].to_owned()
+    };
+    starts.map(whole).collect()
 }
 
 fn schema(conn: &Connection) -> Vec<(String, Option<String>)> {

@@ -2,9 +2,12 @@
 
 pub mod agents;
 mod annotations;
+mod base64;
 mod book_files;
 mod bookmarks;
 mod canvas;
+pub mod canvas_export;
+mod canvas_images;
 mod collections;
 mod current_book;
 pub mod import;
@@ -29,6 +32,7 @@ mod speech_language;
 pub mod store;
 pub mod update;
 mod voice_genders;
+mod whole_file;
 mod window;
 
 use std::{path::Path, sync::Arc, thread, time::Instant};
@@ -99,6 +103,10 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::canvas::list_canvases,
             ipc::canvas::get_canvas,
             ipc::canvas::save_canvas,
+            ipc::canvas::choose_canvas_image,
+            ipc::canvas::add_canvas_image,
+            ipc::canvas::read_canvas_image,
+            ipc::canvas::export_canvas,
             ipc::record_reading,
             ipc::get_reading_stats,
             ipc::set_daily_goal,

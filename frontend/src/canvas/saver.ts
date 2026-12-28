@@ -5,7 +5,7 @@ const SAVE_DELAY_MS = 500;
 const RETRY_MS = 5_000;
 
 /** Rust will never take these, however many times they go. Any other failure may pass. */
-const REFUSALS = new Set(["invalid_value", "invalid_color", "invalid_book_id", "not_found", "canvas_full", "canvas_text_too_long"]);
+const REFUSALS = new Set(["invalid_value", "invalid_color", "invalid_anchor", "invalid_book_id", "not_found", "canvas_full", "canvas_text_too_long"]);
 const isRefusal = (reason: unknown) => typeof reason === "object" && reason !== null && "code" in reason && REFUSALS.has(String(reason.code));
 
 export interface SaverEvents {

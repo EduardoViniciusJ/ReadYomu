@@ -15,12 +15,13 @@ import type {
 import { useScreenCommands } from "../commands/screen";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
-import type { BoardHandle } from "../canvas/Board";
 import { BoardEdge } from "../canvas/BoardEdge";
 import { boardWidth, MIN_BOARD, MIN_BOOK } from "../canvas/boardWidth";
 import { CanvasPane } from "../canvas/CanvasPane";
 import { Tool } from "../canvas/Tools";
+import { PullPage } from "../canvas/PullButtons";
 import { useCanvas } from "../canvas/useCanvas";
+import { usePulls } from "../canvas/usePulls";
 import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
 import { NotesPanel } from "./annotations/NotesPanel";
 import { useAnnotations } from "./annotations/useAnnotations";
@@ -137,7 +138,6 @@ export function Reader({
   // The board of the book: beside it, or over it with the book still open under it.
   const [canvasView, setCanvasView] = useState<"side" | "full" | null>(null);
   const [wantedBoard, setWantedBoard] = useState<number | null>(null);
-  const board = useRef<BoardHandle>(null);
   // Without room for the three, the panel goes over the board.
   const least = MIN_BOOK + MIN_BOARD;
   const panelOver = canvasView !== null && windowWidth - MIN_PANEL_WIDTH < least;
@@ -171,10 +171,20 @@ export function Reader({
   const page = useRef<HTMLElement>(null);
   const View = views[book.format];
   const annotations = useAnnotations(backend, book.id, failed);
+  const { board, boardRef, pullPassage, pullPage } = usePulls({
+    store: backend,
+    book,
+    controls,
+    location,
+    open: canvasView !== null,
+    onOpen: () => showCanvas("side"),
+    onError: failed,
+  });
   const annotationMenu = useAnnotationMenu({
     annotations,
     controls,
     format: book.format,
+    onPull: pullPassage,
     t,
   });
   const { moveHighlight, loseHighlight } = annotations;
@@ -286,6 +296,14 @@ export function Reader({
       controls.current?.goToPlace(place);
     },
     [uncover],
+  );
+  const goFromBoard = useCallback(
+    (place: Omit<BookPlace, "quote">) => {
+      goToPassage(place);
+      // On the board, the keys to come back would be the board's.
+      controls.current?.focus();
+    },
+    [goToPassage],
   );
   // "Aa" covers the panel for a moment: closing it brings that one back.
   const underSettings = useRef<Panel | null>(null);
@@ -550,12 +568,15 @@ export function Reader({
             >
               {!covered && <BoardEdge width={canvasWidth} space={space} onWidth={setWantedBoard} t={t} />}
               <CanvasPane
-                ref={board}
+                ref={boardRef}
                 state={canvas}
+                store={backend}
+                bookId={book.id}
+                pullPage={<PullPage onPull={pullPage} t={t} />}
                 highlights={annotations.highlights}
                 notes={annotations.notes}
                 format={book.format}
-                onGoTo={goToPassage}
+                onGoTo={goFromBoard}
                 onOpenLink={(url) => void backend.openExternalLink(url).catch(failed)}
                 t={t}
               >

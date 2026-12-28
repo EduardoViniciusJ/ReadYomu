@@ -1,7 +1,7 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
-import type { CardSource, Point } from "./model";
+import type { Point } from "./model";
 
-// Dragging an entry of the notes panel to the board. It follows the pointer by hand: the
+// Dragging to the board what is outside it: an entry of the notes panel, a passage, the page. It follows the pointer by hand: the
 // window receives files dropped by the system, and on Windows that turns HTML drag off.
 
 const THRESHOLD = 6;
@@ -13,7 +13,7 @@ export function holdBook(): () => void {
 }
 
 /** Calls `onDrop` if the pointer is let go over the board. Escape gives up. */
-export function dragCard(event: ReactPointerEvent<HTMLElement>, source: CardSource, text: string, onDrop: (source: CardSource, at: Point) => void) {
+export function dragCard<T>(event: ReactPointerEvent<HTMLElement>, source: T, text: string, onDrop: (source: T, at: Point) => void) {
   if (event.button !== 0 || event.pointerType === "touch") return;
   const start = { x: event.clientX, y: event.clientY };
   let ghost: HTMLElement | null = null;

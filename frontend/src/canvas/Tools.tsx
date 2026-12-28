@@ -17,16 +17,21 @@ interface ToolsProps {
   t: Messages;
   /** At the start: what the mouse does. */
   drawing: ReactNode;
+  pullPage?: ReactNode;
+  /** What else goes on the board. */
+  insert: ReactNode;
   /** At the end: what the screen around the board adds. */
   children?: ReactNode;
 }
 
 /** The bar over the board. */
-export function Tools({ onText, onGroup, onUndo, onRedo, background, onBackground, t, drawing, children }: ToolsProps) {
+export function Tools({ onText, onGroup, onUndo, onRedo, background, onBackground, t, drawing, pullPage, insert, children }: ToolsProps) {
   return (
     <div role="toolbar" aria-label={t.canvasTools} className="flex min-h-12 shrink-0 flex-wrap items-center gap-1 border-b border-border bg-card px-2 py-1.5">
       {drawing}
+      {pullPage}
       <Tool name={t.addTextCard} Icon={TypeIcon} onClick={onText} withName />
+      {insert}
       <Tool name={t.groupCards} Icon={GroupIcon} onClick={onGroup} withName />
       <Tool name={t.undo} keys="Ctrl+Z" Icon={Undo2Icon} onClick={onUndo} />
       <Tool name={t.redo} keys="Ctrl+Shift+Z" Icon={Redo2Icon} onClick={onRedo} />

@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useState } from "react";
-import type { BookFormat, NotePlace } from "../../contracts";
+import type { Point } from "../../canvas/model";
+import type { BookFormat, Highlight, NotePlace } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookPlace, BookSelection, BookViewControls, ShownAnnotation } from "../types";
 import { AnnotationMenu, type MenuTarget } from "./AnnotationMenu";
@@ -9,6 +10,8 @@ interface Options {
   annotations: Annotations;
   controls: RefObject<BookViewControls | null>;
   format: BookFormat;
+  /** Puts a passage on the canvas, at a point of the window or in the middle. */
+  onPull?: (highlight: Highlight, at?: Point) => void;
   t: Messages;
 }
 
@@ -26,7 +29,7 @@ const opening = (current: OpenMenu | null, target: MenuTarget): OpenMenu => ({
 });
 
 /** Which annotation menu is open over the book, and what opens it. */
-export function useAnnotationMenu({ annotations, controls, format, t }: Options) {
+export function useAnnotationMenu({ annotations, controls, format, onPull, t }: Options) {
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const show = useCallback((target: MenuTarget) => setOpen((current) => opening(current, target)), []);
 
@@ -70,14 +73,14 @@ export function useAnnotationMenu({ annotations, controls, format, t }: Options)
   };
 
   const menu = open && (
-    <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} t={t} />
+    <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} onPull={onPull} t={t} />
   );
   /** Takes the menu away, unless a note is being written in it. */
   const dismiss = () => setOpen((current) => (current?.writing ? current : null));
   return { menu, onSelection, onAnnotation, writeHere, showNext, dismiss };
 }
 
-function notePlace(format: BookFormat, { cfi, segment, offset, x }: BookPlace): NotePlace {
+export function notePlace(format: BookFormat, { cfi, segment, offset, x }: BookPlace): NotePlace {
   const across = x === undefined ? {} : { x: x / 1000 };
   const anchor = format === "pdf" ? { page: segment, y: offset / 1000, ...across } : { cfi };
   return { segment, offset, anchor };

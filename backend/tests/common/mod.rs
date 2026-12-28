@@ -12,7 +12,8 @@ use std::{
 use serde_json::Value;
 use tauri::{
     App, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-    ipc::{CallbackFn, InvokeBody},
+    http::HeaderName,
+    ipc::{CallbackFn, InvokeBody, InvokeResponseBody},
     test::{MockRuntime, get_ipc_response, mock_builder},
     webview::InvokeRequest,
 };
@@ -57,6 +58,15 @@ impl TestApp {
         self.invoke_from(LOCAL_URL, &self.main(), cmd, body)
     }
 
+    /// For a command that answers with bytes.
+    pub fn invoke_bytes(&self, cmd: &str, body: Value) -> Result<Vec<u8>, Value> {
+        let answer = send(LOCAL_URL, &self.main(), cmd, &[], InvokeBody::Json(body))?;
+        let InvokeResponseBody::Raw(bytes) = answer else {
+            panic!("{cmd} did not answer with bytes");
+        };
+        Ok(bytes)
+    }
+
     pub fn invoke_from(
         &self,
         url: &str,
@@ -75,16 +85,71 @@ pub fn invoke_on(
     cmd: &str,
     body: Value,
 ) -> Result<Value, Value> {
+    let answer = send(url, window, cmd, &[], InvokeBody::Json(body))?;
+    Ok(answer.deserialize().unwrap())
+}
+
+/// With bytes for a body, and what goes with them in headers.
+pub fn invoke_raw(
+    url: &str,
+    window: &WebviewWindow<MockRuntime>,
+    cmd: &str,
+    headers: &[(&'static str, &str)],
+    bytes: Vec<u8>,
+) -> Result<InvokeResponseBody, Value> {
+    send(url, window, cmd, headers, InvokeBody::Raw(bytes))
+}
+
+/// The way bytes come when the window cannot send them raw: a text, in base64.
+pub fn invoke_text(
+    window: &WebviewWindow<MockRuntime>,
+    cmd: &str,
+    headers: &[(&'static str, &str)],
+    text: String,
+) -> Result<InvokeResponseBody, Value> {
+    send(
+        LOCAL_URL,
+        window,
+        cmd,
+        headers,
+        InvokeBody::Json(text.into()),
+    )
+}
+
+pub fn base64(bytes: &[u8]) -> String {
+    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let group = |three: &[u8]| {
+        let byte = |at: usize| u32::from(three.get(at).copied().unwrap_or(0));
+        let bits = byte(0) << 16 | byte(1) << 8 | byte(2);
+        let letter = |at: usize| match at <= three.len() {
+            true => char::from(LETTERS[(bits >> (18 - 6 * at) & 63) as usize]),
+            false => '=',
+        };
+        [letter(0), letter(1), letter(2), letter(3)]
+    };
+    bytes.chunks(3).flat_map(group).collect()
+}
+
+fn send(
+    url: &str,
+    window: &WebviewWindow<MockRuntime>,
+    cmd: &str,
+    headers: &[(&'static str, &str)],
+    body: InvokeBody,
+) -> Result<InvokeResponseBody, Value> {
+    let headers = headers
+        .iter()
+        .map(|(name, value)| (HeaderName::from_static(name), value.parse().unwrap()));
     let request = InvokeRequest {
         cmd: cmd.into(),
         callback: CallbackFn(0),
         error: CallbackFn(1),
         url: url.parse().unwrap(),
-        body: InvokeBody::Json(body),
-        headers: Default::default(),
+        body,
+        headers: headers.collect(),
         invoke_key: tauri::test::INVOKE_KEY.to_string(),
     };
-    get_ipc_response(window, request).map(|response| response.deserialize().unwrap())
+    get_ipc_response(window, request)
 }
 
 pub fn assert_denied_by_acl(result: Result<Value, Value>) {

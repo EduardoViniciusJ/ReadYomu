@@ -1,29 +1,23 @@
--- readyomu.db, version 13: what the AI remembers (T57). Short facts, never the
--- conversation. Published migrations are never edited. The limits are in Rust.
-CREATE TABLE book_memories (
-  id         TEXT PRIMARY KEY,               -- UUID v7
+-- readyomu.db, version 13: pictures, pages of the book and shapes on the canvas.
+-- Published migrations are never edited. Rust validates the kinds, the shapes, the
+-- limits, and that each card has only what its kind shows.
+CREATE TABLE canvas_images (
+  id         TEXT PRIMARY KEY,               -- UUID; the file is canvas-images/<book_id>/<id>.<kind>
   book_id    TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-  body       TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  kind       TEXT NOT NULL,                  -- jpg, png, webp
+  width      INTEGER NOT NULL,
+  height     INTEGER NOT NULL,
+  bytes      INTEGER NOT NULL,               -- size of the file
+  created_at INTEGER NOT NULL
 );
-CREATE INDEX book_memories_by_book ON book_memories(book_id);
+CREATE INDEX canvas_images_by_book ON canvas_images(book_id);
 
--- About the user, for every book. The AI gets only the approved ones.
-CREATE TABLE user_memories (
-  id         TEXT PRIMARY KEY,               -- UUID v7
-  body       TEXT NOT NULL,
-  approved   INTEGER NOT NULL DEFAULT 0,     -- 1 only after the click of the user
-  from_book  TEXT REFERENCES books(id) ON DELETE SET NULL,  -- open when it was saved
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-
--- One row. Here and not in the preferences: a broken preferences file goes back to
--- the defaults, which would turn the memory on again.
-CREATE TABLE memory_settings (
-  id          INTEGER PRIMARY KEY CHECK (id = 1),
-  user_on     INTEGER NOT NULL,              -- the memory about the user
-  notice_seen INTEGER NOT NULL               -- the notice of the first save was read
-);
-INSERT INTO memory_settings (id, user_on, notice_seen) VALUES (1, 1, 0);
+-- Of an image card, and of a page of a PDF: its photo. A picture goes only after the
+-- cards that show it.
+ALTER TABLE canvas_nodes ADD COLUMN image_id TEXT REFERENCES canvas_images(id);
+-- Of a page card: where it is in the book, like the place of a note.
+ALTER TABLE canvas_nodes ADD COLUMN segment INTEGER;
+ALTER TABLE canvas_nodes ADD COLUMN offset INTEGER;
+ALTER TABLE canvas_nodes ADD COLUMN anchor TEXT;     -- JSON: epub and txt {cfi} | pdf {page,y}
+ALTER TABLE canvas_nodes ADD COLUMN shape TEXT;      -- of a shape card: rectangle, ellipse, diamond
+CREATE INDEX canvas_nodes_by_image ON canvas_nodes(image_id);

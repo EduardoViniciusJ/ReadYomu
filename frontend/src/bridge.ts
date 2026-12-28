@@ -11,8 +11,14 @@ const MAX_PIECE = 4 * 1024 * 1024;
 /** Rust sends the size of the file before the bytes. */
 const SIZE_BYTES = 8;
 
+/** Bytes from Rust. When a `fetch` of Tauri fails, they come as a list of numbers until the app is closed. */
+async function readBytes(command: string, args: Record<string, unknown>): Promise<ArrayBuffer> {
+  const answer = await invoke<ArrayBuffer | number[]>(command, args);
+  return Array.isArray(answer) ? Uint8Array.from(answer).buffer : answer;
+}
+
 async function readPiece(bookId: string, begin: number, end: number): Promise<ByteRange> {
-  const answer = await invoke<ArrayBuffer>("read_book_range", { bookId, begin, end });
+  const answer = await readBytes("read_book_range", { bookId, begin, end });
   const size = Number(new DataView(answer).getBigUint64(0, true));
   return { size, bytes: new Uint8Array(answer.slice(SIZE_BYTES)) };
 }
@@ -29,6 +35,20 @@ async function readRange(bookId: string, begin: number, end: number): Promise<By
     bytes.set(piece.bytes, at - begin);
   }
   return { size: first.size, bytes };
+}
+
+/**
+ * Bytes for Rust. When a `fetch` of Tauri fails, it writes every message as JSON until the
+ * app is closed, and each byte would be a number written out; then they go as base64.
+ */
+function rawBytes(bytes: Uint8Array): Uint8Array {
+  const toJSON = () => {
+    const pieces: string[] = [];
+    // A call takes only so many arguments.
+    for (let at = 0; at < bytes.length; at += 0x8000) pieces.push(String.fromCharCode(...bytes.subarray(at, at + 0x8000)));
+    return btoa(pieces.join(""));
+  };
+  return Object.assign(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), { toJSON });
 }
 
 /** The only place that talks to Rust. */
@@ -62,7 +82,7 @@ export const bridge: Backend = {
       else if (payload.type === "enter" && payload.paths.length > 0) listener({ type: "over" });
     }),
   listBookFiles: (bookId) => invoke("list_book_files", { bookId }),
-  readBookFile: (bookId, path) => invoke("read_book_file", { bookId, path }),
+  readBookFile: (bookId, path) => readBytes("read_book_file", { bookId, path }),
   readBookRange: readRange,
   searchBook: (bookId, query, cursor) => invoke("search_book", { bookId, query, cursor }),
   searchLibrary: (query, cursor) => invoke("search_library", { query, cursor }),
@@ -103,6 +123,10 @@ export const bridge: Backend = {
   listCanvases: () => invoke("list_canvases"),
   getCanvas: (bookId) => invoke("get_canvas", { bookId }),
   saveCanvas: (bookId, changes) => invoke("save_canvas", { bookId, changes }),
+  chooseCanvasImage: (bookId) => invoke("choose_canvas_image", { bookId }),
+  addCanvasImage: (bookId, bytes) => invoke("add_canvas_image", rawBytes(bytes), { headers: { "book-id": bookId } }),
+  readCanvasImage: (bookId, imageId) => readBytes("read_canvas_image", { bookId, imageId }),
+  exportCanvas: (bookId, bytes) => invoke("export_canvas", rawBytes(bytes), { headers: { "book-id": bookId } }),
   openExternalLink: (url) => invoke("open_external_link", { url }),
   setFullScreen: (on) => getCurrentWindow().setFullscreen(on),
   recordReading: (bookId, seconds) =>

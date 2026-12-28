@@ -14,10 +14,11 @@ import { TriangleAlertIcon } from "lucide-react";
 import { createContext, type FocusEvent, type KeyboardEvent, useContext, useState } from "react";
 import type { BookFormat, BookNote, CanvasNode, HexColor, Highlight } from "../contracts";
 import type { Messages } from "../i18n";
-import { placeOf, where } from "../reader/annotations/NotesPanel";
+import { type Placed, placeOf, where } from "../reader/annotations/NotesPanel";
 import { facingSides, type FlowEdge, type FlowNode, middleOf, type Side } from "./flow";
 import { MAX_CARD_TEXT, MAX_LABEL, MAX_SIDE, MIN_CARD, type Rect } from "./model";
 import { cardPaint, groupPaint } from "./paint";
+import type { Pictures } from "./pictures";
 
 export interface BoardActions {
   t: Messages;
@@ -29,11 +30,12 @@ export interface BoardActions {
   onEdit(id: string | null): void;
   onText(id: string, text: string, mark: string): void;
   onGoTo(node: CanvasNode): void;
+  pictures: Pictures;
 }
 
 export const Actions = createContext<BoardActions | null>(null);
 
-function useActions(): BoardActions {
+export function useActions(): BoardActions {
   const actions = useContext(Actions);
   if (!actions) throw new Error("outside the board");
   return actions;
@@ -42,10 +44,10 @@ function useActions(): BoardActions {
 const SIDES = { left: Position.Left, right: Position.Right, top: Position.Top, bottom: Position.Bottom } satisfies Record<Side, Position>;
 
 /** Where an arrow is pulled from and dropped, at any side. */
-const points = Object.entries(SIDES).map(([side, position]) => <Handle key={side} id={side} type="source" position={position} />);
+export const points = Object.entries(SIDES).map(([side, position]) => <Handle key={side} id={side} type="source" position={position} />);
 
-function Resizer({ visible }: { visible: boolean }) {
-  return <NodeResizer isVisible={visible} minWidth={MIN_CARD.w} minHeight={MIN_CARD.h} maxWidth={MAX_SIDE} maxHeight={MAX_SIDE} />;
+export function Resizer({ visible, sameShape = false }: { visible: boolean; sameShape?: boolean }) {
+  return <NodeResizer isVisible={visible} keepAspectRatio={sameShape} minWidth={MIN_CARD.w} minHeight={MIN_CARD.h} maxWidth={MAX_SIDE} maxHeight={MAX_SIDE} />;
 }
 
 export function Card({ id, data: { node, shown }, selected }: NodeProps<FlowNode>) {
@@ -64,10 +66,10 @@ export function Card({ id, data: { node, shown }, selected }: NodeProps<FlowNode
           <div className={`min-h-0 flex-1 ${selected ? "nowheel overflow-y-auto" : "overflow-hidden"}`}>
             {quote && <p className="font-serif whitespace-pre-line wrap-anywhere">{quote}</p>}
             {note && <p className={`whitespace-pre-line wrap-anywhere ${quote ? "mt-1 text-muted-foreground" : ""}`}>{note}</p>}
-            {node.kind === "text" && <p className={`whitespace-pre-line wrap-anywhere ${node.body ? "" : "text-muted-foreground"}`}>{node.body || t.textCardHint}</p>}
+            {node.kind === "text" && <p className={`whitespace-pre-line wrap-anywhere ${node.body ? "" : "text-muted-foreground"}`}>{node.body || <span data-hint>{t.textCardHint}</span>}</p>}
           </div>
         )}
-        {shown && <Passage node={node} shown={shown} />}
+        {shown && <Passage node={node} at={shown} lost={"orphan" in shown && shown.orphan} />}
       </div>
       {points}
     </>
@@ -75,13 +77,12 @@ export function Card({ id, data: { node, shown }, selected }: NodeProps<FlowNode
 }
 
 /** The chapter and the page: a click goes there. */
-function Passage({ node, shown }: { node: CanvasNode; shown: Highlight | BookNote }) {
+export function Passage({ node, at, lost = false }: { node: CanvasNode; at: Placed; lost?: boolean }) {
   const { t, format, onGoTo } = useActions();
-  const lost = "orphan" in shown && shown.orphan;
-  const text = where(shown, format, t);
+  const text = where(at, format, t);
   return (
     <div className="shrink-0 text-xs text-muted-foreground">
-      {placeOf(shown) ? (
+      {placeOf(at) ? (
         <button type="button" className="nodrag nopan max-w-full cursor-pointer truncate underline-offset-2 hover:underline" title={t.goToPassage} onClick={() => onGoTo(node)}>
           {text || t.goToPassage}
         </button>
@@ -166,7 +167,7 @@ interface FieldProps {
   lines?: boolean;
 }
 
-function Field({ label, text, onText, onDone, lines = false }: FieldProps) {
+export function Field({ label, text, onText, onDone, lines = false }: FieldProps) {
   const [mark] = useState(() => crypto.randomUUID());
   const props = {
     autoFocus: true,

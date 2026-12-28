@@ -103,21 +103,25 @@ impl Library {
     }
 }
 
-fn read(row: &Row) -> rusqlite::Result<Note> {
-    let point = match row.get("segment")? {
-        None => None,
-        Some(segment) => Some(NotePoint {
-            location: Location {
-                segment,
-                offset: row.get("offset")?,
-            },
-            anchor: read_json(row, "anchor")?,
-        }),
+/// `None` without a segment.
+pub(super) fn read_point(row: &Row) -> rusqlite::Result<Option<NotePoint>> {
+    let Some(segment) = row.get("segment")? else {
+        return Ok(None);
     };
+    Ok(Some(NotePoint {
+        location: Location {
+            segment,
+            offset: row.get("offset")?,
+        },
+        anchor: read_json(row, "anchor")?,
+    }))
+}
+
+fn read(row: &Row) -> rusqlite::Result<Note> {
     Ok(Note {
         id: row.get("id")?,
         book_id: row.get("book_id")?,
-        point,
+        point: read_point(row)?,
         body: row.get("body")?,
         source: read_tag(row, "source", NoteSource::from_tag)?,
         created_at: row.get("created_at")?,

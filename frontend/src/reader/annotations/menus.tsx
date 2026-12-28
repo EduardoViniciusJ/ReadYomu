@@ -1,6 +1,8 @@
 import { CopyIcon, HighlighterIcon, StickyNoteIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button } from "../../components/ui/button";
+import type { Point } from "../../canvas/model";
+import { PullPassage } from "../../canvas/PullButtons";
 import type { Highlight, HighlightColor } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookSelection } from "../types";
@@ -10,12 +12,13 @@ interface SelectionMenuProps {
   selection: BookSelection;
   onPaint: (color: HighlightColor) => void;
   onWrite: () => void;
+  onPull?: (at?: Point) => void;
   onDone: () => void;
   t: Messages;
 }
 
 /** For text just selected: a bar like an e-reader's. */
-export function SelectionMenu({ selection, onPaint, onWrite, onDone, t }: SelectionMenuProps) {
+export function SelectionMenu({ selection, onPaint, onWrite, onPull, onDone, t }: SelectionMenuProps) {
   const [copyFailed, setCopyFailed] = useState(false);
   const copy = () => navigator.clipboard.writeText(selection.text).then(onDone, () => setCopyFailed(true));
   const last = lastColor();
@@ -29,6 +32,7 @@ export function SelectionMenu({ selection, onPaint, onWrite, onDone, t }: Select
             <Swatches chosen={null} onPaint={onPaint} t={t} />
             <Line />
             <Action icon={<StickyNoteIcon />} label={t.note} name={t.writeNote} title={`${t.writeNote} (N)`} onClick={onWrite} />
+            {onPull && <PullPassage text={selection.text} onPull={onPull} t={t} />}
           </>
         )}
         {selection.text && <Action icon={<CopyIcon />} label={t.copy} title={`${t.copy} (Ctrl+C)`} onClick={() => void copy()} />}

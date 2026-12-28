@@ -5,7 +5,8 @@ import type { Rect, Shown } from "./model";
 // Between the canvas, as it is saved, and what the library draws. The library also keeps
 // there what is only of the screen: the selection and a drag not finished yet.
 
-export type FlowNode = Node<{ node: CanvasNode; shown: Highlight | BookNote | null }, "card" | "frame">;
+export type FlowNode = Node<{ node: CanvasNode; shown: Highlight | BookNote | null }, "card" | "frame" | "page" | "picture" | "shape">;
+const TYPES = { highlight: "card", note: "card", text: "card", group: "frame", page: "page", image: "picture", shape: "shape" } as const satisfies Record<CanvasNode["kind"], FlowNode["type"]>;
 export type FlowEdge = Edge<{ edge: CanvasEdge }, "arrow">;
 
 export function flowNodes(canvas: Canvas, shown: Shown, before: FlowNode[], label: (node: CanvasNode, item: Highlight | BookNote | null) => string): FlowNode[] {
@@ -27,7 +28,7 @@ export function flowNodes(canvas: Canvas, shown: Shown, before: FlowNode[], labe
     if (same) return last;
     return {
       id: node.id,
-      type: node.kind === "group" ? "frame" : "card",
+      type: TYPES[node.kind],
       position,
       parentId: parent?.id,
       width: node.w,

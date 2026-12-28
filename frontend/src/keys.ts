@@ -87,6 +87,8 @@ export const REDO_WITH_Y: Shortcut = { label: "redo", keys: ["y"], ctrl: true, s
 /** A line of the screen; these two have no single key to match. */
 export type ShownShortcut = Pick<Shortcut, "label" | "shown">;
 
+/** The board hears the paste itself, not the keys. */
+const PASTE_IMAGE: ShownShortcut = { label: "keyPasteImage", shown: "Ctrl + V" };
 /** Handled by the wheel, the highlight menu and the terminal, not through `pressed`. */
 const WHEEL: ShownShortcut = { label: "keyWheel", shown: "Ctrl + ⇅" };
 const HIGHLIGHT_MENU: ShownShortcut[] = [
@@ -107,6 +109,6 @@ export const SHORTCUT_GROUPS: { title: MessageKey; items: ShownShortcut[] }[] = 
   { title: "keysPdf", items: Object.values(PDF_KEYS) },
   { title: "keysHighlight", items: HIGHLIGHT_MENU },
   { title: "keysNote", items: Object.values(NOTE_KEYS) },
-  { title: "canvas", items: Object.values(CANVAS_KEYS) },
+  { title: "canvas", items: [...Object.values(CANVAS_KEYS), PASTE_IMAGE] },
   { title: "keysTerminal", items: TERMINAL },
 ];

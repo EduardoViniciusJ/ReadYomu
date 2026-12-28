@@ -250,6 +250,28 @@ describe("with what else the reader does", () => {
     }
   });
 
+  it.each([
+    ["split", SPLIT, { page: 1, offset: 300, x: 750 }, { x: 0.5, y: 0, w: 0.5, h: 1 }],
+    ["split and upside down", UPSIDE_DOWN, { page: 1, offset: 300, x: 250 }, { x: 0, y: 0, w: 0.5, h: 1 }],
+    ["cut", { ...PLAIN_VIEW, cropMargins: true, content: { odd: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }, even: { x: 0.2, y: 0.1, w: 0.7, h: 0.8 } } }, { page: 1, offset: 300 }, { x: 0.2, y: 0.1, w: 0.7, h: 0.8 }],
+  ] as const)("takes a photo of what is on screen, with the sheet %s, and comes back to it", async (_name, view, there, area) => {
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(new Blob(["photo"])));
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ translate() {}, rotate() {}, drawImage() {}, getImageData: () => ({ data: [], width: 0, height: 0 }) } as never);
+    const { navigation, draw } = await open({ view: view as PdfPageView, settings: { pdfFlow: "pages" } });
+    act(() => navigation().goTo(there));
+    const shown = names();
+    const place = navigation().position();
+    draw.mockClear();
+    await act(() => navigation().photo());
+    const photo = draw.mock.calls.find((call) => call.length > 4) ?? expect.fail("no photo of a part");
+    expect(photo.slice(2)).toEqual([null, false, expect.objectContaining({ w: expect.closeTo(area.w), h: expect.closeTo(area.h) })]);
+    expect(photo[4]).toMatchObject({ x: expect.closeTo(area.x), y: expect.closeTo(area.y) });
+    act(() => navigation().goTo({ page: 3, offset: 0 }));
+    expect(names()).not.toEqual(shown);
+    act(() => navigation().goTo(place));
+    expect(names()).toEqual(shown);
+  });
+
   it("tells when the order of reading changes, though the place does not", async () => {
     const { navigation, onPosition, onPageView } = await open({ view: PLAIN_VIEW });
     expect(onPosition.mock.lastCall?.[0].order).toBeUndefined();

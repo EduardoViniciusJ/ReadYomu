@@ -12,8 +12,9 @@ import {
   useReactFlow,
   ViewportPortal,
 } from "@xyflow/react";
-import { MaximizeIcon } from "lucide-react";
+import { DownloadIcon, ImageIcon, MapIcon, MaximizeIcon, PenToolIcon, XIcon } from "lucide-react";
 import {
+  type ComponentProps,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -26,9 +27,11 @@ import {
   useRef,
   useState,
 } from "react";
-import type { BookFormat, BookNote, Canvas, CanvasNode, CanvasStroke, Highlight } from "../contracts";
-import type { Messages } from "../i18n";
-import { CANVAS_KEYS, pressed, REDO_WITH_Y } from "../keys";
+import { IconButton } from "../components/ui/icon-button";
+import type { BookFormat, BookNote, Canvas, CanvasNode, CanvasStore, CanvasStroke, Highlight } from "../contracts";
+import { errorKey } from "../errors";
+import type { MessageKey, Messages } from "../i18n";
+import { CANVAS_KEYS, pressed, READER_KEYS, REDO_WITH_Y } from "../keys";
 import { placeOf } from "../reader/annotations/NotesPanel";
 import { LinkDialog, webLink } from "../reader/LinkDialog";
 import type { BookPlace } from "../reader/types";
@@ -36,23 +39,34 @@ import { type BoardTool, useBrushes } from "./brushes";
 import { Actions, type BoardActions, Arrow, Card, Frame } from "./cards";
 import { holdBook } from "./dragCard";
 import { DrawingTools } from "./DrawingTools";
-import { type FlowEdge, flowEdges, type FlowNode, flowNodes, rectsOf } from "./flow";
+import type { BoardFormat } from "./export/exportBoard";
+import { type FlowEdge, type FlowNode, rectsOf } from "./flow";
+import { ChoiceMenu, InsertTools } from "./InsertTools";
+import { type PulledPage, newPage, newPicture, newShape } from "./newCards";
 import { add, type CardSource, connect, group, newCard, place, type Point, remove, setBackground, setColor, setText, type Shown } from "./model";
 import { boardPaint } from "./paint";
+import { PageCard, PictureCard, ShapeCard } from "./pictureCards";
+import { usePictures } from "./pictures";
 import { StrokeLayer } from "./StrokeLayer";
 import { boardBounds } from "./strokes";
 import { SelectionTools, Tools } from "./Tools";
+import { useAddPicture } from "./useAddPicture";
 import type { CanvasState } from "./useCanvas";
 import { useDrawing } from "./useDrawing";
+import { useExport } from "./useExport";
+import { mapColor, useFlow } from "./useFlow";
 import "./canvas.css";
 
 export interface BoardHandle {
-  /** A card of a highlight or a note, at a point of the window or in the middle. */
-  addCard(source: CardSource, at?: Point): void;
+  /** A card of a highlight or a note, at a point of the window or in the middle. False: not yet, try again when the board changes. */
+  addCard(source: CardSource, at?: Point): boolean;
+  addPage(page: PulledPage, at?: Point): boolean;
 }
 
 export interface BoardProps {
   state: CanvasState & { canvas: Canvas };
+  store: CanvasStore;
+  bookId: string;
   highlights: Highlight[];
   notes: BookNote[];
   format: BookFormat;
@@ -61,17 +75,30 @@ export interface BoardProps {
   onOpenLink: (url: string) => void;
   t: Messages;
   ref?: Ref<BoardHandle>;
+  /** In the bar, what pulls the page beside the board. */
+  pullPage?: ReactNode;
   /** At the end of the bar. */
   children?: ReactNode;
 }
 
-const NODE_TYPES = { card: Card, frame: Frame };
+const NODE_TYPES = { card: Card, frame: Frame, page: PageCard, picture: PictureCard, shape: ShapeCard };
 const EDGE_TYPES = { arrow: Arrow };
 /** With more than this, only what is on screen is drawn. */
 const MANY = 200;
+/** The same for pictures, which weigh more. */
+const MANY_PICTURES = 20;
 const FIT = { padding: 0.15, maxZoom: 1 };
 const ZOOM = { min: 0.1, max: 2.5 };
 const NO_STROKES: CanvasStroke[] = [];
+const FORMATS: ComponentProps<typeof ChoiceMenu<BoardFormat>>["choices"] = [
+  { value: "png", name: "exportPng", Icon: ImageIcon },
+  { value: "svg", name: "exportSvg", Icon: PenToolIcon },
+];
+/** What has a text of its own. */
+const WRITTEN: CanvasNode["kind"][] = ["text", "group", "shape"];
+/** Kept while the app is open, whatever the book. */
+let mapShown = true;
+const BOOK_JUMPS = [READER_KEYS.prevBookHighlight, READER_KEYS.nextBookHighlight];
 const TOOL_KEYS = ["select", "pen", "marker", "eraser"] as const;
 
 export default function Board(props: BoardProps) {
@@ -82,20 +109,25 @@ export default function Board(props: BoardProps) {
   );
 }
 
-function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, ref, children }: BoardProps) {
+function BoardInside({ state, store, bookId, highlights, notes, format, onGoTo, onOpenLink, t, ref, pullPage, children }: BoardProps) {
   const { canvas, change, undo, redo } = state;
   const frame = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [added, setAdded] = useState(0);
   const { strokes = NO_STROKES } = canvas;
-  const [hadCards] = useState(canvas.nodes.length > 0);
-  const [hadStrokes] = useState(strokes.length > 0);
+  const [hadSome] = useState(canvas.nodes.length + strokes.length > 0);
   const [tool, setTool] = useState<BoardTool>("select");
   const { brushes, setBrush } = useBrushes();
   const brush = tool === "pen" || tool === "marker" ? brushes[tool] : null;
   const drawing = useDrawing(tool, brush, strokes, change);
   const { screenToFlowPosition, setViewport } = useReactFlow();
+  // Before it, no point of the window is on the board.
+  const [ready, setReady] = useState(false);
+  const [withMap, setWithMap] = useState(mapShown);
+  const [notice, setNotice] = useState<{ key: MessageKey; failed: boolean } | null>(null);
+  const failed = (reason: unknown) => setNotice({ key: errorKey(reason), failed: true });
+  const pictures = usePictures(store, bookId);
   const shown = useMemo<Shown>(
     () => ({ highlights: new Map(highlights.map((item) => [item.id, item])), notes: new Map(notes.map((item) => [item.id, item])) }),
     [highlights, notes],
@@ -163,12 +195,31 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
   useImperativeHandle(ref, () => ({
     addCard: (source, at) => {
       const item = source.kind === "highlight" ? shown.highlights.get(source.id) : shown.notes.get(source.id);
-      if (!item) return;
+      if (!item || !ready) return false;
       const text = "quote" in item ? [item.quote, item.note].filter(Boolean).join("\n") : item.body;
       addNode(newCard(source, at ? screenToFlowPosition(at) : middle(), text));
       setAdded((count) => count + 1);
+      return true;
+    },
+    addPage: (page, at) => {
+      if (!ready) return false;
+      addNode(newPage(page, at ? screenToFlowPosition(at) : middle()));
+      setAdded((count) => count + 1);
+      return true;
     },
   }));
+  /** The library only hears of the card once the board is drawn again. */
+  const toSelect = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (toSelect.current) select(toSelect.current);
+    toSelect.current = null;
+  }, [canvas]);
+  const addSelected = (node: CanvasNode) => {
+    toSelect.current = node.id;
+    addNode(node);
+  };
+  const addPicture = useAddPicture(store, bookId, pictures, (picture) => addSelected(newPicture(picture, middle())), failed);
+  const { exporting, start: exportAs } = useExport({ frame, canvas, store, bookId, pictures, onDone: (key) => setNotice({ key, failed: false }), onError: failed });
 
   const removeChosen = () => {
     if (chosen.ids.size === 0) return;
@@ -180,7 +231,8 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
   const goTo = useCallback(
     (node: CanvasNode) => {
       const item = shown.highlights.get(node.highlightId ?? "") ?? shown.notes.get(node.noteId ?? "");
-      const target = item && placeOf(item);
+      const place = node.place ?? item;
+      const target = place && placeOf(place);
       if (target) onGoTo(target);
     },
     [shown, onGoTo],
@@ -198,15 +250,17 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
       onEdit: stopEditing,
       onText: (id, text, mark) => change((current) => setText(current, id, text), mark),
       onGoTo: goTo,
+      pictures,
     }),
-    [t, format, editing, canvas.background, stopEditing, change, goTo],
+    [t, format, editing, canvas.background, stopEditing, change, goTo, pictures],
   );
 
   /** With the focus here, the keys are the board's; the reader leaves alone what was already handled. */
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target instanceof Element && event.target.closest("input, textarea")) return;
     const key = event.key.toLowerCase();
-    if (key.startsWith("arrow")) event.preventDefault();
+    // Not even the ones it has no use for: they would move the book beside it.
+    if (key.startsWith("arrow") || BOOK_JUMPS.some((jump) => pressed(jump, event))) event.preventDefault();
     else if (CANVAS_KEYS.remove.keys.includes(key)) {
       event.preventDefault();
       removeChosen();
@@ -235,7 +289,7 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
   const colors = new Set(chosen.nodes.map(({ node, shown: item }) => node.color ?? (item && "color" in item ? item.color : null)));
   const paint = useMemo(() => boardPaint(canvas.background), [canvas.background]);
   const [only] = chosen.ids.size === 1 ? chosen.ids : [];
-  const writes = chosen.nodes[0] ? ["text", "group"].includes(chosen.nodes[0].node.kind) : true;
+  const writes = chosen.nodes[0] ? WRITTEN.includes(chosen.nodes[0].node.kind) : true;
   const [first, second] = chosen.ids.size === 2 && chosen.nodes.length === 2 ? chosen.nodes : [];
 
   return (
@@ -249,7 +303,23 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
         onBackground={(color, mark) => change((current) => setBackground(current, color), mark)}
         drawing={<DrawingTools tool={tool} onTool={chooseTool} brush={brush} onBrush={(next) => brush && setBrush(tool as CanvasStroke["tool"], next)} t={t} />}
         t={t}
+        pullPage={pullPage}
+        insert={<InsertTools onShape={(shape) => addSelected(newShape(shape, middle()))} onPicture={addPicture.choose && (() => { setNotice(null); addPicture.choose?.(); })} t={t} />}
       >
+        <ChoiceMenu
+          name={t.exportCanvas}
+          Icon={DownloadIcon}
+          choices={FORMATS}
+          disabled={exporting || canvas.nodes.length + strokes.length === 0}
+          onChoose={(next) => {
+            setNotice(null);
+            // The file shows the board, not what is being done on it.
+            setEditing(null);
+            select("");
+            exportAs(next);
+          }}
+          t={t}
+        />
         {children}
       </Tools>
       <div
@@ -260,6 +330,10 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
         tabIndex={-1}
         className="canvas-board relative min-h-0 flex-1 outline-none"
         onKeyDown={onKeyDown}
+        onPaste={(event) => {
+          setNotice(null);
+          addPicture.onPaste(event);
+        }}
         data-tool={tool === "select" ? undefined : tool}
         onPointerDownCapture={(event) => {
           holdBookUntilUp();
@@ -283,7 +357,7 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={({ source, target }) => change((current) => connect(current, source, target))}
-            onNodeDoubleClick={(_, { data: { node } }) => (node.kind === "text" || node.kind === "group" ? setEditing(node.id) : goTo(node))}
+            onNodeDoubleClick={(_, { data: { node } }) => (WRITTEN.includes(node.kind) ? setEditing(node.id) : goTo(node))}
             onEdgeDoubleClick={(_, { id }) => setEditing(id)}
             connectionMode={ConnectionMode.Loose}
             // These listen to the whole window, and the book is there too. Delete is in `onKeyDown`.
@@ -293,16 +367,17 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
             elevateNodesOnSelect={false}
             // A chosen arrow would cover its own text.
             elevateEdgesOnSelect={false}
-            onlyRenderVisibleElements={canvas.nodes.length > MANY}
+            onlyRenderVisibleElements={!exporting && (canvas.nodes.length > MANY || canvas.nodes.filter(({ imageId }) => imageId).length > MANY_PICTURES)}
             minZoom={ZOOM.min}
             maxZoom={ZOOM.max}
             // With a tool in hand, only the middle button and a finger move the board.
             panOnDrag={tool === "select" ? true : [1]}
             selectionKeyCode={tool === "select" ? undefined : null}
-            // Only a board with cards: an empty one would jump when the first comes.
-            fitView={hadCards && !hadStrokes}
-            fitViewOptions={FIT}
-            onInit={hadStrokes ? showAll : undefined}
+            onInit={() => {
+              // An empty one would jump when the first card comes.
+              if (hadSome) showAll();
+              setReady(true);
+            }}
             defaultMarkerColor={null}
             ariaLabelConfig={useMemo(() => labels(t), [t])}
             attributionPosition="bottom-center"
@@ -312,11 +387,22 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
               <ControlButton onClick={showAll} title={t.showAll} aria-label={t.showAll}>
                 <MaximizeIcon />
               </ControlButton>
+              <ControlButton
+                aria-pressed={withMap}
+                title={withMap ? t.hideMiniMap : t.showMiniMap}
+                aria-label={withMap ? t.hideMiniMap : t.showMiniMap}
+                onClick={() => {
+                  mapShown = !withMap;
+                  setWithMap(mapShown);
+                }}
+              >
+                <MapIcon />
+              </ControlButton>
             </Controls>
             <ViewportPortal>
               <StrokeLayer strokes={strokes} live={drawing.live} label={t.drawing} />
             </ViewportPortal>
-            <MiniMap pannable zoomable style={{ width: 140, height: 96 }} />
+            {withMap && <MiniMap<FlowNode> pannable zoomable nodeColor={mapColor} style={{ width: 140, height: 96 }} />}
           </ReactFlow>
         </Actions>
         {chosen.ids.size > 0 && (
@@ -330,6 +416,18 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
           />
         )}
         {canvas.nodes.length + strokes.length === 0 && tool === "select" && <p style={paint && { color: paint["--mark"] }} className="pointer-events-none absolute inset-x-8 top-1/3 z-10 text-center text-sm text-muted-foreground">{t.canvasEmpty}</p>}
+        {(notice || exporting) && (
+          <div className="absolute top-3 right-3 z-10 flex max-w-80 animate-born items-center gap-1 rounded-md border border-border bg-popover py-1 pr-1 pl-3 text-sm">
+            <p role={notice?.failed ? "alert" : "status"} className={notice?.failed ? "text-destructive" : ""}>
+              {t[notice?.key ?? "exportingCanvas"]}
+            </p>
+            {notice && (
+              <IconButton size="icon-xs" aria-label={t.close} onClick={() => setNotice(null)}>
+                <XIcon />
+              </IconButton>
+            )}
+          </div>
+        )}
         <p role="status" className="sr-only" key={added}>
           {added > 0 && t.addedToCanvas}
         </p>
@@ -351,35 +449,6 @@ function BoardInside({ state, highlights, notes, format, onGoTo, onOpenLink, t, 
       )}
     </>
   );
-}
-
-/** What the library draws follows the canvas; in between, a drag changes only what is drawn. */
-function useFlow(canvas: Canvas, shown: Shown, t: Messages) {
-  type Flow = { nodes: FlowNode[]; edges: FlowEdge[] };
-  const follow = (old: Flow): Flow => ({
-    nodes: flowNodes(canvas, shown, old.nodes, (node, item) => {
-      const text = item ? ("quote" in item ? item.quote : item.body) : node.body;
-      const kind = { highlight: t.highlight, note: t.note, text: t.textCard, group: t.group }[node.kind];
-      return text ? `${kind}: ${text.slice(0, 120)}` : kind;
-    }),
-    edges: flowEdges(canvas, old.edges, ({ label }) => (label ? `${t.arrow}: ${label}` : t.arrow)),
-  });
-  const [flow, setFlow] = useState<Flow>(() => follow({ nodes: [], edges: [] }));
-  // Two changes may come before the screen is drawn again: the second needs the first.
-  const latest = useRef(flow);
-  /** Returns what was there before. */
-  const updateFlow = useCallback((next: (old: Flow) => Flow): Flow => {
-    const before = latest.current;
-    latest.current = next(before);
-    setFlow(latest.current);
-    return before;
-  }, []);
-  const following = useRef(follow);
-  following.current = follow;
-  useLayoutEffect(() => {
-    updateFlow(following.current);
-  }, [canvas, shown, t, updateFlow]);
-  return { flow, updateFlow };
 }
 
 /** Ctrl with the wheel zooms the board, not the letters of the book. */
