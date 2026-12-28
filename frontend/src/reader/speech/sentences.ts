@@ -5,6 +5,8 @@ export interface Sentence {
   /** Where it starts and ends in the `textContent` of the root, in UTF-16 units. */
   start: number;
   end: number;
+  /** The last one of its paragraph. */
+  endsBlock: boolean;
   /** Where the unit `index` of `text` is in the `textContent` of the root. */
   offsetAt(index: number): number;
 }
@@ -15,9 +17,9 @@ export const MAX_SENTENCE_UNITS = 400;
 export function sentencesOf(root: Node, language: string | null): Sentence[] {
   const segmenter = segmenterFor(language);
   return blocksOf(root).flatMap((block) =>
-    Array.from(segmenter.segment(block.text), ({ segment, index }) => [index, index + segment.length] as const).flatMap(([from, to]) =>
-      pieces(block.text, from, to).map(([a, b]) => sentence(block, a, b)),
-    ),
+    Array.from(segmenter.segment(block.text), ({ segment, index }) => [index, index + segment.length] as const)
+      .flatMap(([from, to]) => pieces(block.text, from, to))
+      .map(([from, to], at, all) => sentence(block, from, to, at === all.length - 1)),
   );
 }
 
@@ -114,11 +116,12 @@ function pieces(text: string, from: number, to: number): [number, number][] {
   return found;
 }
 
-function sentence({ text, at }: Block, from: number, to: number): Sentence {
+function sentence({ text, at }: Block, from: number, to: number, endsBlock: boolean): Sentence {
   return {
     text: text.slice(from, to),
     start: at[from] as number,
     end: (at[to - 1] as number) + 1,
+    endsBlock,
     offsetAt: (index) => at[from + Math.min(Math.max(index, 0), to - from - 1)] as number,
   };
 }

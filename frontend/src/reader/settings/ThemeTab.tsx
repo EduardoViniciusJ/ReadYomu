@@ -44,6 +44,7 @@ export function ThemeTab({ settings, format, change, t }: TabProps) {
         t={t}
       />
       {settings.pageTheme === "custom" && <ColorPicker color={settings.customColor} onColor={(customColor) => change({ customColor })} t={t} />}
+      <Switch title={t.lineColors} hint={t.lineColorsHint} on={settings.lineColors} onChange={(lineColors) => change({ lineColors })} />
     </Group>
   );
 }

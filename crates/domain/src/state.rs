@@ -542,7 +542,9 @@ mod tests {
                     "pdfFlow": "scroll",
                     "pdfTheme": "light",
                     "pdfKeepImages": true,
-                    "pdfZoom": 100
+                    "pdfZoom": 100,
+                    "speedReadingWpm": 250,
+                    "lineColors": false
                 }
             })
         );

@@ -60,6 +60,25 @@ describe("sentencesOf", () => {
     expect(pieces.join(" ")).toBe(long);
   });
 
+  it("knows which sentence ends its paragraph", () => {
+    const ends = (html: string) => sentencesOf(page(html), "en").map(({ text, endsBlock }) => [text, endsBlock]);
+    expect(ends("<h1>Chapter one</h1><p>It began. It went on.</p><p>Later.</p>")).toEqual([
+      ["Chapter one", true],
+      ["It began.", false],
+      ["It went on.", true],
+      ["Later.", true],
+    ]);
+    // A line break inside a paragraph does not end it.
+    expect(ends("<p>One road.<br>Two roads.</p>").map(([, last]) => last)).toEqual([false, true]);
+  });
+
+  it("ends the paragraph only at the last piece of a sentence that is too long", () => {
+    const last = sentencesOf(page(`<p>${"word ".repeat(300)}end.</p>`), "en").map(({ endsBlock }) => endsBlock);
+    expect(last.length).toBeGreaterThan(1);
+    expect(last.at(-1)).toBe(true);
+    expect(last.slice(0, -1)).not.toContain(true);
+  });
+
   it("cuts even a text with no space at all", () => {
     const pieces = said(`<p>${"a".repeat(1000)}</p>`);
     expect(pieces.map((piece) => piece.length)).toEqual([400, 400, 200]);

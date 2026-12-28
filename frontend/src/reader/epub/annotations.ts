@@ -2,7 +2,7 @@
 // page: the highlights are drawn by foliate's overlayer, outside the frame.
 import type { BookFormat, BookNote, Highlight, HighlightPlace } from "../../contracts";
 import type { FoliateOverlayer, FoliateView } from "../../vendor/foliate-js/view.js";
-import { contextOf, findAgain, firstRect, readable, sameText, spanOf, textRects } from "../annotations/quote";
+import { contextOf, findAgain, firstRect, readable, sameText, type Span, spanOf, textRects } from "../annotations/quote";
 import { rangeAt } from "../textMatch";
 import type { BookSelection, BookViewProps, ShownAnnotation } from "../types";
 import { drawHighlight } from "./highlightDrawing";
@@ -108,6 +108,24 @@ export class EpubAnnotations {
     const shown = this.#highlights.flatMap((highlight) => this.#shown(highlight.id) ?? []);
     const at = shown.findIndex((highlight) => highlight.id === id);
     return shown[at + 1] ?? shown[0] ?? null;
+  }
+
+  /** What a highlight of this part of the chapter on screen keeps. */
+  placeAt(range: Range): HighlightPlace | null {
+    const page = this.#page();
+    return page && range.startContainer.ownerDocument === page.doc ? this.#placeOf(page.index, page.doc.body, range) : null;
+  }
+
+  /** The highlights over this part of the chapter on screen, and where they are in its text. */
+  highlightsIn(range: Range): (Span & { id: string })[] {
+    const { startContainer } = range;
+    return this.#highlights.flatMap(({ id }) => {
+      const found = this.#ranges.get(id)?.range;
+      if (!found || found.startContainer.ownerDocument !== startContainer.ownerDocument) return [];
+      const overlaps = found.compareBoundaryPoints(Range.START_TO_END, range) > 0 && found.compareBoundaryPoints(Range.END_TO_START, range) < 0;
+      const span = overlaps && spanOf((startContainer.ownerDocument as Document).body, found);
+      return span ? [{ id, ...span }] : [];
+    });
   }
 
   /** The notes of the page on screen, in reading order. */

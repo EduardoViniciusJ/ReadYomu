@@ -106,7 +106,9 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
             "pdfFlow": "scroll",
             "pdfTheme": "light",
             "pdfKeepImages": true,
-            "pdfZoom": 100
+            "pdfZoom": 100,
+            "speedReadingWpm": 250,
+            "lineColors": false
         }
     })
 }

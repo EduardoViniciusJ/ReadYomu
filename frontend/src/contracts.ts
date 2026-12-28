@@ -48,6 +48,10 @@ export interface ReadingSettings {
   pdfKeepImages: boolean;
   /** Percent, 50 to 400; for the fit `zoom`. */
   pdfZoom: number;
+  /** Words per minute when reading one word at a time, 100 to 600, without counting the pauses. */
+  speedReadingWpm: number;
+  /** Each line goes from one color to another, and the next one starts where it ended. */
+  lineColors: boolean;
 }
 
 export interface AppSnapshot {

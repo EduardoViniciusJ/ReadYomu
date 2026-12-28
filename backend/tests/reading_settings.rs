@@ -24,7 +24,9 @@ fn settings() -> Value {
         "pdfFlow": "pages",
         "pdfTheme": "dark",
         "pdfKeepImages": false,
-        "pdfZoom": 125
+        "pdfZoom": 125,
+        "speedReadingWpm": 325,
+        "lineColors": true
     })
 }
 
@@ -70,6 +72,8 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
         ("pdfPages", json!("three")),
         ("pdfFlow", json!("book")),
         ("pdfTheme", json!("sepia")),
+        ("speedReadingWpm", json!(99)),
+        ("speedReadingWpm", json!(601)),
     ] {
         let mut bad = settings();
         bad[field] = value;
@@ -81,7 +85,11 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
         );
     }
     // Tauri itself refuses what has the wrong type, with a message of its own.
-    for (field, value) in [("clickToTurn", json!("yes")), ("pdfKeepImages", json!(1))] {
+    for (field, value) in [
+        ("clickToTurn", json!("yes")),
+        ("pdfKeepImages", json!(1)),
+        ("lineColors", json!("yes")),
+    ] {
         let mut bad = settings();
         bad[field] = value;
         let refused = app.invoke(COMMAND, json!({ "settings": bad }));

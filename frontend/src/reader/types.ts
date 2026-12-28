@@ -2,6 +2,7 @@ import type { Backend, BookLocator, BookNote, BookSummary, Highlight, HighlightP
 import type { MessageKey, Messages } from "../i18n";
 import type { Footnote } from "./epub/footnotes";
 import type { SpeechSource } from "./speech/types";
+import type { SpeedSource } from "./speed/types";
 
 /** One entry of the table of contents. `href` is whatever the view understands. */
 export interface TocItem {
@@ -115,6 +116,8 @@ export interface BookViewControls {
   progressOf?(places: BookLocator[]): Promise<(number | null)[]>;
   /** What can be read aloud. */
   speech?: SpeechSource;
+  /** What can be read one word at a time; a PDF has none. */
+  speed?: SpeedSource;
 }
 
 /** The contract between the reader frame and the view of each format. */

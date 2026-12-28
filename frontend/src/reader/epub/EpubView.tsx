@@ -10,6 +10,7 @@ import { PreviewPopover, TextPreview } from "../PreviewPopover";
 import { useHoverPreview } from "../useHoverPreview";
 import type { BookPages } from "../pages";
 import { epubSpeech } from "../speech/epubSpeech";
+import { epubSpeed } from "../speed/epubSpeed";
 import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
 import { sideAt } from "../sideClick";
 import { withStarts } from "../tocProgress";
@@ -22,6 +23,7 @@ import { edgeTurns } from "./edgeTurns";
 import { footnoteOf } from "./footnotes";
 import { hoveredLink } from "./hoveredLink";
 import { type LinkPreview, previewOf } from "./preview";
+import { clearLines, paintLines } from "./linePaint";
 import { pageColors } from "./pageColors";
 import type { Places } from "./places";
 import { protectPage } from "./protect";
@@ -46,6 +48,8 @@ export function EpubView(props: BookViewProps) {
   const [textWidth, setTextWidth] = useState(settings.columnWidth);
   const textWidthNow = useRef(textWidth);
   const laidOut = useRef("");
+  /** Redoes the colors of the lines for what is on screen. */
+  const recolorLines = useRef(() => {});
   const layOut = useCallback((view: FoliateView) => {
     const { settings: current } = latest.current;
     const scrolled = current.textFlow === "scroll";
@@ -141,8 +145,15 @@ export function EpubView(props: BookViewProps) {
       guard(Promise.resolve(go()).finally(arrived));
     };
     const turnAtEdge = edgeTurns(() => view.renderer, (direction) => guard(direction === 1 ? view.next() : view.prev()));
+    recolorLines.current = () => {
+      if (!visible) return;
+      if (latest.current.settings.lineColors) paintLines(visible);
+      else clearLines(visible.startContainer.ownerDocument as Document);
+    };
+    const speech = epubSpeech({ view, language: book.language, visible: () => visible });
     const controls: BookViewControls = {
-      speech: epubSpeech({ view, language: book.language, visible: () => visible }),
+      speech,
+      speed: epubSpeed(speech, () => annotations.current),
       goLeft: () => guard(view.goLeft()),
       goRight: () => guard(view.goRight()),
       goTo: (href) => jump(() => view.goTo(href)),
@@ -261,6 +272,7 @@ export function EpubView(props: BookViewProps) {
       saver.push({ cfi, progress: fraction, arrivedBy, ...start, visibleEnd });
       annotations.current?.moved();
       updateMarks();
+      recolorLines.current();
     });
     element.append(view);
     // "Auto" makes two columns once the window is wide enough.
@@ -318,6 +330,7 @@ export function EpubView(props: BookViewProps) {
     if (!opened.current) return;
     layOut(opened.current);
     opened.current.renderer?.setStyles?.(bookStyle(settings));
+    recolorLines.current();
   }, [settings, layOut]);
 
   useEffect(() => {

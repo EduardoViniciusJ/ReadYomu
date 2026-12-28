@@ -67,6 +67,15 @@ export const CANVAS_KEYS = {
   remove: { label: "delete", keys: ["delete", "backspace"], shown: "Delete" },
 } satisfies Record<string, Shortcut>;
 
+/** Reading one word at a time. */
+export const SPEED_KEYS = {
+  play: { label: "keySpeedPlay", keys: [" "], shown: "Space" },
+  back: { label: "keySpeedBack", keys: ["arrowleft"], shown: "←" },
+  faster: { label: "speedReadingFaster", keys: ["arrowup"], shown: "↑" },
+  slower: { label: "speedReadingSlower", keys: ["arrowdown"], shown: "↓" },
+  exit: { label: "keySpeedExit", keys: ["escape"], shown: "Esc" },
+} satisfies Record<string, Shortcut>;
+
 /** The other way to write `redo`, which the screen does not list. */
 export const REDO_WITH_Y: Shortcut = { label: "redo", keys: ["y"], ctrl: true, shown: "Ctrl + Y" };
 
@@ -89,6 +98,7 @@ export const SHORTCUT_GROUPS: { title: MessageKey; items: ShownShortcut[] }[] = 
   { title: "keysGeneral", items: Object.values(GENERAL_KEYS) },
   { title: "keysLibrary", items: Object.values(LIBRARY_KEYS) },
   { title: "keysReader", items: [...Object.values(READER_KEYS), WHEEL] },
+  { title: "speedReading", items: Object.values(SPEED_KEYS) },
   { title: "keysPdf", items: Object.values(PDF_KEYS) },
   { title: "keysHighlight", items: HIGHLIGHT_MENU },
   { title: "keysNote", items: Object.values(NOTE_KEYS) },

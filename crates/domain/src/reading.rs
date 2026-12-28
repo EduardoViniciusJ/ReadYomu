@@ -159,6 +159,12 @@ pub struct ReadingSettingsInput {
     #[serde(default)]
     pub pdf_keep_images: Option<bool>,
     pub pdf_zoom: i64,
+    /// Missing in settings saved before it existed.
+    #[serde(default)]
+    pub speed_reading_wpm: Option<i64>,
+    /// Missing in settings saved before it existed.
+    #[serde(default)]
+    pub line_colors: Option<bool>,
 }
 
 /// Always within the limits: the only ways in are `default` and `try_from`.
@@ -195,6 +201,10 @@ pub struct ReadingSettings {
     pdf_keep_images: bool,
     /// Percent.
     pdf_zoom: u16,
+    /// Words per minute, one at a time, without counting the pauses.
+    speed_reading_wpm: u16,
+    /// Each line goes from one color to another, and the next one starts where it ended.
+    line_colors: bool,
 }
 
 impl Default for ReadingSettings {
@@ -218,6 +228,8 @@ impl Default for ReadingSettings {
             pdf_theme: PdfTheme::Light,
             pdf_keep_images: true,
             pdf_zoom: 100,
+            speed_reading_wpm: 250,
+            line_colors: false,
         }
     }
 }
@@ -261,6 +273,11 @@ impl TryFrom<ReadingSettingsInput> for ReadingSettings {
             pdf_theme: choice(input.pdf_theme, default.pdf_theme)?,
             pdf_keep_images: input.pdf_keep_images.unwrap_or(default.pdf_keep_images),
             pdf_zoom: within(input.pdf_zoom, 50, 400)?,
+            speed_reading_wpm: match input.speed_reading_wpm {
+                Some(speed) => within(speed, 100, 600)?,
+                None => default.speed_reading_wpm,
+            },
+            line_colors: input.line_colors.unwrap_or(default.line_colors),
         })
     }
 }

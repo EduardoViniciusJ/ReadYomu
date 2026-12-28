@@ -1,6 +1,8 @@
 import type { ReadingFont, ReadingSettings } from "../../contracts";
 import { bookFonts, SANS, SERIF } from "./bookFonts";
-import { pageColors } from "./pageColors";
+import { lineColors } from "./lineColors";
+import { lineHighlight } from "./linePaint";
+import { type PageColors, pageColors } from "./pageColors";
 
 const FONTS: Record<Exclude<ReadingFont, "book">, string> = {
   serif: `"${SERIF}", Georgia, "Times New Roman", serif`,
@@ -15,7 +17,8 @@ const CODE = "pre, code, kbd, samp, tt, pre *, code *";
  */
 export function bookStyle(settings: ReadingSettings): string {
   const { font, fontSize, lineSpacing, pageTheme, textFlow, pageMargin } = settings;
-  const { background, text, link, dark } = pageColors(settings);
+  const page = pageColors(settings);
+  const { background, text, link, dark } = page;
   return `
 ${bookFonts()}
 html {
@@ -34,6 +37,7 @@ ${textFlow === "scroll" ? `body { box-sizing: content-box !important; padding: $
 p, li, dd, dt, blockquote, div { line-height: ${lineSpacing / 100} !important; }
 ::highlight(search) { background-color: #F5D90A; color: #09090B; }
 ::highlight(reading) { background-color: rgb(128 128 128 / 0.3); text-decoration: underline; }
+${settings.lineColors ? gradient(page) : ""}
 ${pageTheme === "light" ? "" : recolor(text, link)}`;
 }
 
@@ -43,6 +47,8 @@ function typeface(family: string, weight: number): string {
 body { font-family: ${family} !important; font-weight: ${weight} !important; }
 body *:not(${CODE}) { font-family: inherit !important; }`;
 }
+
+const gradient = (page: PageColors) => lineColors(page).map((color, step) => `::highlight(${lineHighlight(step)}) { color: ${color}; }`).join("\n");
 
 /** The book was made for white paper, so its own colors would be unreadable here. */
 function recolor(text: string, link: string): string {

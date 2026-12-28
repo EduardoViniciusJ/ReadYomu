@@ -81,6 +81,8 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   pdfTheme: "light",
   pdfKeepImages: true,
   pdfZoom: 100,
+  speedReadingWpm: 250,
+  lineColors: false,
 };
 
 /** A year of reading with some days off. The streaks here are only for show. */
