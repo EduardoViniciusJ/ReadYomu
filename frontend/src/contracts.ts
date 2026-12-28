@@ -520,6 +520,38 @@ export interface AiReading {
   setReaderSelection(bookId: string, selection: ReaderSelection | null): Promise<void>;
 }
 
+/** The highlights the AI makes of what it quotes: Rust finds the text, the window its place on the page. */
+export interface AiPassages {
+  /** Calls `listener` when the app needs the place of a passage; resolves to the unsubscribe function. */
+  subscribePassages(listener: (passage: PassageRequest) => void): Promise<() => void>;
+  /** Answers it; null when the passage was not found. Refused with `passage_not_wanted` when it is too late. */
+  placePassage(requestId: string, place: PassagePlace): Promise<void>;
+}
+
+/** Null when it was not found. A book with fixed pages does not show highlights. */
+export type PassagePlace = HighlightPlace | "fixed_layout" | null;
+
+/** A passage the AI wants to highlight, as Rust found it in the text of the book. */
+export interface PassageRequest {
+  requestId: string;
+  bookId: string;
+  /** After this many milliseconds nobody waits for the place. */
+  waitMs: number;
+  /** One per page of a PDF; only one in the other formats. */
+  parts: PassagePart[];
+  /** The text right before and after it. */
+  prefix: string;
+  suffix: string;
+}
+
+export interface PassagePart {
+  segment: number;
+  /** UTF-16 units of the text Rust extracted, also in a PDF. */
+  start: number;
+  end: number;
+  text: string;
+}
+
 export type CanvasNodeKind = "highlight" | "note" | "text" | "group";
 
 /** `#rrggbb`. Rust keeps it in small letters and refuses anything else. */
@@ -587,7 +619,7 @@ export interface CanvasStore {
   saveCanvas(bookId: string, changes: CanvasChanges): Promise<void>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Collections, Updates, Terminals, AiAgents, AiReading, CanvasStore {
+export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

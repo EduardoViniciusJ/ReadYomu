@@ -1,6 +1,6 @@
 // Highlights and notes over an EPUB or TXT on screen. Nothing is added to the book's
 // page: the highlights are drawn by foliate's overlayer, outside the frame.
-import type { BookFormat, BookNote, Highlight, HighlightPlace } from "../../contracts";
+import type { BookFormat, BookNote, Highlight, HighlightPlace, PassagePlace, PassageRequest } from "../../contracts";
 import type { FoliateOverlayer, FoliateView } from "../../vendor/foliate-js/view.js";
 import { contextOf, findAgain, firstRect, readable, sameText, type Span, spanOf, textRects } from "../annotations/quote";
 import { rangeAt } from "../textMatch";
@@ -221,17 +221,37 @@ export class EpubAnnotations {
   async #lookAround(highlight: Highlight, from: number): Promise<HighlightPlace | null> {
     for (const step of NEIGHBORS) {
       const index = from + step;
-      const section = this.view.book.sections[index];
-      if (!section) continue;
-      const { body } = await section.createDocument();
+      const body = await this.#bodyOf(index);
       if (!body) continue;
-      // The page on screen has these empty (clean.ts).
-      for (const unseen of body.querySelectorAll("script, style")) unseen.textContent = "";
       const found = findAgain(body, highlight, 0);
       const place = found && this.#placeOf(index, body, found);
       if (place) return place;
     }
     return null;
+  }
+
+  /** Where a passage Rust found is, in any chapter. Null when the text there is not the same. */
+  async locate({ parts }: PassageRequest): Promise<PassagePlace> {
+    // Its pages have nothing to draw a highlight on.
+    if (this.view.book.rendition?.layout === "pre-paginated") return "fixed_layout";
+    const [part] = parts;
+    if (!part || parts.length > 1) return null;
+    const { segment, text } = part;
+    const [start, end] = [part.start, part.end].map((offset) => this.places.find({ segment, offset }));
+    // A long TXT is shown in sections, and a highlight is in one of them.
+    if (!start || start.index !== end?.index) return null;
+    const body = await this.#bodyOf(start.index);
+    if (!body || this.#closed) return null;
+    const range = rangeAt(body, start.offset, end.offset);
+    return sameText(range.toString(), text) ? this.#placeOf(start.index, body, range) : null;
+  }
+
+  /** The text of a chapter as the page shows it, without showing it. */
+  async #bodyOf(index: number): Promise<HTMLElement | null> {
+    const { body } = (await this.view.book.sections[index]?.createDocument()) ?? {};
+    // The page on screen has these empty (clean.ts).
+    for (const unseen of body?.querySelectorAll("script, style") ?? []) unseen.textContent = "";
+    return body ?? null;
   }
 
   #resolve(cfi: string, page: Page): Range | null {

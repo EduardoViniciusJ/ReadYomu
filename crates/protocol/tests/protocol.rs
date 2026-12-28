@@ -369,12 +369,15 @@ fn unknown_tools_and_arguments_are_refused() {
 }
 
 /// The writing tools, as the sidecar sends them.
-fn writes() -> [serde_json::Value; 5] {
+fn writes() -> [serde_json::Value; 6] {
     [
         json!({ "name": "create_note", "args": { "book_id": "b", "body": "x" } }),
         json!({ "name": "edit_note", "args": { "book_id": "b", "id": "n", "body": "x" } }),
         json!({ "name": "create_highlight",
             "args": { "book_id": "b", "color": "blue", "note": null } }),
+        json!({ "name": "highlight_passage",
+            "args": { "book_id": "b", "text": "x", "until": null, "chapter": 2, "page": null,
+                "occurrence": 1, "color": null, "note": "x" } }),
         json!({ "name": "edit_highlight",
             "args": { "book_id": "b", "id": "h", "color": "blue", "note": null } }),
         json!({ "name": "edit_highlight",

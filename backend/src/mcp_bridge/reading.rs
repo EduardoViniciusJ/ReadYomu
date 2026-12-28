@@ -11,7 +11,7 @@ use crate::current_book::Span;
 /// Nothing is selected in the reader.
 pub const NO_SELECTION: &str = "no_selection";
 /// No chapter has this number.
-const CHAPTER_NOT_FOUND: &str = "chapter_not_found";
+pub const CHAPTER_NOT_FOUND: &str = "chapter_not_found";
 /// Chapters listed by `get_current_position`.
 const MAX_LISTED_CHAPTERS: usize = 150;
 /// Before the reader says what it shows: this much text from where it stopped.

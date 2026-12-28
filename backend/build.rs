@@ -30,6 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "save_reading_position",
             "mark_read_until_here",
             "set_reader_selection",
+            "place_passage",
             "list_bookmarks",
             "add_bookmark",
             "delete_bookmark",

@@ -2,7 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
-import type { AppSnapshot, Backend, ByteRange, ImportProgress } from "./contracts";
+import type { AppSnapshot, Backend, ByteRange, ImportProgress, PassageRequest } from "./contracts";
 import { BOOK_EXTENSIONS } from "./library/files";
 import { utcOffsetMinutes } from "./stats/days";
 
@@ -70,6 +70,8 @@ export const bridge: Backend = {
   saveReadingPosition: (bookId, position) => invoke("save_reading_position", { bookId, position }),
   markReadUntilHere: (bookId) => invoke("mark_read_until_here", { bookId }),
   setReaderSelection: (bookId, selection) => invoke("set_reader_selection", { bookId, selection }),
+  subscribePassages: (listener) => getCurrentWindow().listen<PassageRequest>("passage-wanted", (event) => listener(event.payload)),
+  placePassage: (requestId, place) => invoke("place_passage", { requestId, place }),
   listBookmarks: (bookId) => invoke("list_bookmarks", { bookId }),
   addBookmark: (bookId, bookmark) => invoke("add_bookmark", { bookId, bookmark }),
   deleteBookmark: (bookId, bookmarkId) => invoke("delete_bookmark", { bookId, bookmarkId }),

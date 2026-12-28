@@ -81,6 +81,9 @@ fn purpose(tool: &str) -> &'static str {
         "create_note" => "writes a note on the page the user is at.",
         "edit_note" => "changes the text of a note.",
         "create_highlight" => "highlights the text the user has selected.",
+        "highlight_passage" => {
+            "highlights any passage of the book, by its text, chapter or PDF page."
+        }
         "edit_highlight" => "changes the color or the note of a highlight.",
         _ => "see its own description.",
     }

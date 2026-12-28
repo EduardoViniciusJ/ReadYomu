@@ -145,13 +145,13 @@ function lettersOf(text: string): { letters: string; places: number[] } {
   return { letters, places };
 }
 
-function alikeBefore(text: string, at: number, before: string): number {
+export function alikeBefore(text: string, at: number, before: string): number {
   let count = 0;
   while (count < before.length && text[at - 1 - count] === before[before.length - 1 - count]) count++;
   return count;
 }
 
-function alikeAfter(text: string, at: number, after: string): number {
+export function alikeAfter(text: string, at: number, after: string): number {
   let count = 0;
   while (count < after.length && text[at + count] === after[count]) count++;
   return count;

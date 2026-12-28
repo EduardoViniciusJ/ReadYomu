@@ -140,6 +140,18 @@ describe("selecting in a PDF", () => {
   });
 });
 
+describe("the place of a passage the AI wants", () => {
+  it("is found in a page that is not on screen, without going there", async () => {
+    const { navigation, onSelection } = await open();
+    const part = { segment: 20, start: 0, end: 17, text: "coração 😀 aberto" };
+    const place = await navigation().locate?.({ requestId: "r1", bookId: "b1", waitMs: 1000, parts: [part], prefix: "", suffix: "" });
+    expect(place).toMatchObject({ segment: 20, quote: "coração 😀 aberto" });
+    expect(navigation().position()).toEqual({ page: 0, offset: 0 });
+    expect(document.querySelector('[data-page="20"]')).toBeNull();
+    expect(onSelection).not.toHaveBeenCalled();
+  });
+});
+
 describe("highlights of a PDF", () => {
   it("are painted again on reopening, at any zoom", async () => {
     const place = await placeOfSelection();

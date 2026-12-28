@@ -68,6 +68,18 @@ pub enum Tool {
         color: String,
         note: Option<String>,
     },
+    /// Of a passage of the book, found by its text, its chapter (from 1) or, in a PDF,
+    /// its page (from 1). `occurrence` counts from 1 the places with the same text.
+    HighlightPassage {
+        book_id: String,
+        text: Option<String>,
+        until: Option<String>,
+        chapter: Option<u32>,
+        page: Option<u32>,
+        occurrence: Option<u32>,
+        color: Option<String>,
+        note: Option<String>,
+    },
     /// `None` leaves the color or the note as it is.
     EditHighlight {
         book_id: String,

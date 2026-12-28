@@ -53,6 +53,7 @@ export function PdfView(props: BookViewProps) {
         // A little above it: right at the top, a rounded pixel would count as off the screen.
         showHighlight: ({ id, segment, offset }) => navigation.showHighlight(id, { page: segment, offset: Math.max(offset - ABOVE_HIGHLIGHT, 0) }),
         progressOf: async (places) => places.map((place) => pdfProgress(place, pageCount.current)),
+        locate: navigation.locate,
         speech: pdfSpeech(navigation.pages, book.language),
       });
       void navigation.outline().then((outline) => {

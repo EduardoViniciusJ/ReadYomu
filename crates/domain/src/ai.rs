@@ -35,10 +35,11 @@ pub const READ_TOOLS: [&str; 8] = [
 
 /// The ReadYomu tools that write, approved the same way: they only create and edit
 /// notes and highlights of the open book. None of them deletes.
-pub const WRITE_TOOLS: [&str; 4] = [
+pub const WRITE_TOOLS: [&str; 5] = [
     "create_note",
     "edit_note",
     "create_highlight",
+    "highlight_passage",
     "edit_highlight",
 ];
 

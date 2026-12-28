@@ -84,6 +84,31 @@ pub struct NewHighlight {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
+pub struct PassageHighlight {
+    /// The id of the open book, as `get_current_book` gives it.
+    book_id: String,
+    /// The passage, copied from the book (`read_chapter` or `search_book`), up to 2,000
+    /// characters. For a longer one, only its first words, with `until`. Leave out to
+    /// highlight the whole `chapter` or `page`.
+    text: Option<String>,
+    /// The last words of the passage, copied from the book: it goes from `text` to them.
+    until: Option<String>,
+    /// A chapter number from 1, as `get_current_position` lists it: where to look for
+    /// `text`.
+    chapter: Option<u32>,
+    /// A page number from 1, only in a PDF: where to look for `text`.
+    page: Option<u32>,
+    /// Which of the places to highlight, from 1, when the answer said the text is
+    /// repeated. Send the other arguments again as they were.
+    occurrence: Option<u32>,
+    /// One of: yellow, green, blue, pink, orange; leave out for yellow.
+    color: Option<String>,
+    /// A note on the highlight, up to 10,000 characters; leave out for none.
+    note: Option<String>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
 pub struct HighlightEdit {
     /// The id of the open book, as `get_current_book` gives it.
     book_id: String,
@@ -212,11 +237,31 @@ impl ReadYomu {
     }
 
     #[tool(
-        description = "Highlights the text the reader has selected now, with a note if given. It cannot highlight other text. If `created` is false, that text already had a highlight and nothing changed: use edit_highlight with its id to change it. Only when the user asks for it."
+        description = "Highlights the text the reader has selected now, with a note if given. For any other text use highlight_passage. If `created` is false, that text already had a highlight and nothing changed: use edit_highlight with its id to change it. Only when the user asks for it."
     )]
     async fn create_highlight(&self, Parameters(args): Parameters<NewHighlight>) -> CallToolResult {
         let tool = Tool::CreateHighlight {
             book_id: args.book_id,
+            color: args.color,
+            note: args.note,
+        };
+        self.ask(tool).await
+    }
+
+    #[tool(
+        description = "Highlights any passage of the open book, wherever the reader is, with a color and a note if given: a `text` you quote from the book, a whole `chapter` or a whole `page` of a PDF. Read the passage first and copy it exactly. `created` false changed nothing: with `reason` repeated, the text is in `total` places, so choose one of `places` by its `occurrence`, or ask the user; with already_highlighted, use edit_highlight with its id. One at a time. Only when the user asks for it."
+    )]
+    async fn highlight_passage(
+        &self,
+        Parameters(args): Parameters<PassageHighlight>,
+    ) -> CallToolResult {
+        let tool = Tool::HighlightPassage {
+            book_id: args.book_id,
+            text: args.text,
+            until: args.until,
+            chapter: args.chapter,
+            page: args.page,
+            occurrence: args.occurrence,
             color: args.color,
             note: args.note,
         };
@@ -275,6 +320,36 @@ pub fn message(code: &str) -> String {
         }
         "selection_not_highlightable" => {
             "This selection cannot be highlighted. Ask the reader to select the text again."
+        }
+        "nothing_to_highlight" => {
+            "Say what to highlight: a text of the book, a chapter or a page of a PDF."
+        }
+        "passage_not_found" => {
+            "The open book has no such text there. Copy it exactly as read_chapter or search_book gives it."
+        }
+        "occurrence_not_found" => {
+            "The text is not in that many places. Call again without `occurrence` to see them."
+        }
+        "passage_too_long" => {
+            "Too long. Quote at most 2,000 characters: for more, give the first words in `text` and the last ones in `until`. One highlight holds up to 20,000 characters or 20 PDF pages: suggest to the user the main parts to highlight."
+        }
+        "passage_crosses_parts" => {
+            "The passage goes through two files of the book. Highlight each part with its own call."
+        }
+        "page_not_found" => {
+            "Only a PDF has pages to highlight, and this one has no such page. Use `text` or `chapter`."
+        }
+        "passage_not_placed" => {
+            "ReadYomu found the text but not its place on the page. Try a shorter part of it, or ask the reader to select it and use create_highlight."
+        }
+        "reader_not_responding" => {
+            "The reader did not answer in time and nothing was highlighted. Try again in a moment."
+        }
+        "reader_busy" => {
+            "ReadYomu is still placing other highlights, and this one was not made. Call highlight_passage one at a time."
+        }
+        "book_not_highlightable" => {
+            "This book has fixed pages, like a picture, and ReadYomu cannot highlight it yet."
         }
         "nothing_to_change" => "Give a new color, a new note or both.",
         "invalid_color" => "The color must be one of: yellow, green, blue, pink, orange.",

@@ -11,7 +11,11 @@ use super::{CommandError, authorize, store};
 use crate::annotations::{self, HighlightPlace};
 use crate::current_book::{CurrentBook, Selection, Span};
 use crate::library::{self, LocationInput};
+use crate::mcp_bridge::passage::PassageRequests;
 use crate::store::{Book, Database, Passage, Store, StoreError};
+
+/// The app no longer waits for this place, or never asked for it.
+const PASSAGE_NOT_WANTED: &str = "passage_not_wanted";
 
 /// A selection as the window sends it. Checked before it is kept.
 #[derive(Debug, Deserialize)]
@@ -50,6 +54,20 @@ pub fn set_reader_selection<R: Runtime>(
     };
     current.select(&book_id, selection);
     Ok(())
+}
+
+/// Where a highlight of the passage the app asked for (`passage-wanted`) would be;
+/// `None` when the reader did not find it. Raw, so that a bad place only refuses it.
+#[tauri::command(async)]
+pub fn place_passage<R: Runtime>(
+    window: WebviewWindow<R>,
+    requests: State<'_, PassageRequests>,
+    request_id: String,
+    place: Option<Value>,
+) -> Result<(), CommandError> {
+    authorize(window.label())?;
+    let is_waiting = requests.answer(&request_id, place);
+    is_waiting.then_some(()).ok_or(PASSAGE_NOT_WANTED.into())
 }
 
 /// The places fit the book and are in order; the text is not too long.

@@ -29,11 +29,12 @@ pub mod update;
 mod voice_genders;
 mod window;
 
-use std::{path::Path, sync::Arc, thread};
+use std::{path::Path, sync::Arc, thread, time::Instant};
 
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Runtime, webview::PageLoadEvent};
 
 use current_book::CurrentBook;
+use mcp_bridge::passage::{PassageRequests, Window};
 use mcp_bridge::{Handler, McpBridge};
 pub use search::search_book;
 
@@ -71,6 +72,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::save_reading_position,
             ipc::mark_read_until_here,
             ipc::reader::set_reader_selection,
+            ipc::reader::place_passage,
             ipc::list_bookmarks,
             ipc::add_bookmark,
             ipc::delete_bookmark,
@@ -123,6 +125,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(indexer::Indexer::start(app));
     app.manage(import::Importer::start(app, data_dir));
     app.manage(CurrentBook::default());
+    app.manage(PassageRequests::default());
     start_mcp_bridge(app, data_dir);
     app.manage(pty::Terminals::default());
     app.manage(agents::McpSidecar::locate());
@@ -150,16 +153,28 @@ fn start_mcp_bridge<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) {
 
 /// The AI changed the notes or the highlights of a book. The payload says which one.
 const ANNOTATIONS_EVENT: &str = "annotations-changed";
+/// The app needs to know where a passage is on the page (`place_passage` answers).
+const PASSAGE_EVENT: &str = "passage-wanted";
 
 /// Runs off the async threads: the tools use the databases. The window hears of a
 /// change only after it is saved.
 fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
     let app = app.clone();
     Arc::new(move |tool| {
+        // Before anything that may take long, such as opening the databases.
+        let deadline = Instant::now() + mcp_bridge::passage::WAIT;
         let database = app.state::<store::Database>();
         let store = database.store().map_err(|error| error.code())?;
         let changed = mcp_bridge::writing::changed_book(&tool).map(str::to_owned);
-        let answer = mcp_bridge::tools::answer(store, &app.state::<CurrentBook>(), tool)?;
+        let window = Window {
+            requests: &app.state::<PassageRequests>(),
+            ask: &|passage| {
+                let _ = app.emit_to("main", PASSAGE_EVENT, passage);
+            },
+            deadline,
+        };
+        let current = app.state::<CurrentBook>();
+        let answer = mcp_bridge::tools::answer(store, &current, &window, tool)?;
         let nothing = mcp_bridge::writing::changed_nothing(&answer);
         if let Some(book_id) = changed.filter(|_| !nothing) {
             let change = serde_json::json!({ "bookId": book_id });
