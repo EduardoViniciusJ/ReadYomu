@@ -55,6 +55,11 @@ export function TerminalPanel({ chats, backend, bookId, ai, noticeSeen, onDismis
           {t[list.error]}
         </p>
       )}
+      {list.asking && (
+        <p role="status" className="border-b border-border px-3 py-1.5 text-sm text-muted-foreground">
+          {t.aiStarting}
+        </p>
+      )}
       {chats && list.shown ? (
         <ChatPane key={list.shown.key} chats={chats} chat={list.shown} t={t} />
       ) : (
@@ -151,5 +156,5 @@ function ChatView({ session, busy, onRestart, t }: ChatViewProps) {
 }
 
 const noSubscription = () => () => {};
-const NO_CHATS: ChatList = { chats: [], shown: null, error: null };
+const NO_CHATS: ChatList = { chats: [], shown: null, error: null, asking: false };
 const noChats = () => NO_CHATS;

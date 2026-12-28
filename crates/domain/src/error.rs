@@ -24,6 +24,8 @@ pub enum DomainError {
     MemoryTooLong,
     /// It has characters the user would not see.
     InvalidMemory,
+    /// The chapter or the number of questions of a quiz.
+    InvalidQuiz,
     /// The board of the book holds no more cards or arrows.
     CanvasFull,
     /// Of a card, a group or an arrow.
@@ -80,6 +82,7 @@ impl DomainError {
             Self::EmptyMemory => "memory_empty",
             Self::MemoryTooLong => "memory_too_long",
             Self::InvalidMemory => "memory_invalid_text",
+            Self::InvalidQuiz => "quiz_invalid",
             Self::CanvasFull => "canvas_full",
             Self::CanvasTextTooLong => "canvas_text_too_long",
             Self::InvalidImage => "invalid_image",

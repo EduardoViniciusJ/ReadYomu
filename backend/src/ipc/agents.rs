@@ -11,7 +11,7 @@ use std::{
 
 use readyomu_domain::{
     AiAction, AiAgent, AppSnapshot, BookFormat, Chat, DomainError, McpPaths, ProgramRef, Shell,
-    UiLanguage, chat_line, check_program_path, login_line,
+    StudySkill, UiLanguage, ask_line, chat_line, check_program_path, login_line,
 };
 use serde::Serialize;
 use tauri::{Runtime, State, WebviewWindow};
@@ -60,6 +60,8 @@ pub struct ChatStarts(Mutex<()>);
 pub struct AgentCommand {
     /// To type in the terminal.
     pub line: String,
+    /// To start again a chat that is not saved: `line` without what it asked.
+    pub again: String,
     /// The saved tab. `None` for a login, and for a chat that started without a
     /// conversation the app can go back to, new or in the place of a lost one.
     pub chat: Option<ChatSummary>,
@@ -71,6 +73,7 @@ pub struct AgentCommand {
 /// ReadYomu server in a new saved tab ("start"), or takes it back to the
 /// conversation of the tab `chat_id` ("continue"). The last two also write its
 /// settings and instructions in the session folder of the book and remember the program.
+/// `ask` names a study skill the new chat starts with; only "start" takes one.
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 pub fn ai_agent_command<R: Runtime>(
@@ -85,11 +88,15 @@ pub fn ai_agent_command<R: Runtime>(
     agent: String,
     action: String,
     chat_id: Option<String>,
+    ask: Option<String>,
 ) -> Result<AgentCommand, CommandError> {
     authorize(window.label())?;
     let agent = AiAgent::from_tag(&agent)?;
     let action = AiAction::from_tag(&action)?;
-    if (action == AiAction::Continue) != chat_id.is_some() {
+    let ask = ask.as_deref().map(StudySkill::from_tag).transpose()?;
+    if (action == AiAction::Continue) != chat_id.is_some()
+        || (ask.is_some() && action != AiAction::Start)
+    {
         return Err(DomainError::InvalidValue.into());
     }
     let dir = session_dir(&database, &book_id)?;
@@ -102,8 +109,10 @@ pub fn ai_agent_command<R: Runtime>(
     // take an npm `codex.ps1` before `codex.cmd`, and its default policy blocks it.
     let program = ProgramRef::At(text(&located.path)?);
     if action == AiAction::Login {
+        let line = login_line(agent, program, SHELL)?;
         return Ok(AgentCommand {
-            line: login_line(agent, program, SHELL)?,
+            again: line.clone(),
+            line,
             chat: None,
             fresh: false,
         });
@@ -119,6 +128,7 @@ pub fn ai_agent_command<R: Runtime>(
         data_dir: database.dir(),
         language: snapshot.ui_language,
         format: library::find(store, &book_id)?.format,
+        ask,
     };
     let library = &store.library;
     let command = match chat_id {
@@ -151,10 +161,13 @@ struct Start<'a> {
     /// For the instructions: what the app speaks and what the book is.
     language: UiLanguage,
     format: BookFormat,
+    /// What a new chat asks at once.
+    ask: Option<StudySkill>,
 }
 
 impl Start<'_> {
-    fn line(&self, chat: Chat) -> Result<String, CommandError> {
+    /// `ask` puts the request of the chat on the line.
+    fn line(&self, chat: Chat, ask: bool) -> Result<String, CommandError> {
         let config = self.agent.config_file().map(|name| self.dir.join(name));
         let paths = McpPaths {
             sidecar: text(self.sidecar)?,
@@ -162,7 +175,10 @@ impl Start<'_> {
             config: config.as_deref().map(text).transpose()?.unwrap_or_default(),
             session: text(self.dir)?,
         };
-        Ok(chat_line(self.agent, self.program, &paths, chat, SHELL)?)
+        Ok(match self.ask.filter(|_| ask) {
+            Some(skill) => ask_line(self.agent, self.program, &paths, chat, skill, SHELL)?,
+            None => chat_line(self.agent, self.program, &paths, chat, SHELL)?,
+        })
     }
 
     fn write_files(&self) -> Result<(), CommandError> {
@@ -171,6 +187,15 @@ impl Start<'_> {
             .map_err(|_| AI_CONFIG_NOT_SAVED)?;
         agents::write_guide(self.dir, self.language, self.format)
             .map_err(|_| AI_CONFIG_NOT_SAVED)?;
+        let skills = agents::write_skills(self.dir);
+        // Claude Code gets them from the server. The others lose only the skills, unless
+        // the chat starts with one.
+        if skills.is_err() && self.ask.is_some() && self.agent != AiAgent::Claude {
+            return Err(AI_CONFIG_NOT_SAVED.into());
+        }
+        if skills.is_err() {
+            eprintln!("ReadYomu: could not write the study skills of a chat.");
+        }
         Ok(())
     }
 }
@@ -186,14 +211,16 @@ fn start_new(
     if library.ai_chats(book_id).map_err(|e| e.code())?.len() >= MAX_AI_CHATS {
         return Err(StoreError::AiChatLimit.code().into());
     }
-    start.line(Chat::Untracked)?;
+    start.line(Chat::Untracked, true)?;
     start.write_files()?;
     let conversation = agents::new_conversation(start.agent, program, start.path, start.dir);
-    let line = start.line(conversation.as_ref().map_or(Chat::Untracked, Chat::New))?;
+    let talk = conversation.as_ref().map_or(Chat::Untracked, Chat::New);
+    let (line, again) = (start.line(talk, true)?, start.line(talk, false)?);
     let chat = conversation.map(|conversation| library.add_ai_chat(book_id, &conversation));
     let chat = chat.transpose().map_err(|e| e.code())?;
     Ok(AgentCommand {
         line,
+        again,
         chat: chat.map(ChatSummary::from),
         fresh: false,
     })
@@ -208,13 +235,15 @@ fn go_on(
 ) -> Result<AgentCommand, CommandError> {
     let talk = &chat.conversation;
     let fresh = start.agent == AiAgent::Claude && !claude_home.has(talk);
-    let line = start.line(if fresh {
+    let talk = if fresh {
         Chat::New(talk)
     } else {
         Chat::Resume(talk)
-    })?;
+    };
+    let line = start.line(talk, false)?;
     start.write_files()?;
     Ok(AgentCommand {
+        again: line.clone(),
         line,
         chat: Some(chat.into()),
         fresh,
@@ -231,7 +260,7 @@ fn go_on_in_codex(
     program: &Path,
 ) -> Result<AgentCommand, CommandError> {
     // Before anything runs, so no conversation is made for nothing.
-    start.line(Chat::Resume(&chat.conversation))?;
+    start.line(Chat::Resume(&chat.conversation), false)?;
     start.write_files()?;
     let (chat, fresh) =
         match Codex::of_terminal(program, start.path).go_on(&chat.conversation, start.dir) {
@@ -244,8 +273,10 @@ fn go_on_in_codex(
             GoOn::Lost => (None, true),
         };
     let talk = chat.as_ref().map(|chat| &chat.conversation);
+    let line = start.line(talk.map_or(Chat::Untracked, Chat::Resume), false)?;
     Ok(AgentCommand {
-        line: start.line(talk.map_or(Chat::Untracked, Chat::Resume))?,
+        again: line.clone(),
+        line,
         chat: chat.map(ChatSummary::from),
         fresh,
     })

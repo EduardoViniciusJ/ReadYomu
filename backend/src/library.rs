@@ -168,6 +168,8 @@ pub fn save_position(store: &Store, id: &str, step: ReadingStep) -> Result<Visib
         .library
         .save_position(id, &position, reached, now.arrival);
     saved.map_err(code)?;
+    let followed = store.library.follow_reading(id, now, book.format);
+    followed.map_err(code)?;
     Ok(now)
 }
 

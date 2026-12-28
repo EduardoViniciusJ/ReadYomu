@@ -2974,6 +2974,7 @@ dependencies = [
 name = "readyomu-mcp"
 version = "0.1.0"
 dependencies = [
+ "readyomu-domain",
  "readyomu-protocol",
  "rmcp",
  "serde",

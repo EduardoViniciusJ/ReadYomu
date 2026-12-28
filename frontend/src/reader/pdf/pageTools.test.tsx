@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookNote, Highlight, HighlightPlace, PageRect, PdfPageView } from "../../contracts";
 import { messages } from "../../i18n";
+import { placeKey } from "../samePlace";
 import { rangeAt } from "../textMatch";
 import type { ImageArea, PdfDocument, PdfLink } from "./engine";
 import type { PdfPosition, PdfStep } from "./layout";
@@ -150,6 +151,26 @@ describe("a split sheet", () => {
       expect(onHighlightMoved).not.toHaveBeenCalled();
       cleanup();
     }
+  });
+
+  // The panel of the AI opens and the pages get another size: the selection asked about is still that one.
+  it.each([
+    ["split", SPLIT],
+    ["turned", { ...PLAIN_VIEW, turn: 90 as const }],
+    ["split and turned", { ...SPLIT, turn: 180 as const }],
+  ])("tells the same selection in another size, and another one apart (%s)", async (_name, view) => {
+    const keyOf = async (start: string, end: string, pdfZoom: number) => {
+      const { onSelection } = await open({ view, settings: { pdfZoom } });
+      const [name] = names();
+      select(textAt(name ?? ""), start, textAt(name ?? ""), end);
+      await waitFor(() => expect(onSelection).toHaveBeenCalled());
+      const { place } = onSelection.mock.lastCall?.[0] ?? {};
+      cleanup();
+      return placeKey(place);
+    };
+    const asked = await keyOf("left two", "left two", 50);
+    expect(await keyOf("left two", "left two", 120)).toBe(asked);
+    expect(await keyOf("left one", "left one", 50)).not.toBe(asked);
   });
 
   it("copies the text once, though the browser has it in both halves", async () => {

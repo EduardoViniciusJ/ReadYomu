@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::context::{NO_BOOK_OPEN, Reading, content, short};
 use super::passage::{self, Wanted, Window};
-use super::{lists, memory, reading, writing};
+use super::{last_session, lists, memory, reading, writing};
 use crate::current_book::CurrentBook;
 use crate::library;
 use crate::store::Store;
@@ -29,6 +29,7 @@ pub fn answer(
         Tool::ReadChapter { chapter, cursor } => reading::chapter(&reading, chapter, cursor),
         Tool::ListHighlights { cursor } => lists::highlights(&reading, cursor),
         Tool::ListNotes { cursor } => lists::notes(&reading, cursor),
+        Tool::ReadLastSession { cursor } => last_session::read(&reading, cursor.as_deref()),
         Tool::CreateNote { book_id, body } => writing::create_note(&reading, &book_id, &body),
         Tool::EditNote { book_id, id, body } => writing::edit_note(&reading, &book_id, &id, &body),
         Tool::CreateHighlight {

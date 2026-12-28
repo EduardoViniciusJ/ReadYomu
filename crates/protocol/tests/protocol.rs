@@ -423,6 +423,34 @@ fn there_is_no_message_to_delete() {
     }
 }
 
+// --- T37: the last session ---
+
+#[test]
+fn the_last_session_has_a_stable_wire_format() {
+    for cursor in [json!(null), json!("00000000000000ff-20000")] {
+        let tool = json!({ "name": "read_last_session", "args": { "cursor": cursor } });
+        let line = json!({ "call": { "id": 1, "tool": tool } });
+        let call = decode::<ToApp>(line.to_string().as_bytes());
+        let call = call.unwrap_or_else(|error| panic!("{error}: {tool}"));
+        assert_eq!(serde_json::to_value(&call).unwrap(), line);
+    }
+}
+
+/// The book is always the open one, and the app decides which session it is.
+#[test]
+fn the_last_session_takes_only_where_to_go_on() {
+    let good = json!({ "name": "read_last_session", "args": { "cursor": null } });
+    let line = json!({ "call": { "id": 1, "tool": good } }).to_string();
+    assert!(decode::<ToApp>(line.as_bytes()).is_ok(), "{line}");
+    for field in ["book_id", "since", "path"] {
+        let mut extra = good.clone();
+        extra["args"][field] = json!("x");
+        let line = json!({ "call": { "id": 1, "tool": extra } }).to_string();
+        let decoded = decode::<ToApp>(line.as_bytes());
+        assert_eq!(decoded, Err(ProtocolError::Malformed), "{line}");
+    }
+}
+
 // --- T57: the memory ---
 
 /// The memory tools, as the sidecar sends them.

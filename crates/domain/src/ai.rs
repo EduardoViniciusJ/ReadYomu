@@ -2,19 +2,26 @@
 //! command line the app types in the terminal after a click. The login is always
 //! the program's own; nothing here ever sees a credential.
 
+mod ask;
 mod config;
 mod conversation;
 mod guide;
 mod line;
+mod study;
 
 use serde::{Deserialize, Serialize};
 
 use crate::DomainError;
 
+pub use ask::ask_line;
 pub use config::{ClaudeServer, McpConfig, OpencodeServer, mcp_config};
 pub use conversation::{Chat, Conversation, chat_line};
 pub use guide::{CLAUDE_GUIDE, CLAUDE_GUIDE_FILE, GUIDE_FILE, assistant_guide};
 pub use line::{McpPaths, ProgramRef, Shell, login_line, quote, start_line};
+pub use study::{
+    DEFAULT_QUIZ_QUESTIONS, MAX_QUIZ_QUESTIONS, SKILL_FILE, SKILL_POLICY_FILE, SKILLS_DIR,
+    StudyRequest, StudySkill, skill_file, skill_policy, study_prompt,
+};
 
 /// The name of the ReadYomu server in each program's MCP settings.
 pub const MCP_SERVER: &str = "readyomu";
@@ -22,7 +29,7 @@ pub const MCP_SERVER: &str = "readyomu";
 /// The ReadYomu tools that only read the user's own data. They are approved when
 /// the program starts, by name, because the session folder (and so the program's
 /// own "always allow") is new for every book.
-pub const READ_TOOLS: [&str; 8] = [
+pub const READ_TOOLS: [&str; 9] = [
     "get_current_book",
     "get_current_position",
     "read_current_page",
@@ -31,6 +38,7 @@ pub const READ_TOOLS: [&str; 8] = [
     "read_chapter",
     "list_highlights",
     "list_notes",
+    "read_last_session",
 ];
 
 /// The ReadYomu tools that write, approved the same way: they only create and edit

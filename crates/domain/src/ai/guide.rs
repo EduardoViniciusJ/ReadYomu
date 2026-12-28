@@ -97,6 +97,7 @@ fn purpose(tool: &str) -> &'static str {
         "read_chapter" => "the text of one chapter.",
         "list_highlights" => "the user's highlights, with their notes.",
         "list_notes" => "every note of the user, on its own or on a highlight.",
+        "read_last_session" => "what the user read the last time, with its text.",
         "create_note" => "writes a note on the page the user is at.",
         "edit_note" => "changes the text of a note.",
         "create_highlight" => "highlights the text the user has selected.",

@@ -1,7 +1,8 @@
 import type { AgentCommand, AiAction, AiAgent, AiChats, Terminals } from "../../contracts";
 import { errorKey } from "../../errors";
 import type { MessageKey } from "../../i18n";
-import { TerminalSession } from "./session";
+import { planAsk } from "./ask";
+import { type Asked, TerminalSession } from "./session";
 
 /** The same limit as in Rust, which refuses one more. */
 export const MAX_CHATS = 6;
@@ -29,9 +30,21 @@ export interface ChatList {
   shown: Chat | null;
   /** The saved tabs could not be read, or one could not be forgotten. */
   error: MessageKey | null;
+  /** Rust is making the line of a new chat that starts with a request. */
+  asking: boolean;
 }
 
-const EMPTY: ChatList = { chats: [], shown: null, error: null };
+/** The MCP prompt of the skill, as Claude Code names it (StudySkill in crates/domain). */
+const EXPLAIN = "/mcp__readyomu__explain_selection";
+
+const ASKED_NOTICES: Record<Asked, MessageKey | null> = {
+  sent: null,
+  busy: "askBusy",
+  narrow: "askNarrow",
+  unsent: "askNotSent",
+};
+
+const EMPTY: ChatList = { chats: [], shown: null, error: null, asking: false };
 
 /**
  * The chats of an open book. They belong to the reader, not to the panel: hiding
@@ -82,12 +95,12 @@ export class Chats {
   }
 
   /** Opens a tab where the line, made by Rust, is typed. */
-  start(agent: AiAgent, action: AiAction, { line, chat }: AgentCommand): void {
+  start(agent: AiAgent, action: AiAction, { line, again, chat }: AgentCommand): void {
     this.open({
       agent,
       number: chat?.number,
       savedId: chat?.id ?? null,
-      session: new TerminalSession(this.backend, this.bookId, line),
+      session: new TerminalSession(this.backend, this.bookId, line, again),
       notice: action === "start" && !chat ? "chatNotSaved" : null,
     });
   }
@@ -108,6 +121,38 @@ export class Chats {
       this.change(key, { busy: false, session, notice: fresh ? (saved ? "chatFresh" : "chatNotSaved") : null });
     } catch (reason) {
       this.change(key, { busy: false, error: errorKey(reason) });
+    }
+  }
+
+  /**
+   * "Explain with AI": the request goes to the open conversation, or starts a new chat.
+   * `last` is the program started last; `reveal` brings the AI tab to the screen.
+   */
+  async explain(last: AiAgent | null, reveal: () => void): Promise<void> {
+    if (this.list.asking) return;
+    const plan = planAsk(this.list.chats, this.list.shown, last);
+    this.set({ error: null, asking: true });
+    if (plan.kind === "type") await this.askIn(plan.chat);
+    // Only now: showing the terminal may change its size, and the program would redraw its screen.
+    reveal();
+    if (plan.kind === "start") await this.startAsking(plan.agent);
+    if (plan.kind === "refuse") this.set({ error: plan.why });
+    // The message asks to choose a program: the list of them has to be there.
+    if (plan.kind === "refuse" && plan.why === "askNoProgram") this.show(null);
+    this.set({ asking: false });
+  }
+
+  private async askIn({ key, session }: Chat): Promise<void> {
+    const asked = (await session?.ask(EXPLAIN)) ?? "busy";
+    this.change(key, { notice: ASKED_NOTICES[asked] });
+    this.show(this.find(key));
+  }
+
+  private async startAsking(agent: AiAgent): Promise<void> {
+    try {
+      this.start(agent, "start", await this.backend.aiAgentCommand(this.bookId, agent, "start", undefined, "explain_selection"));
+    } catch (reason) {
+      this.set({ error: errorKey(reason) });
     }
   }
 
@@ -144,11 +189,13 @@ export class Chats {
     // The book closed while Rust made the line: a saved tab waits there.
     if (this.disposed) return;
     if (this.list.chats.length >= MAX_CHATS) {
+      // The last place was taken while Rust made the line.
+      this.set({ error: "askChatsFull" });
       if (chat.savedId) this.forget(chat.savedId);
       return;
     }
     const created = this.create(chat);
-    this.set({ chats: [...this.list.chats, created], shown: created });
+    this.set({ chats: [...this.list.chats, created], shown: created, error: null });
   }
 
   /** `others` are the tabs whose names are taken. */

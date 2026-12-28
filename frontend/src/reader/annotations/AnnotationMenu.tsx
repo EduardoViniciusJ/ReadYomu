@@ -4,6 +4,7 @@ import type { Point } from "../../canvas/model";
 import type { Highlight, HighlightColor, NotePlace } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookSelection, ShownAnnotation } from "../types";
+import { ExplainButton } from "../explain/ExplainButton";
 import { COLORS, lastColor, rememberColor } from "./colors";
 import { HighlightMenu, NoteMenu, SelectionMenu } from "./menus";
 import { NoteForm } from "./NoteForm";
@@ -23,11 +24,13 @@ interface AnnotationMenuProps {
   /** The user started writing: losing the selection no longer closes the menu. */
   onWriting: () => void;
   onPull?: (highlight: Highlight, at?: Point) => void;
+  /** Asks the AI to explain the selected text. */
+  onExplain?: () => void;
   t: Messages;
 }
 
 /** The menu over the book. Give it a `key` per target, so each one starts fresh. */
-export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull, t }: AnnotationMenuProps) {
+export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull, onExplain, t }: AnnotationMenuProps) {
   const anchor = useRef({ getBoundingClientRect: () => target.rect });
   const content = useRef<HTMLDivElement>(null);
   const [writing, setWriting] = useState(target.kind === "here");
@@ -62,6 +65,13 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
     if (note) return annotations.editNote(note.id, text);
     return target.kind === "here" ? annotations.addNote(target.place, text) : Promise.resolve(false);
   };
+
+  // The selection stays in the book: the AI reads it.
+  const ask = () => {
+    onClose(false);
+    onExplain?.();
+  };
+  const explain = onExplain && <ExplainButton onClick={ask} t={t} />;
 
   const paints = place !== null || highlight !== undefined;
   useMenuKeys(!writing, content, (key) => {
@@ -105,7 +115,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
         side="bottom"
         sideOffset={8}
         collisionPadding={8}
-        className="max-w-[32rem] p-1.5"
+        className="max-w-[36rem] p-1.5"
         // The selection stays in the book, ready for Ctrl+C or to be extended.
         onOpenAutoFocus={(event) => target.kind === "selection" && event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
@@ -125,7 +135,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
             t={t}
           />
         ) : target.kind === "selection" ? (
-          <SelectionMenu selection={target.selection} onPaint={paint} onWrite={write} onPull={onPull && ((at) => void pull(at))} onDone={() => onClose(true)} t={t} />
+          <SelectionMenu selection={target.selection} onPaint={paint} onWrite={write} onPull={onPull && ((at) => void pull(at))} onDone={() => onClose(true)} extra={explain} t={t} />
         ) : highlight ? (
           <HighlightMenu
             highlight={highlight}

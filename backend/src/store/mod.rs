@@ -16,6 +16,7 @@ pub mod migrations;
 mod notebooks;
 mod notes;
 mod pages;
+mod passages;
 mod pdf_views;
 mod positions;
 mod reading;
@@ -68,6 +69,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v12.sql"),
     include_str!("library_v13.sql"),
     include_str!("library_v14.sql"),
+    include_str!("library_v15.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
@@ -136,7 +138,7 @@ impl Store {
 }
 
 /// `readyomu.db`: books, positions, bookmarks, collections, highlights, notes,
-/// canvases, reading time, chat tabs and the memory of the AI.
+/// canvases, reading time, passages read, chat tabs and the memory of the AI.
 #[derive(Debug)]
 pub struct Library(Mutex<Connection>);
 

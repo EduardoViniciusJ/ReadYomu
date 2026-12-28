@@ -1,12 +1,17 @@
-//! The MCP tools. Each one asks the app and passes the answer on as text.
+//! The MCP tools. Each one asks the app and passes the answer on as text. The prompts
+//! are in `prompts.rs`.
 
 use std::{io, path::PathBuf};
 
 use readyomu_protocol::Tool;
 use rmcp::{
     RoleServer, ServerHandler, ServiceExt,
-    handler::server::{router::tool::ToolRouter, wrapper::Parameters},
+    handler::server::{
+        router::{prompt::PromptRouter, tool::ToolRouter},
+        wrapper::Parameters,
+    },
     model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig},
+    prompt_handler,
     schemars::JsonSchema,
     tool, tool_handler, tool_router,
     transport::async_rw::AsyncRwTransport,
@@ -30,6 +35,13 @@ they have read. Write notes and highlights only when the user asks. Nothing can 
 pub struct Cursor {
     /// The `next` value of the previous answer; leave out to start.
     cursor: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct SessionCursor {
+    /// The `next` value of the previous answer; leave out to start.
+    cursor: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -154,6 +166,7 @@ pub struct UserFact {
 pub struct ReadYomu {
     data_dir: PathBuf,
     tool_router: ToolRouter<Self>,
+    prompt_router: PromptRouter<Self>,
 }
 
 #[tool_router]
@@ -162,6 +175,7 @@ impl ReadYomu {
         Self {
             data_dir,
             tool_router: Self::tool_router(),
+            prompt_router: Self::prompt_router(),
         }
     }
 
@@ -237,6 +251,19 @@ impl ReadYomu {
     )]
     async fn list_notes(&self, Parameters(args): Parameters<Cursor>) -> CallToolResult {
         self.ask(Tool::ListNotes {
+            cursor: args.cursor,
+        })
+        .await
+    }
+
+    #[tool(
+        description = "What the reader read in the last session of the open book, before the one going on now: the text, the `passages` it comes from, each from `chapter` to `lastChapter`, where they stopped (`stoppedIn`) and how long ago. `session.current` is true when it is the session going on, because there is no other. Long text comes in pieces: call again with `cursor` set to `next` until `next` is null."
+    )]
+    async fn read_last_session(
+        &self,
+        Parameters(args): Parameters<SessionCursor>,
+    ) -> CallToolResult {
+        self.ask(Tool::ReadLastSession {
             cursor: args.cursor,
         })
         .await
@@ -345,9 +372,13 @@ impl ReadYomu {
 }
 
 #[tool_handler(router = self.tool_router)]
+#[prompt_handler(router = self.prompt_router)]
 impl ServerHandler for ReadYomu {
     fn get_info(&self) -> ServerConfig {
-        let capabilities = ServerCapabilities::builder().enable_tools().build();
+        let capabilities = ServerCapabilities::builder()
+            .enable_tools()
+            .enable_prompts()
+            .build();
         ServerConfig::new(capabilities)
             .with_server_info(Implementation::new("readyomu", env!("CARGO_PKG_VERSION")))
             .with_instructions(INSTRUCTIONS)
@@ -370,6 +401,12 @@ pub fn message(code: &str) -> String {
         "no_selection" => "Nothing is selected in the book. Ask the reader to select the text.",
         "chapter_not_found" => {
             "There is no chapter with this number. Call get_current_position to see the chapters."
+        }
+        "no_session_recorded" => {
+            "ReadYomu has no reading session of this book yet. Tell the user; get_current_position says where they are."
+        }
+        "session_changed" => {
+            "The reader read more since the last piece, so the text changed. Call read_last_session again without `cursor`."
         }
         "another_book_open" => {
             "The user has another book open now. Call get_current_book and confirm with them."

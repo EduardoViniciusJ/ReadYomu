@@ -15,6 +15,7 @@ mod memory;
 mod notebook;
 mod pages;
 mod passage;
+mod passages;
 mod pdf_view;
 mod reading;
 mod search;
@@ -25,10 +26,12 @@ mod terminal;
 
 pub use ai::{
     AiAction, AiAgent, AiPaths, AiSettings, CLAUDE_CONFIG_FILE, CLAUDE_GUIDE, CLAUDE_GUIDE_FILE,
-    Chat, ClaudeServer, Conversation, GUIDE_FILE, MAX_PROGRAM_PATH, MCP_SERVER, MEMORY_TOOLS,
-    McpConfig, McpPaths, OPENCODE_CONFIG_FILE, OpencodeServer, ProgramRef, READ_TOOLS, Shell,
-    WRITE_TOOLS, assistant_guide, chat_line, check_program_name, check_program_path, login_line,
-    mcp_config, quote, start_line,
+    Chat, ClaudeServer, Conversation, DEFAULT_QUIZ_QUESTIONS, GUIDE_FILE, MAX_PROGRAM_PATH,
+    MAX_QUIZ_QUESTIONS, MCP_SERVER, MEMORY_TOOLS, McpConfig, McpPaths, OPENCODE_CONFIG_FILE,
+    OpencodeServer, ProgramRef, READ_TOOLS, SKILL_FILE, SKILL_POLICY_FILE, SKILLS_DIR, Shell,
+    StudyRequest, StudySkill, WRITE_TOOLS, ask_line, assistant_guide, chat_line,
+    check_program_name, check_program_path, login_line, mcp_config, quote, skill_file,
+    skill_policy, start_line, study_prompt,
 };
 pub use annotation::{
     HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_HIGHLIGHT_PAGES, MAX_NOTE_UNITS,
@@ -65,6 +68,10 @@ pub use memory::{
 pub use notebook::{MAX_NOTEBOOK_UNITS, check_notebook};
 pub use pages::{PageMark, page_at};
 pub use passage::{MAX_PASSAGE_CHARS, PassageQuery, PassageSearch, TextSpan, same_letters};
+pub use passages::{
+    MAX_PASSAGES, PassageStep, ReadPassage, ReadSession, SESSION_GAP_MS, follow, last_session,
+    surplus,
+};
 pub use pdf_view::{ContentAreas, PageTurn, PdfView};
 pub use reading::{
     Arrival, Columns, PageTheme, Progress, ReadingFont, ReadingSettings, ReadingSettingsInput,
