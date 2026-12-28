@@ -2,9 +2,9 @@ import { type MouseEvent, type RefObject, useCallback, useEffect, useRef, useSta
 import type { Highlight } from "../../contracts";
 import { readable, textRects } from "../annotations/quote";
 import type { BookSelection, BookViewProps, ShownAnnotation } from "../types";
-import { MAX_PAGES, movedIn, pageIndex, placeOf } from "./highlights";
+import { MAX_PAGES, movedIn, placeOf } from "./highlights";
+import { layersOf, pageIndex, pointIn, sheetOf } from "./sheets";
 
-const READY = "[data-text-ready]";
 /** The menu of a selection follows the text this long after the scrolling stops. */
 const SETTLED = 200;
 
@@ -30,9 +30,11 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
     if (!element || pressed.current) return;
     const range = selectedIn(element);
     const pages = range ? pagesOf(element, range) : [];
-    const layers = pages.flatMap((page) => element.querySelector<HTMLElement>(`[data-page="${page}"] ${READY}`) ?? []);
-    waiting.current = pages.length > 0 && pages.length <= MAX_PAGES && layers.length < pages.length;
+    const drawn = pages.map((page) => layersOf(element, page));
+    waiting.current = pages.length <= MAX_PAGES && drawn.some((layers) => layers.length === 0);
     if (waiting.current) return;
+    // Of two halves with the same text, the ones the selection goes through.
+    const layers = range ? drawn.flat().filter((layer) => range.intersectsNode(layer)) : [];
     const next = range && selectionOf(element, range, pages, layers);
     if (!next && !selecting.current) return;
     selecting.current = next !== null;
@@ -66,7 +68,18 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
     const keyUp = (event: KeyboardEvent) => {
       if (event.shiftKey || event.key === "Shift" || event.ctrlKey) later();
     };
+    // From one half of a page to the other, the browser has part of the text twice.
+    const copy = (event: ClipboardEvent) => {
+      const range = selectedIn(element);
+      const layers = range ? pagesOf(element, range).flatMap((page) => layersOf(element, page)).filter((layer) => range.intersectsNode(layer)) : [];
+      const isTwice = layers.some((layer, at) => at > 0 && layer.closest("[data-half]") && pageOf(layer) === pageOf(layers[at - 1] as HTMLElement));
+      const place = range && isTwice && layers.length <= 2 * MAX_PAGES ? placeOf(layers, range) : null;
+      if (!place) return;
+      event.clipboardData?.setData("text/plain", place.quote);
+      event.preventDefault();
+    };
     element.addEventListener("pointerdown", down);
+    document.addEventListener("copy", copy);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     window.addEventListener("blur", up);
@@ -75,6 +88,7 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
     return () => {
       clearTimeout(settling.current);
       element.removeEventListener("pointerdown", down);
+      document.removeEventListener("copy", copy);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       window.removeEventListener("blur", up);
@@ -88,7 +102,7 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
   useEffect(() => {
     if (waiting.current) report();
     for (const highlight of highlights) {
-      const layer = scroller.current?.querySelector<HTMLElement>(`[data-page="${highlight.segment}"] ${READY}`);
+      const [layer] = scroller.current ? layersOf(scroller.current, highlight.segment) : [];
       if (!layer || lookedFor.current.has(highlight.id)) continue;
       lookedFor.current.add(highlight.id);
       const place = movedIn(layer, highlight);
@@ -139,6 +153,8 @@ function selectedIn(scroller: HTMLElement): Range | null {
   return scroller.contains(range.commonAncestorContainer) ? range : null;
 }
 
+const pageOf = (layer: HTMLElement) => pageIndex(layer.closest("[data-page]") ?? layer);
+
 /** From the first page to the last one, also the ones in between that are not drawn. */
 function pagesOf(scroller: HTMLElement, range: Range): number[] {
   const touched = Array.from(scroller.querySelectorAll("[data-page]")).filter((page) => range.intersectsNode(page));
@@ -162,9 +178,7 @@ function selectionOf(scroller: HTMLElement, range: Range, pages: number[], layer
 /** The newest one wins where two meet. */
 function highlightAt(page: Element | null, { clientX, clientY }: MouseEvent, highlights: Highlight[]): string | null {
   if (!page) return null;
-  const { left, top, width, height } = page.getBoundingClientRect();
-  const x = (clientX - left) / width;
-  const y = (clientY - top) / height;
+  const { x, y } = pointIn(sheetOf(page), { x: clientX, y: clientY });
   const index = pageIndex(page);
   const isHit = ({ anchor }: Highlight) =>
     "parts" in anchor &&
@@ -176,7 +190,12 @@ function highlightAt(page: Element | null, { clientX, clientY }: MouseEvent, hig
 function shownHighlight(scroller: HTMLElement | null, id: string): ShownAnnotation | null {
   if (!scroller) return null;
   const painted = Array.from(scroller.querySelectorAll<HTMLElement>("[data-highlight]")).filter(({ dataset }) => dataset.highlight === id);
-  const rects = painted.flatMap((part) => Array.from(part.children, (line) => line.getBoundingClientRect()));
+  const rects = painted.flatMap((part) => {
+    const half = part.closest("[data-half]")?.getBoundingClientRect();
+    const lines = Array.from(part.children, (line) => line.getBoundingClientRect());
+    // The other half of the page has it too, out of sight.
+    return half ? lines.filter(({ left, right }) => right > half.left && left < half.right) : lines;
+  });
   const rect = rects.filter((one) => isOnScreen(one, scroller)).at(-1);
   return rect ? { kind: "highlight", id, rect } : null;
 }

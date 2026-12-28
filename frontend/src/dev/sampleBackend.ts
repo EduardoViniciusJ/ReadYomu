@@ -7,6 +7,7 @@ import type {
   BookStatus,
   BookSummary,
   Bookmark,
+  PdfPageView,
   ReadingDay,
   ReadingPosition,
   ReadingSettings,
@@ -130,6 +131,7 @@ export function sampleBackend(count: number): Backend {
   };
   const positions = new Map<string, ReadingPosition>();
   const bookmarks = new Map<string, Bookmark[]>();
+  const pdfViews = new Map<string, PdfPageView>();
   return {
     getState: async () => state,
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
@@ -161,8 +163,8 @@ export function sampleBackend(count: number): Backend {
     readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
     readBookRange: () => Promise.reject({ code: "reader_unavailable" }),
     getReadingPosition: async (bookId) => positions.get(bookId) ?? null,
-    saveReadingPosition: async (bookId, { cfi, progress, segment, offset }) => {
-      positions.set(bookId, { cfi, progress, segment, offset });
+    saveReadingPosition: async (bookId, { visibleEnd: _end, arrivedBy: _how, ...position }) => {
+      positions.set(bookId, position);
     },
     markReadUntilHere: async () => {},
     updatesEnabled: async () => false,
@@ -194,6 +196,8 @@ export function sampleBackend(count: number): Backend {
     },
     ...sampleAnnotations(),
     ...sampleNotebook(),
+    getPdfView: async (bookId) => pdfViews.get(bookId) ?? { cropMargins: false, splitPages: false, turn: 0, pageTurns: [], content: null },
+    setPdfView: async (bookId, view) => void pdfViews.set(bookId, view),
     ...sampleCanvas(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),

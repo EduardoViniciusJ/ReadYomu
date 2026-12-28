@@ -21,6 +21,8 @@ pub enum DomainError {
     /// Of a card, a group or an arrow.
     CanvasTextTooLong,
     InvalidReadingSettings,
+    /// Pages turned or cut in a way the book cannot show.
+    InvalidPdfView,
     /// A number out of its limits.
     InvalidValue,
     InvalidDailyGoal,
@@ -61,6 +63,7 @@ impl DomainError {
             Self::CanvasFull => "canvas_full",
             Self::CanvasTextTooLong => "canvas_text_too_long",
             Self::InvalidReadingSettings => "invalid_reading_settings",
+            Self::InvalidPdfView => "invalid_pdf_view",
             Self::InvalidValue => "invalid_value",
             Self::InvalidDailyGoal => "invalid_daily_goal",
             Self::InvalidSpeechSettings => "invalid_speech_settings",

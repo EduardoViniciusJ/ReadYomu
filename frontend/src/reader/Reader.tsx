@@ -222,6 +222,7 @@ export function Reader({
       uncover();
       annotationMenu.dismiss();
     },
+    onMark: () => history.leaving(),
   });
   const speedReading = useSpeedReading({ controls, annotations, settings, onSettings: changeSettings, error: shownError, t });
   /** The user went to another place: the voice, speed reading and the jumps start from there. */

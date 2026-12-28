@@ -77,7 +77,8 @@ export function useAnnotationMenu({ annotations, controls, format, t }: Options)
   return { menu, onSelection, onAnnotation, writeHere, showNext, dismiss };
 }
 
-function notePlace(format: BookFormat, { cfi, segment, offset }: BookPlace): NotePlace {
-  const anchor = format === "pdf" ? { page: segment, y: offset / 1000 } : { cfi };
+function notePlace(format: BookFormat, { cfi, segment, offset, x }: BookPlace): NotePlace {
+  const across = x === undefined ? {} : { x: x / 1000 };
+  const anchor = format === "pdf" ? { page: segment, y: offset / 1000, ...across } : { cfi };
   return { segment, offset, anchor };
 }

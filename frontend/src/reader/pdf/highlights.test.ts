@@ -68,6 +68,11 @@ describe("linesOf", () => {
     expect(linesOf([box(50, 100, 100), box(250, 100, 100)], page)).toHaveLength(2);
   });
 
+  it("keeps the lines of a text on its side apart, though they are as tall as each other", () => {
+    const lines = linesOf([box(100, 100, 10, 200), box(100, 302, 10, 48), box(120, 100, 10, 150)], page);
+    expect(lines).toEqual([{ x: 0.2, y: 0.1, w: 0.02, h: 0.25 }, { x: 0.24, y: 0.1, w: 0.02, h: 0.15 }]);
+  });
+
   it("stays inside the page and drops what is out of it", () => {
     expect(linesOf([box(-5, 995, 1000), box(600, 100, 20)], page)).toEqual([{ x: 0, y: 0.995, w: 1, h: 0.005 }]);
   });

@@ -8,6 +8,7 @@ import type { BookSummary } from "./contracts";
 import { DEFAULT_READING_SETTINGS } from "./dev/sampleBackend";
 import { NO_COMFORT } from "./reader/comfort/defaults";
 import type { OpenPdf } from "./reader/pdf/engine";
+import { PLAIN_VIEW } from "./reader/pdf/pieces";
 
 const FILE = Uint8Array.of(37, 80, 68, 70);
 const openPdf = vi.hoisted(() => vi.fn<OpenPdf>());
@@ -45,6 +46,8 @@ const rust = vi.fn((command: string, args: Record<string, unknown>): unknown => 
     }
     case "get_reading_position":
       return saved;
+    case "get_pdf_view":
+      return PLAIN_VIEW;
     case "list_bookmarks":
     case "list_highlights":
     case "list_notes":

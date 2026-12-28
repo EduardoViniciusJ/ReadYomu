@@ -127,8 +127,14 @@ pub struct Rect {
 pub enum NoteAnchor {
     /// EPUB and TXT.
     Text { cfi: String },
-    /// `page` counts from 0; `y` is the height, as a fraction of the page.
-    Pdf { page: u32, y: f64 },
+    /// `page` counts from 0; `y` is the height, as a fraction of the page. `x` is how
+    /// far across, when the page was split or turned: it tells the halves apart.
+    Pdf {
+        page: u32,
+        y: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        x: Option<f64>,
+    },
 }
 
 impl HighlightAnchor {
@@ -161,8 +167,11 @@ impl NoteAnchor {
         check_location(format, at)?;
         let fits = match (format, self) {
             (BookFormat::Epub | BookFormat::Txt, Self::Text { cfi }) => is_cfi(cfi),
-            (BookFormat::Pdf, Self::Pdf { page, y }) => {
-                *page == at.segment && page_exists(*page, page_count) && is_fraction(*y)
+            (BookFormat::Pdf, Self::Pdf { page, y, x }) => {
+                *page == at.segment
+                    && page_exists(*page, page_count)
+                    && is_fraction(*y)
+                    && x.is_none_or(is_fraction)
             }
             _ => false,
         };
@@ -237,11 +246,11 @@ fn part_fits(part: &PagePart, page_count: Option<u32>) -> bool {
         && part.rects.iter().all(rect_fits)
 }
 
-fn page_exists(page: u32, page_count: Option<u32>) -> bool {
+pub(crate) fn page_exists(page: u32, page_count: Option<u32>) -> bool {
     page < page_count.unwrap_or(MAX_PAGES)
 }
 
-fn rect_fits(rect: &Rect) -> bool {
+pub(crate) fn rect_fits(rect: &Rect) -> bool {
     rect.w > 0.0
         && rect.h > 0.0
         && [rect.x, rect.y, rect.x + rect.w, rect.y + rect.h]

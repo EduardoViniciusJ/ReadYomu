@@ -14,6 +14,8 @@ export interface PageSize {
 export interface PdfPosition {
   page: number;
   offset: number;
+  /** How far across, from 0 to 1000, when the page is split or turned; it tells the halves apart. */
+  x?: number;
 }
 
 /** What is on screen, and whether the user scrolled there or asked to go there. */
@@ -21,6 +23,11 @@ export interface PdfStep {
   start: PdfPosition;
   end: PdfPosition;
   arrivedBy: ArrivedBy;
+  /** With pages split or turned, their places alone do not tell these three. */
+  progress?: number;
+  has?: (place: PdfPosition) => boolean;
+  /** Goes up in the order of reading; another function when that order changes. */
+  order?: (place: PdfPosition) => number;
 }
 
 /** The pages side by side: one, or two like an open book. */

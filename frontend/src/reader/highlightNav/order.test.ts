@@ -32,6 +32,28 @@ describe("navigable", () => {
   });
 });
 
+describe("a sheet split in two", () => {
+  // The whole left page, then the right one.
+  const order = ({ segment, offset, x = 0 }: { segment: number; offset: number; x?: number }) => segment + (offset / 1000 + (x > 500 ? 1 : 0)) / 2;
+  const onSheet = (id: string, offset: number, x: number) => highlight(id, { segment: 1, offset, anchor: { parts: [{ page: 1, start: 0, end: 1, rects: [{ x, y: offset / 1000, w: 0.1, h: 0.02 }] }] } });
+  const list = [onSheet("right top", 100, 0.6), onSheet("left bottom", 900, 0.1), onSheet("right bottom", 900, 0.6), onSheet("left top", 100, 0.1)];
+
+  it("is read one half after the other", () => {
+    expect(ids(navigable(list, null, order))).toEqual(["left top", "left bottom", "right top", "right bottom"]);
+  });
+
+  it("goes on from the half on screen", () => {
+    const sorted = navigable(list, null, order);
+    expect(neighbor(sorted, null, { segment: 1, offset: 0, x: 750 }, 1, order)?.id).toBe("right top");
+    expect(neighbor(sorted, null, { segment: 1, offset: 0, x: 750 }, -1, order)?.id).toBe("left bottom");
+  });
+
+  it("has on screen only what the view says", () => {
+    const visible = { start: at(1), end: at(1, 1000), has: ({ x = 0 }: { x?: number }) => x > 500 };
+    expect([250, 750].map((x) => onScreen({ segment: 1, offset: 100, x }, visible))).toEqual([false, true]);
+  });
+});
+
 describe("onScreen", () => {
   const visible = { start: at(0, 100), end: at(3, 0) };
 

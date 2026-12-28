@@ -159,7 +159,15 @@ export function where(item: Highlight | BookNote, format: BookFormat, t: Message
 export function placeOf(item: Highlight | BookNote): Omit<BookPlace, "quote"> | null {
   if (item.segment === null || item.offset === null) return null;
   const cfi = item.anchor && "cfi" in item.anchor ? item.anchor.cfi : "";
-  return { segment: item.segment, offset: item.offset, cfi };
+  const x = acrossOf(item);
+  return { segment: item.segment, offset: item.offset, cfi, ...(x !== null && { x }) };
+}
+
+/** In a PDF, how far across the page it is: a sheet may be split in two. */
+function acrossOf({ anchor }: Highlight | BookNote): number | null {
+  const first = anchor && "parts" in anchor ? anchor.parts[0]?.rects[0] : undefined;
+  const x = first ? first.x + first.w / 2 : anchor && "page" in anchor ? anchor.x : undefined;
+  return x === undefined ? null : Math.round(x * 1000);
 }
 
 function matches({ kind, item }: Item, color: HighlightColor | null, withNote: boolean): boolean {

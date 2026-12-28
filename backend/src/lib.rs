@@ -18,6 +18,7 @@ mod notebook;
 mod notes_document;
 pub mod notes_export;
 pub mod notes_folder;
+mod pdf_view;
 mod places;
 mod preferences;
 pub mod pty;
@@ -92,6 +93,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::annotations::export_notes_folder,
             ipc::notebook::get_notebook,
             ipc::notebook::set_notebook,
+            ipc::pdf_view::get_pdf_view,
+            ipc::pdf_view::set_pdf_view,
             ipc::canvas::list_canvases,
             ipc::canvas::get_canvas,
             ipc::canvas::save_canvas,

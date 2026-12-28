@@ -72,6 +72,20 @@
   }
 }
 
+/* A page the PDF itself says is turned: pdf.js lays its text out upright and leaves
+   the turning to these. */
+.pdf-text-layer[data-main-rotation="90"] {
+  transform: rotate(90deg) translateY(-100%);
+}
+
+.pdf-text-layer[data-main-rotation="180"] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+
+.pdf-text-layer[data-main-rotation="270"] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
 /* Out of the screen it is empty, but as wide as in the last size of the window. */
 .pdf-text-layer:not([data-text-layer]) {
   display: none;

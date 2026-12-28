@@ -107,6 +107,28 @@ describe("] and [", () => {
   });
 });
 
+describe("going back", () => {
+  const back = () => screen.getByRole<HTMLButtonElement>("button", { name: t.placeBack });
+
+  it("returns from the mark of a highlight", async () => {
+    const { controls, at } = await open();
+    await click("Destaque: third");
+    await at(7);
+    expect(back().disabled).toBe(false);
+    await click(t.placeBack);
+    expect(controls.goToPlace).toHaveBeenCalledExactlyOnceWith({ segment: 1, offset: 0, cfi: "" });
+  });
+
+  it("does not keep the ones gone through with ] and [", async () => {
+    const { at } = await open();
+    await key("]");
+    await at(4);
+    await key("[");
+    await at(2);
+    expect(back().disabled).toBe(true);
+  });
+});
+
 describe("the footer", () => {
   it("goes with its arrows and filters by color", async () => {
     const { controls } = await open();

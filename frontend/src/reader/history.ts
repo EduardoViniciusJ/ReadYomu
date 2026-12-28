@@ -70,7 +70,7 @@ export class PlaceHistory {
 
 /** The CFI may be written in more than one way for the same place. */
 function isSame(a: HistoryPlace, b: HistoryPlace | null | undefined): boolean {
-  return a.segment === b?.segment && a.offset === b.offset;
+  return a.segment === b?.segment && a.offset === b.offset && a.x === b.x;
 }
 
 function keep(places: HistoryPlace[], place: HistoryPlace) {

@@ -1,10 +1,11 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, BookSummary, ReadingStep } from "../contracts";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
 import { messages } from "../i18n";
 import type { OpenPdf } from "./pdf/engine";
 import { PdfView } from "./PdfView";
+import { bookmarksOn } from "./useBookmarks";
 
 // The real pdf.js stays out of jsdom: the view gets a three-page fake.
 const openPdf = vi.hoisted(() => ({ current: null as OpenPdf | null }));
@@ -85,6 +86,42 @@ describe("PdfView", () => {
     } satisfies ReadingStep);
   });
 
+  it("shows the pages as they were left in this book, and saves a change", async () => {
+    const backend = sampleBackend(0);
+    const kept = { cropMargins: false, splitPages: false, turn: 90 as const, pageTurns: [], content: null };
+    await backend.setPdfView(book.id, kept);
+    const set = vi.spyOn(backend, "setPdfView");
+    const { onReady, onError } = show(backend);
+    await waitFor(() => expect(onReady).toHaveBeenCalled());
+    expect(document.querySelector<HTMLElement>("[data-sheet]")?.dataset.sheet).toBe("90");
+    fireEvent.click(screen.getByRole("button", { name: t.arrangePages }));
+    fireEvent.click(screen.getByRole("button", { name: `${t.turnAllPages} ${t.turnLeft}` }));
+    expect(set).toHaveBeenCalledExactlyOnceWith(book.id, { ...kept, turn: 0 });
+    set.mockRejectedValueOnce({ code: "invalid_pdf_view" });
+    fireEvent.click(screen.getByLabelText(t.splitPages));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith("errorInvalidPdfView"));
+  });
+
+  it("opens in the half of the sheet it was left in, and marks and saves that half", async () => {
+    const wide = { width: 1200, height: 800 };
+    const opened = openPdf.current?.(async () => ({ size: 0, bytes: new Uint8Array() }), () => {});
+    const document = await opened?.promise;
+    const page = async (index: number) => ({ ...(await document!.page(index)), size: wide });
+    openPdf.current = () => ({ promise: Promise.resolve({ ...document!, page }), destroy: async () => {} });
+    const backend = sampleBackend(0);
+    await backend.setPdfView(book.id, { cropMargins: false, splitPages: true, turn: 0, pageTurns: [], content: null });
+    const place = { cfi: "", progress: 0.4, segment: 1, offset: 200, x: 750 };
+    await backend.saveReadingPosition(book.id, { ...place, visibleEnd: { segment: 1, offset: 1000 }, arrivedBy: "reading" });
+    const save = vi.spyOn(backend, "saveReadingPosition");
+    const { onReady, onLocation } = show(backend);
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save).toHaveBeenLastCalledWith(book.id, expect.objectContaining({ segment: 1, offset: 200, x: 750, progress: 0.4 }));
+    expect(onReady.mock.calls[0]?.[1].place()).toEqual({ cfi: "", quote: "", segment: 1, offset: 200, x: 750 });
+    const { visible } = onLocation.mock.lastCall?.[0];
+    const bookmark = (x: number) => ({ id: String(x), segment: 1, offset: 200, x, cfi: "", quote: "", label: null, createdAt: 0 });
+    expect(bookmarksOn([bookmark(250), bookmark(750)], visible).map(({ id }) => id)).toEqual(["750"]);
+  });
+
   it("turns the page with the frame's arrows", async () => {
     const { onReady, onLocation } = show(sampleBackend(0));
     await waitFor(() => expect(onReady).toHaveBeenCalled());
@@ -158,6 +195,30 @@ describe("PdfView", () => {
     await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(expect.objectContaining({ chapter: "Cover", page: { current: "2", last: "4", approximate: false } })));
     controls.goTo("");
     controls.goTo("x:y");
+  });
+
+  it("has the chapters on the scale of the footer, also once the sheets are split", async () => {
+    const outline = [
+      { label: "Left", place: { page: 1, offset: 500 }, items: [] },
+      { label: "After", place: { page: 2, offset: 0 }, items: [] },
+    ];
+    const opened = openPdf.current?.(async () => ({ size: 0, bytes: new Uint8Array() }), () => {});
+    const document = await opened?.promise;
+    const page = async (index: number) => ({ ...(await document!.page(index)), size: { width: 1200, height: 800 } });
+    openPdf.current = () => ({ promise: Promise.resolve({ ...document!, page, outline: async () => outline }), destroy: async () => {} });
+    const { onReady, onToc, onLocation } = show(sampleBackend(0));
+    const starts = () => onToc.mock.lastCall?.[0].map(({ start }: { start: number }) => start);
+    await waitFor(() => expect(starts()).toEqual([0.375, 0.5]));
+    fireEvent.click(screen.getByRole("button", { name: t.arrangePages }));
+    fireEvent.click(screen.getByLabelText(t.splitPages));
+    // Halfway down the left page is a quarter of the sheet.
+    await waitFor(() => expect(starts()).toEqual([0.3125, 0.5]));
+    const controls = onReady.mock.calls[0]?.[1];
+    controls.goTo("1:500");
+    await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(expect.objectContaining({ progress: 0.3125, chapter: "Left", chapterEnd: 0.5 })));
+    // The right page is after it, though higher up.
+    controls.goToPlace({ segment: 1, offset: 100, cfi: "", x: 750 });
+    await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(expect.objectContaining({ progress: 0.3875, chapter: "Left", chapterEnd: 0.5 })));
   });
 
   // At the very top of the screen, a rounded pixel made the view scroll it down a third,

@@ -38,6 +38,10 @@ describe("markSources", () => {
     expect(markSources([onPage], [beside], [], null).map(({ place }) => place.cfi)).toEqual(["", ""]);
   });
 
+  it("keeps how far across the page a bookmark is", () => {
+    expect(markSources([], [], [{ ...bookmark, cfi: "", x: 750 }], null)[0]?.place).toEqual({ segment: 4, offset: 0, cfi: "", x: 750 });
+  });
+
   it("filters only the highlights by color", () => {
     expect(ids(markSources([yellow, green], [note("note")], [bookmark], "green"))).toEqual(["green", "note", "mark"]);
   });

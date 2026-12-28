@@ -82,7 +82,7 @@ async function show(props: Partial<ShownProps> = {}, pdf = fakePdf()) {
 
 const pagesOnScreen = () => [...document.querySelectorAll("[data-page]")].map((page) => Number(page.getAttribute("data-page")));
 const pagesWithText = () =>
-  [...document.querySelectorAll("[data-text-layer]")].map((layer) => Number(layer.parentElement?.getAttribute("data-page")));
+  [...document.querySelectorAll("[data-text-layer]")].map((layer) => Number(layer.closest("[data-page]")?.getAttribute("data-page")));
 const top = (position: PdfPosition, scale = 1, count = 1000) =>
   scrollTopFor(buildLayout(Array.from({ length: count }, () => SIZE), scale), position);
 

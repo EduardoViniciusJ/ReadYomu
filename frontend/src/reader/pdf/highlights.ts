@@ -1,34 +1,32 @@
 // The places of highlights in a PDF: units of the text of each page, and the painted
 // rectangles as fractions of the page, so that no zoom changes them.
 import type { HighlightPlace, PagePart, PageRect } from "../../contracts";
-import { contextOf, findAgain, readable, sameText, spanOf, textRects } from "../annotations/quote";
+import { contextOf, findAgain, readable, sameText, type Span, spanOf, textRects } from "../annotations/quote";
 import { rangeAt } from "../textMatch";
+import { pageIndex, sheetOf, uprightRect } from "./sheets";
 
 /** The same limit as Rust's. */
 export const MAX_PAGES = 20;
 
-export const pageIndex = (page: Element) => Number(page.getAttribute("data-page"));
-
 /**
  * The place of a selection over the text layers of the pages, given in order. Null when
  * no text is in it. Pages with no text in the selection, such as a picture, are left out.
+ * The halves of a page have a copy of its text each: from one to the other is one part.
  */
 export function placeOf(layers: HTMLElement[], range: Range): HighlightPlace | null {
   const parts: PagePart[] = [];
   const quotes: string[] = [];
   let prefix = "";
   let suffix = "";
-  for (const layer of layers) {
-    const page = layer.closest("[data-page]");
-    const span = spanOf(layer, within(layer, range));
-    if (!page || !span) continue;
+  for (const { page, layer, span } of spansOf(layers, range)) {
     const exact = rangeAt(layer, span.start, span.end);
-    const rects = linesOf(textRects(exact), page.getBoundingClientRect());
+    const sheet = sheetOf(layer);
+    const rects = linesOf(textRects(exact), sheet.box).map((rect) => uprightRect(sheet, rect));
     if (rects.length === 0) continue;
     const context = contextOf(layer.textContent ?? "", span);
     if (parts.length === 0) prefix = context.prefix;
     suffix = context.suffix;
-    parts.push({ page: pageIndex(page), ...span, rects });
+    parts.push({ page, ...span, rects });
     // The lines of a page are not paragraphs.
     quotes.push(readable(exact, " "));
   }
@@ -36,6 +34,23 @@ export function placeOf(layers: HTMLElement[], range: Range): HighlightPlace | n
   if (!first) return null;
   const offset = Math.round((first.rects[0]?.y ?? 0) * 1000);
   return { segment: first.page, offset, anchor: { parts }, quote: quotes.join(" "), prefix, suffix };
+}
+
+/** What is selected of each page. */
+function spansOf(layers: HTMLElement[], range: Range): { page: number; layer: HTMLElement; span: Span }[] {
+  const found: { page: number; layer: HTMLElement; span: Span }[] = [];
+  for (const layer of layers) {
+    const box = layer.closest("[data-page]");
+    const span = spanOf(layer, within(layer, range));
+    if (!box || !span) continue;
+    const page = pageIndex(box);
+    const other = found.at(-1);
+    // It leaves one copy of the text at its end and comes into the other at its start.
+    if (other?.page === page) other.span = { start: other.span.start, end: span.end };
+    else found.push({ page, layer, span });
+  }
+  // The text of the second half may come first in the file.
+  return found.map(({ span: { start, end }, ...rest }) => ({ ...rest, span: { start: Math.min(start, end), end: Math.max(start, end) } }));
 }
 
 /** The part of a range inside `root`; it must touch it. */
@@ -48,6 +63,15 @@ function within(root: Node, range: Range): Range {
 
 /** pdf.js gives a box per run of text: those of one line become one, as fractions of the page. */
 export function linesOf(boxes: DOMRect[], page: DOMRect): PageRect[] {
+  // Text on its side has its lines from top to bottom.
+  const taller = boxes.reduce((sum, { left, top, right, bottom }) => sum + (bottom - top) - (right - left), 0);
+  if (boxes.length < 2 || taller <= 0) return rowsOf(boxes, page);
+  return rowsOf(boxes.map(onItsSide), onItsSide(page)).map(({ x, y, w, h }) => ({ x: y, y: x, w: h, h: w }));
+}
+
+const onItsSide = ({ left, top, right, bottom, width, height }: DOMRect) => ({ left: top, top: left, right: bottom, bottom: right, width: height, height: width }) as DOMRect;
+
+function rowsOf(boxes: DOMRect[], page: DOMRect): PageRect[] {
   const lines: { left: number; top: number; right: number; bottom: number }[] = [];
   for (const { left, top, right, bottom } of boxes) {
     const line = lines.at(-1);

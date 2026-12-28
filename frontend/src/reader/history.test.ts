@@ -3,6 +3,18 @@ import { type HistoryPlace, MOST_PLACES, PlaceHistory } from "./history";
 
 const at = (segment: number, offset = 0): HistoryPlace => ({ segment, offset, cfi: `epubcfi(/6/${segment}!/4/${offset})` });
 
+it("tells the halves of a split page apart", () => {
+  const history = new PlaceHistory();
+  const [left, right] = [250, 750].map((x) => ({ segment: 1, offset: 0, cfi: "", x })) as [HistoryPlace, HistoryPlace];
+  history.leave(right);
+  history.arrived();
+  expect(history.canGoBack(left)).toBe(true);
+  expect(history.canGoBack(right)).toBe(false);
+  expect(history.back(left)).toEqual(right);
+  history.arrived();
+  expect(history.forward(right)).toEqual(left);
+});
+
 /** A reader that arrives at once, unless the test holds it. */
 function reading(start = at(1)) {
   const history = new PlaceHistory();

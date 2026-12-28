@@ -217,6 +217,15 @@ describe("bridge", () => {
     expect(command).toHaveBeenLastCalledWith("place_passage", { requestId: "r1", place: null });
   });
 
+  it("reads and saves how the pages of a PDF are shown", async () => {
+    const view = { cropMargins: true, splitPages: false, turn: 90 as const, pageTurns: [{ page: 2, turn: 0 as const }], content: null };
+    command.mockReturnValueOnce(view);
+    expect(await bridge.getPdfView("b1")).toEqual(view);
+    expect(command).toHaveBeenLastCalledWith("get_pdf_view", { bookId: "b1" });
+    await bridge.setPdfView("b1", view);
+    expect(command).toHaveBeenLastCalledWith("set_pdf_view", { bookId: "b1", view });
+  });
+
   it("tells the book whose notes the AI changed", async () => {
     const listener = vi.fn();
     await bridge.subscribeAnnotations(listener);

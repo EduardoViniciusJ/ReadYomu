@@ -19,7 +19,10 @@ export function usePlaceHistory() {
   const [can, setCan] = useState({ back: false, forward: false });
   const here = useCallback((): HistoryPlace | null => {
     const place = controls.current?.place();
-    return place ? { segment: place.segment, offset: place.offset, cfi: place.cfi } : null;
+    if (!place) return null;
+    const { segment, offset, cfi, x } = place;
+    // Without `x`, going back would stop at the first half of a split page.
+    return { segment, offset, cfi, ...(x !== undefined && { x }) };
   }, []);
 
   const update = useCallback(() => {
@@ -47,7 +50,8 @@ export function usePlaceHistory() {
   /** A link inside the page is about to be followed: only the view knows. */
   const leaving = useCallback(() => leftFrom(here()), [leftFrom, here]);
 
-  /** The same controls, keeping where the reader was before each jump. */
+  /** The same controls, keeping where the reader was before each jump. Not of `showHighlight`: going
+   *  through the highlights one by one is reading, and the marks of the bar call `leaving`. */
   const remember = useCallback(
     (next: BookViewControls): BookViewControls => {
       controls.current = next;

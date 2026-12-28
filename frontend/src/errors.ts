@@ -11,6 +11,7 @@ const KEYS = new Map<string, MessageKey>([
   ["invalid_link", "errorInvalidLink"],
   ["link_not_opened", "errorLinkNotOpened"],
   ["invalid_anchor", "errorInvalidAnchor"],
+  ["invalid_pdf_view", "errorInvalidPdfView"],
   ["invalid_quote", "errorInvalidQuote"],
   ["invalid_color", "errorInvalidColor"],
   ["note_empty", "errorNoteEmpty"],
