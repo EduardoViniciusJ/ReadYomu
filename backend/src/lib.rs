@@ -14,6 +14,7 @@ mod library;
 pub mod library_search;
 mod links;
 mod mcp_bridge;
+mod memory;
 mod notebook;
 mod notes_document;
 pub mod notes_export;
@@ -114,7 +115,12 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::agents::ai_agent_command,
             ipc::agents::set_ai_agent_path,
             ipc::ai_chats::list_ai_chats,
-            ipc::ai_chats::forget_ai_chat
+            ipc::ai_chats::forget_ai_chat,
+            ipc::memory::get_memory,
+            ipc::memory::approve_user_memory,
+            ipc::memory::delete_memory,
+            ipc::memory::set_user_memory_enabled,
+            ipc::memory::dismiss_memory_notice
         ])
 }
 
@@ -159,6 +165,9 @@ const ANNOTATIONS_EVENT: &str = "annotations-changed";
 /// The app needs to know where a passage is on the page (`place_passage` answers).
 const PASSAGE_EVENT: &str = "passage-wanted";
 
+/// The AI saved something to remember. The payload says in which book it was.
+const MEMORY_EVENT: &str = "memory-changed";
+
 /// Runs off the async threads: the tools use the databases. The window hears of a
 /// change only after it is saved.
 fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
@@ -169,6 +178,7 @@ fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
         let database = app.state::<store::Database>();
         let store = database.store().map_err(|error| error.code())?;
         let changed = mcp_bridge::writing::changed_book(&tool).map(str::to_owned);
+        let remembers = mcp_bridge::memory::saved_in(&tool).map(str::to_owned);
         let window = Window {
             requests: &app.state::<PassageRequests>(),
             ask: &|passage| {
@@ -182,6 +192,10 @@ fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
         if let Some(book_id) = changed.filter(|_| !nothing) {
             let change = serde_json::json!({ "bookId": book_id });
             let _ = app.emit_to("main", ANNOTATIONS_EVENT, change);
+        }
+        if let Some(book_id) = remembers.filter(|_| mcp_bridge::memory::saved(&answer)) {
+            let change = serde_json::json!({ "bookId": book_id });
+            let _ = app.emit_to("main", MEMORY_EVENT, change);
         }
         Ok(answer)
     })

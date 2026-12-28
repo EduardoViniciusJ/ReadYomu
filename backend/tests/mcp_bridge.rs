@@ -166,6 +166,8 @@ fn get_current_book_answers_the_book_open_in_the_reader() {
             "format": "epub",
             "pageCount": null,
             "progress": 0.0,
+            // How many items `read_memory` would give: a reminder to call it.
+            "memory": { "book": 0, "user": 0 },
             "bookContent": {
                 "title": "O Farol",
                 "author": "Autora",

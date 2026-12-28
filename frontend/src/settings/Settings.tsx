@@ -4,6 +4,7 @@ import { version } from "../../package.json";
 import { Button } from "../components/ui/button";
 import type { UiLanguage, UiTheme, UpdateInfo, Updates } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
+import { MemorySection } from "../memory/MemorySection";
 import { Appearance } from "./Appearance";
 import { SettingsCard, SettingsRow } from "./SettingsCard";
 import { UpdatesSection } from "./UpdatesSection";
@@ -51,6 +52,7 @@ export function Settings({ backend, language, theme, onLanguage, onTheme, checkO
             </Button>
           </SettingsRow>
         </SettingsCard>
+        <MemorySection t={t} />
         <UpdatesSection backend={backend} checkOnOpen={checkOnOpen} onCheckOnOpen={onCheckOnOpen} checkNow={checkNow} t={t} />
         <SettingsCard id="settings-about" Icon={InfoIcon} title={t.about}>
           <SettingsRow name="ReadYomu">

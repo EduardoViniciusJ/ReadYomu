@@ -43,6 +43,11 @@ pub const WRITE_TOOLS: [&str; 5] = [
     "edit_highlight",
 ];
 
+/// The ReadYomu tools of the memory, approved the same way. The AI saves short facts;
+/// one about the user counts only after the user accepts it in the app. None of them
+/// deletes.
+pub const MEMORY_TOOLS: [&str; 3] = ["read_memory", "save_book_memory", "save_user_memory"];
+
 /// Longest path to a program, in bytes.
 pub const MAX_PROGRAM_PATH: usize = 1024;
 

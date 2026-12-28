@@ -6,6 +6,7 @@ pub mod annotations;
 pub mod canvas;
 pub mod collections;
 pub mod comfort;
+pub mod memory;
 pub mod notebook;
 pub mod pdf_view;
 pub mod reader;

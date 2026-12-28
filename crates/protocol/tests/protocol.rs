@@ -410,10 +410,55 @@ fn a_writing_tool_takes_only_its_own_arguments() {
 
 #[test]
 fn there_is_no_message_to_delete() {
-    for name in ["delete_note", "delete_highlight"] {
+    for name in [
+        "delete_note",
+        "delete_highlight",
+        "delete_memory",
+        "approve_user_memory",
+    ] {
         let tool = json!({ "name": name, "args": { "book_id": "b", "id": "x" } });
         let line = json!({ "call": { "id": 1, "tool": tool } }).to_string();
         let decoded = decode::<ToApp>(line.as_bytes());
         assert_eq!(decoded, Err(ProtocolError::Malformed), "{line}");
+    }
+}
+
+// --- T57: the memory ---
+
+/// The memory tools, as the sidecar sends them.
+fn memory_tools() -> [serde_json::Value; 4] {
+    [
+        json!({ "name": "read_memory", "args": { "book_id": "b" } }),
+        json!({ "name": "save_book_memory",
+            "args": { "book_id": "b", "text": "x", "replaces": null } }),
+        json!({ "name": "save_book_memory",
+            "args": { "book_id": "b", "text": "x", "replaces": "m" } }),
+        json!({ "name": "save_user_memory", "args": { "book_id": "b", "text": "x" } }),
+    ]
+}
+
+#[test]
+fn the_memory_tools_have_a_stable_wire_format() {
+    for tool in memory_tools() {
+        let line = json!({ "call": { "id": 1, "tool": tool } });
+        let call = decode::<ToApp>(line.to_string().as_bytes());
+        let call = call.unwrap_or_else(|error| panic!("{error}: {tool}"));
+        assert_eq!(serde_json::to_value(&call).unwrap(), line);
+    }
+}
+
+/// The AI cannot say that the user accepted an item, nor reach another book.
+#[test]
+fn a_memory_tool_takes_only_its_own_arguments() {
+    for tool in memory_tools() {
+        let good = json!({ "call": { "id": 1, "tool": tool } }).to_string();
+        assert!(decode::<ToApp>(good.as_bytes()).is_ok(), "{good}");
+        for field in ["approved", "from_book", "path"] {
+            let mut extra = tool.clone();
+            extra["args"][field] = json!("x");
+            let line = json!({ "call": { "id": 1, "tool": extra } }).to_string();
+            let decoded = decode::<ToApp>(line.as_bytes());
+            assert_eq!(decoded, Err(ProtocolError::Malformed), "{line}");
+        }
     }
 }

@@ -14,6 +14,14 @@ pub enum StoreError {
     InvalidValue,
     /// The canvas of the book holds no more cards or arrows.
     CanvasFull,
+    /// The memory of the book holds no more items.
+    BookMemoryFull,
+    /// The memory about the user holds no more accepted items.
+    UserMemoryFull,
+    /// Too many items about the user wait for an answer.
+    UserMemoryPending,
+    /// The user turned off the memory about them.
+    UserMemoryOff,
     Sql(SqlError),
     Io(io::Error),
 }
@@ -29,6 +37,10 @@ impl StoreError {
             Self::AiChatLimit => "ai_chat_limit",
             Self::InvalidValue => "invalid_value",
             Self::CanvasFull => "canvas_full",
+            Self::BookMemoryFull => "book_memory_full",
+            Self::UserMemoryFull => "user_memory_full",
+            Self::UserMemoryPending => "user_memory_pending",
+            Self::UserMemoryOff => "user_memory_off",
             Self::Sql(_) | Self::Io(_) => "database_error",
         }
     }

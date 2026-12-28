@@ -200,6 +200,12 @@ describe("bridge", () => {
       [() => bridge.exportNotesFolder(["b1"]), "export_notes_folder", { bookIds: ["b1"] }],
       [() => bridge.getNotebook("b1"), "get_notebook", { bookId: "b1" }],
       [() => bridge.setNotebook("b1", "oi"), "set_notebook", { bookId: "b1", body: "oi" }],
+      [() => bridge.getMemory("b1"), "get_memory", { bookId: "b1" }],
+      [() => bridge.getMemory(null), "get_memory", { bookId: null }],
+      [() => bridge.approveUserMemory("m1"), "approve_user_memory", { id: "m1" }],
+      [() => bridge.deleteMemory("m1"), "delete_memory", { id: "m1" }],
+      [() => bridge.setUserMemoryEnabled(false), "set_user_memory_enabled", { enabled: false }],
+      [() => bridge.dismissMemoryNotice(), "dismiss_memory_notice", {}],
     ];
     for (const [call, name, args] of calls) {
       await call();
@@ -231,6 +237,13 @@ describe("bridge", () => {
     await bridge.subscribeAnnotations(listener);
     await emit("annotations-changed", { bookId: "b1" });
     expect(listener).toHaveBeenCalledExactlyOnceWith("b1");
+  });
+
+  it("tells that the AI saved something to remember", async () => {
+    const listener = vi.fn();
+    await bridge.subscribeMemory(listener);
+    await emit("memory-changed", { bookId: "b1" });
+    expect(listener).toHaveBeenCalledExactlyOnceWith();
   });
 
   it("sends the reading time with the time zone, as minutes to add to UTC", async () => {

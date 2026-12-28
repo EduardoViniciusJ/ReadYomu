@@ -11,8 +11,8 @@ export interface ModalHandle {
 interface ModalProps {
   ref?: Ref<ModalHandle>;
   label: string;
-  /** The shortcut that opened it also closes it. */
-  toggle: Shortcut;
+  /** The shortcut that opened it, if any, also closes it. */
+  toggle?: Shortcut;
   onClose: () => void;
   onKeyDown?: (event: KeyboardEvent) => void;
   className?: string;
@@ -33,10 +33,24 @@ export function Modal({ ref, label, toggle, onClose, onKeyDown, className, child
     dialog.current?.close();
     onClose();
   };
+  const latestClose = useRef(close);
+  latestClose.current = close;
   useImperativeHandle(ref, () => ({ close }));
+  useEffect(() => {
+    // When the button with the focus goes away, the browser sends the keys to the page.
+    const outside = (event: globalThis.KeyboardEvent) => {
+      if (event.target instanceof Node && dialog.current?.contains(event.target)) return;
+      event.stopPropagation();
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      latestClose.current();
+    };
+    window.addEventListener("keydown", outside, { capture: true });
+    return () => window.removeEventListener("keydown", outside, { capture: true });
+  }, []);
   const keyDown = (event: KeyboardEvent) => {
     event.stopPropagation();
-    if (event.key === "Escape" || pressed(toggle, event)) {
+    if (event.key === "Escape" || (toggle && pressed(toggle, event))) {
       event.preventDefault();
       close();
     } else onKeyDown?.(event);

@@ -5,6 +5,7 @@
 mod context;
 mod listener;
 mod lists;
+pub mod memory;
 pub mod passage;
 mod reading;
 mod session;

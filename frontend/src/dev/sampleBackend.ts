@@ -16,6 +16,7 @@ import type {
 } from "../contracts";
 import { NO_COMFORT } from "../reader/comfort/defaults";
 import { sampleAnnotations } from "./sampleAnnotations";
+import { sampleMemory } from "./sampleMemory";
 import { sampleNotebook } from "./sampleNotebook";
 import { sampleCanvas } from "./sampleCanvas";
 import { sampleChats } from "./sampleChats";
@@ -198,6 +199,7 @@ export function sampleBackend(count: number): Backend {
     ...sampleNotebook(),
     getPdfView: async (bookId) => pdfViews.get(bookId) ?? { cropMargins: false, splitPages: false, turn: 0, pageTurns: [], content: null },
     setPdfView: async (bookId, view) => void pdfViews.set(bookId, view),
+    ...sampleMemory(),
     ...sampleCanvas(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),

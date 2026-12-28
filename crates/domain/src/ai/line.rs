@@ -2,7 +2,7 @@
 //! login, or the program with the ReadYomu server. Every path is quoted, so the
 //! shell takes it as text and never as a command.
 
-use super::{AiAgent, MCP_SERVER, READ_TOOLS, WRITE_TOOLS};
+use super::{AiAgent, MCP_SERVER, MEMORY_TOOLS, READ_TOOLS, WRITE_TOOLS};
 use crate::DomainError;
 
 /// The shell of the terminal, which decides how text is quoted.
@@ -117,7 +117,10 @@ pub(super) fn call(
 
 /// Every ReadYomu tool, all approved by name.
 fn approved_tools() -> impl Iterator<Item = &'static str> {
-    READ_TOOLS.into_iter().chain(WRITE_TOOLS)
+    READ_TOOLS
+        .into_iter()
+        .chain(WRITE_TOOLS)
+        .chain(MEMORY_TOOLS)
 }
 
 /// Its settings file as the only MCP servers (the ones the user has for other

@@ -72,6 +72,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_ai_agent_path",
             "list_ai_chats",
             "forget_ai_chat",
+            "get_memory",
+            "approve_user_memory",
+            "delete_memory",
+            "set_user_memory_enabled",
+            "dismiss_memory_notice",
         ]),
     ))?;
     Ok(())
