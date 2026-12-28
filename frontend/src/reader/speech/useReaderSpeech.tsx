@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Backend, SpeechSettings, UiLanguage } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { ReadAloudBar } from "./ReadAloudBar";
 import type { SpeechEngine, SpeechSource } from "./types";
+import { useBookLanguage, useVoiceGenders } from "./useBookLanguage";
 import { useReadAloud } from "./useReadAloud";
 import { useSpeechSettings, withVoice } from "./useSpeechSettings";
 import { chosenVoice, primaryLanguage, useVoices, voicesFor } from "./voices";
@@ -11,6 +12,7 @@ interface Options {
   backend: Backend;
   engine: SpeechEngine | null;
   saved: SpeechSettings;
+  bookId: string;
   /** The book's, as its file says. */
   bookLanguage: string | null;
   language: UiLanguage;
@@ -20,24 +22,39 @@ interface Options {
 }
 
 /** Everything about reading aloud that the reader frame needs: the button, the bar and when to pause. */
-export function useReaderSpeech({ backend, engine, saved, bookLanguage, language, source, onError, t }: Options) {
+export function useReaderSpeech({ backend, engine, saved, bookId, bookLanguage, language, source, onError, t }: Options) {
   const [open, setOpen] = useState(false);
   const [settings, change] = useSpeechSettings(backend, saved, onError);
-  const spoken = primaryLanguage(bookLanguage);
-  const voices = voicesFor(useVoices(engine), spoken);
+  const book = useBookLanguage(backend, bookId, bookLanguage);
+  /** What the user said the book is in, while it is open. */
+  const [corrected, setCorrected] = useState<string | null>(null);
+  const spoken = corrected ?? book.language;
+  const installed = useVoices(engine);
+  const voices = voicesFor(installed, spoken);
   const key = spoken ?? "und";
-  const voice = chosenVoice(voices, settings.voices[key]);
+  const voice = chosenVoice(voices, settings.voices[key], bookLanguage);
+  const genders = useVoiceGenders(backend);
   const reading = useReadAloud(engine, source, { voice, rate: settings.rate });
   const missing = voices.length > 0 ? null : missingVoice(t, language, spoken);
 
+  // Asked to play before the language was known: starts when it is.
+  const [waiting, setWaiting] = useState(false);
+  const play = () => (book.pending ? setWaiting(true) : reading.play());
+  useEffect(() => {
+    if (!waiting || book.pending) return;
+    setWaiting(false);
+    if (!missing) reading.play();
+  }, [waiting, book.pending, missing, reading.play]);
+
   const close = () => {
+    setWaiting(false);
     reading.stop();
     setOpen(false);
   };
   const toggle = () => {
     if (open) return close();
     setOpen(true);
-    if (!missing) reading.play();
+    if (book.pending || !missing) play();
   };
   const bar = open && (
     <ReadAloudBar
@@ -45,13 +62,17 @@ export function useReaderSpeech({ backend, engine, saved, bookLanguage, language
       rate={settings.rate}
       voices={voices}
       voice={voice?.name ?? null}
+      genders={genders}
+      languages={languageChoices(installed, spoken, language)}
+      spoken={spoken}
       missing={missing}
       notice={reading.problem && t[reading.problem]}
-      onPlay={reading.play}
+      onPlay={play}
       onPause={reading.pause}
       onStop={reading.stop}
       onRate={(rate) => change({ ...settings, rate })}
       onVoice={(name) => change(withVoice(settings, key, name))}
+      onLanguage={setCorrected}
       onClose={close}
       t={t}
     />
@@ -63,4 +84,11 @@ export function useReaderSpeech({ backend, engine, saved, bookLanguage, language
 function missingVoice(t: Messages, ui: UiLanguage, language: string | null): string {
   const name = language && new Intl.DisplayNames([ui], { type: "language" }).of(language);
   return name ? t.voiceMissing.replace("{language}", name) : t.voiceMissingAny;
+}
+
+/** The languages with a voice on this computer and the one in use, by their names. */
+function languageChoices(voices: SpeechSynthesisVoice[], spoken: string | null, ui: UiLanguage) {
+  const tags = new Set([...voices.map((voice) => primaryLanguage(voice.lang)), spoken]);
+  const names = new Intl.DisplayNames([ui], { type: "language" });
+  return [...tags].flatMap((tag) => (tag ? [{ tag, name: names.of(tag) ?? tag }] : [])).sort((a, b) => a.name.localeCompare(b.name, ui));
 }

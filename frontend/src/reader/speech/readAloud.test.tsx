@@ -105,7 +105,7 @@ describe("reading aloud", () => {
   it("says the sentence again with a new voice or speed, and saves the choice", async () => {
     const backend = sampleBackend(0);
     const save = vi.spyOn(backend, "setSpeechSettings");
-    const { last, said } = show({ backend, engine: fakeSpeech([voice("Ann", "en-US"), voice("Cid", "en-GB")]) });
+    const { last, said } = show({ backend, shown: { language: "en" }, engine: fakeSpeech([voice("Ann", "en-US"), voice("Cid", "en-GB")]) });
     await click(t.readAloud);
     await act(async () => void fireEvent.change(screen.getByRole("combobox", { name: t.speed }), { target: { value: "150" } }));
     expect(last()).toMatchObject({ text: "One.", rate: 1.5 });
@@ -116,7 +116,7 @@ describe("reading aloud", () => {
   });
 
   it("starts with the saved voice and speed", async () => {
-    const { last } = show({ engine: fakeSpeech([voice("Ann", "en-US"), voice("Cid", "en-GB")]), speech: { rate: 200, voices: { en: "Cid" } } });
+    const { last } = show({ shown: { language: "en" }, engine: fakeSpeech([voice("Ann", "en-US"), voice("Cid", "en-GB")]), speech: { rate: 200, voices: { en: "Cid" } } });
     await click(t.readAloud);
     expect(last()).toMatchObject({ rate: 2 });
     expect(last().voice?.name).toBe("Cid");
@@ -155,5 +155,77 @@ describe("reading aloud", () => {
     await click(t.readAloud);
     unmount();
     expect(synth.cancel).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the voice of the book's language", () => {
+  const voices = () => fakeSpeech([voice("Ann", "en-US", { default: true }), voice("Bia", "pt-BR")]);
+  const answering = (language: Promise<string | null>) => {
+    const backend = sampleBackend(0);
+    const ask = vi.spyOn(backend, "getBookLanguage").mockReturnValue(language);
+    return { backend, ask };
+  };
+  const chooser = () => screen.getByRole("combobox", { name: t.bookLanguage }) as HTMLSelectElement;
+  const labels = (name: string) => Array.from(screen.getByRole("combobox", { name }).querySelectorAll("option"), (option) => option.textContent);
+  const pdf = { language: null, format: "pdf" as const };
+
+  it("is the one of the text, for a book that declares none", async () => {
+    const { backend, ask } = answering(Promise.resolve("pt"));
+    const { last } = show({ backend, shown: pdf, engine: voices() });
+    await click(t.readAloud);
+    expect(ask).toHaveBeenCalledWith("b1");
+    expect(last().voice?.name).toBe("Bia");
+    expect(chooser().value).toBe("pt");
+  });
+
+  it("is waited for when playing is asked before it is known", async () => {
+    let answer: (language: string) => void = () => {};
+    const { backend } = answering(new Promise((resolve) => (answer = resolve)));
+    const { said, last } = show({ backend, shown: pdf, engine: voices() });
+    await click(t.readAloud);
+    expect(said).toHaveLength(0);
+    await act(async () => answer("pt"));
+    expect(said).toHaveLength(1);
+    expect(last().voice?.name).toBe("Bia");
+  });
+
+  it("does not start if the bar closed while waiting", async () => {
+    let answer: (language: string) => void = () => {};
+    const { backend } = answering(new Promise((resolve) => (answer = resolve)));
+    const { said } = show({ backend, shown: pdf, engine: voices() });
+    await click(t.readAloud);
+    await click(t.close);
+    await act(async () => answer("pt"));
+    expect(said).toHaveLength(0);
+  });
+
+  it("is the one the file declares when the question fails", async () => {
+    const backend = sampleBackend(0);
+    vi.spyOn(backend, "getBookLanguage").mockRejectedValue({ code: "database_unavailable" });
+    const { last } = show({ backend, shown: { language: "pt-BR" }, engine: voices() });
+    await click(t.readAloud);
+    expect(last().voice?.name).toBe("Bia");
+  });
+
+  it("can be corrected, even when there is no voice for the one found", async () => {
+    const { backend } = answering(Promise.resolve("fr"));
+    const save = vi.spyOn(backend, "setSpeechSettings");
+    const { last, said } = show({ backend, shown: pdf, engine: voices() });
+    await click(t.readAloud);
+    expect(said).toHaveLength(0);
+    expect(labels(t.bookLanguage)).toEqual(["French", "English", "Portuguese"].sort());
+    await act(async () => void fireEvent.change(chooser(), { target: { value: "pt" } }));
+    await click(t.play);
+    expect(last().voice?.name).toBe("Bia");
+    await act(async () => void fireEvent.change(screen.getByRole("combobox", { name: t.speed }), { target: { value: "150" } }));
+    expect(save).toHaveBeenLastCalledWith({ rate: 150, voices: {} });
+  });
+
+  it("says the gender of the voices the system knows, and only of those", async () => {
+    const backend = sampleBackend(0);
+    vi.spyOn(backend, "getVoiceGenders").mockResolvedValue({ Ann: "female" });
+    show({ backend, shown: { language: null, id: "unknown" }, engine: voices() });
+    await click(t.readAloud);
+    expect(labels(t.voice)).toEqual([`Ann (en-US) · ${t.female}`, "Bia (pt-BR)"]);
   });
 });

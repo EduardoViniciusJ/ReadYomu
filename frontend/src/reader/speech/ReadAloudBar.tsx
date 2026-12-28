@@ -1,8 +1,10 @@
 import { PauseIcon, PlayIcon, SquareIcon, XIcon } from "lucide-react";
 import { IconButton } from "../../components/ui/icon-button";
 import { NativeSelect } from "../../components/ui/native-select";
+import type { VoiceGender } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { ReadingStatus } from "./useReadAloud";
+import { voiceLabel } from "./voices";
 
 const RATES = [50, 75, 100, 125, 150, 200, 250, 300];
 
@@ -11,6 +13,10 @@ interface ReadAloudBarProps {
   rate: number;
   voices: SpeechSynthesisVoice[];
   voice: string | null;
+  genders: Record<string, VoiceGender>;
+  /** To correct the book's language; `spoken` is the one in use, null when unknown. */
+  languages: { tag: string; name: string }[];
+  spoken: string | null;
   /** Shown instead of the controls when there is no voice for the book. */
   missing: string | null;
   notice: string | null;
@@ -19,13 +25,15 @@ interface ReadAloudBarProps {
   onStop: () => void;
   onRate: (rate: number) => void;
   onVoice: (name: string) => void;
+  onLanguage: (tag: string) => void;
   onClose: () => void;
   t: Messages;
 }
 
 /** Its own bar, above the footer. */
 export function ReadAloudBar(props: ReadAloudBarProps) {
-  const { status, rate, voices, voice, missing, notice, onPlay, onPause, onStop, onRate, onVoice, onClose, t } = props;
+  const { status, rate, voices, voice, genders, languages, spoken, missing, notice, t } = props;
+  const { onPlay, onPause, onStop, onRate, onVoice, onLanguage, onClose } = props;
   const playing = status === "playing";
   const rates = RATES.includes(rate) ? RATES : [...RATES, rate].sort((a, b) => a - b);
   return (
@@ -48,13 +56,23 @@ export function ReadAloudBar(props: ReadAloudBarProps) {
             ))}
           </NativeSelect>
           <NativeSelect className="max-w-72 min-w-0" aria-label={t.voice} title={t.voice} value={voice ?? ""} onChange={(event) => onVoice(event.target.value)}>
-            {voices.map(({ name, lang }) => (
-              <option key={name} value={name}>
-                {name} ({lang})
+            {voices.map((option) => (
+              <option key={option.name} value={option.name}>
+                {voiceLabel(option, genders[option.name], t)}
               </option>
             ))}
           </NativeSelect>
         </>
+      )}
+      {languages.length > 0 && (
+        <NativeSelect className="max-w-48 min-w-0" aria-label={t.bookLanguage} title={t.bookLanguage} value={spoken ?? ""} onChange={(event) => onLanguage(event.target.value)}>
+          {!spoken && <option value="">{t.anyLanguage}</option>}
+          {languages.map(({ tag, name }) => (
+            <option key={tag} value={tag}>
+              {name}
+            </option>
+          ))}
+        </NativeSelect>
       )}
       {notice && (
         <p role="status" className="text-sm">

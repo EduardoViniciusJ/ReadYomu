@@ -23,8 +23,10 @@ mod preferences;
 pub mod pty;
 mod reading;
 mod search;
+mod speech_language;
 pub mod store;
 pub mod update;
+mod voice_genders;
 mod window;
 
 use std::{path::Path, sync::Arc, thread};
@@ -47,6 +49,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::set_ui_theme,
             ipc::set_reading_settings,
             ipc::set_speech_settings,
+            ipc::speech::get_book_language,
+            ipc::speech::get_voice_genders,
             ipc::import_files,
             ipc::search_book,
             ipc::search_library,
