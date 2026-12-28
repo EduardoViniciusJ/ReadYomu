@@ -15,7 +15,8 @@ pub const MAX_CONTEXT_UNITS: usize = 32;
 pub const MAX_NOTE_UNITS: usize = 10_000;
 /// Bytes. Real ones have less than a hundred.
 const MAX_CFI_LEN: usize = 4_096;
-const MAX_PARTS: usize = 20;
+/// Pages of a PDF one highlight may cover.
+pub const MAX_HIGHLIGHT_PAGES: usize = 20;
 const MAX_RECTS_PER_PART: usize = 200;
 /// For a PDF whose page count is not known: the most pages an import accepts.
 const MAX_PAGES: u32 = 5_000;
@@ -178,13 +179,15 @@ pub fn check_quote(quote: &str, prefix: &str, suffix: &str) -> Result<(), Domain
     fits.then_some(()).ok_or(DomainError::InvalidQuote)
 }
 
+/// White space, as the browser sees it: U+FEFF is one too.
+pub fn is_space(c: char) -> bool {
+    c.is_whitespace() || c == '\u{feff}'
+}
+
 /// Whether two texts have the same letters. Pages differ in white space, so it does
-/// not count; U+FEFF is one for the browser too.
+/// not count.
 pub fn same_text(a: &str, b: &str) -> bool {
-    let letters = |text: &str| -> String {
-        let is_space = |c: char| c.is_whitespace() || c == '\u{feff}';
-        text.chars().filter(|c| !is_space(*c)).collect()
-    };
+    let letters = |text: &str| -> String { text.chars().filter(|c| !is_space(*c)).collect() };
     letters(a) == letters(b)
 }
 
@@ -221,7 +224,7 @@ fn is_cfi(text: &str) -> bool {
 }
 
 fn parts_fit(parts: &[PagePart], at: Location, page_count: Option<u32>) -> bool {
-    parts.len() <= MAX_PARTS
+    parts.len() <= MAX_HIGHLIGHT_PAGES
         && parts.first().is_some_and(|part| part.page == at.segment)
         && parts.is_sorted_by(|a, b| a.page < b.page)
         && parts.iter().all(|part| part_fits(part, page_count))

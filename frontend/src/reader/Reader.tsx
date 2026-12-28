@@ -45,6 +45,7 @@ import { useReaderSpeech } from "./speech/useReaderSpeech";
 import { useSpeedReading } from "./speed/useSpeedReading";
 import { type SideTab, SidePanel } from "./SidePanel";
 import { useAiPanelEntry, useAiSelection } from "./aiReading";
+import { usePassageRequests } from "./annotations/usePassageRequests";
 import { TerminalPanel, useChats } from "./terminal/TerminalPanel";
 import { TopBar } from "./TopBar";
 import type {
@@ -165,6 +166,7 @@ export function Reader({
   const { chapterSeconds, bookSeconds } = useChapterTime(backend, book.id, location);
   const controls = useRef<BookViewControls | null>(null);
   // A failure is already told by the view.
+  usePassageRequests(backend, book.id, controls);
   useAiPanelEntry(() => void controls.current?.savePosition().catch(() => {}));
   const page = useRef<HTMLElement>(null);
   const View = views[book.format];

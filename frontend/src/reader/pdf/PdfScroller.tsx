@@ -12,6 +12,7 @@ import { buildLayout, endAt, nextZoom, onlyRow, type PdfPosition, type PdfStep, 
 import { PreviewPopover } from "../PreviewPopover";
 import { useHoverPreview } from "../useHoverPreview";
 import { PagePreview } from "./PagePreview";
+import { locateInPdf } from "./passage";
 import { PdfControls } from "./PdfControls";
 import { PdfPage, type PdfMark } from "./PdfPage";
 import { useEdgeTurns } from "./useEdgeTurns";
@@ -28,7 +29,7 @@ export type PdfSettings = Pick<ReadingSettings, "pdfFit" | "pdfZoom" | "pdfPages
 
 type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved" | "onLeaving">;
 
-export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight"> {
+export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight" | "locate"> {
   /** The PDF's own table of contents; empty when it has none or it cannot be read. */
   outline(): Promise<PdfOutlineItem[]>;
   /** For reading aloud. */
@@ -189,6 +190,7 @@ export function PdfScroller(props: PdfScrollerProps) {
       clearSelection,
       focus: () => scroller.current?.focus({ preventScroll: true }),
       nextHighlight,
+      locate: (passage) => locateInPdf(doc, passage),
       outline: () => doc.outline?.().catch(() => []) ?? Promise.resolve([]),
       pages: {
         element: () => scroller.current,

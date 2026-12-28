@@ -195,6 +195,7 @@ export function EpubView(props: BookViewProps) {
         jump(() => Promise.resolve(view.goTo(anchor.cfi)).then(() => annotations.current?.flash(id)));
       },
       progressOf: epubProgress(view, () => places),
+      locate: async (passage) => annotations.current?.locate(passage) ?? null,
     };
 
     view.addEventListener("load", (event) => {

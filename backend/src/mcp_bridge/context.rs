@@ -58,6 +58,10 @@ impl<'a> Reading<'a> {
         self.book.format
     }
 
+    pub fn segment_count(&self) -> u32 {
+        self.lengths.len() as u32
+    }
+
     pub fn is_pdf(&self) -> bool {
         self.book.format == BookFormat::Pdf
     }

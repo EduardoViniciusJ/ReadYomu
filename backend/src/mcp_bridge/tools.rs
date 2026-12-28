@@ -5,12 +5,18 @@ use readyomu_protocol::Tool;
 use serde_json::{Value, json};
 
 use super::context::{NO_BOOK_OPEN, Reading, content, short};
+use super::passage::{self, Wanted, Window};
 use super::{lists, reading, writing};
 use crate::current_book::CurrentBook;
 use crate::library;
 use crate::store::Store;
 
-pub fn answer(store: &Store, current: &CurrentBook, tool: Tool) -> Result<Value, &'static str> {
+pub fn answer(
+    store: &Store,
+    current: &CurrentBook,
+    window: &Window,
+    tool: Tool,
+) -> Result<Value, &'static str> {
     if tool == Tool::GetCurrentBook {
         return current_book(store, current);
     }
@@ -30,6 +36,27 @@ pub fn answer(store: &Store, current: &CurrentBook, tool: Tool) -> Result<Value,
             color,
             note,
         } => writing::create_highlight(&reading, &book_id, &color, note.as_deref()),
+        Tool::HighlightPassage {
+            book_id,
+            text,
+            until,
+            chapter,
+            page,
+            occurrence,
+            color,
+            note,
+        } => {
+            let wanted = Wanted {
+                text,
+                until,
+                chapter,
+                page,
+                occurrence,
+                color,
+                note,
+            };
+            passage::highlight(&reading, current, window, &book_id, &wanted)
+        }
         Tool::EditHighlight {
             book_id,
             id,

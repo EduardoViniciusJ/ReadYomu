@@ -11,7 +11,7 @@ use crate::annotations::parse_color;
 use crate::store::{AiHighlight, NotePoint, StoreError};
 
 /// The book the AI means is not the open one: the user may have opened another since.
-const ANOTHER_BOOK_OPEN: &str = "another_book_open";
+pub const ANOTHER_BOOK_OPEN: &str = "another_book_open";
 /// The reader has not said where it is, so a note has no page to be on.
 const PLACE_UNKNOWN: &str = "place_unknown";
 /// The selected text has no place a highlight can keep.
@@ -32,6 +32,7 @@ pub fn changed_book(tool: &Tool) -> Option<&str> {
         Tool::CreateNote { book_id, .. }
         | Tool::EditNote { book_id, .. }
         | Tool::CreateHighlight { book_id, .. }
+        | Tool::HighlightPassage { book_id, .. }
         | Tool::EditHighlight { book_id, .. } => Some(book_id),
         _ => None,
     }
@@ -119,7 +120,7 @@ pub fn edit_highlight(
     }))
 }
 
-fn check_book(reading: &Reading, book_id: &str) -> Answer<()> {
+pub fn check_book(reading: &Reading, book_id: &str) -> Answer<()> {
     let is_open = reading.book.id == book_id;
     is_open.then_some(()).ok_or(ANOTHER_BOOK_OPEN)
 }
@@ -130,7 +131,7 @@ fn check_owner(owner: &str, book_id: &str) -> Answer<()> {
     is_owner.then_some(()).ok_or(StoreError::NotFound.code())
 }
 
-fn check_text(text: &str) -> Answer<()> {
+pub fn check_text(text: &str) -> Answer<()> {
     check_note(text).map_err(DomainError::code)
 }
 

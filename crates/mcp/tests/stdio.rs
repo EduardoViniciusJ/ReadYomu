@@ -134,6 +134,7 @@ fn the_tools_are_listed_even_with_the_app_closed() {
             "get_current_book",
             "get_current_position",
             "get_selection",
+            "highlight_passage",
             "list_highlights",
             "list_notes",
             "read_chapter",
@@ -227,11 +228,27 @@ fn messages_of_the_writing_tools_tell_the_ai_what_to_do() {
         ("invalid_color", "yellow, green, blue, pink, orange"),
         ("note_empty", "cannot delete"),
         ("note_too_long", "10,000"),
+        ("nothing_to_highlight", "chapter"),
+        ("passage_not_found", "read_chapter"),
+        ("occurrence_not_found", "occurrence"),
+        ("passage_too_long", "until"),
+        ("passage_crosses_parts", "each part"),
+        ("page_not_found", "PDF"),
+        ("passage_not_placed", "select"),
+        ("reader_not_responding", "again"),
     ] {
         let text = message(code);
         assert!(text.contains(hint), "{text}");
         assert!(text.ends_with(&format!("({code})")), "{text}");
     }
+}
+
+#[test]
+fn messages_of_a_busy_reader_and_of_fixed_pages_tell_the_ai_what_to_do() {
+    let busy = message("reader_busy");
+    assert!(busy.contains("one at a time"), "{busy}");
+    let fixed = message("book_not_highlightable");
+    assert!(fixed.contains("fixed pages"), "{fixed}");
 }
 
 #[test]
@@ -243,6 +260,7 @@ fn the_arguments_of_the_writing_tools_are_described() {
         ("create_note", vec!["body", "book_id"], 2),
         ("edit_note", vec!["body", "book_id", "id"], 3),
         ("create_highlight", vec!["book_id", "color"], 3),
+        ("highlight_passage", vec!["book_id"], 8),
         ("edit_highlight", vec!["book_id", "id"], 4),
     ] {
         let tool = tools.iter().find(|tool| tool["name"] == name);
@@ -403,6 +421,13 @@ fn the_arguments_reach_the_app_and_its_answer_comes_back() {
             "create_note",
             json!({ "book_id": "b", "body": "x" }),
             json!({ "name": "create_note", "args": { "book_id": "b", "body": "x" } }),
+        ),
+        (
+            "highlight_passage",
+            json!({ "book_id": "b", "text": "x", "chapter": 2 }),
+            json!({ "name": "highlight_passage", "args": {
+                "book_id": "b", "text": "x", "until": null, "chapter": 2, "page": null,
+                "occurrence": null, "color": null, "note": null } }),
         ),
         (
             "edit_highlight",

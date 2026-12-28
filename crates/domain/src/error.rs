@@ -13,6 +13,9 @@ pub enum DomainError {
     EmptyNote,
     NoteTooLong,
     NotebookTooLong,
+    /// Nothing says what to highlight.
+    EmptyPassage,
+    PassageTooLong,
     /// The board of the book holds no more cards or arrows.
     CanvasFull,
     /// Of a card, a group or an arrow.
@@ -53,6 +56,8 @@ impl DomainError {
             Self::EmptyNote => "note_empty",
             Self::NoteTooLong => "note_too_long",
             Self::NotebookTooLong => "notebook_too_long",
+            Self::EmptyPassage => "nothing_to_highlight",
+            Self::PassageTooLong => "passage_too_long",
             Self::CanvasFull => "canvas_full",
             Self::CanvasTextTooLong => "canvas_text_too_long",
             Self::InvalidReadingSettings => "invalid_reading_settings",

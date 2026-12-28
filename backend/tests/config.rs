@@ -84,6 +84,7 @@ fn main_capability_is_local_and_minimal() {
         "allow-save-reading-position",
         "allow-mark-read-until-here",
         "allow-set-reader-selection",
+        "allow-place-passage",
         "allow-list-bookmarks",
         "allow-add-bookmark",
         "allow-delete-bookmark",

@@ -207,6 +207,16 @@ describe("bridge", () => {
     }
   });
 
+  it("tells the passage the app wants, and sends its place", async () => {
+    const listener = vi.fn();
+    await bridge.subscribePassages(listener);
+    const passage = { requestId: "r1", bookId: "b1", waitMs: 1000, parts: [], prefix: "", suffix: "" };
+    await emit("passage-wanted", passage);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(passage);
+    await bridge.placePassage("r1", null);
+    expect(command).toHaveBeenLastCalledWith("place_passage", { requestId: "r1", place: null });
+  });
+
   it("tells the book whose notes the AI changed", async () => {
     const listener = vi.fn();
     await bridge.subscribeAnnotations(listener);

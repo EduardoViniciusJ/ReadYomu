@@ -259,7 +259,7 @@ fn fold(text: &str) -> Folded {
     folded
 }
 
-fn fold_char(nfd: &DecomposingNormalizerBorrowed, c: char, out: &mut String) {
+pub(crate) fn fold_char(nfd: &DecomposingNormalizerBorrowed, c: char, out: &mut String) {
     match c {
         '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}' | '\u{2BC}' => out.push('\''),
         '\u{201C}' | '\u{201D}' | '\u{201E}' | '\u{201F}' | '\u{AB}' | '\u{BB}' => out.push('"'),

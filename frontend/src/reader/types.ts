@@ -1,4 +1,4 @@
-import type { Backend, BookLocator, BookNote, BookSummary, Highlight, HighlightPlace, ReadingSettings, SearchHit } from "../contracts";
+import type { Backend, BookLocator, BookNote, BookSummary, Highlight, HighlightPlace, PassagePlace, PassageRequest, ReadingSettings, SearchHit } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
 import type { Footnote } from "./epub/footnotes";
 import type { SpeechSource } from "./speech/types";
@@ -114,6 +114,8 @@ export interface BookViewControls {
   showHighlight?(highlight: Highlight): void;
   /** Where each place is in the progress bar, from 0 to 1; null when there is no telling. */
   progressOf?(places: BookLocator[]): Promise<(number | null)[]>;
+  /** Where a passage is on the page, without going there; null when it is not found. */
+  locate?(passage: PassageRequest): Promise<PassagePlace>;
   /** What can be read aloud. */
   speech?: SpeechSource;
   /** What can be read one word at a time; a PDF has none. */

@@ -12,6 +12,7 @@ mod format;
 mod language;
 mod notebook;
 mod pages;
+mod passage;
 mod reading;
 mod search;
 mod speech;
@@ -27,8 +28,9 @@ pub use ai::{
     quote, start_line,
 };
 pub use annotation::{
-    HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_NOTE_UNITS, MAX_QUOTE_UNITS,
-    NoteAnchor, NoteSource, PagePart, Rect, check_note, check_quote, same_text,
+    HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_HIGHLIGHT_PAGES, MAX_NOTE_UNITS,
+    MAX_QUOTE_UNITS, NoteAnchor, NoteSource, PagePart, Rect, check_note, check_quote, is_space,
+    same_text,
 };
 pub use book::{BookFormat, BookStatus, Location, sort_key};
 pub use book_parts::{
@@ -52,6 +54,7 @@ pub use format::{
 pub use language::book_language;
 pub use notebook::{MAX_NOTEBOOK_UNITS, check_notebook};
 pub use pages::{PageMark, page_at};
+pub use passage::{MAX_PASSAGE_CHARS, PassageQuery, PassageSearch, TextSpan, same_letters};
 pub use reading::{
     Arrival, Columns, PageTheme, Progress, ReadingFont, ReadingSettings, ReadingSettingsInput,
     Visible, reached,

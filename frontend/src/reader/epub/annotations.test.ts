@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BookNote, Highlight, HighlightPlace } from "../../contracts";
+import type { BookNote, Highlight, HighlightPlace, PassageRequest } from "../../contracts";
 import * as CFI from "../../vendor/foliate-js/epubcfi.js";
 import type { FoliateView } from "../../vendor/foliate-js/view.js";
 import { rangeAt } from "../textMatch";
@@ -56,6 +56,7 @@ function open(chapters: string[], places: Places = epubPlaces, format: "epub" | 
   annotations.watch(shown.doc);
   return {
     annotations,
+    view,
     overlayer,
     listeners,
     onEmptyClick,
@@ -249,6 +250,61 @@ describe("EpubAnnotations in a TXT", () => {
     expect(split.painted()).toEqual(["h1"]);
     const [, moved] = split.listeners.onHighlightMoved.mock.calls[0] ?? [];
     expect(moved).toMatchObject({ offset: place?.offset, anchor: { start: place?.offset } });
+  });
+});
+
+describe("the place of a passage the AI wants", () => {
+  const passage = (segment: number, start: number, end: number, text: string): PassageRequest => ({
+    requestId: "r1",
+    bookId: "b1",
+    waitMs: 1000,
+    parts: [{ segment, start, end, text }],
+    prefix: "",
+    suffix: "",
+  });
+
+  it("is the one a selection gives, also in a chapter that is not on screen", async () => {
+    const book = open([ONE, TWO]);
+    const place = await book.annotations.locate(passage(1, 4, 19, "Outro capítulo,"));
+    expect(place).toMatchObject({ segment: 1, offset: 4, quote: "Outro capítulo," });
+    // The page on screen stays where it was.
+    expect(book.doc().body.textContent).toContain("coração");
+    expect(book.listeners.onSelection).not.toHaveBeenCalled();
+    book.go(1);
+    expect(place).toEqual((await book.select("Outro capítulo,")).place);
+    book.annotations.update([saved(place as HighlightPlace)], []);
+    expect(book.painted()).toEqual(["h1"]);
+  });
+
+  it("is refused in a book with fixed pages, which would never show the highlight", async () => {
+    const { annotations, view } = open([ONE, TWO]);
+    view.book.rendition = { layout: "pre-paginated" };
+    expect(await annotations.locate(passage(1, 4, 19, "Outro capítulo,"))).toBe("fixed_layout");
+  });
+
+  it("does not count what a script or a style has, as on screen", async () => {
+    const { annotations } = open([`<body><style>p { color: red }</style><p>O mar.</p></body>`]);
+    expect(await annotations.locate(passage(0, 0, 6, "O mar."))).toMatchObject({ offset: 0, quote: "O mar." });
+  });
+
+  it("is null when the text there is another one, or there is no such chapter", async () => {
+    const { annotations } = open([ONE, TWO]);
+    expect(await annotations.locate(passage(1, 5, 20, "Outro capítulo,"))).toBeNull();
+    expect(await annotations.locate(passage(7, 0, 5, "Outro"))).toBeNull();
+    expect(await annotations.locate({ ...passage(0, 0, 2, "Um"), parts: [] })).toBeNull();
+  });
+
+  it("in a TXT counts from the start of the file, inside one section", async () => {
+    const file = "Primeiro  parágrafo,\r\ncom coração.\r\n\r\nSegundo parágrafo.";
+    const openFile = (size: number) => {
+      const sections = sectionsOf(paragraphsOf(file), size);
+      return open(sections.map((paragraphs) => sectionHtml(paragraphs, "t", null)), textPlaces(sections), "txt").annotations;
+    };
+    const of = (text: string) => passage(0, file.indexOf(text), file.indexOf(text) + text.length, text);
+    const text = "parágrafo,\r\ncom coração";
+    expect(await openFile(1000).locate(of(text))).toMatchObject({ offset: file.indexOf(text), quote: "parágrafo, com coração" });
+    expect(await openFile(10).locate(of("Segundo"))).toMatchObject({ offset: file.indexOf("Segundo"), quote: "Segundo" });
+    expect(await openFile(10).locate(of("coração.\r\n\r\nSegundo"))).toBeNull();
   });
 });
 
