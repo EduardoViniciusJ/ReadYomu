@@ -6,6 +6,8 @@ import { measure, pageColors } from "./reader/epub/pageColors";
 // Vitest runs from frontend/.
 const css = ["styles", "components"].map((name) => readFileSync(`src/${name}.css`, "utf8")).join("\n");
 
+const THEMES = ["readyomu-navy", "readyomu-dark", "readyomu-light", "readyomu-blue"];
+
 function tokens(theme: string): Map<string, string> {
   const block = css.split(`:root[data-theme="${theme}"] {`)[1]?.split("}")[0] ?? "";
   const pairs = [...block.matchAll(/--([\w-]+):\s*(#[0-9A-F]{6});/gi)];
@@ -38,7 +40,7 @@ const pairs = [
   ["primary-foreground", "primary-hover"] as const,
 ];
 
-describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s contrast (WCAG AA)", (theme) => {
+describe.each(THEMES)("%s contrast (WCAG AA)", (theme) => {
   const colors = tokens(theme);
   const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
 
@@ -47,7 +49,7 @@ describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s contrast
   });
 });
 
-describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s marks", (theme) => {
+describe.each(THEMES)("%s marks", (theme) => {
   const colors = tokens(theme);
   const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
 
@@ -67,7 +69,9 @@ describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s marks", 
       const most = Math.max(...channels);
       return most - Math.min(...channels) < 48 ? "neutral" : ["red", "green", "blue"][channels.indexOf(most)];
     };
-    for (const name of ["primary", "primary-hover", "active", "ring"]) expect(hue(name), name).toBe("blue");
+    for (const name of ["active", "ring"]) expect(hue(name), name).toBe("blue");
+    // The theme of the brand acts in near white: there, blue only tells what is active.
+    for (const name of ["primary", "primary-hover"]) expect(hue(name), name).toBe(theme === "readyomu-navy" ? "neutral" : "blue");
     for (const name of ["success", "day-1", "day-2", "day-3", "day-4"]) expect(hue(name), name).toBe("green");
     expect(hue("destructive")).toBe("red");
     for (const name of [...surfaces, "foreground", "muted-foreground", "accent", "border", "day-0"]) expect(hue(name), name).toBe("neutral");
@@ -75,7 +79,7 @@ describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s marks", 
   });
 });
 
-describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s reading board", (theme) => {
+describe.each(THEMES)("%s reading board", (theme) => {
   const colors = tokens(theme);
   const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
   /** The board is straight on the screen, with no box around it. */
@@ -145,7 +149,7 @@ describe("the border of the covers", () => {
     expect(rules[0]).not.toContain("box-shadow");
   });
 
-  it.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("shows the edge of every cover in %s", (theme) => {
+  it.each(THEMES)("shows the edge of every cover in %s", (theme) => {
     const colors = tokens(theme);
     const line = colors.get("cover-line") ?? expect.fail("cover-line is missing");
     const shelf = colors.get("background") ?? expect.fail("background is missing");

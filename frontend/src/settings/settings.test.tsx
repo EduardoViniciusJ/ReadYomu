@@ -70,14 +70,22 @@ describe("settings screen", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Updates" })).toBeTruthy();
   });
 
-  it("offers the three themes and the one of the system, and blue changes the colors", async () => {
+  it("offers the theme of the brand first, the other three and the one of the system, and each changes the colors", async () => {
     const backend = open();
     const settings = await goToSettings("Aparência");
     const select = settings.getByLabelText("Tema") as HTMLSelectElement;
-    expect([...select.options].map(({ text }) => text)).toEqual(["Claro", "Escuro", "Azul", "Igual ao Windows"]);
+    expect([...select.options].map(({ text }) => text)).toEqual(["ReadYomu", "Claro", "Escuro", "Azul", "Igual ao Windows"]);
+    expect(select.value).toBe("readyomu");
     fireEvent.change(select, { target: { value: "blue" } });
     await waitFor(() => expect(backend.setUiTheme).toHaveBeenCalledWith("blue"));
     await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("readyomu-blue"));
+    fireEvent.change(select, { target: { value: "readyomu" } });
+    await waitFor(() => expect(document.documentElement.getAttribute("data-theme")).toBe("readyomu-navy"));
+    goTo("Geral");
+    fireEvent.change(settings.getByRole("combobox", { name: "Idioma" }), { target: { value: "en" } });
+    await screen.findByRole("heading", { level: 1, name: "Settings" });
+    goTo("Appearance");
+    expect([...(screen.getByLabelText("Theme") as HTMLSelectElement).options].map(({ text }) => text)).toEqual(["ReadYomu", "Light", "Dark", "Blue", "Same as Windows"]);
   });
 
   it("turns the check on open off and on", async () => {
@@ -157,7 +165,7 @@ describe("restore default", () => {
     fireEvent.change(theme(), { target: { value: "light" } });
     await waitFor(() => expect(theme().value).toBe("light"));
     fireEvent.click(settings.getByRole("button", { name: "Restaurar padrão" }));
-    await waitFor(() => expect(theme().value).toBe("dark"));
+    await waitFor(() => expect(theme().value).toBe("readyomu"));
     fireEvent.click(await settings.findByRole("button", { name: "Desfazer" }));
     await waitFor(() => expect(theme().value).toBe("light"));
     expect(settings.queryByRole("button", { name: "Desfazer" })).toBeNull();

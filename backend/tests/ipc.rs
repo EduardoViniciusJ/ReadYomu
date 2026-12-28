@@ -122,9 +122,9 @@ fn main_window_reads_and_changes_the_state() {
     let main = main_window(&app);
 
     let state = invoke(&main, "get_state", json!({}));
-    assert_eq!(state, Ok(snapshot(0, "pt-BR", "dark")));
+    assert_eq!(state, Ok(snapshot(0, "pt-BR", "readyomu")));
 
-    let expected = snapshot(1, "en", "dark");
+    let expected = snapshot(1, "en", "readyomu");
     let changed = invoke(&main, "set_ui_language", json!({ "language": "en" }));
     assert_eq!(changed, Ok(expected.clone()));
     assert_eq!(invoke(&main, "get_state", json!({})), Ok(expected));
@@ -221,7 +221,7 @@ fn state_event_is_emitted_only_when_the_revision_changes() {
         let _ = invoke(&main, "set_ui_language", json!({ "language": language }));
     }
 
-    let expected = vec![snapshot(1, "en", "dark")];
+    let expected = vec![snapshot(1, "en", "readyomu")];
     assert_eq!(*events.lock().unwrap(), expected);
 }
 
@@ -253,7 +253,7 @@ fn choices_survive_a_restart() {
 #[test]
 fn every_theme_survives_a_restart() {
     let dir = data_dir("restart_themes");
-    for theme in ["blue", "light", "system", "dark"] {
+    for theme in ["blue", "light", "system", "dark", "readyomu"] {
         let changed = invoke(
             &main_window(&start(&dir)),
             "set_ui_theme",
@@ -272,7 +272,7 @@ fn corrupted_preferences_start_with_the_defaults() {
     fs::write(dir.join("preferences.json"), "{ not json").unwrap();
     let app = start(&dir);
     let state = invoke(&main_window(&app), "get_state", json!({}));
-    let expected = snapshot(0, "pt-BR", "dark");
+    let expected = snapshot(0, "pt-BR", "readyomu");
     assert_eq!(state, Ok(expected));
 }
 

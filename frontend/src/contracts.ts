@@ -3,7 +3,7 @@
 export type UiLanguage = "pt-BR" | "en";
 export type UiTheme = ShownTheme | "system";
 /** The ones with colors in styles.css; `system` is always one of them. */
-export type ShownTheme = "dark" | "light" | "blue";
+export type ShownTheme = "readyomu" | "dark" | "light" | "blue";
 
 /** `book` is the one the publisher chose. */
 export type ReadingFont = "serif" | "sans" | "book";

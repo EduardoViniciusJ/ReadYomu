@@ -109,6 +109,19 @@ describe("command palette in the library", () => {
     expect(document.documentElement.dataset.theme).toBe("readyomu-light");
   });
 
+  it("goes to the theme of the brand and back, and offers it only from another one", async () => {
+    await start();
+    await openPalette();
+    expect(options()).not.toContain("Usar o tema ReadYomu");
+    await choose("tema claro");
+    await openPalette();
+    await choose("tema readyomu");
+    expect(document.documentElement.dataset.theme).toBe("readyomu-navy");
+    await openPalette();
+    await choose("tema claro");
+    expect(document.documentElement.dataset.theme).toBe("readyomu-light");
+  });
+
   it("takes the blue theme as a dark one", async () => {
     const backend = sampleBackend(8);
     await backend.setUiTheme("blue");

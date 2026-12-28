@@ -277,6 +277,20 @@ mod tests {
     }
 
     #[test]
+    fn who_chose_a_theme_keeps_it_and_who_did_not_gets_the_one_of_the_brand() {
+        let dir = TempDir::new("chosen-theme");
+        for theme in ["dark", "light", "blue", "system", "readyomu"] {
+            let text = format!(r#"{{ "ui_language": "en", "ui_theme": "{theme}" }}"#);
+            let loaded = load_text(&dir, &text);
+            assert_eq!(serde_json::to_value(loaded.ui_theme).unwrap(), theme);
+            assert_eq!(loaded.ui_language, UiLanguage::En);
+        }
+        let loaded = load_text(&dir, r#"{ "ui_language": "en" }"#);
+        assert_eq!(serde_json::to_value(loaded.ui_theme).unwrap(), "readyomu");
+        assert_eq!(loaded.ui_language, UiLanguage::En);
+    }
+
+    #[test]
     fn a_file_without_the_new_sizes_keeps_the_rest() {
         let dir = TempDir::new("before-sizes");
         let loaded = load_text(&dir, r#"{ "ui_language": "en", "ui_theme": "light" }"#);

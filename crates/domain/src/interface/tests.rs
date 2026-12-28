@@ -129,6 +129,7 @@ fn each_section_restores_only_what_it_shows() {
         &["uiLanguage", "checkUpdates", "dailyGoalMinutes"],
     );
     assert_restores(PreferencesSection::Appearance, &["uiTheme", "uiScale"]);
+    assert_eq!(fresh()["uiTheme"], "readyomu");
     assert_restores(PreferencesSection::Voice, &["speech"]);
     assert_restores(PreferencesSection::Ai, &["terminalFontSize"]);
 }

@@ -11,7 +11,7 @@ function useGroups({ backend, snapshot, save, t }: SectionProps): SettingsGroup[
   return [
     {
       id: "theme",
-      words: ["appearance", "theme", "themeLight", "themeDark", "themeBlue", "themeSystem"],
+      words: ["appearance", "theme", "themeReadYomu", "themeLight", "themeDark", "themeBlue", "themeSystem"],
       content: (
         <SettingsCard>
           <SettingsRow name={t.theme}>
@@ -21,6 +21,7 @@ function useGroups({ backend, snapshot, save, t }: SectionProps): SettingsGroup[
               value={snapshot.uiTheme}
               onChange={(event) => void save(() => backend.setUiTheme(event.target.value as UiTheme))}
             >
+              <option value="readyomu">{t.themeReadYomu}</option>
               <option value="light">{t.themeLight}</option>
               <option value="dark">{t.themeDark}</option>
               <option value="blue">{t.themeBlue}</option>
