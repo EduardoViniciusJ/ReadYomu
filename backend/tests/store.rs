@@ -56,6 +56,7 @@ fn at(segment: u32, offset: u32) -> Location {
 fn position(location: Location) -> Position {
     Position {
         location,
+        x: None,
         cfi: None,
         progress: 0.5,
     }
@@ -65,6 +66,7 @@ fn bookmark(book_id: &str, location: Location) -> NewBookmark<'_> {
     NewBookmark {
         book_id,
         location,
+        x: None,
         cfi: None,
         quote: "It was the best of times",
         label: None,
@@ -156,7 +158,7 @@ fn version_1_rows(path: &Path) -> Vec<String> {
     ] {
         let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
         let names = statement.column_names().enumerate();
-        let first = names.filter(|(_, name)| *name != "counted_progress");
+        let first = names.filter(|(_, name)| !["counted_progress", "x"].contains(name));
         let columns: Vec<_> = first.map(|(i, _)| i).collect();
         let mut found = statement.query([]).unwrap();
         while let Some(row) = found.next().unwrap() {
@@ -218,7 +220,7 @@ fn version_4_library_drops_the_no_spoiler_column_with_a_backup() {
     assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 11);
+    assert_eq!(user_version(&conn), 12);
     assert!(!has_column(&conn, "books", "no_spoiler"));
     let backup = Connection::open(dir.join("backups/readyomu-v4.db")).unwrap();
     let kept: (String, bool) = backup
@@ -234,7 +236,7 @@ fn a_new_library_has_no_no_spoiler_column() {
     let dir = data_dir("new-v5");
     drop(Store::open(&dir).unwrap());
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 11);
+    assert_eq!(user_version(&conn), 12);
     assert!(!has_column(&conn, "books", "no_spoiler"));
 }
 
@@ -266,7 +268,7 @@ fn version_7_library_gets_the_canvas_with_a_backup() {
     assert_eq!(store.library.note("note").unwrap().body, "Minha nota");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 11);
+    assert_eq!(user_version(&conn), 12);
     for table in ["canvas_nodes", "canvas_edges", "canvas_backgrounds"] {
         assert!(has_column(&conn, table, "book_id"), "{table}");
     }
@@ -324,11 +326,11 @@ fn version_9_library_without_board_colors_gets_them_and_keeps_its_cards() {
     );
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 11);
+    assert_eq!(user_version(&conn), 12);
     assert!(dir.join("backups/readyomu-v9.db").is_file());
 }
 
-/// What version 11 brings is only added next to what was there.
+/// What versions 11 and 12 bring is only added next to what was there.
 #[test]
 fn version_10_changes_nothing_in_a_library_with_board_colors() {
     let dir = data_dir("version-9-new");
@@ -336,6 +338,9 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
     conn.execute_batch("INSERT INTO canvas_backgrounds VALUES ('book', '#a0b1c2')")
         .unwrap();
     let before = schema(&conn);
+    conn.execute_batch(include_str!("../src/store/library_v10.sql"))
+        .unwrap();
+    assert_eq!(schema(&conn), before);
     drop(conn);
 
     let store = Store::open(&dir).unwrap();
@@ -344,9 +349,17 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
     assert_eq!(store.library.canvas_nodes("book").unwrap().len(), 1);
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 11);
+    assert_eq!(user_version(&conn), 12);
     let mut after = schema(&conn);
-    after.retain(|(name, _)| !name.contains("canvas_strokes"));
+    after.retain(|(name, _)| !name.contains("canvas_strokes") && !name.contains("pdf_views"));
+    for (name, sql) in &mut after {
+        if ["positions", "bookmarks"].contains(&name.as_str()) {
+            let whole = sql.take().unwrap();
+            let old = whole.replacen(", x INTEGER", "", 1);
+            assert_ne!(old, whole, "{name} got its column");
+            *sql = Some(old);
+        }
+    }
     assert_eq!(after, before);
 }
 
@@ -367,11 +380,55 @@ fn version_10_library_gets_the_drawings_with_a_backup() {
     assert_eq!(cards[0].body, "Capitu");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 11);
+    assert_eq!(user_version(&conn), 12);
     assert!(has_column(&conn, "canvas_strokes", "book_id"));
     let backup = Connection::open(dir.join("backups/readyomu-v10.db")).unwrap();
     assert_eq!(user_version(&backup), 10);
     assert!(!has_column(&backup, "canvas_strokes", "book_id"));
+}
+
+#[test]
+fn version_11_library_gets_the_pages_of_the_pdfs_with_a_backup() {
+    let dir = data_dir("version-11");
+    let path = dir.join("readyomu.db");
+    let conn = version_9_library(&dir);
+    conn.execute_batch(include_str!("../src/store/library_v10.sql"))
+        .unwrap();
+    conn.execute_batch(include_str!("../src/store/library_v11.sql"))
+        .unwrap();
+    conn.execute_batch(
+        "INSERT INTO canvas_strokes (id, book_id, tool, size, points, point_count, drawn_at, created_at, updated_at)
+            VALUES ('stroke', 'book', 'pen', 4, '[1,2,3,4]', 2, 1, 1, 1);
+         INSERT INTO positions (book_id, segment, offset, progress, max_segment, max_offset, created_at, updated_at)
+            VALUES ('book', 3, 250, 0.5, 3, 900, 1, 2);
+         INSERT INTO bookmarks (id, book_id, segment, offset, quote, created_at, updated_at)
+            VALUES ('mark', 'book', 3, 250, 'Capitu', 1, 2);",
+    )
+    .unwrap();
+    conn.pragma_update(None, "user_version", 11).unwrap();
+    drop(conn);
+
+    let store = Store::open(&dir).unwrap();
+    let saved = store.library.position("book").unwrap().unwrap();
+    assert_eq!(
+        (saved.position.location, saved.position.x),
+        (at(3, 250), None)
+    );
+    assert_eq!(saved.reached, at(3, 900));
+    let marks = store.library.bookmarks("book").unwrap();
+    assert_eq!((marks[0].quote.as_str(), marks[0].x), ("Capitu", None));
+    assert_eq!(store.library.pdf_view("book").unwrap(), None);
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    assert_eq!(user_version(&conn), 12);
+    let strokes =
+        "SELECT COUNT(*) FROM canvas_strokes WHERE id = 'stroke' AND points = '[1,2,3,4]'";
+    let kept: u32 = conn.query_row(strokes, [], |row| row.get(0)).unwrap();
+    assert_eq!(kept, 1);
+    let backup = Connection::open(dir.join("backups/readyomu-v11.db")).unwrap();
+    assert_eq!(user_version(&backup), 11);
+    assert!(!has_column(&backup, "pdf_views", "book_id"));
+    assert!(!has_column(&backup, "positions", "x"));
 }
 
 fn schema(conn: &Connection) -> Vec<(String, Option<String>)> {
@@ -566,6 +623,7 @@ fn position_is_saved_and_read_back() {
 
     let saved = Position {
         location: at(4, 120),
+        x: None,
         cfi: Some("epubcfi(/6/10!/4/2)".into()),
         progress: 0.25,
     };

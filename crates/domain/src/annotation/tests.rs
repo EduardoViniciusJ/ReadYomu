@@ -242,6 +242,24 @@ fn a_note_is_attached_to_a_point() {
 }
 
 #[test]
+fn a_note_of_a_pdf_may_tell_how_far_across_the_page() {
+    let page = |x: f64| json!({ "page": 2, "y": 0.5, "x": x });
+    for x in [0.0, 0.75, 1.0] {
+        assert_eq!(note(BookFormat::Pdf, at(2, 500), page(x)), "ok", "{x}");
+        let read: NoteAnchor = serde_json::from_value(page(x)).unwrap();
+        assert_eq!(serde_json::to_value(read).unwrap(), page(x));
+    }
+    for x in [-0.1, 1.1] {
+        let found = note(BookFormat::Pdf, at(2, 500), page(x));
+        assert_eq!(found, "invalid_anchor", "{x}");
+    }
+    // One saved before stays as it was.
+    let old = json!({ "page": 2, "y": 0.5 });
+    let read: NoteAnchor = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(serde_json::to_value(read).unwrap(), old);
+}
+
+#[test]
 fn quote_and_context_are_limited_in_utf16_units() {
     let check = |quote: &str, prefix: &str, suffix: &str| {
         check_quote(quote, prefix, suffix).map_or_else(DomainError::code, |()| "ok")

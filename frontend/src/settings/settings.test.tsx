@@ -46,6 +46,8 @@ describe("settings screen", () => {
   it("opens with Ctrl+, and goes back to the books from the sidebar", async () => {
     open();
     await screen.findByRole("heading", { level: 1 });
+    // The title may show a moment before the screen listens to the keyboard.
+    await act(async () => {});
     fireEvent.keyDown(window, { key: ",", ctrlKey: true });
     expect(screenOfSettings()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Todos/ }));

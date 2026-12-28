@@ -144,6 +144,7 @@ fn here(reading: &Reading) -> Answer<NotePoint> {
         (true, _) => NoteAnchor::Pdf {
             page: location.segment,
             y: f64::from(location.offset) / PAGE_UNITS,
+            x: saved.x.map(|x| f64::from(x) / PAGE_UNITS),
         },
         (false, Some(cfi)) => NoteAnchor::Text { cfi: cfi.clone() },
         (false, None) => return Err(PLACE_UNKNOWN),

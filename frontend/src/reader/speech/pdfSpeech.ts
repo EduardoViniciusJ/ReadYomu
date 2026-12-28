@@ -1,4 +1,5 @@
 import { markRange, offsetOf, rangeAt } from "../textMatch";
+import { isShownIn, layersOf } from "../pdf/sheets";
 import { READING_MARK } from "./epubSpeech";
 import { type Sentence, sentencesOf } from "./sentences";
 import type { SpeechCursor, SpeechSource } from "./types";
@@ -14,6 +15,8 @@ export interface PdfPages {
   current(): number;
   /** Scrolls to a page as reading on does, not as a jump. */
   readTo(page: number): void;
+  /** The same, to the half of a page that shows a range of its text. */
+  turnTo?(page: number, layer: Element, range: Range): void;
 }
 
 /** PDF: the sentences of the text layer of each page. */
@@ -26,20 +29,21 @@ function cursor(pages: PdfPages, language: string | null): SpeechCursor {
   let queue: Sentence[] = [];
   let marked: Document | null = null;
 
-  const layerOf = (number: number) =>
-    pages.element()?.querySelector<HTMLElement>(`[data-page="${number}"] [data-text-ready]`) ?? null;
-
-  /** The text of a page, scrolling there first when it is not drawn. */
-  const textOf = (number: number) => {
+  /** One for each half on screen, all with the whole text of the page. */
+  const layers = (number: number) => {
     const element = pages.element();
-    const ready = layerOf(number);
-    if (ready || !element) return Promise.resolve(ready);
-    return new Promise<HTMLElement | null>((resolve, reject) => {
+    return element ? layersOf(element, number) : [];
+  };
+  const layerOf = (number: number) => layers(number)[0] ?? null;
+
+  /** Waits for a text that is being drawn. */
+  const waitFor = <T,>(element: HTMLElement, find: () => T | null, ask: () => void) =>
+    new Promise<T>((resolve, reject) => {
       const observer = new MutationObserver(() => {
-        const layer = layerOf(number);
-        if (!layer) return;
+        const found = find();
+        if (found === null) return;
         done();
-        resolve(layer);
+        resolve(found);
       });
       const timer = setTimeout(() => {
         done();
@@ -50,6 +54,15 @@ function cursor(pages: PdfPages, language: string | null): SpeechCursor {
         clearTimeout(timer);
       };
       observer.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-text-ready"] });
+      ask();
+    });
+
+  /** The text of a page, scrolling there first when it is not drawn. */
+  const textOf = (number: number): Promise<HTMLElement | null> => {
+    const element = pages.element();
+    const ready = layerOf(number);
+    if (ready || !element) return Promise.resolve(ready);
+    return waitFor(element, () => layerOf(number), () => {
       // One already being drawn is on screen: scrolling would only lose the place.
       if (!element.querySelector(`[data-page="${number}"] [data-text-layer]`)) pages.readTo(number);
     });
@@ -78,12 +91,17 @@ function cursor(pages: PdfPages, language: string | null): SpeechCursor {
       return;
     }
     const top = pages.element()?.getBoundingClientRect().top ?? 0;
+    // Of the two halves of a page, the one at the top of the screen.
+    const half = layers(page).find((one) => (one.closest("[data-half]")?.getBoundingClientRect().bottom ?? Infinity) > top + 1) ?? layer;
     const first = queue.findIndex((sentence) => {
-      const range = rangeAt(layer, sentence.start, sentence.end);
+      const range = rangeAt(half, sentence.start, sentence.end);
+      if (!isShownIn(half, range)) return false;
       // jsdom has no layout, so no rectangles.
       return !range.getBoundingClientRect || range.getBoundingClientRect().top >= top;
     });
     if (first > 0) queue = queue.slice(first);
+    // Nothing more to read in this half: what is left of the page came before it.
+    else if (first < 0 && half.closest("[data-half]")) queue = [];
   };
 
   /** Scrolls until `range` is comfortably on screen. */
@@ -94,6 +112,8 @@ function cursor(pages: PdfPages, language: string | null): SpeechCursor {
     if (below < 0 || below > element.clientHeight * 0.85) element.scrollTop += below - element.clientHeight / 3;
   };
 
+  /** The last thing to be shown; what was still waiting gives up. */
+  let turn = 0;
   const clear = () => marked?.defaultView?.CSS?.highlights?.delete(READING_MARK);
 
   return {
@@ -106,28 +126,55 @@ function cursor(pages: PdfPages, language: string | null): SpeechCursor {
       const sentence = queue.shift() as Sentence;
       const number = page;
       // Zooming draws the text again: the range is found again each time.
-      const rangeOf = (from: number, to: number) => {
-        const layer = layerOf(number);
-        return layer && rangeAt(layer, from, to);
+      /** In the half of the page that shows its start, if it is there. */
+      const find = (from: number, to: number) => {
+        const found = layers(number).map((layer) => ({ layer, range: rangeAt(layer, from, to) }));
+        const shown = found.find(({ layer, range }) => isShownIn(layer, range));
+        return shown ? { ...shown, isShown: true } : found[0] && { ...found[0], isShown: false };
+      };
+      const mark = (layer: Element) => {
+        const range = rangeAt(layer, sentence.start, sentence.end);
+        clear();
+        marked = range.startContainer.ownerDocument;
+        markRange(range, READING_MARK);
+      };
+      /** Turns to the other half when the letter is there, and marks the sentence in it. */
+      const reach = (from: number, to: number) => {
+        const asked = ++turn;
+        const found = find(from, to);
+        const element = pages.element();
+        if (!found || !element) return;
+        if (found.isShown) return reveal(found.range);
+        const { layer, range } = found;
+        const arrived = () => {
+          if (asked !== turn) return true;
+          const next = find(from, to);
+          if (!next?.isShown) return null;
+          mark(next.layer);
+          reveal(next.range);
+          return true;
+        };
+        waitFor(element, arrived, () => pages.turnTo?.(number, layer, range)).catch(() => {});
       };
       return {
         text: sentence.text,
         show() {
           clear();
           if (!layerOf(number)) pages.readTo(number);
-          const range = rangeOf(sentence.start, sentence.end);
-          if (!range) return;
-          marked = range.startContainer.ownerDocument;
-          markRange(range, READING_MARK);
-          reveal(range);
+          const found = find(sentence.start, sentence.end);
+          if (!found) return;
+          mark(found.layer);
+          reach(sentence.start, sentence.end);
         },
         follow(at) {
           const offset = sentence.offsetAt(at);
-          const range = rangeOf(offset, offset + 1);
-          if (range) reveal(range);
+          reach(offset, offset + 1);
         },
       };
     },
-    clear,
+    clear: () => {
+      turn++;
+      clear();
+    },
   };
 }

@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import type { BookNote, Highlight } from "../../contracts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { BookNote, Highlight, PageRect } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { ShownAnnotation } from "../types";
 import type { DrawTask, PdfDocument, PdfLink, PdfPageHandle } from "./engine";
 import { clearMark, markRange, rangeOfOccurrence } from "../textMatch";
 import type { PageSize } from "./layout";
+import { AreaPicker } from "./AreaPicker";
 import { copyImages, free } from "./darkImages";
+import type { EnlargedArea } from "./Enlarged";
+import { figuresOf } from "./figures";
+import { isSideways, type Piece, rectToPage, turnRect } from "./pieces";
+import { isShownIn } from "./sheets";
 import { PageHighlights, PageNotes } from "./PageAnnotations";
 
 /** A text to mark in a page: its `occurrence`-th place, from 0. */
@@ -16,7 +21,9 @@ export interface PdfMark {
 
 interface PdfPageProps {
   doc: PdfDocument;
-  index: number;
+  pieces: Piece[];
+  /** Which of the pieces this is. */
+  at: number;
   /** In pixels, from the corner of the column. */
   box: { top: number; left: number; width: number; height: number };
   scale: number;
@@ -38,6 +45,13 @@ interface PdfPageProps {
   onMarked: (range: Range | Element) => void;
   /** The highlight that blinks. */
   flash: { id: string } | null;
+  /** The mark is in the other half of the page. */
+  onElsewhere: (page: number, layer: Element, range: Range) => void;
+  /** The whole page is on the canvas. */
+  onDrawn: (page: number, canvas: HTMLCanvasElement) => void;
+  /** The user is marking an area to enlarge. */
+  picking: boolean;
+  onEnlarge: (area: Omit<EnlargedArea, "turn">) => void;
   /** Its text can be selected and measured. */
   onTextReady: () => void;
   highlights: Highlight[];
@@ -50,9 +64,15 @@ interface PdfPageProps {
   onSize: (index: number, size: PageSize) => void;
 }
 
-/** One page on screen. Leaving the screen unmounts it, which frees its canvas. */
+/**
+ * One page on screen, or a half of it. It has the whole page, turned and moved so that only
+ * its part shows: places in the text and in the page are the same in every piece of it.
+ * Leaving the screen unmounts it, which frees its canvas.
+ */
 export function PdfPage(props: PdfPageProps) {
-  const { doc, index, box, outlined, rightOfPair, dark, keepImages, withText, label, mark, onMarked, onTextReady, highlights, notes, onAnnotation, onLink, onLinkHover, t, onSize } = props;
+  const { doc, pieces, at, box, outlined, rightOfPair, dark, keepImages, withText, label, mark, onMarked, onElsewhere, onTextReady, onDrawn, picking, onEnlarge, highlights, notes, onAnnotation, onLink, onLinkHover, t, onSize } = props;
+  const piece = pieces[at] as Piece;
+  const index = piece.page;
   const handle = usePageHandle(doc, index, onSize);
   const links = useLinks(handle, withText);
   const drawnScale = useRef(props.scale);
@@ -63,17 +83,26 @@ export function PdfPage(props: PdfPageProps) {
   const withImages = dark && keepImages;
   const text = useRef<HTMLDivElement>(null);
   const [textReady, setTextReady] = useState(false);
+  const [figures, setFigures] = useState<PageRect[]>([]);
+  const drawn = useRef(onDrawn);
+  drawn.current = onDrawn;
   const shown = useRef<PdfMark | null>(null);
 
   useEffect(() => {
     const element = canvas.current;
     if (!handle || !element) return;
-    const task = handle.draw(scale, element, null, withImages);
+    const task = handle.draw(scale, element, null, true);
     const stop = run(task);
     const copy = images.current;
     let gone = false;
     task.done.then(
-      () => !gone && copy && copyImages(element, copy, handle.images?.() ?? []),
+      () => {
+        if (gone) return;
+        const found = handle.images?.() ?? [];
+        if (copy) copyImages(element, copy, found);
+        setFigures(figuresOf(found));
+        drawn.current(index, element);
+      },
       () => {},
     );
     return () => {
@@ -82,7 +111,7 @@ export function PdfPage(props: PdfPageProps) {
       free(element);
       if (copy) free(copy);
     };
-  }, [handle, scale, withImages]);
+  }, [handle, index, scale, withImages]);
 
   useEffect(() => {
     const element = text.current;
@@ -119,12 +148,16 @@ export function PdfPage(props: PdfPageProps) {
     if (!element || !mark || !textReady) return;
     const range = rangeOfOccurrence(element, mark.match, mark.occurrence);
     if (!range) return;
+    if (!isShownIn(element, range)) return onElsewhere(index, element, range);
     markRange(range);
     // Zooming marks again, but must not pull the user back.
     if (shown.current !== mark) onMarked(range);
     shown.current = mark;
     return () => clearMark(element.ownerDocument);
-  }, [mark, textReady, onMarked]);
+  }, [mark, textReady, onMarked, onElsewhere, index]);
+
+  /** The other half of the page has the same highlight, out of sight. */
+  const onFlash = useCallback((line: Element) => isShownIn(line, line) && onMarked(line), [onMarked]);
 
   // Last, so the drawings above are cancelled before the page is let go.
   useEffect(() => () => handle?.release(), [handle]);
@@ -135,32 +168,54 @@ export function PdfPage(props: PdfPageProps) {
       role="region"
       aria-label={label}
       data-page={index}
-      className={`absolute ${outlined ? "outline" : ""} ${rightOfPair ? "-ml-px" : ""} ${dark ? "bg-black outline-white/15" : "bg-white outline-border"}`}
+      data-half={piece.half ?? undefined}
+      className={`absolute ${isWhole(piece) ? "" : "overflow-clip"} ${outlined ? "outline" : ""} ${rightOfPair ? "-ml-px" : ""} ${dark ? "bg-black outline-white/15" : "bg-white outline-border"}`}
       style={box}
     >
-      <canvas ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full ${dark ? "pdf-inverted" : ""}`} />
-      {withImages && <canvas ref={images} aria-hidden="true" className="absolute inset-0 size-full" />}
-      <PageHighlights page={index} highlights={highlights} flash={props.flash} onFlash={onMarked} />
-      <div ref={text} className="pdf-text-layer" data-text-layer={withText || undefined} data-text-ready={textReady || undefined} />
-      {links.map(({ area, target }, at) => (
-        <button
-          key={at}
-          type="button"
-          aria-label={typeof target === "string" ? target : t.link}
-          title={typeof target === "string" ? target : undefined}
-          className="absolute cursor-pointer hover:bg-page-hover"
-          style={{ left: percent(area.left), top: percent(area.top), width: percent(area.width), height: percent(area.height) }}
-          onClick={() => onLink(target)}
-          onMouseEnter={(event) => event.buttons === 0 && onLinkHover?.(target, event.currentTarget)}
-          onMouseLeave={(event) => onLinkHover?.(null, event.currentTarget)}
-        />
-      ))}
-      <PageNotes page={index} height={box.height} notes={notes} onOpen={onAnnotation} t={t} />
+      <div data-sheet={piece.turn} className="absolute" style={sheetStyle(piece, box)}>
+        <canvas ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full ${dark ? "pdf-inverted" : ""}`} />
+        {withImages && <canvas ref={images} aria-hidden="true" className="absolute inset-0 size-full" />}
+        <PageHighlights page={index} highlights={highlights} flash={props.flash} onFlash={onFlash} />
+        {/* Under the text, which gets the clicks: these are for the keyboard and to tell where they are. */}
+        {figures.map((area, at) => (
+          <button key={at} type="button" data-figure aria-label={t.enlargeFigure} className="absolute cursor-zoom-in" style={areaStyle(area)} onClick={() => onEnlarge({ page: index, area, isFigure: true })} />
+        ))}
+        <div ref={text} className="pdf-text-layer" data-text-layer={withText || undefined} data-text-ready={textReady || undefined} />
+        {links.map(({ area, target }, at) => (
+          <button
+            key={at}
+            type="button"
+            aria-label={typeof target === "string" ? target : t.link}
+            title={typeof target === "string" ? target : undefined}
+            className="absolute cursor-pointer hover:bg-page-hover"
+            style={areaStyle({ x: area.left, y: area.top, w: area.width, h: area.height })}
+            onClick={() => onLink(target)}
+            onMouseEnter={(event) => event.buttons === 0 && onLinkHover?.(target, event.currentTarget)}
+            onMouseLeave={(event) => onLinkHover?.(null, event.currentTarget)}
+          />
+        ))}
+      </div>
+      <PageNotes pieces={pieces} index={at} height={box.height} notes={notes} onOpen={onAnnotation} t={t} />
+      {picking && <AreaPicker onPick={(area) => onEnlarge({ page: index, area: rectToPage(piece, area), isFigure: false })} />}
     </div>
   );
 }
 
 const percent = (fraction: number) => `${fraction * 100}%`;
+const areaStyle = ({ x, y, w, h }: PageRect) => ({ left: percent(x), top: percent(y), width: percent(w), height: percent(h) });
+
+const isWhole = ({ area }: Piece) => area.w === 1 && area.h === 1;
+
+/** The whole page, upright and as big as in this piece, turned around its middle and moved until its part is in the box. */
+function sheetStyle({ turn, area }: Piece, box: { width: number; height: number }) {
+  if (turn === 0 && area.w === 1 && area.h === 1) return { inset: 0 };
+  const shown = turnRect(turn, area);
+  const [across, down] = [box.width / shown.w, box.height / shown.h];
+  const [width, height] = isSideways(turn) ? [down, across] : [across, down];
+  const left = across / 2 - width / 2 - shown.x * across;
+  const top = down / 2 - height / 2 - shown.y * down;
+  return { left, top, width, height, transform: turn === 0 ? undefined : `rotate(${turn}deg)` };
+}
 
 /** The links of a page on screen. */
 function useLinks(handle: PdfPageHandle | null, wanted: boolean): PdfLink[] {

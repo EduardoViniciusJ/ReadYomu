@@ -28,7 +28,14 @@ export interface BookLocation {
   /** Null while the app does not know the pages, or when the book has none. */
   page: BookPage | null;
   /** First and last point on screen. */
-  visible: { start: BookLocator; end: BookLocator };
+  visible: {
+    start: BookLocator;
+    end: BookLocator;
+    /** Whether a place is on screen, when the order of the places does not tell: a PDF with its pages split or turned. */
+    has?: (place: BookLocator) => boolean;
+    /** Goes up in the order of reading, also when the order of the places does not tell. Another function when it changes. */
+    order?: (place: BookLocator) => number;
+  };
 }
 
 /** Pages are text: a publisher may number them in roman. */

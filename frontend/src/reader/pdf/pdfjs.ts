@@ -13,7 +13,7 @@ import {
 } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { BundledData, DECODERS_URL } from "./bundledData";
-import type { ByteRange } from "../../contracts";
+import type { ByteRange, PageRect } from "../../contracts";
 import type { DrawTask, OpenPdf, PdfDocument, PdfLink, PdfOutlineItem, PdfPageHandle, ReadBytes } from "./engine";
 import type { PdfPosition } from "./layout";
 
@@ -23,6 +23,7 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 /** pdf.js measures in points (1/72 in); the screen, in CSS pixels (1/96 in). */
 const CSS_UNITS = 96 / 72;
 const CHUNK = 1 << 17;
+const WHOLE: PageRect = { x: 0, y: 0, w: 1, h: 1 };
 /** A table of contents is far shorter; past this, the PDF is not one to trust. */
 const MAX_OUTLINE_ITEMS = 2000;
 
@@ -111,8 +112,8 @@ function wrapPage(document: PDFDocumentProxy, page: PDFPageProxy): PdfPageHandle
   const drawing = new Set<Promise<void>>();
   return {
     size: { width, height },
-    draw: (scale, canvas, textLayer, findImages = false) => {
-      const task = draw(page, scale, canvas, textLayer, findImages);
+    draw: (scale, canvas, textLayer, findImages = false, area = WHOLE) => {
+      const task = draw(page, scale, canvas, textLayer, findImages, area);
       const settled = task.done.catch(() => {});
       drawing.add(settled);
       void settled.then(() => drawing.delete(settled));
@@ -174,9 +175,10 @@ function draw(
   canvas: HTMLCanvasElement | null,
   container: HTMLElement | null,
   findImages: boolean,
+  area: PageRect,
 ): DrawTask {
   const viewport = page.getViewport({ scale: scale * CSS_UNITS });
-  const render = canvas && paint(page, viewport, canvas, findImages);
+  const render = canvas && paint(page, viewport, canvas, findImages, area);
   let text: TextLayer | null = null;
   if (container) {
     container.replaceChildren();
@@ -193,15 +195,16 @@ function draw(
   };
 }
 
-function paint(page: PDFPageProxy, viewport: PageViewport, canvas: HTMLCanvasElement, recordImages: boolean) {
+function paint(page: PDFPageProxy, viewport: PageViewport, canvas: HTMLCanvasElement, recordImages: boolean, area: PageRect) {
   const ratio = window.devicePixelRatio || 1;
-  canvas.width = Math.floor(viewport.width * ratio);
-  canvas.height = Math.floor(viewport.height * ratio);
+  canvas.width = Math.floor(viewport.width * area.w * ratio);
+  canvas.height = Math.floor(viewport.height * area.h * ratio);
+  const [left, top] = [-area.x * viewport.width * ratio, -area.y * viewport.height * ratio];
   return page.render({
     canvas,
     viewport,
     recordImages,
-    transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
+    transform: ratio === 1 && area === WHOLE ? undefined : [ratio, 0, 0, ratio, left, top],
     // Annotations are painted, never interactive: no forms and no PDF JavaScript.
     annotationMode: AnnotationMode.ENABLE,
   });

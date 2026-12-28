@@ -7,6 +7,8 @@ use super::{Library, StoreError, found, now};
 #[derive(Debug, Clone, PartialEq)]
 pub struct Position {
     pub location: Location,
+    /// PDF only: how far across the page, from 0 to 1000. `None` in a whole, upright page.
+    pub x: Option<u32>,
     /// EPUB only: the exact place to reopen.
     pub cfi: Option<String>,
     /// From 0 to 1.
@@ -23,10 +25,10 @@ pub struct SavedPosition {
 // SQLite evaluates every SET with the old values, so the pair moves together. A jump
 // carries the start of the page count with it: the pages it skips were not read.
 const SAVE: &str = "INSERT INTO positions (book_id, segment, offset, cfi, progress,
-        max_segment, max_offset, created_at, updated_at)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
+        max_segment, max_offset, created_at, updated_at, x)
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8, ?10)
     ON CONFLICT (book_id) DO UPDATE SET
-        segment = excluded.segment, offset = excluded.offset, cfi = excluded.cfi,
+        segment = excluded.segment, offset = excluded.offset, x = excluded.x, cfi = excluded.cfi,
         counted_progress = counted_progress + iif(?9, excluded.progress - progress, 0),
         progress = excluded.progress, updated_at = excluded.updated_at,
         max_segment = CASE
@@ -69,6 +71,7 @@ impl Library {
                 reached.offset,
                 now(),
                 arrival == Arrival::Jump,
+                position.x,
             ],
         )?;
         Ok(())
@@ -94,6 +97,7 @@ fn read(row: &Row) -> rusqlite::Result<SavedPosition> {
                 segment: row.get("segment")?,
                 offset: row.get("offset")?,
             },
+            x: row.get("x")?,
             cfi: row.get("cfi")?,
             progress: row.get("progress")?,
         },

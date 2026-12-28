@@ -3,7 +3,7 @@ import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { Bookmark, BookNote, Highlight, HighlightColor } from "../../contracts";
 import { placeOf } from "../annotations/NotesPanel";
 import type { BookLocation, BookViewControls } from "../types";
-import { type Cluster, clusterMarks, type Mark, markSources } from "./marks";
+import { type Cluster, clusterMarks, type Mark, type MarkSource, markSources } from "./marks";
 import { counter, navigable, neighbor, onScreen } from "./order";
 
 /** Marks closer than this part of the bar become one. */
@@ -19,14 +19,17 @@ interface Options {
   ready: boolean;
   /** Before every jump: what covers the book steps aside. */
   onLeave: () => void;
+  /** Before the jump to the highlight of a mark, which the history of places does not see by itself. */
+  onMark?: () => void;
 }
 
-export function useHighlightNav({ highlights, notes, bookmarks, location, controls, ready, onLeave }: Options) {
+export function useHighlightNav({ highlights, notes, bookmarks, location, controls, ready, onLeave, onMark }: Options) {
   const [color, setColor] = useState<HighlightColor | null>(null);
-  const list = useMemo(() => navigable(highlights, color), [highlights, color]);
+  const order = location?.visible.order;
+  const list = useMemo(() => navigable(highlights, color, order), [highlights, color, order]);
   const current = useCurrent(list, location);
 
-  /** Every jump goes through here: the place to record them, as for going back. */
+  /** Every jump goes through here. */
   const travel = (go: (view: BookViewControls) => void) => {
     const view = controls.current;
     if (!view) return;
@@ -43,17 +46,20 @@ export function useHighlightNav({ highlights, notes, bookmarks, location, contro
     current.set(highlight.id);
   };
   const jump = (direction: 1 | -1) => {
-    const next = location && neighbor(list, current.id, location.visible.start, direction);
+    const next = location && neighbor(list, current.id, location.visible.start, direction, order);
     if (next) jumpTo(next);
   };
   const goToMark = ({ id, place }: Mark) => {
     const highlight = list.find((one) => one.id === id);
-    if (highlight) return jumpTo(highlight);
+    if (highlight) {
+      onMark?.();
+      return jumpTo(highlight);
+    }
     travel((view) => view.goToPlace(place));
   };
 
   const sources = useMemo(() => markSources(highlights, notes, bookmarks, color), [highlights, notes, bookmarks, color]);
-  const clusters = useClusters(sources, controls, ready, location?.page?.last ?? null);
+  const clusters = useClusters(sources, controls, ready, location?.page?.last ?? null, order);
 
   return {
     color,
@@ -79,7 +85,7 @@ function useCurrent(list: Highlight[], location: BookLocation | null) {
   useEffect(() => {
     const highlight = list.find((one) => one.id === id);
     if (!highlight || !location) return;
-    if (onScreen(highlight, location.visible)) seen.current = true;
+    if (onScreen(placeOf(highlight) ?? highlight, location.visible)) seen.current = true;
     else if (seen.current) setId(null);
   }, [id, list, location]);
   const set = (next: string | null) => {
@@ -89,8 +95,8 @@ function useCurrent(list: Highlight[], location: BookLocation | null) {
   return { id: list.some((one) => one.id === id) ? id : null, set };
 }
 
-/** The marks with their places in the bar; `pages` asks again once a PDF knows how many it has. */
-function useClusters(sources: ReturnType<typeof markSources>, controls: RefObject<BookViewControls | null>, ready: boolean, pages: string | null): Cluster[] {
+/** The marks with their places in the bar; `pages` and `order` ask again once a PDF knows how many it has, or shows them in another way. */
+function useClusters(sources: MarkSource[], controls: RefObject<BookViewControls | null>, ready: boolean, pages: string | null, order: BookLocation["visible"]["order"]): Cluster[] {
   const [marks, setMarks] = useState<Mark[]>([]);
   useEffect(() => {
     let gone = false;
@@ -107,6 +113,6 @@ function useClusters(sources: ReturnType<typeof markSources>, controls: RefObjec
     return () => {
       gone = true;
     };
-  }, [sources, controls, ready, pages]);
+  }, [sources, controls, ready, pages, order]);
   return useMemo(() => clusterMarks(marks, GAP), [marks]);
 }

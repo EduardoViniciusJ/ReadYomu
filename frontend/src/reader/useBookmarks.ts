@@ -54,7 +54,8 @@ export function useBookmarks(backend: Backend, bookId: string, onError: (reason:
 }
 
 /** The bookmarks on screen. The end of the screen already belongs to the next page. */
-export function bookmarksOn(bookmarks: Bookmark[], { start, end }: BookLocation["visible"]): Bookmark[] {
+export function bookmarksOn(bookmarks: Bookmark[], { start, end, has }: BookLocation["visible"]): Bookmark[] {
+  if (has) return bookmarks.filter(has);
   return bookmarks.filter((bookmark) => {
     const fromStart = compare(bookmark, start);
     return fromStart === 0 || (fromStart > 0 && compare(bookmark, end) < 0);

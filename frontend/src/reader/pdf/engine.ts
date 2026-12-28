@@ -1,5 +1,5 @@
 // What the PDF view needs from a PDF library. pdfjs.ts implements it; tests use a fake.
-import type { ByteRange } from "../../contracts";
+import type { ByteRange, PageRect } from "../../contracts";
 import type { PageSize, PdfPosition } from "./layout";
 
 /** Reads part of the PDF file. `end` may pass the end of the file. */
@@ -24,8 +24,11 @@ export type ImageArea = [corner: [number, number], next: [number, number], oppos
 export interface PdfPageHandle {
   /** Size at zoom 1, in CSS pixels. */
   size: PageSize;
-  /** Draws the page at `scale` on `canvas`, its text layer (selection, hover) in `textLayer`, or both. */
-  draw(scale: number, canvas: HTMLCanvasElement | null, textLayer: HTMLElement | null, findImages?: boolean): DrawTask;
+  /**
+   * Draws the page at `scale` on `canvas`, its text layer (selection, hover) in `textLayer`, or both.
+   * With an `area`, the canvas has only that part of the page.
+   */
+  draw(scale: number, canvas: HTMLCanvasElement | null, textLayer: HTMLElement | null, findImages?: boolean, area?: PageRect): DrawTask;
   /** Where its images are, once drawn on a canvas with `findImages`. */
   images?(): ImageArea[];
   links(): Promise<PdfLink[]>;

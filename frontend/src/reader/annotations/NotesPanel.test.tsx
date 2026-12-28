@@ -62,6 +62,20 @@ const items = () => screen.getAllByRole("listitem").map((item) => item.textConte
 const filter = (name: string) => within(screen.getByRole("group", { name: "Filtrar por cor" })).getByRole("button", { name });
 
 describe("the notes panel", () => {
+  it("tells how far across the page of a PDF each one is, for a sheet split in two", () => {
+    const parts = [{ page: 2, start: 0, end: 5, rects: [{ x: 0.6, y: 0.1, w: 0.3, h: 0.02 }] }];
+    const right = highlight("right", 2, 100, { anchor: { parts } });
+    const loose = { ...note("loose", { segment: 3, offset: 200 }, "Metade"), anchor: { page: 3, y: 0.2, x: 0.25 } };
+    const old = { ...note("old", { segment: 3, offset: 300 }, "Antiga"), anchor: { page: 3, y: 0.3 } };
+    const { onGoTo } = show("pdf", { highlights: [right], notes: [loose, old] });
+    for (const text of ["Trecho right", "Metade", "Antiga"]) fireEvent.click(screen.getByText(text));
+    expect(onGoTo.mock.calls.map(([place]) => place)).toEqual([
+      { segment: 2, offset: 100, cfi: "", x: 750 },
+      { segment: 3, offset: 200, cfi: "", x: 250 },
+      { segment: 3, offset: 300, cfi: "" },
+    ]);
+  });
+
   it("lists everything in the order of the book, with the chapter and the page", () => {
     show();
     expect(items()).toEqual([

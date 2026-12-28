@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { FoliateView } from "../../vendor/foliate-js/view.js";
+import { lineAt, restoreSheets, stubSheets } from "../pdf/testSheets";
 import { rangeAt } from "../textMatch";
 import { epubSpeech } from "./epubSpeech";
 import { pdfSpeech } from "./pdfSpeech";
@@ -108,6 +109,36 @@ describe("pdfSpeech", () => {
     const { pages } = fakePdf(["<span>One.</span>", "", "<span>Two.</span>"]);
     expect(await all(pdfSpeech(pages, "en").open())).toEqual(["One.", "Two."]);
     expect(pages.readTo.mock.calls).toEqual([[1], [2]]);
+  });
+
+  it("follows the text to the other half of a split page, and marks it there", async () => {
+    const set = vi.fn();
+    vi.stubGlobal("CSS", { highlights: { set, delete: vi.fn() } });
+    vi.stubGlobal("Highlight", class { constructor(readonly range: Range) {} });
+    stubSheets({ width: 600, height: 800 });
+    const element = document.createElement("div");
+    const text = lineAt("Left one. ", 0.1, 0.1) + lineAt("Right one.", 0.6, 0.1);
+    const show = (half: "first" | "second") => {
+      const left = half === "first" ? 0 : -600;
+      element.innerHTML = `<div data-page="0" data-half="${half}" style="width:600px;height:800px"><div data-sheet="0" style="left:${left}px;top:0;width:1200px;height:800px"><div data-text-ready="true">${text}</div></div></div>`;
+    };
+    show("first");
+    const turnTo = vi.fn(() => queueMicrotask(() => show("second")));
+    const pages = { element: () => element, count: () => 1, current: () => 0, readTo: vi.fn(), turnTo };
+    const cursor = pdfSpeech(pages, "en").open();
+    (await cursor.next())?.show();
+    expect(turnTo).not.toHaveBeenCalled();
+    const second = await cursor.next();
+    expect(second?.text).toBe("Right one.");
+    second?.show();
+    expect(turnTo).toHaveBeenCalledOnce();
+    const marked = () => (set.mock.lastCall?.[1] as { range: Range }).range;
+    await vi.waitFor(() => expect(marked().startContainer.parentElement?.closest<HTMLElement>("[data-half]")?.dataset.half).toBe("second"));
+    expect(marked().toString()).toBe("Right one.");
+    // From the second half on, the reading starts with what is in it.
+    expect(await all(pdfSpeech(pages, "en").open())).toEqual(["Right one."]);
+    restoreSheets();
+    vi.unstubAllGlobals();
   });
 
   it("waits for a page still being drawn without scrolling to its top", async () => {

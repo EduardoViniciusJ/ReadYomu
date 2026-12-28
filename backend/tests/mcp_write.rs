@@ -250,6 +250,28 @@ fn a_note_of_the_ai_is_on_the_page_on_screen() {
     }
 }
 
+/// Of a sheet split in two, the note belongs to the half on screen.
+#[test]
+fn a_note_of_the_ai_is_in_the_half_of_the_sheet_on_screen() {
+    let setup = setup("note-half");
+    let id = setup.book(BookFormat::Pdf);
+    let position = json!({
+        "cfi": "",
+        "progress": 0.5,
+        "segment": 1,
+        "offset": 250,
+        "x": 750,
+        "visibleEnd": { "segment": 1, "offset": 1000 },
+        "arrivedBy": "reading"
+    });
+    let body = json!({ "bookId": id, "position": position });
+    setup.app.invoke("save_reading_position", body).unwrap();
+    let args = json!({ "book_id": id, "body": "Who is Capitu?" });
+    setup.call("create_note", args).unwrap();
+    let anchor = json!({ "page": 1, "y": 0.25, "x": 0.75 });
+    assert_eq!(setup.notes(&id)[0]["anchor"], anchor);
+}
+
 #[test]
 fn a_note_without_a_known_place_is_refused() {
     let setup = setup("note-place");

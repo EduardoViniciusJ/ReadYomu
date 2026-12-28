@@ -170,6 +170,8 @@ export interface BookFile {
 export interface BookLocator {
   segment: number;
   offset: number;
+  /** PDF only, from 0 to 1000: how far across a page that is split or turned. */
+  x?: number;
 }
 
 /** Where the reader stopped. */
@@ -215,6 +217,22 @@ export interface PageRect {
   h: number;
 }
 
+/** Degrees clockwise. */
+export type PageTurn = 0 | 90 | 180 | 270;
+
+/** How the pages of one PDF are shown. What is saved about the book stays in the original page. */
+export interface PdfPageView {
+  cropMargins: boolean;
+  /** A sheet wider than tall shows as two pages. */
+  splitPages: boolean;
+  /** Of every page without a turn of its own. */
+  turn: PageTurn;
+  /** In the order of the pages, each at most once. */
+  pageTurns: { page: number; turn: PageTurn }[];
+  /** What the margins leave, in odd and even pages; null until it is measured. */
+  content: { odd: PageRect; even: PageRect } | null;
+}
+
 /** What a highlight covers of one PDF page. */
 export interface PagePart {
   page: number;
@@ -255,7 +273,7 @@ export interface Highlight extends HighlightPlace {
 }
 
 /** EPUB and TXT; or PDF, where `y` is how far down the page, from 0 to 1. */
-export type NoteAnchor = { cfi: string } | { page: number; y: number };
+export type NoteAnchor = { cfi: string } | { page: number; y: number; x?: number };
 
 export interface NotePlace extends BookLocator {
   anchor: NoteAnchor;
@@ -328,6 +346,12 @@ export interface NotebookStore {
   /** Empty when nothing was written yet. */
   getNotebook(bookId: string): Promise<string>;
   setNotebook(bookId: string, body: string): Promise<void>;
+}
+
+export interface PdfViewStore {
+  /** Everything off when the pages were never arranged. */
+  getPdfView(bookId: string): Promise<PdfPageView>;
+  setPdfView(bookId: string, view: PdfPageView): Promise<void>;
 }
 
 /** Part of a book file, read in pieces so a large PDF does not load whole. */
@@ -641,7 +665,7 @@ export interface CanvasStore {
   saveCanvas(bookId: string, changes: CanvasChanges): Promise<void>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore {
+export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, PdfViewStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

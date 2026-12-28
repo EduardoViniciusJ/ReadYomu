@@ -16,6 +16,8 @@ pub struct BookmarkSummary {
     cfi: String,
     segment: u32,
     offset: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    x: Option<u32>,
     quote: String,
     label: Option<String>,
     created_at: i64,
@@ -28,6 +30,7 @@ impl From<Bookmark> for BookmarkSummary {
             cfi: bookmark.cfi.unwrap_or_default(),
             segment: bookmark.location.segment,
             offset: bookmark.location.offset,
+            x: bookmark.x,
             quote: bookmark.quote,
             label: bookmark.label,
             created_at: bookmark.created_at,
@@ -41,6 +44,7 @@ pub struct BookmarkInput {
     cfi: String,
     #[serde(flatten)]
     location: LocationInput,
+    x: Option<i64>,
     quote: String,
     label: Option<String>,
 }
@@ -59,13 +63,16 @@ pub fn add(
 ) -> Result<BookmarkSummary, &'static str> {
     let book = library::find(store, book_id)?;
     let too_long = |text: &str| text.chars().count() > MAX_TEXT;
+    let invalid = StoreError::InvalidValue.code();
+    let x = library::across(input.x, book.format).ok_or(invalid)?;
     let location = library::location(&input.location, book.format)
         .filter(|_| input.cfi.len() <= MAX_CFI_LEN)
         .filter(|_| !too_long(&input.quote) && !input.label.as_deref().is_some_and(too_long))
-        .ok_or(StoreError::InvalidValue.code())?;
+        .ok_or(invalid)?;
     let added = store.library.add_bookmark(&NewBookmark {
         book_id,
         location,
+        x,
         cfi: Some(input.cfi.as_str()).filter(|cfi| !cfi.is_empty()),
         quote: &input.quote,
         label: input.label.as_deref(),

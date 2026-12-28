@@ -50,6 +50,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "export_notes_folder",
             "get_notebook",
             "set_notebook",
+            "get_pdf_view",
+            "set_pdf_view",
             "list_canvases",
             "get_canvas",
             "save_canvas",

@@ -9,8 +9,8 @@ import type { BookPlace, BookViewControls, BookViewProps, StartAt } from "./type
 
 const t = messages("en");
 const book: BookSummary = { id: "b1", title: "The Salt Road", author: null, language: "en", format: "epub", status: "reading", progress: 0.1, lastOpenedAt: null, importedAt: 0, pageCount: null };
-const at = (segment: number, offset = 0) => ({ segment, offset, cfi: `cfi-${segment}-${offset}` });
-type Place = ReturnType<typeof at>;
+type Place = { segment: number; offset: number; cfi: string; x?: number };
+const at = (segment: number, offset = 0): Place => ({ segment, offset, cfi: `cfi-${segment}-${offset}` });
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -68,6 +68,7 @@ function open({ slow = false, startAt = null as StartAt | null } = {}) {
   return {
     controls,
     here: () => here,
+    read: (place: Place) => act(() => read(place)),
     arrive: () => act(arrive),
     /** As a view does when its own page has the link. */
     follow: (href: string) =>
@@ -95,6 +96,18 @@ describe("back and forward", () => {
     expect([back().disabled, forward().disabled]).toEqual([true, false]);
     fireEvent.click(forward());
     expect(here()).toEqual(at(5));
+  });
+
+  it("goes back to the second half of a split page, and forward to the one it left", () => {
+    const { follow, here, read } = open();
+    const [second, first] = [{ ...at(1, 300), x: 750 }, { ...at(5), x: 250 }];
+    read(second);
+    follow("5");
+    read(first);
+    fireEvent.click(back());
+    expect(here()).toEqual(second);
+    fireEvent.click(forward());
+    expect(here()).toEqual(first);
   });
 
   it("keeps the jumps of the table of contents, and not the pages turned", () => {

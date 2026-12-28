@@ -58,6 +58,9 @@ pub struct ReadingPosition {
     progress: f64,
     #[serde(flatten)]
     location: Location,
+    /// PDF only, from 0 to 1000: which half of a sheet it is in.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    x: Option<u32>,
 }
 
 /// A `Location` not checked: signed, so that a negative number gets a stable code.
@@ -75,6 +78,7 @@ pub struct ReadingStep {
     progress: f64,
     #[serde(flatten)]
     start: LocationInput,
+    x: Option<i64>,
     visible_end: LocationInput,
     arrived_by: String,
 }
@@ -146,6 +150,7 @@ pub fn position(store: &Store, id: &str) -> Result<Option<ReadingPosition>> {
         cfi: saved.position.cfi.unwrap_or_default(),
         progress: saved.position.progress,
         location: saved.position.location,
+        x: saved.position.x,
     }))
 }
 
@@ -182,6 +187,7 @@ fn checked(step: ReadingStep, format: BookFormat) -> Option<(Position, Visible)>
     }
     let position = Position {
         location: start,
+        x: across(step.x, format)?,
         cfi: Some(step.cfi).filter(|cfi| !cfi.is_empty()),
         progress: step.progress,
     };
@@ -191,6 +197,13 @@ fn checked(step: ReadingStep, format: BookFormat) -> Option<(Position, Visible)>
         arrival,
     };
     Some((position, now))
+}
+
+/// How far across the page of a PDF, which only it has. `None` if it is not in the page.
+pub fn across(x: Option<i64>, format: BookFormat) -> Option<Option<u32>> {
+    let Some(x) = x else { return Some(None) };
+    let x = u32::try_from(x).ok()?;
+    (format == BookFormat::Pdf && x <= MAX_PDF_OFFSET).then_some(Some(x))
 }
 
 /// `None` if it is not a place of a book of this format.

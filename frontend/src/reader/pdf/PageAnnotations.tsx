@@ -4,6 +4,7 @@ import type { Messages } from "../../i18n";
 import { NoteMarks } from "../annotations/NoteMarks";
 import { pulse } from "../highlightNav/flash";
 import type { ShownAnnotation } from "../types";
+import { type Piece, spotOf } from "./pieces";
 
 const percent = (fraction: number) => `${fraction * 100}%`;
 
@@ -64,15 +65,22 @@ function Flash({ flash, rects, paint, onFlash }: { flash: { id: string }; rects:
 }
 
 interface PageNotesProps {
-  page: number;
-  /** Of the page, in pixels. */
+  pieces: Piece[];
+  /** Which of them this is. */
+  index: number;
+  /** Of it, in pixels. */
   height: number;
   notes: BookNote[];
   onOpen: (note: ShownAnnotation) => void;
   t: Messages;
 }
 
-export function PageNotes({ page, height, notes, onOpen, t }: PageNotesProps) {
-  const marks = notes.flatMap(({ id, anchor }) => (anchor && "page" in anchor && anchor.page === page ? [{ id, top: anchor.y * height }] : []));
+export function PageNotes({ pieces, index, height, notes, onOpen, t }: PageNotesProps) {
+  const marks = notes.flatMap(({ id, anchor }) => {
+    if (!anchor || !("page" in anchor) || anchor.page !== pieces[index]?.page) return [];
+    const x = anchor.x === undefined ? undefined : anchor.x * 1000;
+    const spot = spotOf(pieces, { page: anchor.page, offset: anchor.y * 1000, x });
+    return spot.piece === index ? [{ id, top: spot.down * height }] : [];
+  });
   return <NoteMarks marks={marks} left="0.25rem" onOpen={onOpen} t={t} />;
 }

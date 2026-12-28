@@ -13,6 +13,7 @@ mod language;
 mod notebook;
 mod pages;
 mod passage;
+mod pdf_view;
 mod reading;
 mod search;
 mod speech;
@@ -57,6 +58,7 @@ pub use language::book_language;
 pub use notebook::{MAX_NOTEBOOK_UNITS, check_notebook};
 pub use pages::{PageMark, page_at};
 pub use passage::{MAX_PASSAGE_CHARS, PassageQuery, PassageSearch, TextSpan, same_letters};
+pub use pdf_view::{ContentAreas, PageTurn, PdfView};
 pub use reading::{
     Arrival, Columns, PageTheme, Progress, ReadingFont, ReadingSettings, ReadingSettingsInput,
     Visible, reached,

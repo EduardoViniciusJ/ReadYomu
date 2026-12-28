@@ -7,6 +7,8 @@ use super::{Library, StoreError, found, new_id, now};
 pub struct NewBookmark<'a> {
     pub book_id: &'a str,
     pub location: Location,
+    /// PDF only: how far across the page, from 0 to 1000.
+    pub x: Option<u32>,
     /// EPUB only.
     pub cfi: Option<&'a str>,
     /// Start of the marked text, to find the place again if the text changes.
@@ -18,6 +20,7 @@ pub struct NewBookmark<'a> {
 pub struct Bookmark {
     pub id: String,
     pub location: Location,
+    pub x: Option<u32>,
     pub cfi: Option<String>,
     pub quote: String,
     pub label: Option<String>,
@@ -29,14 +32,15 @@ impl Library {
         let id = new_id();
         let created_at = now();
         self.conn().execute(
-            "INSERT INTO bookmarks (id, book_id, segment, offset, cfi, quote, label,
+            "INSERT INTO bookmarks (id, book_id, segment, offset, x, cfi, quote, label,
                 created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)",
             params![
                 id,
                 bookmark.book_id,
                 bookmark.location.segment,
                 bookmark.location.offset,
+                bookmark.x,
                 bookmark.cfi,
                 bookmark.quote,
                 bookmark.label,
@@ -46,6 +50,7 @@ impl Library {
         Ok(Bookmark {
             id,
             location: bookmark.location,
+            x: bookmark.x,
             cfi: bookmark.cfi.map(Into::into),
             quote: bookmark.quote.into(),
             label: bookmark.label.map(Into::into),
@@ -83,6 +88,7 @@ fn read(row: &Row) -> rusqlite::Result<Bookmark> {
             segment: row.get("segment")?,
             offset: row.get("offset")?,
         },
+        x: row.get("x")?,
         cfi: row.get("cfi")?,
         quote: row.get("quote")?,
         label: row.get("label")?,

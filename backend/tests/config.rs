@@ -104,6 +104,8 @@ fn main_capability_is_local_and_minimal() {
         "allow-export-notes-folder",
         "allow-get-notebook",
         "allow-set-notebook",
+        "allow-get-pdf-view",
+        "allow-set-pdf-view",
         "allow-list-canvases",
         "allow-get-canvas",
         "allow-save-canvas",

@@ -35,7 +35,7 @@ export function markSources(highlights: Highlight[], notes: BookNote[], bookmark
       const place = placeOf(note);
       return place ? [{ id: note.id, kind: "note", place }] : [];
     }),
-    ...bookmarks.map(({ id, segment, offset, cfi }): MarkSource => ({ id, kind: "bookmark", place: { segment, offset, cfi } })),
+    ...bookmarks.map(({ id, segment, offset, cfi, x }): MarkSource => ({ id, kind: "bookmark", place: { segment, offset, cfi, ...(x !== undefined && { x }) } })),
   ];
 }
 
