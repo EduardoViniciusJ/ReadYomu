@@ -67,11 +67,24 @@ describe("sidebar", () => {
     await click(inSidebar("Estudo 1"));
     expect(heading()).toBe("Estudo");
     expect(inSidebar("Estudo 1").getAttribute("aria-current")).toBe("true");
-    expect(inSidebar("Todos 3").getAttribute("aria-current")).toBeNull();
+    expect(inSidebar("Todos os livros 3").getAttribute("aria-current")).toBeNull();
     expect(shownBooks()).toBe(1);
-    await click(inSidebar("Todos 3"));
-    expect(heading()).toBe("Todos");
+    await click(inSidebar("Todos os livros 3"));
+    expect(heading()).toBe("Todos os livros");
     expect(shownBooks()).toBe(3);
+  });
+
+  it("says which state is chosen inside a collection, where no shelf says it", async () => {
+    const { first } = await show();
+    const other = first.status === "finished" ? "Para ler" : "Terminados";
+    await click(inSidebar("Estudo 1"));
+    await openMenu("Ordem, filtros e exibição");
+    await act(async () => void fireEvent.keyDown(screen.getByRole("menuitem", { name: "Estado" }), { key: "Enter" }));
+    await choose("menuitemradio", other);
+    expect(heading()).toBe("Estudo");
+    expect(shownBooks()).toBe(0);
+    await click(button(`Remover: ${other}`));
+    expect(shownBooks()).toBe(1);
   });
 
   it("explains an empty collection", async () => {
@@ -170,7 +183,7 @@ describe("creating, renaming and deleting", () => {
     expect(await backend.listCollections()).toHaveLength(2);
     await click(asked.getByRole("button", { name: "Apagar" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(heading()).toBe("Todos");
+    expect(heading()).toBe("Todos os livros");
     expect(shownBooks()).toBe(3);
     expect(await backend.listCollections()).toHaveLength(1);
   });

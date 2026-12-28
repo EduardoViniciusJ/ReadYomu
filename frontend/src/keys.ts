@@ -29,7 +29,8 @@ export const GENERAL_KEYS = {
 } satisfies Record<string, Shortcut>;
 
 export const LIBRARY_KEYS = {
-  searchBooks: { label: "searchBooks", keys: ["f"], ctrl: true, shift: true, shown: "Ctrl + Shift + F" },
+  // With Shift too, as it was before.
+  search: { label: "search", keys: ["f"], ctrl: true, shown: "Ctrl + F" },
   settings: { label: "keySettings", keys: [","], ctrl: true, shown: "Ctrl + ," },
 } satisfies Record<string, Shortcut>;
 

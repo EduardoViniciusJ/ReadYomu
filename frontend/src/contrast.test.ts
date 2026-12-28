@@ -27,13 +27,15 @@ function contrast(a: string, b: string): number {
 }
 
 const surfaces = ["background", "card", "popover", "muted"];
-const texts = ["foreground", "muted-foreground", "success", "warning", "destructive"];
+const texts = ["foreground", "muted-foreground", "success", "destructive"];
 const fills = ["card", "popover", "accent", "primary", "destructive"];
 
 const pairs = [
   ...texts.flatMap((text) => surfaces.map((surface) => [text, surface] as const)),
   ...["muted-foreground", "foreground"].map((text) => [text, "accent"] as const),
   ...fills.map((fill) => [`${fill}-foreground`, fill] as const),
+  // The main button under the mouse.
+  ["primary-foreground", "primary-hover"] as const,
 ];
 
 describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s contrast (WCAG AA)", (theme) => {
@@ -49,24 +51,42 @@ describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s marks", 
   const colors = tokens(theme);
   const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
 
-  // The ring of the focus and the dot of what is ready are not text.
-  it.each(["ring", "success-solid"])("shows %s at 3:1 or more", (mark) => {
+  // The ring of the focus, the icon of what is active and the dot of what is ready are not text.
+  it.each(["ring", "active", "success-solid"])("shows %s at 3:1 or more", (mark) => {
     for (const surface of surfaces) expect(contrast(color(mark), color(surface)), surface).toBeGreaterThanOrEqual(3);
+  });
+
+  it("shows the active icon and the progress over what is chosen and the track", () => {
+    for (const mark of ["active", "ring", "success"]) expect(contrast(color(mark), color("accent")), mark).toBeGreaterThanOrEqual(3);
+  });
+
+  it("uses color only with a meaning: blue to act, green for progress, red for errors", () => {
+    /** The strongest channel, and by how much. */
+    const hue = (name: string) => {
+      const channels = [1, 3, 5].map((start) => Number.parseInt(color(name).slice(start, start + 2), 16));
+      const most = Math.max(...channels);
+      return most - Math.min(...channels) < 48 ? "neutral" : ["red", "green", "blue"][channels.indexOf(most)];
+    };
+    for (const name of ["primary", "primary-hover", "active", "ring"]) expect(hue(name), name).toBe("blue");
+    for (const name of ["success", "day-1", "day-2", "day-3", "day-4"]) expect(hue(name), name).toBe("green");
+    expect(hue("destructive")).toBe("red");
+    for (const name of [...surfaces, "foreground", "muted-foreground", "accent", "border", "day-0"]) expect(hue(name), name).toBe("neutral");
+    expect([...colors.keys()]).not.toContain("warning");
   });
 });
 
 describe.each(["readyomu-dark", "readyomu-light", "readyomu-blue"])("%s reading board", (theme) => {
   const colors = tokens(theme);
   const color = (name: string) => colors.get(name) ?? expect.fail(`${name} is missing in ${theme}`);
-  /** The tile the board is on. */
-  const tile = color("card");
+  /** The board is straight on the screen, with no box around it. */
+  const screen = color("background");
 
   it("shows the weakest mark at 3:1 or more", () => {
-    expect(contrast(color("day-1"), tile)).toBeGreaterThanOrEqual(3);
+    expect(contrast(color("day-1"), screen)).toBeGreaterThanOrEqual(3);
   });
 
   it("makes each level stand out more than the one before", () => {
-    const strengths = [0, 1, 2, 3, 4].map((level) => contrast(color(`day-${level}`), tile));
+    const strengths = [0, 1, 2, 3, 4].map((level) => contrast(color(`day-${level}`), screen));
     expect(strengths).toEqual([...strengths].sort((a, b) => a - b));
     expect(strengths[0]).toBeGreaterThan(1.1);
   });

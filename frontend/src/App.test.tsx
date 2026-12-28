@@ -53,7 +53,12 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
   return { backend, emit, unsubscribe };
 }
 
-const languageSelect = () => screen.findByLabelText<HTMLSelectElement>(/Idioma|Language/);
+/** The language and the theme are in the settings. */
+const languageSelect = async () => {
+  await screen.findByRole("heading", { level: 1 });
+  if (!screen.queryByLabelText(/Idioma|Language/)) fireEvent.keyDown(window, { key: ",", ctrlKey: true });
+  return screen.findByLabelText<HTMLSelectElement>(/Idioma|Language/);
+};
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
 const choose = (select: HTMLElement, value: UiLanguage | UiTheme) =>
   fireEvent.change(select, { target: { value } });
@@ -69,7 +74,7 @@ afterEach(() => {
 describe("App", () => {
   it("opens in the library", async () => {
     render(<App backend={fakeBackend().backend} />);
-    expect(await heading("Todos")).toBeTruthy();
+    expect(await heading("Todos os livros")).toBeTruthy();
     expect(screen.getByText("ReadYomu")).toBeTruthy();
   });
 
@@ -91,7 +96,7 @@ describe("App", () => {
     expect(await heading("O Farol")).toBeTruthy();
     expect(backend.closeBook).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
-    expect(await heading("Todos")).toBeTruthy();
+    expect(await heading("Todos os livros")).toBeTruthy();
     expect(backend.closeBook).toHaveBeenCalledExactlyOnceWith("b1");
   });
 
@@ -111,13 +116,13 @@ describe("App", () => {
     const { backend } = fakeBackend({ closeBook: vi.fn(() => Promise.reject({ code: "state_unavailable" })) });
     render(<App backend={backend} startBook={book} />);
     fireEvent.click(await screen.findByRole("button", { name: "Biblioteca" }));
-    expect(await heading("Todos")).toBeTruthy();
+    expect(await heading("Todos os livros")).toBeTruthy();
   });
 
   it("shows the state that comes from the backend", async () => {
     const { backend } = fakeBackend({ getState: async () => snapshot(3, "en") });
     render(<App backend={backend} />);
-    expect(await heading("All")).toBeTruthy();
+    expect(await heading("All books")).toBeTruthy();
     expect((await languageSelect()).value).toBe("en");
   });
 
@@ -125,7 +130,7 @@ describe("App", () => {
     const { backend } = fakeBackend();
     render(<App backend={backend} />);
     choose(await languageSelect(), "en");
-    expect(await heading("All")).toBeTruthy();
+    expect(await heading("Settings")).toBeTruthy();
     expect((await languageSelect()).value).toBe("en");
     expect(backend.setUiLanguage).toHaveBeenCalledExactlyOnceWith("en");
   });
@@ -133,11 +138,11 @@ describe("App", () => {
   it("follows change events and ignores older revisions", async () => {
     const { backend, emit } = fakeBackend();
     render(<App backend={backend} />);
-    await heading("Todos");
+    await heading("Todos os livros");
     emit(snapshot(7, "en"));
-    expect(await heading("All")).toBeTruthy();
+    expect(await heading("All books")).toBeTruthy();
     emit(snapshot(5, "pt-BR"));
-    expect(await heading("All")).toBeTruthy();
+    expect(await heading("All books")).toBeTruthy();
     expect((await languageSelect()).value).toBe("en");
   });
 
@@ -148,19 +153,48 @@ describe("App", () => {
     expect(root.lang).toBe("pt-BR");
     expect(container.textContent).toContain("Tema");
     choose(select, "en");
-    expect(await heading("All")).toBeTruthy();
+    expect(await heading("Settings")).toBeTruthy();
     expect(root.lang).toBe("en");
-    expect(container.textContent).not.toMatch(/Idioma|Tema|Escuro|Claro|Biblioteca|Todos|Lendo|Estudo|Coleções|Continuar|Importar|livros/);
+    expect(container.textContent).not.toMatch(/Idioma|Tema|Escuro|Claro|Biblioteca|Todos|Lendo|Estudo|Coleções|Continuar|Adicionar|livros/);
+    // The library too, not only the settings.
+    fireEvent.click(screen.getByRole("button", { name: /All books/ }));
+    expect(await heading("All books")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/Idioma|Tema|Biblioteca|Todos|Lendo|Estudo|Coleções|Continuar|Adicionar|livros/);
   });
 
   it("changes the colors when the theme changes", async () => {
     const { backend } = fakeBackend();
     render(<App backend={backend} />);
-    const select = await screen.findByLabelText("Tema");
+    await languageSelect();
+    const select = screen.getByLabelText("Tema");
     expect(root.dataset.theme).toBe("readyomu-dark");
     choose(select, "light");
     await vi.waitFor(() => expect(root.dataset.theme).toBe("readyomu-light"));
     expect(backend.setUiTheme).toHaveBeenCalledExactlyOnceWith("light");
+  });
+
+  it("takes the theme of the system, and follows it", async () => {
+    let dark = false;
+    const listeners = new Set<() => void>();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() {
+        return query === "(prefers-color-scheme: dark)" && dark;
+      },
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    }));
+    const { backend, emit } = fakeBackend({ getState: async () => snapshot(3, "pt-BR", "system") });
+    render(<App backend={backend} />);
+    await heading("Todos os livros");
+    expect(root.dataset.theme).toBe("readyomu-light");
+    dark = true;
+    act(() => listeners.forEach((notify) => notify()));
+    expect(root.dataset.theme).toBe("readyomu-dark");
+    // A theme of the user's own no longer listens to the system.
+    emit(snapshot(4, "pt-BR", "blue"));
+    expect(root.dataset.theme).toBe("readyomu-blue");
+    expect(listeners.size).toBe(0);
+    vi.unstubAllGlobals();
   });
 
   it("shows nothing until it knows the theme, so the wrong one never flashes", async () => {
@@ -174,7 +208,7 @@ describe("App", () => {
     expect(root.dataset.theme).toBeUndefined();
     await act(async () => resolve(snapshot(0, "en", "light")));
     expect(root.dataset.theme).toBe("readyomu-light");
-    expect(await heading("All")).toBeTruthy();
+    expect(await heading("All books")).toBeTruthy();
   });
 
   it("keeps the new theme and warns when it could not be saved", async () => {
@@ -184,7 +218,8 @@ describe("App", () => {
       throw { code: "preferences_not_saved" };
     });
     render(<App backend={backend} />);
-    choose(await screen.findByLabelText("Tema"), "light");
+    await languageSelect();
+    choose(screen.getByLabelText("Tema"), "light");
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("could not be saved");
     expect(root.dataset.theme).toBe("readyomu-light");
@@ -193,7 +228,7 @@ describe("App", () => {
   it("stops listening when it unmounts", async () => {
     const { backend, unsubscribe } = fakeBackend();
     const { unmount } = render(<App backend={backend} />);
-    await heading("Todos");
+    await heading("Todos os livros");
     expect(unsubscribe).not.toHaveBeenCalled();
     unmount();
     await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalledOnce());
@@ -238,7 +273,7 @@ describe("App", () => {
     expect((await languageSelect()).value).toBe("pt-BR");
 
     choose(await languageSelect(), "en");
-    expect(await heading("All")).toBeTruthy();
+    expect(await heading("Settings")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });

@@ -8,7 +8,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground enabled:hover:bg-primary/85",
+        default: "bg-primary text-primary-foreground enabled:hover:bg-primary-hover",
         outline: "border-input bg-background text-foreground enabled:hover:bg-accent data-[state=open]:bg-accent",
         ghost: "enabled:hover:bg-accent enabled:hover:text-accent-foreground data-[state=open]:bg-accent data-[state=open]:text-accent-foreground",
         destructive: "bg-destructive text-destructive-foreground enabled:hover:bg-destructive/85",

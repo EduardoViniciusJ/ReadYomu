@@ -1,10 +1,11 @@
-import { BookOpenIcon, FolderIcon, PlusIcon, ShapesIcon, Trash2Icon, UploadIcon } from "lucide-react";
+import { BookOpenIcon, FolderIcon, InfoIcon, PlusIcon, ShapesIcon, Trash2Icon, UploadIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { MenuButton, MenuCheck, MenuItem, type MenuParts, MenuSeparator, RightClickMenu, SubMenu } from "../components/ui/menu";
 import type { BookSummary, Collection } from "../contracts";
 import type { Messages } from "../i18n";
 
 export interface BookActions {
+  /** Shows the details beside the shelf. */
   onSelect(book: BookSummary): void;
   onOpen(book: BookSummary): void;
   onCanvas(book: BookSummary): void;
@@ -47,6 +48,9 @@ function Items({ menu, afterClose, book, actions, t }: BookMenuProps & MenuParts
     <>
       <MenuItem Icon={BookOpenIcon} menu={menu} onSelect={() => actions.onOpen(book)}>
         {t.openBook}
+      </MenuItem>
+      <MenuItem Icon={InfoIcon} menu={menu} onSelect={() => actions.onSelect(book)}>
+        {t.details}
       </MenuItem>
       <MenuItem Icon={ShapesIcon} menu={menu} onSelect={() => actions.onCanvas(book)}>
         {t.openCanvas}

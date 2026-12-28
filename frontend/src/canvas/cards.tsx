@@ -10,6 +10,7 @@ import {
   Position,
   useInternalNode,
 } from "@xyflow/react";
+import { TriangleAlertIcon } from "lucide-react";
 import { createContext, type FocusEvent, type KeyboardEvent, useContext, useState } from "react";
 import type { BookFormat, BookNote, CanvasNode, HexColor, Highlight } from "../contracts";
 import type { Messages } from "../i18n";
@@ -88,7 +89,8 @@ function Passage({ node, shown }: { node: CanvasNode; shown: Highlight | BookNot
         <p>{text}</p>
       )}
       {lost && (
-        <p role="note" className="text-warning">
+        <p role="note" className="flex items-center gap-1">
+          <TriangleAlertIcon className="size-3" />
           {t.textNotFound}
         </p>
       )}

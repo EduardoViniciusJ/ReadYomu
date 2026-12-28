@@ -76,10 +76,23 @@ const day = (name: RegExp) => within(board()).getByRole("gridcell", { name });
 const tip = () => screen.getByTestId("day-tip").textContent;
 
 describe("figures", () => {
-  it("shows the streaks, today and the pages of the week", async () => {
-    await show();
-    const figures = screen.getAllByRole("definition").map((value) => value.textContent);
-    expect(figures).toEqual(["1 dia", "1.200 dias", "12 min", "12"]);
+  const figures = () => screen.getAllByRole("definition").map((value) => value.textContent);
+
+  it("shows the streak and its record, today, the pages of the year and of the week, and the finished books", async () => {
+    await show({ books: [book("Lido", { status: "finished" }), book("Farol")] });
+    expect(figures()).toEqual(["1 dia", "Recorde: 1.200 dias", "12 min", "12", "12 nos últimos 7 dias", "1"]);
+  });
+
+  it("sums the pages of this calendar year only, and says the goal", async () => {
+    const newYear = Date.UTC(2026, 0, 1) / 86_400_000;
+    const days = [
+      { day: newYear - 1, seconds: 600, pages: 500 },
+      { day: newYear, seconds: 600, pages: 1_000.4 },
+      { day: TODAY, seconds: 600, pages: 284 },
+    ];
+    await show({ stats: { days }, goal: 20 });
+    expect(figures()).toContain("1.284");
+    expect(figures()).toContain("Meta diária: 20 min");
   });
 
   it("invites a new user to read", async () => {

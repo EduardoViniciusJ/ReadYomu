@@ -31,7 +31,7 @@ describe("texts on a color", () => {
     for (const paper of papers) {
       const paint = cardPaint(paper);
       expect(value(paint, "--paper")).toBe(paper);
-      for (const ink of ["--ink", "--muted-foreground", "--warning"]) expect(contrast(value(paint, ink), paper), `${ink} ${paper}`).toBeGreaterThanOrEqual(4.5);
+      for (const ink of ["--ink", "--muted-foreground"]) expect(contrast(value(paint, ink), paper), `${ink} ${paper}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 

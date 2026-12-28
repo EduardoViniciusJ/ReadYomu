@@ -58,10 +58,13 @@ export function countByStatus(books: BookSummary[]): Record<Query["status"], num
 export const showsAll = (query: Query) =>
   query.text.trim() === "" && query.status === "all" && query.language === "all" && query.format === "all";
 
-/** The book in progress that was opened last. */
-export function bookToContinue(books: BookSummary[]): BookSummary | undefined {
+/** How many books fit in "Continue reading". */
+const MOST_TO_CONTINUE = 3;
+
+/** The books in progress, the last opened first. */
+export function booksToContinue(books: BookSummary[]): BookSummary[] {
   const reading = books.filter((book) => book.status === "reading" && book.lastOpenedAt !== null);
-  return reading.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0))[0];
+  return reading.sort((a, b) => (b.lastOpenedAt ?? 0) - (a.lastOpenedAt ?? 0)).slice(0, MOST_TO_CONTINUE);
 }
 
 export function languagesOf(books: BookSummary[]): string[] {

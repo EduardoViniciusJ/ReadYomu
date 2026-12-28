@@ -35,6 +35,8 @@ pub enum UiTheme {
     Light,
     /// Dark too, with blue greys.
     Blue,
+    /// Light or dark, as the system is at each moment.
+    System,
 }
 
 impl UiTheme {
@@ -43,6 +45,7 @@ impl UiTheme {
             "dark" => Ok(Self::Dark),
             "light" => Ok(Self::Light),
             "blue" => Ok(Self::Blue),
+            "system" => Ok(Self::System),
             _ => Err(DomainError::UnsupportedTheme),
         }
     }
@@ -321,7 +324,9 @@ mod tests {
     fn theme_tags_are_parsed_exactly() {
         assert_eq!(UiTheme::from_tag("dark"), Ok(UiTheme::Dark));
         assert_eq!(UiTheme::from_tag("light"), Ok(UiTheme::Light));
-        for tag in ["", "Dark", "sepia", " light", "Blue", "blue "] {
+        for tag in [
+            "", "Dark", "sepia", " light", "Blue", "blue ", "System", "auto",
+        ] {
             assert_eq!(
                 UiTheme::from_tag(tag),
                 Err(DomainError::UnsupportedTheme),
@@ -332,7 +337,7 @@ mod tests {
 
     #[test]
     fn every_theme_keeps_its_tag_on_the_wire() {
-        for tag in ["light", "dark", "blue"] {
+        for tag in ["light", "dark", "blue", "system"] {
             let theme = UiTheme::from_tag(tag).unwrap_or_else(|_| panic!("{tag} is refused"));
             assert_eq!(serde_json::to_value(theme).unwrap(), tag);
             assert_eq!(

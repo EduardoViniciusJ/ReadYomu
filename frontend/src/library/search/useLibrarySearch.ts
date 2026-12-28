@@ -16,12 +16,15 @@ interface Found {
 export type LibrarySearch = ReturnType<typeof useLibrarySearch>;
 
 /**
- * Search in the text of every book. It lives above the library, so the results are still
- * there when the reader closes. The answers to an old query are dropped.
+ * The search of the library. The text filters the titles at each letter; looking inside
+ * the books costs more, so it waits to be asked. It lives above the library, so the text
+ * and the results are still there when the reader closes. The answers to an old query are
+ * dropped.
  */
 export function useLibrarySearch(backend: Backend) {
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  /** What was looked for inside the books. */
+  const [asked, setAsked] = useState<string | null>(null);
   const [found, setFound] = useState<Found | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
@@ -55,6 +58,7 @@ export function useLibrarySearch(backend: Backend) {
 
   const search = () => {
     if (!query.trim()) return;
+    setAsked(query);
     setFound(null);
     void load(query, null);
   };
@@ -81,5 +85,8 @@ export function useLibrarySearch(backend: Backend) {
   const forget = (bookId: string) =>
     setFound((now) => now && { ...now, books: now.books.filter(({ book }) => book.id !== bookId) });
 
-  return { open, setOpen, query, setQuery, found, loading, error, search, more, moreIn, forget };
+  /** With another text in the field, the results no longer answer it. */
+  const inBooks = asked !== null && asked === query;
+
+  return { query, setQuery, inBooks, found, loading, error, search, more, moreIn, forget };
 }

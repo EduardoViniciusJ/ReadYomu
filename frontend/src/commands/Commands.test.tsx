@@ -118,6 +118,17 @@ describe("command palette in the library", () => {
     expect(document.documentElement.dataset.theme).toBe("readyomu-light");
   });
 
+  it("offers the opposite of what is on the screen when the theme is the one of the system", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    const backend = sampleBackend(8);
+    await backend.setUiTheme("system");
+    await start(backend);
+    await openPalette();
+    expect(options()).not.toContain(t.cmdLightTheme);
+    await choose("tema escuro");
+    expect(document.documentElement.dataset.theme).toBe("readyomu-dark");
+  });
+
   it("goes to the settings", async () => {
     await start();
     await openPalette();

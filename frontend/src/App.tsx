@@ -11,13 +11,12 @@ import { RestNotice } from "./reader/comfort/RestNotice";
 import { useRestReminder } from "./reader/comfort/useRestReminder";
 import { Reader } from "./reader/Reader";
 import type { BookPlace, StartAt } from "./reader/types";
-import { Appearance } from "./settings/Appearance";
 import { Settings } from "./settings/Settings";
 import { useReadingTime } from "./stats/useReadingTime";
 import { UpdateNotice } from "./update/UpdateNotice";
 import { useUpdate } from "./update/useUpdate";
 import { useAppState } from "./useAppState";
-import { useDocumentAppearance } from "./useDocumentAppearance";
+import { useDocumentAppearance, useShownTheme } from "./useDocumentAppearance";
 
 interface AppProps {
   backend: Backend;
@@ -41,12 +40,10 @@ export function App({ backend, startBook }: AppProps) {
   const language = snapshot?.uiLanguage ?? DEFAULT_LANGUAGE;
   const t = messages(language);
   // If the state never arrives, the error still needs colors to be readable.
-  useDocumentAppearance(
-    language,
-    snapshot?.uiTheme ?? (error ? "dark" : undefined),
-  );
+  const theme = useShownTheme(snapshot?.uiTheme ?? (error ? "dark" : undefined));
+  useDocumentAppearance(language, theme);
 
-  if (!snapshot) return error && <StartError text={t[error]} />;
+  if (!snapshot || !theme) return error && <StartError text={t[error]} />;
 
   const changeLanguage = (next: UiLanguage) => void run(() => backend.setUiLanguage(next));
   const changeTheme = (next: UiTheme) => void run(() => backend.setUiTheme(next));
@@ -67,13 +64,12 @@ export function App({ backend, startBook }: AppProps) {
       backend={backend}
       t={t}
       language={language}
-      theme={snapshot.uiTheme}
+      theme={theme}
       onTheme={changeTheme}
       reading={reading?.id ?? null}
       onRead={read}
       onSettings={() => {
         setToSettings(true);
-        search.setOpen(false);
         closeReader();
       }}
     >
@@ -108,9 +104,6 @@ export function App({ backend, startBook }: AppProps) {
       </>,
     );
 
-  const settings = (
-    <Appearance language={snapshot.uiLanguage} theme={snapshot.uiTheme} onLanguage={changeLanguage} onTheme={changeTheme} t={t} />
-  );
   return commands(
     <>
       <Library
@@ -121,7 +114,6 @@ export function App({ backend, startBook }: AppProps) {
         error={error}
         goal={snapshot.dailyGoalMinutes}
         onGoal={(minutes) => void run(() => backend.setDailyGoal(minutes))}
-        settings={settings}
         settingsPage={(menu, exportNotes) => (
           <Settings
             backend={backend}

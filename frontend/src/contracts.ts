@@ -1,7 +1,9 @@
 // Mirrors the types the Rust side sends (crates/domain and backend/src/ipc.rs).
 
 export type UiLanguage = "pt-BR" | "en";
-export type UiTheme = "dark" | "light" | "blue";
+export type UiTheme = ShownTheme | "system";
+/** The ones with colors in styles.css; `system` is always one of them. */
+export type ShownTheme = "dark" | "light" | "blue";
 
 /** `book` is the one the publisher chose. */
 export type ReadingFont = "serif" | "sans" | "book";

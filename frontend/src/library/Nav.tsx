@@ -1,18 +1,16 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { cn } from "../lib/utils";
 
-/** A titled group of the sidebar. */
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/** A group of the sidebar. The first one is the library itself and needs no title. */
+export function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="mb-5">
-      <h2 className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">{title}</h2>
+    <section className="mb-4">
+      {title && <h2 className="mb-1 px-2.5 text-xs font-medium text-muted-foreground">{title}</h2>}
       <ul className="flex flex-col gap-0.5">{children}</ul>
     </section>
   );
 }
-
-/** One line of the sidebar, for buttons on and off. */
-export const NAV_LINE = "flex min-h-8.5 w-full min-w-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm";
 
 interface NavButtonProps {
   Icon: LucideIcon;
@@ -21,15 +19,19 @@ interface NavButtonProps {
   children: ReactNode;
 }
 
+/** One line of the sidebar. The icon of the active one is blue. */
 export function NavButton({ Icon, current, onClick, children }: NavButtonProps) {
   return (
     <button
       type="button"
       aria-current={current ? "true" : undefined}
       onClick={onClick}
-      className={`${NAV_LINE} cursor-pointer transition-colors ${current ? "bg-accent font-medium text-accent-foreground" : "hover:bg-accent/60"}`}
+      className={cn(
+        "group/nav flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors",
+        current ? "bg-accent font-semibold text-accent-foreground" : "hover:bg-accent/70",
+      )}
     >
-      <Icon />
+      <Icon className={current ? "text-active" : "text-muted-foreground group-hover/nav:text-foreground"} />
       {children}
     </button>
   );

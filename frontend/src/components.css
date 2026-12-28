@@ -80,12 +80,35 @@
     letter-spacing: -0.01em;
   }
 
+  /* The book under the mouse, or with the focus. */
+  .book-cover {
+    border-radius: 6px;
+    outline: 2px solid transparent;
+    outline-offset: 3px;
+    transition: outline-color 0.15s;
+  }
+  button:hover > .book-cover,
+  [data-book]:is(:hover, [data-chosen], :has(> button:focus-visible)) > .book-cover {
+    outline-color: var(--active);
+  }
+
+  /* The year fits the default window; a wide one gets bigger days. */
+  .board {
+    --board-cell: 13px;
+    --board-gap: 3px;
+  }
+  @container (min-width: 1112px) {
+    .board {
+      --board-cell: 16px;
+      --board-gap: 4px;
+    }
+  }
   /* A day of the reading board: the more reading, the stronger. */
   .board-day {
     flex-shrink: 0;
-    width: 0.8125rem;
-    height: 0.8125rem;
-    border-radius: 4px;
+    width: var(--board-cell, 13px);
+    height: var(--board-cell, 13px);
+    border-radius: 3px;
     background: var(--day-0);
   }
   .board-day[data-level="1"] { background: var(--day-1); }
@@ -95,7 +118,7 @@
   /* The days in a row up to now. */
   .board-day[data-streak] {
     box-shadow:
-      0 0 0 1px var(--card),
+      0 0 0 1px var(--background),
       0 0 0 2.5px var(--foreground);
   }
 

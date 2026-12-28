@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
-import type { Backend, BookSummary, UiLanguage, UiTheme } from "../contracts";
+import type { Backend, BookSummary, ShownTheme, UiLanguage, UiTheme } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { GENERAL_KEYS, pressed } from "../keys";
@@ -11,7 +11,8 @@ interface CommandsProps {
   backend: Backend;
   t: Messages;
   language: UiLanguage;
-  theme: UiTheme;
+  /** The one on the screen. */
+  theme: ShownTheme;
   onTheme: (theme: UiTheme) => void;
   /** The id of the book in the reader. */
   reading: string | null;

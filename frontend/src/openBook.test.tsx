@@ -92,7 +92,7 @@ afterEach(() => {
 async function openFromLibrary() {
   const shelf = await screen.findByRole("region", { name: "Livros" });
   const card = await within(shelf).findByRole("button", { name: "Atlas" });
-  await act(async () => void fireEvent.doubleClick(card));
+  await act(async () => void fireEvent.click(card));
   return screen.findByRole("status", { name: "Progresso" });
 }
 

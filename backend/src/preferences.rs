@@ -246,6 +246,16 @@ mod tests {
     }
 
     #[test]
+    fn the_theme_of_the_system_is_kept_as_such_and_with_the_rest() {
+        let dir = TempDir::new("system-theme");
+        let text = r#"{ "ui_language": "en", "ui_theme": "system", "daily_goal_minutes": 20 }"#;
+        let loaded = load_text(&dir, text);
+        assert_eq!(serde_json::to_value(loaded.ui_theme).unwrap(), "system");
+        assert_eq!(loaded.ui_language, UiLanguage::En);
+        assert_eq!(loaded.daily_goal_minutes, Some(20));
+    }
+
+    #[test]
     fn missing_file_uses_the_defaults() {
         let dir = TempDir::new("missing");
         let loaded = PreferencesFile::in_dir(&dir.0).load();

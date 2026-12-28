@@ -29,7 +29,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactEleme
           <TooltipPrimitive.Content
             sideOffset={6}
             collisionPadding={8}
-            className="pointer-events-none z-50 max-w-72 animate-born rounded-md bg-primary px-2.5 py-1.5 text-xs text-balance text-primary-foreground"
+            className="pointer-events-none z-50 max-w-72 animate-born rounded-md bg-foreground px-2.5 py-1.5 text-xs text-balance text-background"
           >
             {text}
           </TooltipPrimitive.Content>

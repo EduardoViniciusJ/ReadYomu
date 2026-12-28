@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BookSummary, UiLanguage } from "../contracts";
+import type { Backend, BookSummary, UiLanguage } from "../contracts";
 import { sampleBackend } from "../dev/sampleBackend";
 import { messages } from "../i18n";
 import { Library } from "./Library";
-import type { LibrarySearch } from "./search/useLibrarySearch";
+import { useLibrarySearch } from "./search/useLibrarySearch";
 
 // jsdom has no layout: pretend the shelf is a 800 x 600 box.
 beforeEach(() => {
@@ -46,54 +46,60 @@ const three = [
   book("Zinco", { status: "finished", progress: 1, lastOpenedAt: 1_600_000_000_000, language: null, author: null }),
 ];
 
-const noSearch: LibrarySearch = {
-  open: false,
-  setOpen: () => {},
-  query: "",
-  setQuery: () => {},
-  found: null,
-  loading: false,
-  error: null,
-  search: () => {},
-  more: () => {},
-  moreIn: async () => {},
-  forget: () => {},
-};
 const noImports = { files: [], error: null, version: 0, start: () => {}, clear: () => {} };
 
-async function show(listBooks: () => Promise<BookSummary[]>, language: UiLanguage = "pt-BR") {
-  const backend = { ...sampleBackend(0), listBooks };
-  const t = messages(language);
+/** The search lives above the library. */
+function Shown({ backend, language }: { backend: Backend; language: UiLanguage }) {
+  const search = useLibrarySearch(backend);
+  return <Library backend={backend} imports={noImports} language={language} t={messages(language)} error={null} goal={null} onGoal={() => {}} settingsPage={() => null} search={search} onRead={() => {}} />;
+}
+
+async function show(listBooks: () => Promise<BookSummary[]>, language: UiLanguage = "pt-BR", overrides: Partial<Backend> = {}) {
+  const backend = { ...sampleBackend(0), listBooks, ...overrides };
   await act(async () => {
-    render(<Library backend={backend} imports={noImports} language={language} t={t} error={null} goal={null} onGoal={() => {}} settings={null} settingsPage={() => null} search={noSearch} onRead={() => {}} />);
+    render(<Shown backend={backend} language={language} />);
   });
 }
 
 const shelf = () => screen.getByRole("region", { name: /Livros|Books/ });
 const items = () => within(shelf()).getAllByRole("listitem");
 const titles = () => items().map((item) => three.find(({ title }) => within(item).queryByTitle(title))?.title);
-const choose = (label: string, value: string) =>
-  fireEvent.change(screen.getByRole("combobox", { name: label }), { target: { value } });
+const order = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+/** Chooses in the menu of the screen. */
+const openOptions = () => fireEvent.keyDown(screen.getByRole("button", { name: /Ordem, filtros/ }), { key: "Enter" });
+const choose = (label: string, value: string) => {
+  openOptions();
+  fireEvent.keyDown(screen.getByRole("menuitem", { name: label }), { key: "Enter" });
+  fireEvent.click(screen.getByRole("menuitemradio", { name: value }));
+};
 const search = (value: string) => fireEvent.change(screen.getByRole("searchbox"), { target: { value } });
 
 describe("sidebar", () => {
   it("counts each shelf and shows the chosen one", async () => {
     await show(async () => three);
     const nav = screen.getByRole("navigation");
-    expect(within(nav).getByRole("button", { name: /Todos 3/ }).getAttribute("aria-current")).toBe("true");
+    expect(within(nav).getByRole("button", { name: /Todos os livros 3/ }).getAttribute("aria-current")).toBe("true");
     fireEvent.click(within(nav).getByRole("button", { name: /Terminados 1/ }));
     expect(titles()).toEqual(["Zinco"]);
     expect(screen.getByRole("heading", { level: 1, name: "Terminados" })).toBeTruthy();
-    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Estado" }).value).toBe("finished");
   });
 
   it("offers the book in progress", async () => {
     await show(async () => three);
     const card = screen.getByRole("region", { name: "Continuar lendo" });
+    expect(within(card).getAllByRole("button")).toHaveLength(1);
     expect(within(card).getByText("Memória")).toBeTruthy();
     expect(within(card).getByText(/25\s?%/)).toBeTruthy();
     // Only once: not in the sidebar anymore.
     expect(within(screen.getByRole("complementary")).queryByText("Memória")).toBeNull();
+  });
+
+  it("offers the last three books in progress, with the time left only when it is known", async () => {
+    const reading = ["Um", "Dois", "Três", "Quatro"].map((title, at) => book(title, { status: "reading", progress: 0.5, lastOpenedAt: 10 - at }));
+    const stats = { today: 0, currentStreak: 0, longestStreak: 0, weekPages: 0, days: [], books: [{ bookId: "Dois", secondsLeft: 7_500 }] };
+    await show(async () => reading, "pt-BR", { getReadingStats: async () => stats });
+    const names = within(screen.getByRole("region", { name: "Continuar lendo" })).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(names.map((name) => name?.replace(/\s%/, "%"))).toEqual(["Continuar: Um, 50%", "Continuar: Dois, 50%, Faltam 2 h 5 min", "Continuar: Três, 50%"]);
   });
 
   it("keeps the book in progress out of the way of a search, a filter and a shelf", async () => {
@@ -103,7 +109,11 @@ describe("sidebar", () => {
     expect(card()).toBeNull();
     search("");
     expect(card()).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Estado" }), { target: { value: "finished" } });
+    choose("Formato", "EPUB");
+    expect(card()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remover: EPUB" }));
+    expect(card()).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Terminados/ }));
     expect(card()).toBeNull();
   });
 
@@ -112,9 +122,11 @@ describe("sidebar", () => {
     expect(screen.queryByRole("region", { name: "Continuar lendo" })).toBeNull();
   });
 
-  it("keeps what does not exist yet disabled", async () => {
+  it("has only places that exist, and no choices", async () => {
     await show(async () => three);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Vocabulário" }).disabled).toBe(true);
+    const sidebar = within(screen.getByRole("complementary"));
+    expect(sidebar.queryAllByRole("combobox")).toEqual([]);
+    for (const button of sidebar.getAllByRole<HTMLButtonElement>("button")) expect(button.disabled).toBe(false);
   });
 });
 
@@ -127,45 +139,82 @@ describe("books", () => {
     expect(titles()).toEqual(["Memória", "Farol"]);
   });
 
-  it("filters and sorts", async () => {
+  it("filters and sorts, and says which filters are on", async () => {
     await show(async () => three);
     expect(titles()).toEqual(["Memória", "Zinco", "Farol"]);
-    choose("Ordenar por", "title");
+    order("Título");
     expect(titles()).toEqual(["Farol", "Memória", "Zinco"]);
-    choose("Idioma do livro", "en");
+    expect(screen.getByRole("button", { name: "Título" }).getAttribute("aria-pressed")).toBe("true");
+    choose("Idioma do livro", "inglês");
     expect(titles()).toEqual(["Farol", "Memória"]);
-    choose("Formato", "pdf");
+    choose("Formato", "PDF");
     expect(titles()).toEqual(["Memória"]);
     expect(screen.getByRole("status").textContent).toBe("1 livro");
+    fireEvent.click(screen.getByRole("button", { name: "Remover: PDF" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover: inglês" }));
+    expect(items()).toHaveLength(3);
+  });
+
+  it("keeps every order and filter there was in the menu", async () => {
+    await show(async () => three);
+    choose("Ordenar", "Progresso");
+    expect(titles()).toEqual(["Zinco", "Memória", "Farol"]);
+    fireEvent.click(screen.getByRole("button", { name: "Remover: Progresso" }));
+    expect(screen.getByRole("button", { name: "Recentes" }).getAttribute("aria-pressed")).toBe("true");
+    choose("Ordenar", "Data de importação");
+    expect(screen.getByRole("button", { name: "Remover: Data de importação" })).toBeTruthy();
+    choose("Estado", "Terminados");
+    expect(titles()).toEqual(["Zinco"]);
+  });
+
+  it("says under each cover how far the reading is", async () => {
+    await show(async () => three);
+    const said = items().map((item) => item.querySelector("[data-book] > p")?.textContent?.replace(/\s%/, "%"));
+    expect(said).toEqual(["25% lido", "Terminado", "Não começou"]);
   });
 
   it("switches between grid and list", async () => {
     await show(async () => three);
-    const list = screen.getByRole("button", { name: "Lista" });
     expect(screen.queryByText("Nunca aberto")).toBeNull();
-    fireEvent.click(list);
-    expect(list.getAttribute("aria-pressed")).toBe("true");
+    choose("Exibição", "Lista");
     expect(screen.getByText("Nunca aberto")).toBeTruthy();
-    expect(screen.queryByRole("combobox", { name: "Tamanho da capa" })).toBeNull();
+    openOptions();
+    expect(screen.queryByRole("menuitem", { name: "Tamanho da capa" })).toBeNull();
   });
 
   it("fits more covers per row when they are small", async () => {
     await show(sampleBackend(1000).listBooks);
-    const columns = () => shelf().querySelector<HTMLElement>(".grid")?.style.gridTemplateColumns;
-    expect(columns()).toBe("repeat(4, 170px)");
-    choose("Tamanho da capa", "small");
-    expect(columns()).toBe("repeat(5, 131px)");
-    choose("Tamanho da capa", "large");
-    expect(columns()).toBe("repeat(3, 234px)");
+    const columns = () => shelf().querySelector<HTMLElement>(".grid")?.style.gridTemplateColumns.replace(/(\.\d)\d+/, "$1");
+    expect(columns()).toBe("repeat(5, 144px)");
+    choose("Tamanho da capa", "Pequena");
+    expect(columns()).toBe("repeat(6, 116.6px)");
+    choose("Tamanho da capa", "Grande");
+    expect(columns()).toBe("repeat(3, 253.3px)");
   });
 
-  it("centers the covers, with no empty column at the end when the books are few", async () => {
+  it("lines a few covers up with the title, with the size of a full row", async () => {
     await show(async () => three);
-    const grid = () => shelf().querySelector<HTMLElement>(".grid");
-    // 752 pixels take 5 small covers; 3 are drawn, and the space left goes to both sides.
-    choose("Tamanho da capa", "small");
-    expect(grid()?.style.gridTemplateColumns).toBe("repeat(3, 131px)");
-    expect(grid()?.classList.contains("justify-center-safe")).toBe(true);
+    expect(shelf().querySelector<HTMLElement>(".grid")?.style.gridTemplateColumns).toBe("repeat(5, 144px)");
+  });
+
+  it("draws the right rows with other things above them in the same scroll", async () => {
+    const ABOVE = 400;
+    let scrolled = 0;
+    vi.spyOn(Element.prototype, "scrollTop", "get").mockImplementation(() => scrolled);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(600);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(800);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const top = this.getAttribute("role") === "list" ? ABOVE - scrolled : 0;
+      return { top, left: 0, width: 800, height: 600 } as DOMRect;
+    });
+    await show(sampleBackend(1000).listBooks);
+    const box = screen.getByRole("region", { name: "Biblioteca" });
+    // Rows of 5 covers of 144 x 216, with 74 for the text: the 101st row starts at 400 + 100 * 290.
+    scrolled = ABOVE + 100 * 290;
+    await act(async () => void fireEvent.scroll(box));
+    const row = items().find((item) => item.getAttribute("aria-posinset") === "501")?.closest<HTMLElement>("[role=presentation][style*=translate]");
+    expect(row?.style.transform).toBe(`translateY(${100 * 290}px)`);
+    expect(items().length).toBeLessThan(60);
   });
 
   it("draws only what is on screen but tells how many there are", async () => {
@@ -182,7 +231,7 @@ describe("shelf size", () => {
   // comes and goes forever, and React ends up taking the whole screen down.
   it("settles at any window height", async () => {
     const SCROLL_BAR = 15;
-    const PADDING = 48;
+    const ABOVE = 200;
     const observers = new Set<ResizeObserverCallback>();
     vi.stubGlobal(
       "ResizeObserver",
@@ -198,10 +247,11 @@ describe("shelf size", () => {
       },
     );
     let boxHeight = 0;
-    const hasScrollBar = (box: Element) => {
-      const list = box.querySelector<HTMLElement>("[role=list]");
-      const overflows = Number.parseFloat(list?.style.height ?? "0") + PADDING > boxHeight;
-      return box.classList.contains("overflow-y-scroll") || overflows;
+    // The shelf is as wide as what scrolls lets it be.
+    const hasScrollBar = (element: Element) => {
+      const list = element.querySelector<HTMLElement>("[role=list]");
+      const overflows = Number.parseFloat(list?.style.height ?? "0") + ABOVE > boxHeight;
+      return element.closest(".overflow-y-scroll") !== null || overflows;
     };
     const innerWidth = vi.spyOn(HTMLElement.prototype, "clientWidth", "get");
     innerWidth.mockImplementation(function (this: HTMLElement) {
@@ -225,7 +275,7 @@ describe("without books to show", () => {
   it("explains an empty library", async () => {
     await show(async () => []);
     expect(screen.getByText("Sua biblioteca está vazia")).toBeTruthy();
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ordem, filtros/ })).toBeNull();
   });
 
   it("clears a search that found nothing", async () => {

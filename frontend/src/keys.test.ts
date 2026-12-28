@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GENERAL_KEYS, LIBRARY_KEYS, PDF_KEYS, pressed } from "./keys";
+import { CANVAS_KEYS, GENERAL_KEYS, LIBRARY_KEYS, PDF_KEYS, pressed } from "./keys";
 
 const event = (key: string, ctrlKey = false, metaKey = false) => ({ key, ctrlKey, metaKey });
 
@@ -16,7 +16,12 @@ describe("pressed", () => {
   });
 
   it("needs Shift when the shortcut has it", () => {
-    expect(pressed(LIBRARY_KEYS.searchBooks, { ...event("F", true), shiftKey: true })).toBe(true);
-    expect(pressed(LIBRARY_KEYS.searchBooks, { ...event("f", true), shiftKey: false })).toBe(false);
+    expect(pressed(CANVAS_KEYS.redo, { ...event("Z", true), shiftKey: true })).toBe(true);
+    expect(pressed(CANVAS_KEYS.redo, { ...event("z", true), shiftKey: false })).toBe(false);
+  });
+
+  it("searches the library with Ctrl+F, and with Shift too as before", () => {
+    expect(pressed(LIBRARY_KEYS.search, { ...event("f", true), shiftKey: false })).toBe(true);
+    expect(pressed(LIBRARY_KEYS.search, { ...event("F", true), shiftKey: true })).toBe(true);
   });
 });

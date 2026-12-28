@@ -1,4 +1,4 @@
-import { DownloadIcon, FolderIcon, LogInIcon, PlayIcon, RefreshCwIcon } from "lucide-react";
+import { DownloadIcon, FolderIcon, LogInIcon, PlayIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -147,7 +147,7 @@ interface AgentRowProps {
 const STATE_COLOR: Record<RowState, string> = {
   ready: "text-success",
   installed: "text-success",
-  needsLogin: "text-warning",
+  needsLogin: "text-foreground",
   notInstalled: "text-muted-foreground",
   checking: "text-muted-foreground",
   failed: "text-destructive",
@@ -181,7 +181,7 @@ function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall,
           </p>
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             <span className={`flex items-center gap-1.5 ${STATE_COLOR[state]}`}>
-              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
+              {state === "needsLogin" ? <TriangleAlertIcon className="size-3" /> : <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />}
               <span>{stateText}</span>
             </span>
             {info.optional && <Extra text={t.aiOptional} />}

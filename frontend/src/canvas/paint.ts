@@ -82,7 +82,6 @@ const paint = (paper: string, line: string): Variables => ({
   "--ink": inkOn(paper),
   "--line": line,
   "--muted-foreground": mutedInkOn(paper),
-  "--warning": inkOn(paper),
   "--ring": inkOn(paper),
 });
 

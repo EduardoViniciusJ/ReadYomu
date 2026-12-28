@@ -1,4 +1,4 @@
-import { PlusIcon, UploadIcon } from "lucide-react";
+import { PlusIcon, TriangleAlertIcon, UploadIcon } from "lucide-react";
 import { type PointerEvent, useState } from "react";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -118,7 +118,8 @@ function Entry({ entry, format, onGoTo, onAddCard, t }: { entry: Item } & Pick<N
         {where(entry.item, format, t)}
       </span>
       {highlight?.orphan && (
-        <span role="note" className="mt-1 block text-xs text-warning">
+        <span role="note" className="mt-1 flex items-center gap-1.5 text-xs">
+          <TriangleAlertIcon className="size-3.5" />
           {t.textNotFound}
         </span>
       )}

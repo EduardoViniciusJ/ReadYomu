@@ -64,7 +64,10 @@ async function show(overrides: Partial<Backend> = {}, startBook?: BookSummary) {
 const click = (element: HTMLElement) => act(async () => void fireEvent.click(element));
 const nav = (name: RegExp) => within(screen.getByRole("navigation")).getByRole("button", { name });
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;
-const openDetails = () => click(within(screen.getByRole("region", { name: "Livros" })).getByRole("button", { name: "O Farol" }));
+const openDetails = async () => {
+  fireEvent.contextMenu(within(screen.getByRole("region", { name: "Livros" })).getByRole("button", { name: "O Farol" }));
+  await click(screen.getByRole("menuitem", { name: "Detalhes do livro" }));
+};
 const details = () => screen.getByRole("complementary", { name: "Detalhes do livro" });
 
 it("opens from the sidebar and goes back to the shelf", async () => {
@@ -74,15 +77,17 @@ it("opens from the sidebar and goes back to the shelf", async () => {
   expect(nav(/Estatísticas/).getAttribute("aria-current")).toBe("true");
   expect(nav(/Todos/).getAttribute("aria-current")).toBeNull();
   await click(nav(/Todos/));
-  expect(title()).toBe("Todos");
+  expect(title()).toBe("Todos os livros");
   expect(nav(/Estatísticas/).getAttribute("aria-current")).toBeNull();
 });
 
 it("a search shows the books", async () => {
   await show();
   await click(nav(/Estatísticas/));
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "farol" } });
-  expect(title()).toBe("Todos");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  fireEvent.keyDown(window, { key: "f", ctrlKey: true });
+  expect(title()).toBe("Todos os livros");
+  expect(document.activeElement).toBe(screen.getByRole("searchbox"));
 });
 
 it("dropped files show the books, where the import is", async () => {
@@ -95,7 +100,7 @@ it("dropped files show the books, where the import is", async () => {
   });
   await click(nav(/Estatísticas/));
   await act(async () => onDrop({ type: "drop", paths: ["C:\\notas.docx"] }));
-  expect(title()).toBe("Todos");
+  expect(title()).toBe("Todos os livros");
   expect(screen.getByRole("region", { name: "Importação" }).textContent).toContain("notas.docx");
 });
 

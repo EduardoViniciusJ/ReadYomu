@@ -210,7 +210,7 @@ describe("the board in the library", () => {
     // The next book opens where its reading stopped.
     vi.mocked(controls.goToPlace).mockClear();
     fireEvent.click(button("Biblioteca"));
-    fireEvent.click(within(await screen.findByRole("region", { name: "Continuar lendo" })).getByRole("button"));
+    fireEvent.click(within(await screen.findByRole("region", { name: "Continuar lendo" })).getAllByRole("button")[0] as HTMLElement);
     await screen.findByText("o livro");
     expect(controls.goToPlace).not.toHaveBeenCalled();
   });

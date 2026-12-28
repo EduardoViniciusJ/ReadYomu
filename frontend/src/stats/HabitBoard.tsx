@@ -45,21 +45,21 @@ export function HabitBoard({ days, streak, today, language, t }: HabitBoardProps
   };
 
   return (
-    <div>
-      <div ref={scroller} className="overflow-x-auto p-1 pb-2">
+    <div className="@container">
+      <div ref={scroller} className="board -m-1 overflow-x-auto p-1 pb-2">
         <Months first={first} today={today} language={language} />
         <div
           ref={grid}
           role="grid"
           aria-label={t.readingBoard}
           aria-describedby="board-help"
-          className="flex w-max animate-[uncover_0.8s_ease-out] flex-col gap-[3px]"
+          className="flex w-max animate-[uncover_0.8s_ease-out] flex-col gap-(--board-gap)"
           onKeyDown={move}
           onMouseLeave={() => setHovered(null)}
         >
           {WEEKDAYS.map((weekday) => (
-            <div key={weekday} role="row" className="flex items-center gap-[3px]">
-              <span role="rowheader" className="w-10 text-xs leading-[13px] text-muted-foreground">
+            <div key={weekday} role="row" className="flex items-center gap-(--board-gap)">
+              <span role="rowheader" className="w-10 text-xs leading-(--board-cell) text-muted-foreground">
                 <span className={weekday % 2 ? "" : "sr-only"}>{formatDay(first + weekday, language, { weekday: "short" })}</span>
               </span>
               {weeksOf(first + weekday, today).map((day) => (
@@ -89,7 +89,7 @@ export function HabitBoard({ days, streak, today, language, t }: HabitBoardProps
           {streak > 0 && (
             <span className="flex items-center gap-2">
               <span aria-hidden="true" data-level="2" data-streak="true" className="board-day" />
-              {t.currentStreak}
+              {t.streakDays}
             </span>
           )}
           <Legend t={t} />
@@ -110,11 +110,11 @@ function weeksOf(first: number, today: number): number[] {
 function Months({ first, today, language }: { first: number; today: number; language: UiLanguage }) {
   const weeks = weeksOf(first, today);
   return (
-    <div aria-hidden="true" className="mb-1 ml-[43px] flex h-4 gap-[3px] text-xs text-muted-foreground">
+    <div aria-hidden="true" className="mb-1 ml-10 flex h-4 gap-(--board-gap) pl-(--board-gap) text-xs text-muted-foreground">
       {weeks.map((day) => {
         const begins = dateOfDay(day).getUTCDate() <= 7;
         return (
-          <span key={day} className="w-[13px] shrink-0 whitespace-nowrap">
+          <span key={day} className="w-(--board-cell) shrink-0 whitespace-nowrap">
             {begins && formatDay(day, language, { month: "short" })}
           </span>
         );

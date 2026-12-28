@@ -1,9 +1,25 @@
-import { useLayoutEffect } from "react";
-import type { UiLanguage, UiTheme } from "./contracts";
+import { useLayoutEffect, useSyncExternalStore } from "react";
+import type { ShownTheme, UiLanguage, UiTheme } from "./contracts";
+
+const DARK = "(prefers-color-scheme: dark)";
+
+const followSystem = (onChange: () => void) => {
+  const dark = matchMedia(DARK);
+  dark.addEventListener("change", onChange);
+  return () => dark.removeEventListener("change", onChange);
+};
+const followNothing = () => () => {};
+
+/** The theme on the screen: `system` is light or dark, and changes with it. */
+export function useShownTheme(theme: UiTheme | undefined): ShownTheme | undefined {
+  const system = theme === "system";
+  const dark = useSyncExternalStore(system ? followSystem : followNothing, () => system && matchMedia(DARK).matches);
+  return theme === "system" ? (dark ? "dark" : "light") : theme;
+}
 
 /** Puts theme and language on `<html>` before the first paint. The CSP blocks
     inline styles, so the theme is only an attribute. */
-export function useDocumentAppearance(language: UiLanguage, theme: UiTheme | undefined) {
+export function useDocumentAppearance(language: UiLanguage, theme: ShownTheme | undefined) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.lang = language;

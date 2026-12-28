@@ -41,7 +41,11 @@ async function show(answer: () => Promise<FolderExport | null> = async () => DON
 }
 
 const click = (element: HTMLElement) => act(async () => void fireEvent.click(element));
-const openDialog = () => click(screen.getByRole("button", { name: "Exportar notas…" }));
+const openDialog = async () => {
+  fireEvent.keyDown(screen.getByRole("button", { name: "Ordem, filtros e exibição" }), { key: "Enter" });
+  await click(screen.getByRole("menuitem", { name: "Exportar notas…" }));
+  await screen.findByRole("dialog");
+};
 const dialog = () => within(screen.getByRole("dialog"));
 const chooseFolder = () => click(dialog().getByRole("button", { name: "Escolher pasta…" }));
 
@@ -92,7 +96,7 @@ describe("export to a folder", () => {
   it("opens from the settings too", async () => {
     await show();
     await click(screen.getByRole("button", { name: "Configurações" }));
-    await openDialog();
+    await click(screen.getByRole("button", { name: "Exportar notas…" }));
     expect(dialog().getAllByRole("checkbox")).toHaveLength(2);
   });
 });

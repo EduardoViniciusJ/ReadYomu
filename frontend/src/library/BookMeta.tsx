@@ -1,4 +1,4 @@
-import { BookOpenIcon, CheckIcon, CircleIcon } from "lucide-react";
+import { BookmarkIcon, BookOpenIcon, CircleCheckIcon } from "lucide-react";
 import { Badge } from "../components/ui/badge";
 import { Progress } from "../components/ui/progress";
 import type { BookStatus, BookSummary, UiLanguage } from "../contracts";
@@ -7,8 +7,8 @@ import { languageName } from "./query";
 
 const STATUS: Record<BookStatus, { name: MessageKey; Icon: typeof BookOpenIcon }> = {
   reading: { name: "statusReading", Icon: BookOpenIcon },
-  unread: { name: "statusUnread", Icon: CircleIcon },
-  finished: { name: "statusFinished", Icon: CheckIcon },
+  unread: { name: "statusUnread", Icon: BookmarkIcon },
+  finished: { name: "statusFinished", Icon: CircleCheckIcon },
 };
 
 export interface BookProps {
@@ -17,13 +17,16 @@ export interface BookProps {
   t: Messages;
 }
 
+export function percentOf({ progress }: BookSummary, language: UiLanguage): string {
+  return new Intl.NumberFormat(language, { style: "percent" }).format(progress);
+}
+
 /** Status in words and icon; a book in progress also shows how far it is. */
 export function BookProgress({ book, language, t }: BookProps) {
   const { name, Icon } = STATUS[book.status];
-  const percent = new Intl.NumberFormat(language, { style: "percent" }).format(book.progress);
   return (
     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-      <Icon />
+      <Icon className={book.status === "finished" ? "text-success" : undefined} />
       <span className="whitespace-nowrap">{t[name]}</span>
       {book.status === "reading" && (
         <>
@@ -33,10 +36,20 @@ export function BookProgress({ book, language, t }: BookProps) {
             value={book.progress}
             max={1}
           />
-          <span>{percent}</span>
+          <span>{percentOf(book, language)}</span>
         </>
       )}
     </div>
+  );
+}
+
+/** One short line under a cover: "62% lido", "Terminado" or "Não começou". */
+export function ReadSoFar({ book, language, t }: BookProps) {
+  return (
+    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+      {book.status === "finished" && <CircleCheckIcon className="size-3.5 text-success" />}
+      {book.status === "reading" ? `${percentOf(book, language)} ${t.read}` : t[STATUS[book.status].name]}
+    </p>
   );
 }
 

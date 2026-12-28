@@ -250,7 +250,7 @@ fn choices_survive_a_restart() {
 #[test]
 fn every_theme_survives_a_restart() {
     let dir = data_dir("restart_themes");
-    for theme in ["blue", "light", "dark"] {
+    for theme in ["blue", "light", "system", "dark"] {
         let changed = invoke(
             &main_window(&start(&dir)),
             "set_ui_theme",
