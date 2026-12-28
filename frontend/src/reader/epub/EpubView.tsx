@@ -228,6 +228,8 @@ export function EpubView(props: BookViewProps) {
       view.renderer?.setStyles?.(bookStyle(latest.current.settings));
       await withTimeout(view.init({ lastLocation: saved?.cfi || null, showTextStart: true }));
       if (closed) return;
+      // foliate only logs a chapter it could not load: without this, a blank page and no word.
+      if (!view.renderer?.getContents().length) throw new Error("no chapter shown");
       const toc = tocOf(content.book.toc ?? []);
       latest.current.onReady(toc, controls);
       // After the book is on screen: without pages, there is still the percentage.

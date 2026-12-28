@@ -123,6 +123,15 @@ describe("PdfView", () => {
     await waitFor(() => expect(second.onError).toHaveBeenCalledWith("errorBookNotOpened"));
   });
 
+  it("closes a book that did not open without breaking", async () => {
+    const destroy = vi.fn(async () => {});
+    openPdf.current = () => ({ promise: Promise.reject(new Error("bad xref")), destroy });
+    const { onError } = show(sampleBackend(0));
+    await waitFor(() => expect(onError).toHaveBeenCalledWith("errorBookNotOpened"));
+    expect(() => cleanup()).not.toThrow();
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+
   it("lists the PDF's own contents with their real pages, and marks the one on screen", async () => {
     const outline = [
       { label: "Cover", place: { page: 0, offset: 0 }, items: [] },
