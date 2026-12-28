@@ -5,6 +5,7 @@ import type {
   AiSettings,
   Backend,
   BookSummary,
+  ComfortSettings,
   HighlightPlace,
   ReadingSettings,
   SearchHit,
@@ -23,6 +24,10 @@ import { useCanvas } from "../canvas/useCanvas";
 import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
 import { NotesPanel } from "./annotations/NotesPanel";
 import { useAnnotations } from "./annotations/useAnnotations";
+import { NO_COMFORT } from "./comfort/defaults";
+import { ReadingRuler } from "./comfort/ReadingRuler";
+import { useComfort } from "./comfort/useComfort";
+import { WarmLight } from "./comfort/WarmLight";
 import { FootnotePopover } from "./FootnotePopover";
 import { HighlightCounter } from "./highlightNav/HighlightCounter";
 import { ProgressMarks } from "./highlightNav/ProgressMarks";
@@ -83,6 +88,8 @@ interface ReaderProps {
   startAt?: StartAt | null;
   /** Speed and voices to read aloud, as saved. */
   speech?: SpeechSettings;
+  /** Ruler, warm light and reminder to rest, as saved. */
+  comfort?: ComfortSettings;
   /** Tests inject fake voices. */
   engine?: SpeechEngine | null;
   /** Goes there instead of where the reading stopped. */
@@ -106,6 +113,7 @@ export function Reader({
   ai = NO_AI,
   startAt = null,
   speech = NO_SPEECH,
+  comfort: savedComfort = NO_COMFORT,
   engine = SYSTEM_SPEECH,
   startPlace,
 }: ReaderProps) {
@@ -120,6 +128,7 @@ export function Reader({
     backend,
     saved,
   );
+  const { comfort, changeComfort, comfortError } = useComfort(backend, savedComfort);
   const windowWidth = useWindowWidth();
   // While the edge of the panel is dragged; saved only when it stops.
   const [liveWidth, setLiveWidth] = useState<number | null>(null);
@@ -170,7 +179,7 @@ export function Reader({
   // With the board open, its own message is on it.
   const unsaved = canvas.problem?.kind === "save" || canvas.problem?.key === "canvasUndone";
   const canvasError = canvasView === null && unsaved ? canvas.problem?.key : null;
-  const shownError = error ?? settingsError ?? actionError ?? canvasError;
+  const shownError = error ?? settingsError ?? comfortError ?? actionError ?? canvasError;
   const [lost, setLost] = useState(false);
   const onHighlightMoved = useCallback(
     (id: string, place: HighlightPlace) => void moveHighlight(id, place),
@@ -454,30 +463,35 @@ export function Reader({
               {t.openingBook}
             </p>
           )}
-          <View
-            backend={backend}
-            book={book}
-            t={t}
-            settings={settings}
-            onSettings={changeSettings}
-            onReady={onReady}
-            onToc={setToc}
-            onLocation={onLocation}
-            onError={setError}
-            onExternalLink={onExternalLink}
-            highlights={annotations.highlights}
-            notes={annotations.notes}
-            onSelection={(selection) => {
-              annotationMenu.onSelection(selection);
-              tellAi(selection);
-            }}
-            onFootnote={setFootnote}
-            onMoved={onMoved}
-            onLeaving={history.leaving}
-            onAnnotation={annotationMenu.onAnnotation}
-            onHighlightMoved={onHighlightMoved}
-            onHighlightLost={onHighlightLost}
-          />
+          <ReadingRuler ruler={comfort.ruler}>
+            {(onPointer) => (
+              <View
+                backend={backend}
+                book={book}
+                t={t}
+                settings={settings}
+                onSettings={changeSettings}
+                onReady={onReady}
+                onToc={setToc}
+                onLocation={onLocation}
+                onError={setError}
+                onExternalLink={onExternalLink}
+                highlights={annotations.highlights}
+                notes={annotations.notes}
+                onSelection={(selection) => {
+                  annotationMenu.onSelection(selection);
+                  tellAi(selection);
+                }}
+                onFootnote={setFootnote}
+                onMoved={onMoved}
+                onLeaving={history.leaving}
+                onAnnotation={annotationMenu.onAnnotation}
+                onHighlightMoved={onHighlightMoved}
+                onHighlightLost={onHighlightLost}
+                onPointer={onPointer}
+              />
+            )}
+          </ReadingRuler>
           {readAloud.bar}
           <div className="shrink-0">
             <ReaderFooter
@@ -534,6 +548,8 @@ export function Reader({
             settings={settings}
             format={book.format}
             onSettings={changeSettings}
+            comfort={comfort}
+            onComfort={changeComfort}
             onClose={toggleSettings}
             t={t}
           />
@@ -605,6 +621,7 @@ export function Reader({
           />
         )}
       </div>
+      <WarmLight warm={comfort.warm} />
       {annotationMenu.menu}
       {footnote && <FootnotePopover note={footnote} onClose={closeFootnote} t={t} />}
       {link && (

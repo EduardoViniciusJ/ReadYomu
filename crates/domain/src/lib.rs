@@ -6,6 +6,7 @@ mod book;
 mod book_parts;
 mod canvas;
 mod color;
+mod comfort;
 mod error;
 mod format;
 mod language;
@@ -39,6 +40,10 @@ pub use canvas::{
     MAX_CANVAS_NODES, MAX_CARD_UNITS, check_canvas_label, check_canvas_size,
 };
 pub use color::Color;
+pub use comfort::{
+    ComfortSettings, ComfortSettingsInput, MAX_REST_MINUTES, MAX_RULER_HEIGHT, MAX_WARM_INTENSITY,
+    MIN_REST_MINUTES, MIN_RULER_HEIGHT, MIN_WARM_INTENSITY, MINUTES_PER_DAY, WarmMode,
+};
 pub use error::DomainError;
 pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,

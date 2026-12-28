@@ -65,6 +65,20 @@ export interface AppSnapshot {
   ai: AiSettings;
   /** Speed and voices to read aloud. */
   speech: SpeechSettings;
+  /** Ruler, warm light and reminder to rest. */
+  comfort: ComfortSettings;
+}
+
+export type WarmMode = "off" | "on" | "schedule";
+
+/** All of it is off until the user turns something on. */
+export interface ComfortSettings {
+  /** A band that follows the pointer, with the rest of the book darker. Height in pixels, 24 to 96. */
+  ruler: { enabled: boolean; height: number };
+  /** `from` and `to` are minutes since midnight; intensity is a percent, 10 to 60. */
+  warm: { mode: WarmMode; from: number; to: number; intensity: number };
+  /** Reminds to rest after this many minutes of reading, 5 to 120. */
+  rest: { enabled: boolean; minutes: number };
 }
 
 export interface SpeechSettings {
@@ -580,6 +594,7 @@ export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Co
   getBookLanguage(bookId: string): Promise<string | null>;
   /** The voices whose gender the system knows, by name. */
   getVoiceGenders(): Promise<Record<string, VoiceGender>>;
+  setComfortSettings(settings: ComfortSettings): Promise<AppSnapshot>;
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */
   openBook(bookId: string): Promise<BookSummary>;

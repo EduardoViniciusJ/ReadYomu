@@ -6,6 +6,7 @@ import { App } from "./App";
 import { bridge } from "./bridge";
 import type { BookSummary } from "./contracts";
 import { DEFAULT_READING_SETTINGS } from "./dev/sampleBackend";
+import { NO_COMFORT } from "./reader/comfort/defaults";
 import type { OpenPdf } from "./reader/pdf/engine";
 
 const FILE = Uint8Array.of(37, 80, 68, 70);
@@ -31,7 +32,7 @@ let refuseSave: boolean;
 const rust = vi.fn((command: string, args: Record<string, unknown>): unknown => {
   switch (command) {
     case "get_state":
-      return { revision: 0, uiLanguage: "pt-BR", uiTheme: "dark", readingSettings: DEFAULT_READING_SETTINGS };
+      return { revision: 0, uiLanguage: "pt-BR", uiTheme: "dark", readingSettings: DEFAULT_READING_SETTINGS, comfort: NO_COMFORT };
     case "list_books":
       return [atlas];
     case "open_book":

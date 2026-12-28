@@ -26,6 +26,7 @@ import { pageColors } from "./pageColors";
 import type { Places } from "./places";
 import { protectPage } from "./protect";
 import { topOfScreen } from "./topOfScreen";
+import { followPointer } from "../comfort/followPointer";
 
 const SAVE_DELAY_MS = 1000;
 /** A chapter foliate cannot lay out (pure SVG, T10) would otherwise hang forever. */
@@ -198,6 +199,7 @@ export function EpubView(props: BookViewProps) {
         });
       }
       annotations.current?.watch(doc);
+      followPointer(doc, (clientY) => latest.current.onPointer?.(clientY));
       doc.addEventListener("wheel", turnAtEdge, { passive: true });
       doc.addEventListener("wheel", ({ ctrlKey }) => !ctrlKey && latest.current.onMoved?.(), { passive: true });
       view.renderer?.addEventListener("scroll", updateMarks);

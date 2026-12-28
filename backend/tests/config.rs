@@ -64,6 +64,7 @@ fn main_capability_is_local_and_minimal() {
         "allow-set-speech-settings",
         "allow-get-book-language",
         "allow-get-voice-genders",
+        "allow-set-comfort-settings",
         "allow-import-files",
         "allow-search-book",
         "allow-search-library",

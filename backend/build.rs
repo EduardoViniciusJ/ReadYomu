@@ -10,6 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_speech_settings",
             "get_book_language",
             "get_voice_genders",
+            "set_comfort_settings",
             "import_files",
             "search_book",
             "search_library",

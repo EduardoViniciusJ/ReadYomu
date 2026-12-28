@@ -5,6 +5,7 @@ pub mod ai_chats;
 pub mod annotations;
 pub mod canvas;
 pub mod collections;
+pub mod comfort;
 pub mod notebook;
 pub mod reader;
 pub mod speech;
@@ -85,6 +86,7 @@ impl Controller {
                     .with_terminal_notice_seen(saved.terminal_notice_seen)
                     .with_check_updates(saved.check_updates)
                     .with_speech(saved.speech.clone())
+                    .with_comfort(saved.comfort)
                     .with_ai(saved.ai.clone(), cfg!(windows)),
             ),
             preferences,

@@ -79,6 +79,11 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
         "terminalNoticeSeen": false,
         "checkUpdates": true,
         "speech": { "rate": 100, "voices": {} },
+        "comfort": {
+            "ruler": { "enabled": false, "height": 40 },
+            "warm": { "mode": "off", "from": 1200, "to": 420, "intensity": 30 },
+            "rest": { "enabled": false, "minutes": 25 }
+        },
         "ai": {
             "last": null,
             "paths": { "claude": null, "codex": null, "opencode": null }

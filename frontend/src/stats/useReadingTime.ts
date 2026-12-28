@@ -24,7 +24,7 @@ export function useReadingTime(backend: Pick<ReadingTime, "recordReading">, book
  * Asks for the focus instead of listening to `blur`: a click in the book moves the
  * focus to its frame, which fires `blur` here while the app is still in front.
  */
-function inFront(): boolean {
+export function inFront(): boolean {
   return document.visibilityState === "visible" && document.hasFocus();
 }
 

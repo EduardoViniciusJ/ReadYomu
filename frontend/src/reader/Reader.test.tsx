@@ -293,10 +293,10 @@ describe("reading settings", () => {
     expect(panel()).toBeNull();
   });
 
-  it("has four tabs for an EPUB, and every choice of each one is kept", () => {
+  it("has five tabs for an EPUB, and every choice of each one is kept", () => {
     const { settings } = show();
     fireEvent.click(button("Ajustes de leitura"));
-    expect(screen.getAllByRole("tab").map(({ textContent }) => textContent)).toEqual(["Fonte", "Layout", "Tema", "Comportamento"]);
+    expect(screen.getAllByRole("tab").map(({ textContent }) => textContent)).toEqual(["Fonte", "Layout", "Tema", "Comportamento", "Conforto"]);
     expect(screen.getByRole("tab", { name: "Fonte" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(button("Mais: Peso"));
     expect(settings().fontWeight).toBe(450);
@@ -335,7 +335,7 @@ describe("reading settings", () => {
   it("shows for a PDF only what works in a PDF", () => {
     const { settings } = show("pt-BR", sampleBackend(0), { ...book, format: "pdf" });
     fireEvent.click(button("Ajustes de leitura"));
-    expect(screen.getAllByRole("tab").map(({ textContent }) => textContent)).toEqual(["Layout", "Tema", "Comportamento"]);
+    expect(screen.getAllByRole("tab").map(({ textContent }) => textContent)).toEqual(["Layout", "Tema", "Comportamento", "Conforto"]);
     fireEvent.click(screen.getByRole("radio", { name: "Largura" }));
     expect(settings().pdfFit).toBe("width");
     expect(screen.queryByRole("slider")).toBeNull();

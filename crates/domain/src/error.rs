@@ -22,6 +22,7 @@ pub enum DomainError {
     InvalidValue,
     InvalidDailyGoal,
     InvalidSpeechSettings,
+    InvalidComfortSettings,
     /// No AI program has this name.
     UnsupportedAiAgent,
     /// Not a path to a program the user can pick.
@@ -58,6 +59,7 @@ impl DomainError {
             Self::InvalidValue => "invalid_value",
             Self::InvalidDailyGoal => "invalid_daily_goal",
             Self::InvalidSpeechSettings => "invalid_speech_settings",
+            Self::InvalidComfortSettings => "invalid_comfort_settings",
             Self::UnsupportedAiAgent => "unsupported_ai_agent",
             Self::InvalidProgramPath => "invalid_program_path",
             Self::UnsupportedPath => "unsupported_path",

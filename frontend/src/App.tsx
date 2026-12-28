@@ -6,6 +6,9 @@ import { DEFAULT_LANGUAGE, messages } from "./i18n";
 import { Library } from "./library/Library";
 import { useLibrarySearch } from "./library/search/useLibrarySearch";
 import { useImports } from "./library/useImports";
+import { NO_COMFORT } from "./reader/comfort/defaults";
+import { RestNotice } from "./reader/comfort/RestNotice";
+import { useRestReminder } from "./reader/comfort/useRestReminder";
 import { Reader } from "./reader/Reader";
 import type { BookPlace, StartAt } from "./reader/types";
 import { Appearance } from "./settings/Appearance";
@@ -33,6 +36,7 @@ export function App({ backend, startBook }: AppProps) {
   // Here, not in the library, so the progress goes on while a book is open.
   const imports = useImports(backend);
   useReadingTime(backend, reading?.id ?? null);
+  const restReminder = useRestReminder(snapshot?.comfort.rest ?? NO_COMFORT.rest, reading !== null);
   const update = useUpdate(backend, snapshot?.checkUpdates);
   const language = snapshot?.uiLanguage ?? DEFAULT_LANGUAGE;
   const t = messages(language);
@@ -80,24 +84,28 @@ export function App({ backend, startBook }: AppProps) {
   );
   if (reading)
     return commands(
-      <Reader
-        // Another book starts a new reader, with nothing left of the one before.
-        key={reading.id}
-        backend={backend}
-        book={reading}
-        language={language}
-        t={t}
-        settings={snapshot.readingSettings}
-        startAt={startAt}
-        onClose={closeReader}
-        terminalNoticeSeen={snapshot.terminalNoticeSeen}
-        ai={snapshot.ai}
-        speech={snapshot.speech}
-        startPlace={startPlace}
-        onDismissTerminalNotice={() =>
-          void run(() => backend.dismissTerminalNotice())
-        }
-      />,
+      <>
+        <Reader
+          // Another book starts a new reader, with nothing left of the one before.
+          key={reading.id}
+          backend={backend}
+          book={reading}
+          language={language}
+          t={t}
+          settings={snapshot.readingSettings}
+          startAt={startAt}
+          onClose={closeReader}
+          terminalNoticeSeen={snapshot.terminalNoticeSeen}
+          ai={snapshot.ai}
+          speech={snapshot.speech}
+          comfort={snapshot.comfort}
+          startPlace={startPlace}
+          onDismissTerminalNotice={() =>
+            void run(() => backend.dismissTerminalNotice())
+          }
+        />
+        {restReminder.due && <RestNotice onRested={restReminder.rested} onLater={restReminder.later} t={t} />}
+      </>,
     );
 
   const settings = (

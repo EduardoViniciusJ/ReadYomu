@@ -1,9 +1,10 @@
-import { ALargeSmallIcon, LayoutTemplateIcon, MouseIcon, PaletteIcon, XIcon } from "lucide-react";
+import { ALargeSmallIcon, EyeIcon, LayoutTemplateIcon, MouseIcon, PaletteIcon, XIcon } from "lucide-react";
 import { type ComponentType, useId, useState } from "react";
 import { IconButton } from "../../components/ui/icon-button";
-import type { BookFormat, ReadingSettings } from "../../contracts";
+import type { BookFormat, ComfortSettings, ReadingSettings } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
 import { BehaviorTab } from "./BehaviorTab";
+import { ComfortTab } from "./ComfortTab";
 import { FontTab } from "./FontTab";
 import { LayoutTab } from "./LayoutTab";
 import { ThemeTab } from "./ThemeTab";
@@ -13,6 +14,8 @@ interface SettingsPanelProps {
   /** Each tab shows only what works for the open book. */
   format: BookFormat;
   onSettings: (next: ReadingSettings) => void;
+  comfort: ComfortSettings;
+  onComfort: (next: ComfortSettings) => void;
   onClose: () => void;
   t: Messages;
 }
@@ -21,6 +24,8 @@ export interface TabProps {
   settings: ReadingSettings;
   format: BookFormat;
   change: (next: Partial<ReadingSettings>) => void;
+  comfort: ComfortSettings;
+  changeComfort: (next: ComfortSettings) => void;
   t: Messages;
 }
 
@@ -29,10 +34,11 @@ const TABS: { id: string; name: MessageKey; Icon: ComponentType; Tab: ComponentT
   { id: "layout", name: "tabLayout", Icon: LayoutTemplateIcon, Tab: LayoutTab },
   { id: "theme", name: "tabTheme", Icon: PaletteIcon, Tab: ThemeTab },
   { id: "behavior", name: "tabBehavior", Icon: MouseIcon, Tab: BehaviorTab },
+  { id: "comfort", name: "tabComfort", Icon: EyeIcon, Tab: ComfortTab },
 ];
 
 /** The reading settings, in the place of the side panel: the book beside it changes at once. */
-export function SettingsPanel({ settings, format, onSettings, onClose, t }: SettingsPanelProps) {
+export function SettingsPanel({ settings, format, onSettings, comfort, onComfort, onClose, t }: SettingsPanelProps) {
   const ids = useId();
   const tabs = TABS.filter(({ notPdf }) => format !== "pdf" || !notPdf);
   const [open, setOpen] = useState(tabs[0]?.id);
@@ -56,7 +62,7 @@ export function SettingsPanel({ settings, format, onSettings, onClose, t }: Sett
             id={`${ids}tab-${id}`}
             aria-selected={id === open}
             aria-controls={`${ids}panel`}
-            className={`flex flex-auto cursor-pointer flex-col items-center gap-1 rounded-md px-2 py-1.5 text-xs transition-colors ${id === open ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60"}`}
+            className={`flex flex-auto cursor-pointer flex-col items-center gap-1 rounded-md px-1 py-1.5 text-xs transition-colors ${id === open ? "bg-accent font-medium text-accent-foreground" : "text-muted-foreground hover:bg-accent/60"}`}
             onClick={() => setOpen(id)}
           >
             <Icon />
@@ -65,7 +71,7 @@ export function SettingsPanel({ settings, format, onSettings, onClose, t }: Sett
         ))}
       </div>
       <div id={`${ids}panel`} role="tabpanel" aria-labelledby={`${ids}tab-${open}`} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 text-sm">
-        {tabs.map(({ id, Tab }) => id === open && <Tab key={id} settings={settings} format={format} change={change} t={t} />)}
+        {tabs.map(({ id, Tab }) => id === open && <Tab key={id} settings={settings} format={format} change={change} comfort={comfort} changeComfort={onComfort} t={t} />)}
       </div>
     </aside>
   );
