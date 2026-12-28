@@ -8,7 +8,39 @@
 /* The colors, by what they are for. contrast.test.ts measures every theme, and
    backend/src/window.rs repeats --background. Color only means something: blue acts
    and tells what is active, green is progress, red is an error; the covers bring the
-   rest. Everything is flat: no shadow, no gradient, nothing that rises. */
+   rest. The first theme, the one of the brand, acts in near white instead of blue.
+   Everything is flat: no shadow, no gradient, nothing that rises. */
+:root[data-theme="readyomu-navy"] {
+  color-scheme: dark;
+  --background: #081230;
+  --foreground: #F4F6FF;
+  --card: #121314;
+  --card-foreground: #F5F6F7;
+  --popover: #121314;
+  --popover-foreground: #F5F6F7;
+  --muted: #1C1D1F;
+  --muted-foreground: #B4B8BE;
+  --accent: #26282B;
+  --accent-foreground: #F5F6F7;
+  --primary: #F4F6FF;
+  --primary-hover: #D9E0FA;
+  --primary-foreground: #081230;
+  --active: #8AA6FF;
+  --success: #3FB950;
+  --success-solid: #238636;
+  --destructive: #FF7B72;
+  --destructive-foreground: #0A0A0B;
+  --border: #34373C;
+  --input: #34373C;
+  --ring: #8AA6FF;
+  --cover-line: #5C5C5C;
+  --day-0: #26282B;
+  --day-1: #1C7A3B;
+  --day-2: #259547;
+  --day-3: #2FB457;
+  --day-4: #56D364;
+}
+
 :root[data-theme="readyomu-dark"] {
   color-scheme: dark;
   --background: #0A0A0A;
@@ -102,7 +134,7 @@
   --day-4: #56D364;
 }
 
-@custom-variant dark (&:is([data-theme="readyomu-dark"] *, [data-theme="readyomu-blue"] *));
+@custom-variant dark (&:is([data-theme="readyomu-navy"] *, [data-theme="readyomu-dark"] *, [data-theme="readyomu-blue"] *));
 
 @theme inline {
   --color-background: var(--background);

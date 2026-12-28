@@ -9,6 +9,7 @@ use tauri::{
 use crate::ipc::Controller;
 
 /// Same as `--background` of each theme in `frontend/src/styles.css`.
+const NAVY_BACKGROUND: Color = Color(0x08, 0x12, 0x30, 0xFF);
 const DARK_BACKGROUND: Color = Color(0x0A, 0x0A, 0x0A, 0xFF);
 const LIGHT_BACKGROUND: Color = Color(0xFF, 0xFF, 0xFF, 0xFF);
 const BLUE_BACKGROUND: Color = Color(0x0D, 0x11, 0x17, 0xFF);
@@ -102,6 +103,7 @@ pub fn focus_main<R: Runtime>(app: &AppHandle<R>) {
 
 fn background(theme: UiTheme, system: Theme) -> Color {
     match theme {
+        UiTheme::ReadYomu => NAVY_BACKGROUND,
         UiTheme::Dark => DARK_BACKGROUND,
         UiTheme::Light => LIGHT_BACKGROUND,
         UiTheme::Blue => BLUE_BACKGROUND,
@@ -117,7 +119,12 @@ mod tests {
     #[test]
     fn window_background_matches_the_css_themes() {
         let css = include_str!("../../frontend/src/styles.css");
-        for theme in ["dark", "light", "blue"] {
+        for (theme, name) in [
+            ("readyomu", "navy"),
+            ("dark", "dark"),
+            ("light", "light"),
+            ("blue", "blue"),
+        ] {
             let theme_of_the_user = UiTheme::from_tag(theme).expect(theme);
             let Color(r, g, b, _) = background(theme_of_the_user, Theme::Light);
             assert_eq!(
@@ -126,12 +133,22 @@ mod tests {
                 "{theme} does not depend on the system"
             );
             let block = css
-                .split_once(&format!(":root[data-theme=\"readyomu-{theme}\"] {{"))
+                .split_once(&format!(":root[data-theme=\"readyomu-{name}\"] {{"))
                 .and_then(|(_, rest)| rest.split_once('}'))
                 .unwrap_or_else(|| panic!("{theme} is not in styles.css"))
                 .0;
             let token = format!("--background: #{r:02X}{g:02X}{b:02X};");
             assert!(block.contains(&token), "{token} is not in {theme}");
+        }
+    }
+
+    #[test]
+    fn the_window_of_a_new_user_opens_navy() {
+        for system in [Theme::Light, Theme::Dark] {
+            assert_eq!(
+                background(UiTheme::default(), system),
+                Color(0x08, 0x12, 0x30, 0xFF)
+            );
         }
     }
 

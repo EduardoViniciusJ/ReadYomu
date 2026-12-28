@@ -42,7 +42,7 @@ export function App({ backend, startBook }: AppProps) {
   const language = snapshot?.uiLanguage ?? DEFAULT_LANGUAGE;
   const t = messages(language);
   // If the state never arrives, the error still needs colors to be readable.
-  const theme = useShownTheme(snapshot?.uiTheme ?? (error ? "dark" : undefined));
+  const theme = useShownTheme(snapshot?.uiTheme ?? (error ? "readyomu" : undefined));
   useDocumentAppearance(language, theme, snapshot?.terminalFontSize);
 
   if (!snapshot || !theme) return error && <StartError text={t[error]} />;

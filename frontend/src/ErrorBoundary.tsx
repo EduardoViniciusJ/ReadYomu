@@ -28,7 +28,7 @@ function ErrorScreen({ reload }: { reload: () => void }) {
   const t = messages(root.lang === "en" ? "en" : DEFAULT_LANGUAGE);
   useLayoutEffect(() => {
     // Broke before the theme was known: without one, nothing has color.
-    root.dataset.theme ??= "readyomu-dark";
+    root.dataset.theme ??= "readyomu-navy";
   }, [root]);
   return (
     <main className="grid min-h-screen place-content-center bg-background p-6 text-foreground">

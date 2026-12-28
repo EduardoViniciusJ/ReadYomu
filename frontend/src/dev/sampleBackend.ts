@@ -110,7 +110,7 @@ function sampleStats(): ReadingStats {
 /** What Rust brings back to the default in each section, for a browser without it. */
 function restored(section: PreferencesSection, state: AppSnapshot): Partial<AppSnapshot> {
   if (section === "general") return { uiLanguage: "pt-BR", checkUpdates: true, dailyGoalMinutes: null };
-  if (section === "appearance") return { uiTheme: "dark", uiScale: 100 };
+  if (section === "appearance") return { uiTheme: "readyomu", uiScale: 100 };
   if (section === "voice") return { speech: { rate: 100, voices: {} } };
   if (section === "ai") return { terminalFontSize: 13 };
   const { sidePanelWidth, speedReadingWpm } = state.readingSettings;
@@ -122,7 +122,7 @@ export function sampleBackend(count: number): Backend {
   let state: AppSnapshot = {
     revision: 0,
     uiLanguage: "pt-BR",
-    uiTheme: "dark",
+    uiTheme: "readyomu",
     readingSettings: DEFAULT_READING_SETTINGS,
     dailyGoalMinutes: null,
     terminalNoticeSeen: false,

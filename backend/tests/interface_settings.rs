@@ -70,12 +70,12 @@ fn restoring_a_section_is_saved() {
     let restored = app
         .invoke("restore_preferences", json!({ "section": "appearance" }))
         .unwrap();
-    assert_eq!(restored["uiTheme"], "dark");
+    assert_eq!(restored["uiTheme"], "readyomu");
     assert_eq!(restored["uiScale"], 100);
     assert_eq!(restored["uiLanguage"], "en");
 
     let again = state(&TestApp::start(&dir));
-    assert_eq!(again["uiTheme"], "dark");
+    assert_eq!(again["uiTheme"], "readyomu");
     assert_eq!(again["uiScale"], 100);
 }
 

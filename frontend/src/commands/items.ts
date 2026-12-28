@@ -1,5 +1,5 @@
 // What the palette lists, for the screen below it and for what was typed.
-import { BookOpenIcon, KeyboardIcon, type LucideIcon, MoonIcon, SearchIcon, SettingsIcon, SparklesIcon, StickyNoteIcon, TableOfContentsIcon } from "lucide-react";
+import { BookOpenIcon, KeyboardIcon, type LucideIcon, MoonIcon, PaletteIcon, SearchIcon, SettingsIcon, SparklesIcon, StickyNoteIcon, TableOfContentsIcon } from "lucide-react";
 import type { BookSummary, ShownTheme } from "../contracts";
 import type { Messages } from "../i18n";
 import { plain } from "../library/query";
@@ -42,7 +42,7 @@ export interface Sources {
   books: BookSummary[];
   theme: ShownTheme;
   openBook(book: BookSummary): Promise<Outcome>;
-  toggleTheme(): void;
+  changeTheme(theme: ShownTheme): void;
   openSettings(): void;
   openShortcuts(): void;
 }
@@ -93,7 +93,12 @@ function commandItems(sources: Sources): Item[] {
     );
   }
   items.push(
-    { id: "theme", label: theme === "light" ? t.cmdDarkTheme : t.cmdLightTheme, icon: MoonIcon, action: sources.toggleTheme },
+    theme === "light"
+      ? { id: "theme", label: t.cmdDarkTheme, icon: MoonIcon, action: () => sources.changeTheme("dark") }
+      : { id: "theme", label: t.cmdLightTheme, icon: MoonIcon, action: () => sources.changeTheme("light") },
+  );
+  if (theme !== "readyomu") items.push({ id: "brand-theme", label: t.cmdBrandTheme, icon: PaletteIcon, action: () => sources.changeTheme("readyomu") });
+  items.push(
     { id: "settings", label: t.settings, icon: SettingsIcon, action: sources.openSettings },
     { id: "shortcuts", label: t.shortcutsTitle, icon: KeyboardIcon, action: sources.openShortcuts },
   );

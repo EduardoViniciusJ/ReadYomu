@@ -37,7 +37,7 @@ it.each([
   render(<ErrorBoundary>{broken}</ErrorBoundary>);
   expect(screen.getByRole("alert").textContent).toContain("Algo deu errado");
   expect(document.body.textContent).not.toMatch(/secret|library/);
-  expect(root.dataset.theme).toBe("readyomu-dark");
+  expect(root.dataset.theme).toBe("readyomu-navy");
 });
 
 it("keeps the language and the theme the app was using", () => {

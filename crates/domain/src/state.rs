@@ -32,7 +32,9 @@ impl UiLanguage {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum UiTheme {
+    /// The colors of the brand, over navy.
     #[default]
+    ReadYomu,
     Dark,
     Light,
     /// Dark too, with blue greys.
@@ -44,6 +46,7 @@ pub enum UiTheme {
 impl UiTheme {
     pub fn from_tag(tag: &str) -> Result<Self, DomainError> {
         match tag {
+            "readyomu" => Ok(Self::ReadYomu),
             "dark" => Ok(Self::Dark),
             "light" => Ok(Self::Light),
             "blue" => Ok(Self::Blue),
@@ -364,7 +367,7 @@ mod tests {
         assert_eq!(UiTheme::from_tag("dark"), Ok(UiTheme::Dark));
         assert_eq!(UiTheme::from_tag("light"), Ok(UiTheme::Light));
         for tag in [
-            "", "Dark", "sepia", " light", "Blue", "blue ", "System", "auto",
+            "", "Dark", "sepia", " light", "Blue", "blue ", "System", "auto", "ReadYomu", "navy",
         ] {
             assert_eq!(
                 UiTheme::from_tag(tag),
@@ -376,7 +379,7 @@ mod tests {
 
     #[test]
     fn every_theme_keeps_its_tag_on_the_wire() {
-        for tag in ["light", "dark", "blue", "system"] {
+        for tag in ["readyomu", "light", "dark", "blue", "system"] {
             let theme = UiTheme::from_tag(tag).unwrap_or_else(|_| panic!("{tag} is refused"));
             assert_eq!(serde_json::to_value(theme).unwrap(), tag);
             assert_eq!(
@@ -384,7 +387,14 @@ mod tests {
                 theme
             );
         }
-        assert_eq!(UiTheme::default(), UiTheme::Dark);
+    }
+
+    #[test]
+    fn a_new_user_starts_with_the_theme_of_the_brand() {
+        assert_eq!(
+            serde_json::to_value(UiTheme::default()).unwrap(),
+            "readyomu"
+        );
     }
 
     #[test]
@@ -554,7 +564,7 @@ mod tests {
             serde_json::json!({
                 "revision": 0,
                 "uiLanguage": "pt-BR",
-                "uiTheme": "dark",
+                "uiTheme": "readyomu",
                 "dailyGoalMinutes": null,
                 "terminalNoticeSeen": false,
                 "checkUpdates": true,

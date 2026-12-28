@@ -259,7 +259,7 @@ describe("App", () => {
     render(<App backend={backend} />);
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toBe("Algo deu errado. Tente de novo.");
-    expect(root.dataset.theme).toBe("readyomu-dark");
+    expect(root.dataset.theme).toBe("readyomu-navy");
   });
 
   it("shows a friendly error when it cannot subscribe", async () => {
