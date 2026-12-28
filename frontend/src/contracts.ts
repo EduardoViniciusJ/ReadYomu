@@ -356,6 +356,43 @@ export interface PdfViewStore {
   setPdfView(bookId: string, view: PdfPageView): Promise<void>;
 }
 
+/** One thing the AI remembers. The text came from the AI: show it only as text. */
+export interface MemoryItem {
+  id: string;
+  text: string;
+}
+
+/** About the user. `from`: the title of the book it came from, while it exists. */
+export interface UserMemoryItem extends MemoryItem {
+  from: string | null;
+}
+
+export interface AiMemory {
+  /** Of the book asked for; empty without one. */
+  book: MemoryItem[];
+  /** About the user, accepted: the AI gets them in every book. */
+  user: UserMemoryItem[];
+  /** About the user, waiting: the AI does not get them until the user accepts. */
+  pending: UserMemoryItem[];
+  /** The memory about the user is on. */
+  userOn: boolean;
+  /** The AI saved something for the first time and the user has not been told. */
+  noticeDue: boolean;
+}
+
+/** Refused with `not_found`; accepting, also with `user_memory_full`. */
+export interface MemoryStore {
+  getMemory(bookId: string | null): Promise<AiMemory>;
+  /** Only ever called from a click. */
+  approveUserMemory(id: string): Promise<void>;
+  /** An item of a book, about the user, or one that waits. */
+  deleteMemory(id: string): Promise<void>;
+  setUserMemoryEnabled(enabled: boolean): Promise<void>;
+  dismissMemoryNotice(): Promise<void>;
+  /** Calls `listener` when the AI saved something; resolves to the unsubscribe function. */
+  subscribeMemory(listener: () => void): Promise<() => void>;
+}
+
 /** Part of a book file, read in pieces so a large PDF does not load whole. */
 export interface ByteRange {
   /** Size of the whole file, in bytes. */
@@ -667,7 +704,7 @@ export interface CanvasStore {
   saveCanvas(bookId: string, changes: CanvasChanges): Promise<void>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, PdfViewStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore {
+export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, PdfViewStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

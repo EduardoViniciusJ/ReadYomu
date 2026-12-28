@@ -126,6 +126,11 @@ fn main_capability_is_local_and_minimal() {
         "allow-set-ai-agent-path",
         "allow-list-ai-chats",
         "allow-forget-ai-chat",
+        "allow-get-memory",
+        "allow-approve-user-memory",
+        "allow-delete-memory",
+        "allow-set-user-memory-enabled",
+        "allow-dismiss-memory-notice",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);

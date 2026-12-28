@@ -4,6 +4,7 @@ import { Button } from "../../components/ui/button";
 import { IconButton } from "../../components/ui/icon-button";
 import type { AiChats, AiSettings, Terminals } from "../../contracts";
 import type { Messages } from "../../i18n";
+import { MemoryButton } from "../../memory/MemoryButton";
 import { canAdoptStyles } from "./adoptedStyle";
 import { ChatTabs, nameOf } from "./ChatTabs";
 import { type Chat, type ChatList, Chats, MAX_CHATS } from "./chats";
@@ -63,6 +64,8 @@ export function TerminalPanel({ chats, backend, bookId, ai, noticeSeen, onDismis
             <SquareTerminalIcon />
             {t.onlyTerminal}
           </Button>
+          {/* With chats, it is in the line of the tabs. */}
+          {list.chats.length === 0 && <MemoryButton t={t} />}
         </div>
       )}
     </div>

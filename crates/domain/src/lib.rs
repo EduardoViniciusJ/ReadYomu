@@ -10,6 +10,7 @@ mod comfort;
 mod error;
 mod format;
 mod language;
+mod memory;
 mod notebook;
 mod pages;
 mod passage;
@@ -23,10 +24,10 @@ mod terminal;
 
 pub use ai::{
     AiAction, AiAgent, AiPaths, AiSettings, CLAUDE_CONFIG_FILE, CLAUDE_GUIDE, CLAUDE_GUIDE_FILE,
-    Chat, ClaudeServer, Conversation, GUIDE_FILE, MAX_PROGRAM_PATH, MCP_SERVER, McpConfig,
-    McpPaths, OPENCODE_CONFIG_FILE, OpencodeServer, ProgramRef, READ_TOOLS, Shell, WRITE_TOOLS,
-    assistant_guide, chat_line, check_program_name, check_program_path, login_line, mcp_config,
-    quote, start_line,
+    Chat, ClaudeServer, Conversation, GUIDE_FILE, MAX_PROGRAM_PATH, MCP_SERVER, MEMORY_TOOLS,
+    McpConfig, McpPaths, OPENCODE_CONFIG_FILE, OpencodeServer, ProgramRef, READ_TOOLS, Shell,
+    WRITE_TOOLS, assistant_guide, chat_line, check_program_name, check_program_path, login_line,
+    mcp_config, quote, start_line,
 };
 pub use annotation::{
     HighlightAnchor, HighlightColor, MAX_CONTEXT_UNITS, MAX_HIGHLIGHT_PAGES, MAX_NOTE_UNITS,
@@ -55,6 +56,9 @@ pub use format::{
     pick_reader,
 };
 pub use language::book_language;
+pub use memory::{
+    MAX_BOOK_MEMORIES, MAX_MEMORY_UNITS, MAX_PENDING_MEMORIES, MAX_USER_MEMORIES, check_memory,
+};
 pub use notebook::{MAX_NOTEBOOK_UNITS, check_notebook};
 pub use pages::{PageMark, page_at};
 pub use passage::{MAX_PASSAGE_CHARS, PassageQuery, PassageSearch, TextSpan, same_letters};

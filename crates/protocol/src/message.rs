@@ -87,6 +87,21 @@ pub enum Tool {
         color: Option<String>,
         note: Option<String>,
     },
+    /// The memory of the open book, and the one about the user.
+    ReadMemory {
+        book_id: String,
+    },
+    /// `replaces`: the id of the item of this book that the text takes the place of.
+    SaveBookMemory {
+        book_id: String,
+        text: String,
+        replaces: Option<String>,
+    },
+    /// It waits for the user: no message accepts it.
+    SaveUserMemory {
+        book_id: String,
+        text: String,
+    },
 }
 
 /// What the app sends.

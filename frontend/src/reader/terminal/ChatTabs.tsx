@@ -1,6 +1,7 @@
 import { PlusIcon, SquareTerminalIcon, XIcon } from "lucide-react";
 import { IconButton } from "../../components/ui/icon-button";
 import type { Messages } from "../../i18n";
+import { MemoryButton } from "../../memory/MemoryButton";
 import { AgentMark } from "./AgentMark";
 import { AGENTS } from "./ConnectAi";
 import { type Chat, type ChatList, type Chats, MAX_CHATS } from "./chats";
@@ -77,6 +78,7 @@ export function ChatTabs({ chats, list, t }: { chats: Chats; list: ChatList; t: 
       >
         <PlusIcon />
       </IconButton>
+      <MemoryButton iconOnly t={t} />
     </div>
   );
 }

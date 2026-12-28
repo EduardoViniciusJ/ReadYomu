@@ -10,6 +10,7 @@ mod collections;
 mod content;
 mod error;
 mod highlights;
+mod memory;
 pub mod migrations;
 mod notebooks;
 mod notes;
@@ -39,6 +40,7 @@ pub use collections::Collection;
 pub use content::{Content, Segment, TocEntry};
 pub use error::StoreError;
 pub use highlights::{AiHighlight, Highlight, Passage};
+pub use memory::{Memory, SavedMemory, SavedUserMemory};
 pub use notes::{Note, NotePoint};
 pub use pages::PublisherPages;
 pub use positions::{Position, SavedPosition};
@@ -60,6 +62,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v10.sql"),
     include_str!("library_v11.sql"),
     include_str!("library_v12.sql"),
+    include_str!("library_v13.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
@@ -122,7 +125,7 @@ impl Store {
 }
 
 /// `readyomu.db`: books, positions, bookmarks, collections, highlights, notes,
-/// canvases, reading time and chat tabs.
+/// canvases, reading time, chat tabs and the memory of the AI.
 #[derive(Debug)]
 pub struct Library(Mutex<Connection>);
 

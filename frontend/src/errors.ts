@@ -55,6 +55,7 @@ const KEYS = new Map<string, MessageKey>([
   ["ai_config_not_saved", "errorAiConfigNotSaved"],
   ["ai_chat_not_found", "errorAiChatNotFound"],
   ["ai_chat_limit", "errorAiChatLimit"],
+  ["user_memory_full", "errorUserMemoryFull"],
   ["invalid_program_path", "errorInvalidProgramPath"],
   ["unsupported_path", "errorUnsupportedPath"],
 ]);

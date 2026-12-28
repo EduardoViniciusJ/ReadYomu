@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::context::{NO_BOOK_OPEN, Reading, content, short};
 use super::passage::{self, Wanted, Window};
-use super::{lists, reading, writing};
+use super::{lists, memory, reading, writing};
 use crate::current_book::CurrentBook;
 use crate::library;
 use crate::store::Store;
@@ -63,6 +63,13 @@ pub fn answer(
             color,
             note,
         } => writing::edit_highlight(&reading, &book_id, &id, color.as_deref(), note.as_deref()),
+        Tool::ReadMemory { book_id } => memory::read(&reading, &book_id),
+        Tool::SaveBookMemory {
+            book_id,
+            text,
+            replaces,
+        } => memory::save_of_book(&reading, &book_id, &text, replaces.as_deref()),
+        Tool::SaveUserMemory { book_id, text } => memory::save_of_user(&reading, &book_id, &text),
     }
 }
 
@@ -81,6 +88,7 @@ fn current_book(store: &Store, current: &CurrentBook) -> Result<Value, &'static 
         "format": book.format.tag(),
         "pageCount": book.page_count,
         "progress": book.progress,
+        "memory": memory::count(store, &book.id)?,
         "bookContent": content(from_file),
     }))
 }

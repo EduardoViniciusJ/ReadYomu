@@ -16,6 +16,11 @@ pub enum DomainError {
     /// Nothing says what to highlight.
     EmptyPassage,
     PassageTooLong,
+    /// Of the memory of the AI.
+    EmptyMemory,
+    MemoryTooLong,
+    /// It has characters the user would not see.
+    InvalidMemory,
     /// The board of the book holds no more cards or arrows.
     CanvasFull,
     /// Of a card, a group or an arrow.
@@ -60,6 +65,9 @@ impl DomainError {
             Self::NotebookTooLong => "notebook_too_long",
             Self::EmptyPassage => "nothing_to_highlight",
             Self::PassageTooLong => "passage_too_long",
+            Self::EmptyMemory => "memory_empty",
+            Self::MemoryTooLong => "memory_too_long",
+            Self::InvalidMemory => "memory_invalid_text",
             Self::CanvasFull => "canvas_full",
             Self::CanvasTextTooLong => "canvas_text_too_long",
             Self::InvalidReadingSettings => "invalid_reading_settings",

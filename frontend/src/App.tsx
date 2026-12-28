@@ -6,6 +6,7 @@ import { DEFAULT_LANGUAGE, messages } from "./i18n";
 import { Library } from "./library/Library";
 import { useLibrarySearch } from "./library/search/useLibrarySearch";
 import { useImports } from "./library/useImports";
+import { MemoryCenter } from "./memory/MemoryCenter";
 import { NO_COMFORT } from "./reader/comfort/defaults";
 import { RestNotice } from "./reader/comfort/RestNotice";
 import { useRestReminder } from "./reader/comfort/useRestReminder";
@@ -73,7 +74,9 @@ export function App({ backend, startBook }: AppProps) {
         closeReader();
       }}
     >
-      {screen}
+      <MemoryCenter backend={backend} bookId={reading?.id ?? null} t={t}>
+        {screen}
+      </MemoryCenter>
       {/* A board may close with its screen, and any screen may come next. */}
       <ClosedBoardNotice t={t} />
     </Commands>

@@ -77,6 +77,11 @@
     "allow-set-ai-agent-path",
     "allow-list-ai-chats",
     "allow-forget-ai-chat",
+    "allow-get-memory",
+    "allow-approve-user-memory",
+    "allow-delete-memory",
+    "allow-set-user-memory-enabled",
+    "allow-dismiss-memory-notice",
     "dialog:allow-open"
   ]
 }
