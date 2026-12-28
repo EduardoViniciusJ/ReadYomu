@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "./dev/sampleBackend";
+import { NO_COMFORT } from "./reader/comfort/defaults";
 import type { AppSnapshot, Backend, BookSummary, UiLanguage, UiTheme } from "./contracts";
 
 const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: UiTheme = "dark"): AppSnapshot => ({
@@ -12,6 +13,7 @@ const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: U
   dailyGoalMinutes: null,
   terminalNoticeSeen: false,
   speech: { rate: 100, voices: {} },
+  comfort: NO_COMFORT,
   checkUpdates: true,
   ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
 });

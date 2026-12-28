@@ -13,6 +13,7 @@ import type {
   ReadingStats,
   SearchHit,
 } from "../contracts";
+import { NO_COMFORT } from "../reader/comfort/defaults";
 import { sampleAnnotations } from "./sampleAnnotations";
 import { sampleNotebook } from "./sampleNotebook";
 import { sampleCanvas } from "./sampleCanvas";
@@ -110,6 +111,7 @@ export function sampleBackend(count: number): Backend {
     dailyGoalMinutes: null,
     terminalNoticeSeen: false,
     speech: { rate: 100, voices: {} },
+    comfort: NO_COMFORT,
     checkUpdates: true,
     ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
   };
@@ -138,6 +140,7 @@ export function sampleBackend(count: number): Backend {
       return primaryLanguage(book.language);
     },
     getVoiceGenders: async () => ({}),
+    setComfortSettings: async (comfort) => change({ comfort }),
     listBooks: async () => books,
     openBook: async (id) => {
       const book = books.find((candidate) => candidate.id === id);

@@ -40,6 +40,7 @@ export const bridge: Backend = {
   setSpeechSettings: (settings) => invoke("set_speech_settings", { settings }),
   getBookLanguage: (bookId) => invoke("get_book_language", { bookId }),
   getVoiceGenders: () => invoke("get_voice_genders"),
+  setComfortSettings: (settings) => invoke("set_comfort_settings", { settings }),
   listBooks: () => invoke("list_books"),
   openBook: (bookId) => invoke("open_book", { bookId }),
   closeBook: (bookId) => invoke("close_book", { bookId }),

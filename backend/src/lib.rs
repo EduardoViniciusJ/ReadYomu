@@ -51,6 +51,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::set_speech_settings,
             ipc::speech::get_book_language,
             ipc::speech::get_voice_genders,
+            ipc::comfort::set_comfort_settings,
             ipc::import_files,
             ipc::search_book,
             ipc::search_library,

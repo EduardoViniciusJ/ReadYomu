@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    AiAgent, AiSettings, DomainError, ReadingSettings, SpeechSettings, check_program_name,
-    check_program_path,
+    AiAgent, AiSettings, ComfortSettings, DomainError, ReadingSettings, SpeechSettings,
+    check_program_name, check_program_path,
 };
 
 /// Languages the interface is available in. The wire format is the language tag.
@@ -66,6 +66,8 @@ pub struct AppSnapshot {
     pub ai: AiSettings,
     /// Speed and voices to read aloud.
     pub speech: SpeechSettings,
+    /// Ruler, warm light and reminder to rest.
+    pub comfort: ComfortSettings,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -80,6 +82,7 @@ pub struct AppState {
     ai: AiSettings,
     check_updates: bool,
     speech: SpeechSettings,
+    comfort: ComfortSettings,
 }
 
 impl Default for AppState {
@@ -101,7 +104,14 @@ impl AppState {
             check_updates: true,
             ai: AiSettings::default(),
             speech: SpeechSettings::default(),
+            comfort: ComfortSettings::default(),
         }
+    }
+
+    /// The same state with the saved comfort settings.
+    pub fn with_comfort(mut self, settings: ComfortSettings) -> Self {
+        self.comfort = settings;
+        self
     }
 
     /// The same state with the saved speed and voices.
@@ -156,6 +166,7 @@ impl AppState {
             check_updates: self.check_updates,
             ai: self.ai.clone(),
             speech: self.speech.clone(),
+            comfort: self.comfort,
         }
     }
 
@@ -188,6 +199,15 @@ impl AppState {
         if settings != self.speech {
             self.advance()?;
             self.speech = settings;
+        }
+        Ok(())
+    }
+
+    /// Replaces the three comfort settings at once.
+    pub fn set_comfort(&mut self, settings: ComfortSettings) -> Result<(), DomainError> {
+        if settings != self.comfort {
+            self.advance()?;
+            self.comfort = settings;
         }
         Ok(())
     }
@@ -355,6 +375,34 @@ mod tests {
         assert_eq!(state.snapshot().speech, faster);
     }
 
+    fn with_ruler() -> ComfortSettings {
+        let settings = serde_json::json!({
+            "ruler": { "enabled": true, "height": 48 },
+            "warm": { "mode": "on", "from": 1200, "to": 420, "intensity": 30 },
+            "rest": { "enabled": false, "minutes": 25 }
+        });
+        serde_json::from_value(settings).unwrap()
+    }
+
+    #[test]
+    fn comfort_settings_change_the_revision_only_when_they_change() {
+        let mut state = AppState::default();
+        state.set_comfort(ComfortSettings::default()).unwrap();
+        assert_eq!(state.revision(), 0);
+        for _ in 0..2 {
+            state.set_comfort(with_ruler()).unwrap();
+            assert_eq!(state.revision(), 1);
+            assert_eq!(state.snapshot().comfort, with_ruler());
+        }
+    }
+
+    #[test]
+    fn restored_comfort_settings_start_at_revision_zero() {
+        let state = AppState::default().with_comfort(with_ruler());
+        assert_eq!(state.revision(), 0);
+        assert_eq!(state.snapshot().comfort, with_ruler());
+    }
+
     #[test]
     fn terminal_notice_shows_until_dismissed_once() {
         let mut state = AppState::default();
@@ -467,6 +515,11 @@ mod tests {
                 "terminalNoticeSeen": false,
                 "checkUpdates": true,
                 "speech": { "rate": 100, "voices": {} },
+                "comfort": {
+                    "ruler": { "enabled": false, "height": 40 },
+                    "warm": { "mode": "off", "from": 1200, "to": 420, "intensity": 30 },
+                    "rest": { "enabled": false, "minutes": 25 }
+                },
                 "ai": {
                     "last": null,
                     "paths": { "claude": null, "codex": null, "opencode": null }

@@ -142,6 +142,8 @@ export interface BookViewProps {
   onFootnote?(note: ShownFootnote): void;
   /** The user moved by hand on the page itself: a click on its sides, the wheel or the keyboard. */
   onMoved?(): void;
+  /** Where the pointer is, from the top of the window; the frame of the book keeps its events. */
+  onPointer?(clientY: number): void;
   /** The user clicked a highlight or a note. */
   onAnnotation(annotation: ShownAnnotation): void;
   /** The text of a highlight is in another place now. */

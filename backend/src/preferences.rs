@@ -7,7 +7,7 @@ use std::{
 };
 
 use readyomu_domain::{
-    AiSettings, AppSnapshot, ReadingSettings, SpeechSettings, UiLanguage, UiTheme,
+    AiSettings, AppSnapshot, ComfortSettings, ReadingSettings, SpeechSettings, UiLanguage, UiTheme,
 };
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +31,8 @@ pub struct Preferences {
     pub check_updates: bool,
     /// Speed and voices to read aloud.
     pub speech: SpeechSettings,
+    /// Ruler, warm light and reminder to rest.
+    pub comfort: ComfortSettings,
 }
 
 impl Default for Preferences {
@@ -44,6 +46,7 @@ impl Default for Preferences {
             check_updates: true,
             ai: AiSettings::default(),
             speech: SpeechSettings::default(),
+            comfort: ComfortSettings::default(),
         }
     }
 }
@@ -59,6 +62,7 @@ impl From<&AppSnapshot> for Preferences {
             check_updates: snapshot.check_updates,
             ai: snapshot.ai.clone(),
             speech: snapshot.speech.clone(),
+            comfort: snapshot.comfort,
         }
     }
 }
@@ -129,6 +133,15 @@ mod tests {
         }
     }
 
+    fn comfort() -> ComfortSettings {
+        serde_json::from_value(serde_json::json!({
+            "ruler": { "enabled": true, "height": 48 },
+            "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 },
+            "rest": { "enabled": true, "minutes": 45 }
+        }))
+        .unwrap()
+    }
+
     fn changed() -> Preferences {
         Preferences {
             ui_language: UiLanguage::En,
@@ -145,6 +158,7 @@ mod tests {
                 },
             },
             speech: speech(150, &[("en", "A voice")]),
+            comfort: comfort(),
         }
     }
 
@@ -180,6 +194,11 @@ mod tests {
                 "terminal_notice_seen": true,
                 "check_updates": false,
                 "speech": { "rate": 150, "voices": { "en": "A voice" } },
+                "comfort": {
+                    "ruler": { "enabled": true, "height": 48 },
+                    "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 },
+                    "rest": { "enabled": true, "minutes": 45 }
+                },
                 "ai": {
                     "last": "codex",
                     "paths": { "claude": "/opt/claude", "codex": null, "opencode": null }
@@ -214,6 +233,14 @@ mod tests {
         let loaded = load_text(&dir, r#"{ "ui_language": "en", "ui_theme": "light" }"#);
         assert!(loaded.check_updates);
         assert!(Preferences::default().check_updates);
+    }
+
+    #[test]
+    fn a_file_without_comfort_settings_has_everything_off() {
+        let dir = TempDir::new("before-comfort");
+        let loaded = load_text(&dir, r#"{ "ui_language": "en", "ui_theme": "light" }"#);
+        assert_eq!(loaded.ui_language, UiLanguage::En);
+        assert_eq!(loaded.comfort, ComfortSettings::default());
     }
 
     #[test]
@@ -265,6 +292,7 @@ mod tests {
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "sidePanelWidth": 100, "pdfZoom": 100 } }"#,
             r#"{ "ui_language": "en", "reading_settings": { "font": "serif", "fontSize": 18, "lineSpacing": 160, "columnWidth": 680, "pageTheme": "light", "pdfFit": "height", "pdfZoom": 100 } }"#,
             r#"{ "ui_language": "en", "ui_theme": "light", "extra": true }"#,
+            r#"{ "ui_language": "en", "comfort": { "ruler": { "enabled": true, "height": 900 }, "warm": { "mode": "off", "from": 0, "to": 0, "intensity": 30 }, "rest": { "enabled": false, "minutes": 25 } } }"#,
         ];
         for text in invalid {
             assert_eq!(load_text(&dir, text), Preferences::default(), "{text}");
@@ -274,7 +302,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } } }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } }, "comfort": { "ruler": { "enabled": true, "height": 48 }, "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 }, "rest": { "enabled": true, "minutes": 45 } } }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(
