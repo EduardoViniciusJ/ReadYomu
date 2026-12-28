@@ -1,18 +1,16 @@
-import { BookmarkIcon, type LucideIcon, NotebookPenIcon, SparklesIcon, StickyNoteIcon, TableOfContentsIcon, XIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Badge } from "../components/ui/badge";
-import { IconButton } from "../components/ui/icon-button";
 import type { Bookmark } from "../contracts";
 import type { Messages } from "../i18n";
+import { BookmarkList } from "./BookmarkList";
 import { PanelEdge } from "./PanelEdge";
+import { PanelStrip, SIDE_TABS, type SideTab } from "./PanelStrip";
 import { TocList } from "./TocList";
 import type { TocItem } from "./types";
-
-export type SideTab = "ai" | "notes" | "notebook" | "toc";
 
 interface SidePanelProps {
   tab: SideTab;
   onTab: (tab: SideTab) => void;
+  onClose: () => void;
   /** The content of the AI tab. */
   ai: ReactNode;
   /** Highlights and notes of the book. */
@@ -42,13 +40,11 @@ interface SidePanelProps {
   t: Messages;
 }
 
-/** Wide enough for the four tabs with their names. */
-const ALL_NAMES_WIDTH = 440;
-
-/** Right panel: the AI terminal, the notes, the notebook, and the table of contents with the bookmarks. */
+/** Right panel: the AI terminal, the table of contents, the notes, the notebook or the bookmarks, and the strip to choose. */
 export function SidePanel({
   tab,
   onTab,
+  onClose,
   ai,
   noteCount,
   notes,
@@ -71,29 +67,12 @@ export function SidePanel({
   const paged = toc?.some(function hasPage(item): boolean {
     return Boolean(item.page) || (item.subitems ?? []).some(hasPage);
   });
-  // Four names do not fit a narrow panel: there, only the open tab shows its own.
-  const narrow = width < ALL_NAMES_WIDTH;
-  const tabButton = (name: SideTab, Icon: LucideIcon, label: string, badge?: ReactNode) => (
-    <button
-      type="button"
-      role="tab"
-      id={`tab-${name}`}
-      aria-selected={tab === name}
-      aria-controls={`panel-${name}`}
-      className="-mb-px flex h-10 cursor-pointer items-center gap-2 border-b-2 border-transparent px-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-selected:border-primary aria-selected:font-medium aria-selected:text-foreground"
-      title={label}
-      onClick={() => onTab(name)}
-    >
-      <Icon />
-      <span className={narrow && tab !== name ? "sr-only" : undefined}>{label}</span>
-      {badge}
-    </button>
-  );
+  const title = SIDE_TABS.find((each) => each.tab === tab)?.name;
   return (
     <aside
       id="reader-panel"
       aria-label={t.sidePanel}
-      className="relative flex shrink-0 flex-col border-l border-border bg-card"
+      className="relative flex shrink-0 border-l border-border bg-card"
       style={{ width }}
     >
       <PanelEdge
@@ -103,32 +82,12 @@ export function SidePanel({
         onCommit={onWidthSaved}
         t={t}
       />
-      <div
-        role="tablist"
-        aria-label={t.sidePanel}
-        className="flex shrink-0 border-b border-border px-2"
-      >
-        {tabButton("ai", SparklesIcon, t.tabAi)}
-        {tabButton(
-          "notes",
-          StickyNoteIcon,
-          t.tabNotes,
-          noteCount > 0 && (
-            <>
-              {" "}
-              <Badge className="tabular-nums">{noteCount}</Badge>
-            </>
-          ),
-        )}
-        {tabButton("notebook", NotebookPenIcon, t.tabNotebook)}
-        {tabButton("toc", TableOfContentsIcon, t.tabToc)}
-      </div>
       {tab === "ai" && (
         <div
           id="panel-ai"
           role="tabpanel"
           aria-labelledby="tab-ai"
-          className="flex min-h-0 flex-1 flex-col"
+          className="flex min-w-0 flex-1 flex-col"
         >
           {ai}
         </div>
@@ -138,8 +97,9 @@ export function SidePanel({
           id={`panel-${tab}`}
           role="tabpanel"
           aria-labelledby={`tab-${tab}`}
-          className="relative min-h-0 flex-1 overflow-y-auto p-3"
+          className="relative flex min-w-0 flex-1 flex-col overflow-y-auto p-3"
         >
+          {title && <h2 className="shrink-0 px-2 pt-1 pb-3 font-semibold">{t[title]}</h2>}
           {tab === "notes" && notes}
           {tab === "notebook" && notebook}
           {tab === "toc" && (
@@ -164,74 +124,12 @@ export function SidePanel({
                   )}
                 </>
               )}
-              <BookmarkList
-                bookmarks={bookmarks}
-                onBookmark={onBookmark}
-                onRemove={onRemoveBookmark}
-                t={t}
-              />
             </>
           )}
+          {tab === "bookmarks" && <BookmarkList bookmarks={bookmarks} onBookmark={onBookmark} onRemove={onRemoveBookmark} t={t} />}
         </div>
       )}
+      <PanelStrip tab={tab} onTab={onTab} counts={{ notes: noteCount }} onClose={onClose} t={t} />
     </aside>
-  );
-}
-
-interface BookmarkListProps {
-  bookmarks: Bookmark[];
-  onBookmark: (bookmark: Bookmark) => void;
-  onRemove: (id: string) => void;
-  t: Messages;
-}
-
-function BookmarkList({
-  bookmarks,
-  onBookmark,
-  onRemove,
-  t,
-}: BookmarkListProps) {
-  return (
-    <section
-      aria-labelledby="bookmarks-title"
-      className="mt-4 border-t border-border pt-3"
-    >
-      <h2 id="bookmarks-title" className="flex items-center gap-2 px-2 pb-1 text-sm font-medium">
-        <BookmarkIcon />
-        {t.bookmarks}
-      </h2>
-      {bookmarks.length === 0 && (
-        <p className="p-2 text-sm text-muted-foreground">{t.noBookmarks}</p>
-      )}
-      <ul className="flex flex-col gap-0.5">
-        {bookmarks.map((bookmark) => (
-          <li key={bookmark.id} className="flex items-center gap-1">
-            <button
-              type="button"
-              className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60"
-              onClick={() => onBookmark(bookmark)}
-            >
-              {/* Only a PDF has no text: there the place is the page. */}
-              <span className="block truncate">
-                {bookmark.label ??
-                  (bookmark.quote || `${t.page} ${bookmark.segment + 1}`)}
-              </span>
-              {bookmark.label && bookmark.quote && (
-                <span className="block truncate text-xs text-muted-foreground">
-                  {bookmark.quote}
-                </span>
-              )}
-            </button>
-            <IconButton
-              size="icon-xs"
-              aria-label={t.removeBookmark}
-              onClick={() => onRemove(bookmark.id)}
-            >
-              <XIcon />
-            </IconButton>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }

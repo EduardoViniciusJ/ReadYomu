@@ -36,8 +36,8 @@ export function MemoryCenter({ backend, bookId, children, notices, t }: MemoryCe
     <OpenMemory value={show}>
       {children}
       {open && <MemoryDialog memory={memory} inBook={bookId !== null} onClose={() => setOpen(false)} t={t} />}
-      {/* Over the footer of the reader. */}
-      <div className="fixed bottom-14 left-4 z-40 flex max-h-[calc(100vh-4.5rem)] w-80 flex-col gap-3 overflow-y-auto">
+      {/* Over the footer of the reader, which comes and goes under it, and over the bar of the voice. */}
+      <div className="fixed bottom-(--corner) left-4 z-40 flex max-h-[calc(100vh-var(--corner)-1rem)] w-80 flex-col gap-3 overflow-y-auto">
         {!open && <MemoryNotice memory={memory} later={later} onLater={(ids) => setLater([...later, ...ids])} onSee={show} t={t} />}
         {notices}
       </div>

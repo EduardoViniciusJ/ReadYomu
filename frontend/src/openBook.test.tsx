@@ -9,6 +9,7 @@ import { DEFAULT_READING_SETTINGS } from "./dev/sampleBackend";
 import { NO_COMFORT } from "./reader/comfort/defaults";
 import type { OpenPdf } from "./reader/pdf/engine";
 import { PLAIN_VIEW } from "./reader/pdf/pieces";
+import { chooseTool } from "./reader/testTools";
 
 const FILE = Uint8Array.of(37, 80, 68, 70);
 const openPdf = vi.hoisted(() => vi.fn<OpenPdf>());
@@ -136,13 +137,13 @@ it("marks as read only after the position was saved", async () => {
   const sent = () => rust.mock.calls.map(([command]) => command).filter((command) => /^(save|mark)_/.test(command));
 
   refuseSave = true;
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Já li até aqui" })));
+  await chooseTool("Já li até aqui");
   expect(sent()).not.toContain("mark_read_until_here");
 
   refuseSave = false;
   fireEvent.keyDown(window, { key: "ArrowRight" });
   fireEvent.scroll(screen.getByLabelText("Páginas do PDF"));
-  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Já li até aqui" })));
+  await chooseTool("Já li até aqui");
   expect(sent().slice(-2)).toEqual(["save_reading_position", "mark_read_until_here"]);
   expect(rust).toHaveBeenCalledWith("mark_read_until_here", { bookId: "b1" });
 });

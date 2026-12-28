@@ -90,11 +90,11 @@ describe("comfort", () => {
     const frame = document.createElement("iframe");
     document.body.append(frame);
     const doc = frame.contentDocument as Document;
-    vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 50, 100, 100));
+    vi.spyOn(frame, "getBoundingClientRect").mockReturnValue(new DOMRect(10, 50, 100, 100));
     const move = vi.fn();
     followPointer(doc, move);
-    doc.dispatchEvent(new MouseEvent("pointermove", { clientY: 30 }));
-    expect(move).toHaveBeenCalledWith(80);
+    doc.dispatchEvent(new MouseEvent("pointermove", { clientX: 15, clientY: 30 }));
+    expect(move).toHaveBeenCalledWith(80, 25);
     frame.remove();
   });
 

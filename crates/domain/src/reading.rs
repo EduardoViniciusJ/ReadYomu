@@ -165,11 +165,14 @@ pub struct ReadingSettingsInput {
     /// Missing in settings saved before it existed.
     #[serde(default)]
     pub line_colors: Option<bool>,
+    /// Missing in settings saved before it existed.
+    #[serde(default)]
+    pub bars_always_visible: Option<bool>,
 }
 
 /// Always within the limits: the only ways in are `default` and `try_from`.
-/// What starts with `pdf` is for PDFs; `click_to_turn` and the side panel, for
-/// every book; everything else, for EPUB and TXT.
+/// What starts with `pdf` is for PDFs; `click_to_turn`, the bars and the side
+/// panel, for every book; everything else, for EPUB and TXT.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", try_from = "ReadingSettingsInput")]
 pub struct ReadingSettings {
@@ -205,6 +208,8 @@ pub struct ReadingSettings {
     speed_reading_wpm: u16,
     /// Each line goes from one color to another, and the next one starts where it ended.
     line_colors: bool,
+    /// The bars of the reader stay instead of coming and going over the book.
+    bars_always_visible: bool,
 }
 
 impl Default for ReadingSettings {
@@ -230,6 +235,7 @@ impl Default for ReadingSettings {
             pdf_zoom: 100,
             speed_reading_wpm: 250,
             line_colors: false,
+            bars_always_visible: false,
         }
     }
 }
@@ -278,6 +284,9 @@ impl TryFrom<ReadingSettingsInput> for ReadingSettings {
                 None => default.speed_reading_wpm,
             },
             line_colors: input.line_colors.unwrap_or(default.line_colors),
+            bars_always_visible: input
+                .bars_always_visible
+                .unwrap_or(default.bars_always_visible),
         })
     }
 }

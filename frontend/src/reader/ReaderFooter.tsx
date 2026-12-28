@@ -1,4 +1,3 @@
-import { CheckIcon } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Button, ButtonGroup, buttonVariants } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -23,8 +22,8 @@ interface ReaderFooterProps {
   onGoToPage: (typed: string) => boolean;
   /** Null when the book only goes to pages. */
   onGoToProgress: ((progress: number) => void) | null;
-  /** Resolves to whether it was saved. */
-  onReadUntilHere: () => Promise<boolean>;
+  /** The book is at the place asked for: the keyboard goes on from there. */
+  onWent: () => void;
   /** Drawn over the progress bar. */
   marks?: ReactNode;
   /** After the progress bar. */
@@ -32,22 +31,17 @@ interface ReaderFooterProps {
   t: Messages;
 }
 
-/** The page and the progress, which also go to another place, and "I have read up to here". */
+/** The page and the progress, which also go to another place, and the time left in the chapter. */
 export function ReaderFooter(props: ReaderFooterProps) {
-  const { location, chapterSeconds, language, goToOpen, onGoToOpen, onGoToPage, onGoToProgress, onReadUntilHere, t } = props;
-  // Where the mark was made: moving on offers it again.
-  const [markedAt, setMarkedAt] = useState<number | null>(null);
+  const { location, chapterSeconds, language, goToOpen, onGoToOpen, onGoToPage, onGoToProgress, onWent, t } = props;
+  const went = useRef(false);
   useCloseOnBlur(goToOpen, onGoToOpen);
   if (!location) return <footer className="h-11 shrink-0" />;
   const { progress, page } = location;
-  const marked = markedAt === progress;
-  const mark = async () => {
-    if (await onReadUntilHere()) setMarkedAt(progress);
-  };
   const percent = new Intl.NumberFormat(language, { style: "percent" }).format(progress);
   const pageName = page?.approximate ? t.approximatePage : t.page;
   return (
-    <footer className="@container flex h-11 items-center gap-3 border-t border-border bg-card px-3 text-xs text-muted-foreground">
+    <footer className="@container flex h-11 items-center gap-3 border-t border-border px-4 text-xs text-muted-foreground">
       <Popover open={goToOpen} onOpenChange={onGoToOpen} modal={false}>
         <PopoverTrigger asChild>
           <Button
@@ -67,13 +61,24 @@ export function ReaderFooter(props: ReaderFooterProps) {
           side="top"
           sideOffset={4}
           collisionPadding={8}
+          // Opened by its keys, the bar is still coming in.
+          updatePositionStrategy="always"
+          onCloseAutoFocus={(event) => {
+            if (!went.current) return;
+            went.current = false;
+            event.preventDefault();
+            onWent();
+          }}
         >
           <GoToForm
             page={page}
             progress={progress}
             onGoToPage={onGoToPage}
             onGoToProgress={onGoToProgress}
-            onDone={() => onGoToOpen(false)}
+            onDone={() => {
+              went.current = true;
+              onGoToOpen(false);
+            }}
             t={t}
           />
         </PopoverContent>
@@ -89,17 +94,6 @@ export function ReaderFooter(props: ReaderFooterProps) {
           {t.timeLeft} {duration(Math.max(chapterSeconds, 60))} {t.inChapter}
         </p>
       )}
-      <Button
-        variant="ghost"
-        size="xs"
-        className="font-normal"
-        title={t.readUntilHereHint}
-        disabled={marked}
-        onClick={() => void mark()}
-      >
-        <CheckIcon />
-        {marked ? t.readUntilHereDone : t.readUntilHere}
-      </Button>
     </footer>
   );
 }

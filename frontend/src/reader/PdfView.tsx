@@ -134,6 +134,10 @@ export function PdfView(props: BookViewProps) {
       onHighlightMoved={props.onHighlightMoved}
       onMoved={props.onMoved}
       onLeaving={props.onLeaving}
+      onPageClick={props.onPageClick}
+      toolbar={props.toolbar}
+      onScrollBar={props.onScrollBar}
+      onPicking={props.onPicking}
       t={t}
     />
   );

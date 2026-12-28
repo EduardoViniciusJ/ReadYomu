@@ -410,3 +410,43 @@ describe("a jump to a highlight", () => {
     expect(document.querySelector("[data-flash]")).toBeNull();
   });
 });
+
+describe("with the bars over the pages", () => {
+  it("tells the reader of the clicks that do nothing else, and turns the page with the ones on the sides", async () => {
+    const onPageClick = vi.fn();
+    const { scroller } = await show({ onPageClick, start: { pdfFlow: "pages", clickToTurn: true } });
+    vi.spyOn(scroller, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 600));
+    fireEvent.click(scroller, { clientX: 590 });
+    await screen.findByRole("region", { name: "Page 2" });
+    expect(onPageClick).not.toHaveBeenCalled();
+    fireEvent.click(scroller, { clientX: 300 });
+    expect(onPageClick).toHaveBeenLastCalledWith("single");
+    fireEvent.doubleClick(scroller, { clientX: 300 });
+    expect(onPageClick).toHaveBeenLastCalledWith("double");
+    expect(onPageClick).toHaveBeenCalledTimes(2);
+  });
+
+  it("puts its tools where the reader says, and their keys still work", async () => {
+    const toolbar = document.createElement("div");
+    document.body.append(toolbar);
+    await show({ toolbar });
+    expect(toolbar.contains(screen.getByRole("toolbar"))).toBe(true);
+    const zoom = () => screen.getByRole("button", { name: /Real size|%/ }).textContent;
+    const before = zoom();
+    fireEvent.keyDown(screen.getByRole("toolbar"), { key: "+", ctrlKey: true });
+    expect(zoom()).not.toBe(before);
+    toolbar.remove();
+  });
+
+  it("tells when an area is being marked, and how tall the scroll bar below is", async () => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(615);
+    const onPicking = vi.fn();
+    const onScrollBar = vi.fn();
+    await show({ onPicking, onScrollBar });
+    expect(onScrollBar).toHaveBeenLastCalledWith(15);
+    fireEvent.click(screen.getByRole("button", { name: t.enlargeArea }));
+    expect(onPicking).toHaveBeenLastCalledWith(true);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onPicking).toHaveBeenLastCalledWith(false);
+  });
+});

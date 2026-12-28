@@ -6,6 +6,7 @@ import { messages } from "../../i18n";
 import { Reader } from "../Reader";
 import type { BookViewControls, BookViewProps } from "../types";
 import { fakeSentence, fakeSource } from "./fakeSpeed";
+import { chooseTool, openTools } from "../testTools";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -47,7 +48,7 @@ async function show({ sentences = [fakeSentence("One two three."), fakeSentence(
 }
 
 const after = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
-const start = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: t.speedReading })));
+const start = () => chooseTool(t.speedReading);
 const press = (key: string, target: Element | Window = window) => act(async () => void fireEvent.keyDown(target, { key }));
 const dialog = () => screen.queryByRole("dialog", { name: t.speedReading });
 const word = () => screen.getByTestId("speed-word").textContent;
@@ -79,7 +80,9 @@ describe("speed reading", () => {
 
   it("is not there for a PDF", async () => {
     await show({ format: "pdf" });
-    expect(screen.queryByRole("button", { name: t.speedReading })).toBeNull();
+    await openTools();
+    expect(screen.getByRole("menu").textContent).toContain(t.readAloud);
+    expect(screen.getByRole("menu").textContent).not.toContain(t.speedReading);
   });
 
   it("starts the sentence again with the left arrow, without turning the page", async () => {

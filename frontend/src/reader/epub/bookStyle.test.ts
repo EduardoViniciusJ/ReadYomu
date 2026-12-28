@@ -36,6 +36,13 @@ describe("bookStyle", () => {
     expect(own).toContain("font-size");
   });
 
+  it("keeps both ends of a chapter clear of the bars that show over it, and the sides as chosen", () => {
+    const paddingOf = (pageMargin: number) => /padding: ([^!]+) !important/.exec(bookStyle({ ...DEFAULT_READING_SETTINGS, textFlow: "scroll", pageMargin }, true))?.[1];
+    expect(paddingOf(0)).toBe("56px 0px");
+    expect(paddingOf(48)).toBe("56px 48px");
+    expect(paddingOf(120)).toBe("120px 120px");
+  });
+
   it("puts the margin inside the page only when scrolling", () => {
     const paddingOf = (textFlow: "pages" | "scroll") => /padding: (\d+)px/.exec(bookStyle({ ...DEFAULT_READING_SETTINGS, textFlow, pageMargin: 72 }))?.[1];
     expect([paddingOf("pages"), paddingOf("scroll")]).toEqual([undefined, "72"]);

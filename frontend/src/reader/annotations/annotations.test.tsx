@@ -7,6 +7,7 @@ import { messages } from "../../i18n";
 import { Reader } from "../Reader";
 import type { BookViewControls, BookViewProps } from "../types";
 import { useAnnotations } from "./useAnnotations";
+import { chooseTool } from "../testTools";
 
 const t = messages("pt-BR");
 const rect = { left: 100, top: 100, width: 80, height: 20, right: 180, bottom: 120 } as DOMRect;
@@ -246,7 +247,7 @@ describe("menu of a highlight", () => {
 describe("loose notes", () => {
   it("writes one at the place on screen, with the button or Ctrl+M", async () => {
     const { view } = await open();
-    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Nota nesta posição" })));
+    await chooseTool("Nota nesta posição");
     expect(screen.getByRole("button", { name: "Salvar" })).toHaveProperty("disabled", true);
     write("aqui");
     await press("Salvar");

@@ -59,13 +59,16 @@ interface MenuButtonProps {
   /** The dots in a line: a menu of the screen, not of one thing in it. */
   wide?: boolean;
   className?: string;
+  /** For who has to close it from outside. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** The same menu on a button, for the keyboard and for who does not right click. */
-export function MenuButton({ items, label, title, variant = "ghost", wide = false, className }: MenuButtonProps) {
+export function MenuButton({ items, label, title, variant = "ghost", wide = false, className, open, onOpenChange }: MenuButtonProps) {
   const { afterClose, onCloseAutoFocus } = useAfterClose();
   return (
-    <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Root modal={false} open={open} onOpenChange={onOpenChange}>
       <DropdownMenu.Trigger asChild>
         <IconButton
           variant={variant}
@@ -98,15 +101,54 @@ interface MenuItemProps extends Parts {
   Icon: LucideIcon;
   disabled?: boolean;
   onSelect?: () => void;
+  /** Its shortcut. */
+  keys?: string;
+  /** A second line under the name. */
+  note?: string | null;
+  /** For what is on or off. */
+  checked?: boolean;
+  /** Stays open when chosen. */
+  keepOpen?: boolean;
   children: ReactNode;
 }
 
-export function MenuItem({ menu: { Item }, Icon, children, ...props }: MenuItemProps) {
+export function MenuItem({ menu: { Item, CheckboxItem }, Icon, keys, note, checked, keepOpen, onSelect, children, ...props }: MenuItemProps) {
+  const content = (
+    <>
+      <Icon className={checked ? "text-active" : undefined} />
+      {note ? (
+        <span className="min-w-0 flex-1 py-1">
+          {children}
+          <span aria-hidden="true" className="block text-xs text-muted-foreground">
+            {note}
+          </span>
+        </span>
+      ) : (
+        children
+      )}
+      {checked && <CheckIcon className="ml-auto" />}
+      {keys && (
+        <span aria-hidden="true" className={cn("text-xs text-muted-foreground", !checked && "ml-auto")}>
+          {keys}
+        </span>
+      )}
+    </>
+  );
+  const shared = {
+    ...props,
+    className: ITEM,
+    "aria-keyshortcuts": keys?.replace("Ctrl", "Control"),
+    "aria-description": note ?? undefined,
+    onSelect: (event: Event) => {
+      if (keepOpen) event.preventDefault();
+      onSelect?.();
+    },
+  };
+  if (checked === undefined) return <Item {...shared}>{content}</Item>;
   return (
-    <Item className={ITEM} {...props}>
-      <Icon />
-      {children}
-    </Item>
+    <CheckboxItem {...shared} checked={checked}>
+      {content}
+    </CheckboxItem>
   );
 }
 

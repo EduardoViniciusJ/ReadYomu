@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnLayout } from "./columns";
+import { clearOfBars, columnLayout } from "./columns";
 
 describe("columnLayout", () => {
   it("keeps one column as wide as chosen, or as the view", () => {
@@ -26,4 +26,8 @@ describe("columnLayout", () => {
   it("never asks foliate for a column of no width", () => {
     expect(columnLayout("two", 680, 0).inlineSize).toBe(1);
   });
+});
+
+it("keeps the text clear of the bars, and a larger margin as chosen", () => {
+  expect([0, 48, 56, 120].map(clearOfBars)).toEqual([56, 56, 56, 120]);
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { type BarClock, type BarEvent, type Bars, BOTTOM_EDGE, CLICK_MS, createBars, type Hold, IDLE_MS, TOP_EDGE } from "./barRules";
+import { type BarClock, type BarEvent, type Bars, BOTTOM_EDGE, CLICK_MS, createBars, DISMISS_MS, type Hold, IDLE_MS, TOP_EDGE } from "./barRules";
 
 /** A clock that only moves when told to. */
 function fakeClock() {
@@ -211,6 +211,62 @@ describe("the bars stay", () => {
     time.pass(IDLE_MS);
     expect(visible()).toBe(false);
     expect(changes.at(-2)).toBe(true);
+  });
+});
+
+describe("a click that closes something over the book", () => {
+  it.each([
+    ["a menu of the bars", () => send({ type: "released", by: "menu" })],
+    ["something else", () => send({ type: "dismissed" })],
+  ])("closes %s and leaves the bars as they were", (_, close) => {
+    reading();
+    send({ type: "held", by: "menu" });
+    close();
+    const before = visible();
+    send({ type: "clicked" });
+    time.pass(CLICK_MS);
+    expect(visible()).toBe(before);
+  });
+
+  it("does not bring the bars by itself", () => {
+    reading();
+    send({ type: "dismissed" });
+    expect(visible()).toBe(false);
+    send({ type: "clicked" });
+    time.pass(CLICK_MS);
+    expect(visible()).toBe(false);
+  });
+
+  it("is only that one: the next click counts", () => {
+    reading();
+    send({ type: "dismissed" });
+    time.pass(DISMISS_MS);
+    send({ type: "clicked" });
+    time.pass(CLICK_MS);
+    expect(visible()).toBe(true);
+  });
+});
+
+describe("marking an area of the page", () => {
+  it("takes the bars away, even with the mouse over them", () => {
+    reading();
+    send({ type: "held", by: "mouse" });
+    expect(visible()).toBe(true);
+    send({ type: "aside", on: true });
+    expect(visible()).toBe(false);
+    mouse(0);
+    send({ type: "asked" });
+    send({ type: "held", by: "menu" });
+    expect(visible()).toBe(false);
+  });
+
+  it("gives them back at the end, for as long as when they show by themselves", () => {
+    reading();
+    send({ type: "aside", on: true });
+    send({ type: "aside", on: false });
+    expect(visible()).toBe(true);
+    time.pass(IDLE_MS);
+    expect(visible()).toBe(false);
   });
 });
 

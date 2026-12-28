@@ -158,8 +158,18 @@ export interface BookViewProps {
   onFootnote?(note: ShownFootnote): void;
   /** The user moved by hand on the page itself: a click on its sides, the wheel or the keyboard. */
   onMoved?(): void;
-  /** Where the pointer is, from the top of the window; the frame of the book keeps its events. */
-  onPointer?(clientY: number): void;
+  /** Where the pointer is in the window; the frame of the book keeps its events. */
+  onPointer?(clientY: number, clientX?: number): void;
+  /** A click on the page that found nothing else to do, and the second one of a double click. */
+  onPageClick?(kind: "single" | "double"): void;
+  /** The bars come and go over the book: its text keeps clear of the places where they show. */
+  underBars?: boolean;
+  /** Where the view puts its own tools; above the book when there is none. */
+  toolbar?: HTMLElement | null;
+  /** How tall the scroll bar at the bottom of the book is, for a bar not to cover it. */
+  onScrollBar?(height: number): void;
+  /** The user started or stopped marking an area of the page. */
+  onPicking?(picking: boolean): void;
   /** The user clicked a highlight or a note. */
   onAnnotation(annotation: ShownAnnotation): void;
   /** The text of a highlight is in another place now. */

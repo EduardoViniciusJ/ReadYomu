@@ -223,7 +223,8 @@ mod tests {
                     "pdfKeepImages": true,
                     "pdfZoom": 100,
                     "speedReadingWpm": 250,
-                    "lineColors": false
+                    "lineColors": false,
+                    "barsAlwaysVisible": false
                 }
             })
         );

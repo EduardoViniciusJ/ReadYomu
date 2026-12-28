@@ -77,7 +77,9 @@ export function useReaderSpeech({ backend, engine, saved, bookId, bookLanguage, 
       t={t}
     />
   );
-  return { open, missing, toggle, close, bar, moved: reading.moved };
+  /** Open and not reading: it waits for the user, or has something to say. */
+  const waits = open && (reading.status !== "playing" || missing !== null || reading.problem !== null);
+  return { open, waits, missing, toggle, close, bar, moved: reading.moved };
 }
 
 /** How to get a voice for the book, in the words of the interface. */

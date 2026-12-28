@@ -43,7 +43,7 @@ describe("bridge", () => {
 
   it("sends every reading setting", async () => {
     const settings = { font: "sans", fontSize: 20, lineSpacing: 180, columnWidth: 720, pageTheme: "sepia", customColor: "#203a4c", columns: "two", sidePanelWidth: 480, fontWeight: 500, pageMargin: 72, textFlow: "scroll", clickToTurn: false,
-      pdfFit: "width", pdfPages: "two", pdfFlow: "pages", pdfTheme: "dark", pdfKeepImages: false, pdfZoom: 150, speedReadingWpm: 325, lineColors: true } as const;
+      pdfFit: "width", pdfPages: "two", pdfFlow: "pages", pdfTheme: "dark", pdfKeepImages: false, pdfZoom: 150, speedReadingWpm: 325, lineColors: true, barsAlwaysVisible: true } as const;
     await bridge.setReadingSettings(settings);
     expect(command).toHaveBeenCalledWith("set_reading_settings", { settings });
     const speech = { rate: 150, voices: { en: "A voice" } };

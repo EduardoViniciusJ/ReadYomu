@@ -114,6 +114,7 @@ describe("back and forward", () => {
     const { here } = open();
     for (let page = 0; page < 10; page++) fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(back().disabled).toBe(true);
+    fireEvent.click(button(t.sidePanel));
     fireEvent.click(screen.getByRole("button", { name: /Nine/ }));
     expect(here()).toEqual(at(9));
     fireEvent.click(back());
@@ -185,6 +186,7 @@ describe("back and forward", () => {
 
   it("offers nothing after a jump to the same place, which tells nothing", () => {
     open({ slow: true });
+    fireEvent.click(button(t.sidePanel));
     fireEvent.click(screen.getByRole("button", { name: /Nine/ }));
     act(() => void vi.advanceTimersByTime(1000));
     expect(back().disabled).toBe(true);

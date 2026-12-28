@@ -194,7 +194,7 @@ describe("command palette in the reader", () => {
     await read();
     await openPalette();
     await choose(t.cmdOpenNotes);
-    expect(screen.getByRole("tab", { name: new RegExp(t.tabNotes), selected: true })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: new RegExp(t.tabHighlights), selected: true })).toBeTruthy();
     await openPalette();
     await choose(t.cmdOpenChat);
     expect(screen.getByRole("tab", { name: t.tabAi, selected: true })).toBeTruthy();
