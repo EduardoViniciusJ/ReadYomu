@@ -5,15 +5,27 @@ import { Slider } from "../../components/ui/slider";
 import { Switch as Toggle } from "../../components/ui/switch";
 import type { MessageKey, Messages } from "../../i18n";
 
+interface GroupProps {
+  /** Left out when the rows inside already say what the group is. */
+  title?: string;
+  level?: 2 | 3;
+  /** Of the box around the rows. */
+  className?: string;
+  children: ReactNode;
+}
+
 /** Settings that go together, with their name above. */
-export function Group({ title, children }: { title: string; children: ReactNode }) {
+export function Group({ title, level = 3, className = "", children }: GroupProps) {
   const id = useId();
+  const Heading = `h${level}` as const;
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h3 id={id} className="px-1 text-xs font-medium text-muted-foreground">
-        {title}
-      </h3>
-      <div className="divide-y divide-border rounded-lg border border-border bg-background">{children}</div>
+    <section aria-labelledby={title ? id : undefined} className="flex flex-col gap-2">
+      {title && (
+        <Heading id={id} className="px-1 text-xs font-medium text-muted-foreground">
+          {title}
+        </Heading>
+      )}
+      <div className={`divide-y divide-border rounded-lg border border-border bg-background ${className}`}>{children}</div>
     </section>
   );
 }

@@ -374,3 +374,11 @@ fn dragging_the_scroll_bar_of_a_pdf_is_a_jump() {
         Some(at(13, 800))
     );
 }
+
+#[test]
+fn restoring_keeps_the_speed_of_the_speed_reading() {
+    let chosen: ReadingSettings = serde_json::from_value(settings()).unwrap();
+    let restored = serde_json::to_value(chosen.restored()).unwrap();
+    assert_eq!(restored["speedReadingWpm"], 325, "no setting shows it");
+    assert_eq!(restored["fontSize"], 18);
+}

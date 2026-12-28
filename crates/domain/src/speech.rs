@@ -11,7 +11,7 @@ pub const MIN_SPEECH_RATE: u16 = 50;
 pub const MAX_SPEECH_RATE: u16 = 300;
 /// Languages with a voice chosen. Together with [`MAX_VOICE_BYTES`], keeps the
 /// preferences file within its limit.
-pub const MAX_SPEECH_VOICES: usize = 8;
+pub const MAX_SPEECH_VOICES: usize = 24;
 /// The name the system gives a voice, in bytes.
 pub const MAX_VOICE_BYTES: usize = 200;
 
@@ -144,6 +144,10 @@ mod tests {
         let languages: Vec<String> = ('a'..='z').map(|c| format!("e{c}")).collect();
         let chosen: Vec<(&str, &str)> = languages.iter().map(|l| (l.as_str(), "A")).collect();
         assert!(check(100, &chosen[..MAX_SPEECH_VOICES]).is_ok());
+        assert!(
+            check(100, &chosen[..9]).is_ok(),
+            "nine languages with voices"
+        );
         let refused = check(100, &chosen[..MAX_SPEECH_VOICES + 1]);
         assert_eq!(refused, Err(DomainError::InvalidSpeechSettings));
     }

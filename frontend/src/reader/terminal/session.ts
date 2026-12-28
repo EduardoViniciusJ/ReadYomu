@@ -12,6 +12,11 @@ export type TerminalStatus = { kind: "idle" | "running" | "ended" } | { kind: "f
  * panel lends it a place on screen, and hiding the panel keeps the shell running.
  * The shell starts the first time the terminal shows and ends with `dispose`.
  */
+/** The size of the letter chosen in the settings, kept on `<html>`. */
+function letterSize(): number {
+  return Number(document.documentElement.dataset.terminalFont) || 13;
+}
+
 export class TerminalSession {
   private readonly host: HTMLDivElement;
   private term: Terminal | null = null;
@@ -99,15 +104,20 @@ export class TerminalSession {
   }
 
   private create(XTerm: typeof Terminal, Fit: typeof FitAddon): Terminal {
-    const term = new XTerm({ cursorBlink: true, fontFamily: FONT, fontSize: 13, theme: themeFrom(document.documentElement) });
+    const term = new XTerm({ cursorBlink: true, fontFamily: FONT, fontSize: letterSize(), theme: themeFrom(document.documentElement) });
     this.fit = new Fit();
     term.loadAddon(this.fit);
     term.open(this.host);
     term.onData((data) => this.send(data));
     term.attachCustomKeyEventHandler((event) => clipboardKeys(term, event));
     // The command palette changes the theme with the book open.
-    this.themes = new MutationObserver(() => (term.options.theme = themeFrom(document.documentElement)));
-    this.themes.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+    this.themes = new MutationObserver(() => {
+      term.options.theme = themeFrom(document.documentElement);
+      if (term.options.fontSize === letterSize()) return;
+      term.options.fontSize = letterSize();
+      this.fitToPlace();
+    });
+    this.themes.observe(document.documentElement, { attributeFilter: ["data-theme", "data-terminal-font"] });
     this.term = term;
     return term;
   }

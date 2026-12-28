@@ -371,6 +371,7 @@ describe("in the app", () => {
     render(<App backend={{ ...sampleBackend(0), ...backend }} />);
     await screen.findByRole("heading", { level: 1 });
     await click("Configurações");
+    await click("IA");
     await click("Ver memória");
     expect(within(screen.getByRole("dialog", { name: "Memória" })).getByText("Likes tea")).toBeTruthy();
   });

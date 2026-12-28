@@ -14,7 +14,7 @@ const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: U
   terminalNoticeSeen: false,
   speech: { rate: 100, voices: {} },
   comfort: NO_COMFORT,
-  checkUpdates: true,
+  checkUpdates: true, uiScale: 100, terminalFontSize: 13,
   ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
 });
 
@@ -57,7 +57,12 @@ function fakeBackend(overrides: Partial<Backend> = {}) {
 const languageSelect = async () => {
   // Not with Ctrl+,: the title may show a moment before the screen listens to the keyboard.
   fireEvent.click(await screen.findByRole("button", { name: /^(Configurações|Settings)$/ }));
-  return screen.findByLabelText<HTMLSelectElement>(/Idioma|Language/);
+  return screen.findByRole<HTMLSelectElement>("combobox", { name: /Idioma|Language/ });
+};
+const themeSelect = async () => {
+  await languageSelect();
+  fireEvent.click(screen.getByRole("button", { name: "Aparência" }));
+  return screen.getByRole<HTMLSelectElement>("combobox", { name: "Tema" });
 };
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
 const choose = (select: HTMLElement, value: UiLanguage | UiTheme) =>
@@ -151,7 +156,7 @@ describe("App", () => {
     const { container } = render(<App backend={backend} />);
     const select = await languageSelect();
     expect(root.lang).toBe("pt-BR");
-    expect(container.textContent).toContain("Tema");
+    expect(container.textContent).toContain("Meta diária");
     choose(select, "en");
     expect(await heading("Settings")).toBeTruthy();
     expect(root.lang).toBe("en");
@@ -165,8 +170,7 @@ describe("App", () => {
   it("changes the colors when the theme changes", async () => {
     const { backend } = fakeBackend();
     render(<App backend={backend} />);
-    await languageSelect();
-    const select = screen.getByLabelText("Tema");
+    const select = await themeSelect();
     expect(root.dataset.theme).toBe("readyomu-dark");
     choose(select, "light");
     await vi.waitFor(() => expect(root.dataset.theme).toBe("readyomu-light"));
@@ -220,8 +224,7 @@ describe("App", () => {
       throw { code: "preferences_not_saved" };
     });
     render(<App backend={backend} />);
-    await languageSelect();
-    choose(screen.getByLabelText("Tema"), "light");
+    choose(await themeSelect(), "light");
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("could not be saved");
     expect(root.dataset.theme).toBe("readyomu-light");

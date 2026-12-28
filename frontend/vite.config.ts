@@ -80,9 +80,18 @@ function xtermWithoutInlineStyles(): Plugin {
   };
 }
 
+/** The NOTICE file of the root, which the settings show, as a module of its own. */
+function notices(): Plugin {
+  return {
+    name: "notices",
+    resolveId: (source) => (source === "virtual:notice" ? "\0notice" : null),
+    load: (id) => (id === "\0notice" ? `export default ${JSON.stringify(readFileSync(new URL("../NOTICE", import.meta.url), "utf8"))};` : null),
+  };
+}
+
 export default defineConfig({
   clearScreen: false,
-  plugins: [foliateLeftOut(), xtermWithoutInlineStyles(), react(), tailwindcss(), pdfjsDecoders()],
+  plugins: [notices(), foliateLeftOut(), xtermWithoutInlineStyles(), react(), tailwindcss(), pdfjsDecoders()],
   // Served as it is, so the plugin above also runs in development.
   optimizeDeps: { exclude: ["@xterm/xterm"] },
   // pdf.js data files, built in as base64 (see src/reader/pdf/bundledData.ts).

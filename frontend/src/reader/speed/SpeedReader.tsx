@@ -1,4 +1,6 @@
 import { ChevronDownIcon, ChevronUpIcon, PauseIcon, PlayIcon, SkipBackIcon, XIcon } from "lucide-react";
+import { useUiScale } from "../uiScale";
+import { guidedSize } from "./guidedSize";
 import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from "react";
 import { IconButton } from "../../components/ui/icon-button";
 import type { HighlightColor, ReadingSettings } from "../../contracts";
@@ -142,7 +144,7 @@ function GuidedLine({ text, guide, highlight }: { text: string; guide: string; h
     ? { textDecorationLine: "underline", textDecorationColor: `var(--highlight-${highlight})`, textDecorationThickness: "0.1em", textUnderlineOffset: "0.25em", textDecorationSkipInk: "none" }
     : {};
   // A long word gets smaller instead of leaving the window.
-  const fontSize = `min(4rem, 7vw, ${Math.floor(75 / Math.max(after.length, 1))}vw)`;
+  const fontSize = guidedSize(after.length, useUiScale());
   const tick = <span aria-hidden="true" className="mx-auto block h-3 w-px bg-current opacity-40" />;
   return (
     <div className="py-4">

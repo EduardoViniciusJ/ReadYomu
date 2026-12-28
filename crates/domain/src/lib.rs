@@ -9,6 +9,7 @@ mod color;
 mod comfort;
 mod error;
 mod format;
+mod interface;
 mod language;
 mod memory;
 mod notebook;
@@ -56,6 +57,7 @@ pub use format::{
     BookMetadata, Cover, ExtractedBook, FormatError, FormatReader, ImageKind, TextSegment, TocItem,
     pick_reader,
 };
+pub use interface::{PreferencesSection, TerminalFontSize, UiScale};
 pub use language::book_language;
 pub use memory::{
     MAX_BOOK_MEMORIES, MAX_MEMORY_UNITS, MAX_PENDING_MEMORIES, MAX_USER_MEMORIES, check_memory,

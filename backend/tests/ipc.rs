@@ -78,6 +78,8 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
         "dailyGoalMinutes": null,
         "terminalNoticeSeen": false,
         "checkUpdates": true,
+        "uiScale": 100,
+        "terminalFontSize": 13,
         "speech": { "rate": 100, "voices": {} },
         "comfort": {
             "ruler": { "enabled": false, "height": 40 },

@@ -23,7 +23,7 @@ export const AGENTS: AgentInfo[] = [
   { agent: "opencode", name: "OpenCode", install: "https://opencode.ai/docs/", optional: true },
 ];
 
-const STATE_TEXT: Record<AgentState, MessageKey> = {
+export const STATE_TEXT: Record<AgentState, MessageKey> = {
   notInstalled: "aiStateNotInstalled",
   needsLogin: "aiStateNeedsLogin",
   ready: "aiStateReady",
@@ -257,7 +257,7 @@ interface PathFieldProps {
 }
 
 /** Where the program is, for one outside the PATH. Rust checks the path. */
-function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
+export function PathField({ name, given, focus, onSave, t }: PathFieldProps) {
   const [text, setText] = useState(given ?? "");
   useEffect(() => setText(given ?? ""), [given]);
   const path = text.trim();

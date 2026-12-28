@@ -59,6 +59,10 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::speech::get_book_language,
             ipc::speech::get_voice_genders,
             ipc::comfort::set_comfort_settings,
+            ipc::interface::set_ui_scale,
+            ipc::interface::set_terminal_font_size,
+            ipc::interface::restore_preferences,
+            ipc::interface::open_data_dir,
             ipc::import_files,
             ipc::search_book,
             ipc::search_library,
@@ -138,6 +142,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     let file = preferences::PreferencesFile::in_dir(data_dir);
     let saved = file.load();
     app.manage(ipc::Controller::new(&saved, file));
+    app.manage(ipc::interface::DataDir(data_dir.to_path_buf()));
     open_database(app, data_dir);
     app.manage(indexer::Indexer::start(app));
     app.manage(import::Importer::start(app, data_dir));
@@ -149,7 +154,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(agents::ProgramSearch::from_env());
     app.manage(agents::ClaudeHome::of_terminal());
     app.manage(ipc::agents::ChatStarts::default());
-    window::open_main(app, saved.ui_theme)
+    window::open_main(app, saved.ui_theme, saved.ui_scale)
 }
 
 /// Closes what the app opened for the outside: the channel of the MCP sidecar.

@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 
+mod restore;
+
 use crate::{
     AiAgent, AiSettings, ComfortSettings, DomainError, ReadingSettings, SpeechSettings,
-    check_program_name, check_program_path,
+    TerminalFontSize, UiScale, check_program_name, check_program_path,
 };
 
 /// Languages the interface is available in. The wire format is the language tag.
@@ -71,10 +73,13 @@ pub struct AppSnapshot {
     pub speech: SpeechSettings,
     /// Ruler, warm light and reminder to rest.
     pub comfort: ComfortSettings,
+    /// Percent: how large the menus and screens are.
+    pub ui_scale: UiScale,
+    pub terminal_font_size: TerminalFontSize,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct AppState {
     revision: u32,
     ui_language: UiLanguage,
@@ -86,6 +91,8 @@ pub struct AppState {
     check_updates: bool,
     speech: SpeechSettings,
     comfort: ComfortSettings,
+    ui_scale: UiScale,
+    terminal_font_size: TerminalFontSize,
 }
 
 impl Default for AppState {
@@ -108,6 +115,8 @@ impl AppState {
             ai: AiSettings::default(),
             speech: SpeechSettings::default(),
             comfort: ComfortSettings::default(),
+            ui_scale: UiScale::default(),
+            terminal_font_size: TerminalFontSize::default(),
         }
     }
 
@@ -154,6 +163,18 @@ impl AppState {
         self
     }
 
+    /// The same state with the saved size of the interface.
+    pub fn with_ui_scale(mut self, scale: UiScale) -> Self {
+        self.ui_scale = scale;
+        self
+    }
+
+    /// The same state with the saved letter of the terminal.
+    pub fn with_terminal_font_size(mut self, size: TerminalFontSize) -> Self {
+        self.terminal_font_size = size;
+        self
+    }
+
     pub fn revision(&self) -> u32 {
         self.revision
     }
@@ -170,6 +191,8 @@ impl AppState {
             ai: self.ai.clone(),
             speech: self.speech.clone(),
             comfort: self.comfort,
+            ui_scale: self.ui_scale,
+            terminal_font_size: self.terminal_font_size,
         }
     }
 
@@ -211,6 +234,22 @@ impl AppState {
         if settings != self.comfort {
             self.advance()?;
             self.comfort = settings;
+        }
+        Ok(())
+    }
+
+    pub fn set_ui_scale(&mut self, scale: UiScale) -> Result<(), DomainError> {
+        if scale != self.ui_scale {
+            self.advance()?;
+            self.ui_scale = scale;
+        }
+        Ok(())
+    }
+
+    pub fn set_terminal_font_size(&mut self, size: TerminalFontSize) -> Result<(), DomainError> {
+        if size != self.terminal_font_size {
+            self.advance()?;
+            self.terminal_font_size = size;
         }
         Ok(())
     }
@@ -519,6 +558,8 @@ mod tests {
                 "dailyGoalMinutes": null,
                 "terminalNoticeSeen": false,
                 "checkUpdates": true,
+                "uiScale": 100,
+                "terminalFontSize": 13,
                 "speech": { "rate": 100, "voices": {} },
                 "comfort": {
                     "ruler": { "enabled": false, "height": 40 },

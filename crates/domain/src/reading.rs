@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{BookFormat, Color, DomainError, Location};
 
+mod restore;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ReadingFont {

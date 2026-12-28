@@ -1,25 +1,12 @@
-import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Group } from "../reader/settings/parts";
 
-interface SettingsCardProps {
-  id: string;
-  Icon: LucideIcon;
-  title: string;
-  /** One row each: its name on the left, its control on the right. */
-  children: ReactNode;
-}
-
-export function SettingsCard({ id, Icon, title, children }: SettingsCardProps) {
+/** A group of the settings screen. One row each: its name on the left, its control on the right. */
+export function SettingsCard({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="divide-y divide-border rounded-lg border border-border text-sm *:px-4">
-      <h2 id={id} className="flex items-center gap-3 py-3 font-semibold">
-        <span className="grid size-7 place-items-center rounded-md bg-accent">
-          <Icon />
-        </span>
-        {title}
-      </h2>
+    <Group title={title} level={2} className="text-sm *:px-3">
       {children}
-    </section>
+    </Group>
   );
 }
 

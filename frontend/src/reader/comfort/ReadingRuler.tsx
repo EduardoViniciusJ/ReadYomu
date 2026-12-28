@@ -1,5 +1,7 @@
 import { type ReactNode, useCallback, useRef } from "react";
 import type { ComfortSettings } from "../../contracts";
+import { bookLength } from "../bookScale";
+import { useUiScale } from "../uiScale";
 
 interface ReadingRulerProps {
   ruler: ComfortSettings["ruler"];
@@ -12,6 +14,7 @@ interface ReadingRulerProps {
  * darker. The frame is there with the ruler off too, so the book is not reopened.
  */
 export function ReadingRuler({ ruler, children }: ReadingRulerProps) {
+  const height = bookLength(ruler.height, useUiScale());
   const area = useRef<HTMLDivElement>(null);
   const band = useRef<HTMLDivElement>(null);
   // Straight to the element: the pointer moves far too often to redraw the reader.
@@ -28,7 +31,7 @@ export function ReadingRuler({ ruler, children }: ReadingRulerProps) {
           aria-hidden="true"
           data-testid="reading-ruler"
           className="pointer-events-none absolute inset-x-0 z-10 -translate-y-1/2 shadow-[0_0_0_100vmax_rgb(0_0_0/0.5)]"
-          style={{ top: "40%", height: ruler.height }}
+          style={{ top: "40%", height }}
         />
       )}
     </div>

@@ -9,6 +9,8 @@ import { PDF_KEYS, pressed } from "../../keys";
 import { sideAt } from "../sideClick";
 import type { OpenPdf, PdfLink, PdfOutlineItem, ReadBytes } from "./engine";
 import { isSpread, type PdfShape, rowScale } from "./fit";
+import { bookLength } from "../bookScale";
+import { useUiScale } from "../uiScale";
 import { buildLayout, endAt, nextZoom, onlyRow, type PdfPosition, type PdfStep, positionAt, rowOf, scrollTopFor, visiblePages } from "./layout";
 import { PreviewPopover } from "../PreviewPopover";
 import { useHoverPreview } from "../useHoverPreview";
@@ -111,7 +113,8 @@ export function PdfScroller(props: PdfScrollerProps) {
   const [picking, setPicking] = usePicking();
   const { pdfFit: fit, pdfZoom, pdfPages, pdfFlow, clickToTurn } = settings;
   const paged = pdfFlow === "pages";
-  const shape = useMemo((): PdfShape => ({ fit, zoom: pdfZoom / 100, pages: pageView.splitPages ? "one" : pdfPages }), [fit, pdfZoom, pdfPages, pageView.splitPages]);
+  const uiScale = useUiScale();
+  const shape = useMemo((): PdfShape => ({ fit, zoom: bookLength(pdfZoom, uiScale) / 100, pages: pageView.splitPages ? "one" : pdfPages, uiScale }), [fit, pdfZoom, uiScale, pdfPages, pageView.splitPages]);
   const shownSizes = useMemo(() => pieces.map(({ size }) => size), [pieces]);
   // The second page says more about the book than its cover.
   const spread = isSpread(shape, viewport, shownSizes[1] ?? shownSizes[0]);
@@ -119,6 +122,8 @@ export function PdfScroller(props: PdfScrollerProps) {
   const row = paged ? rowOf(whole, current) : null;
   const layout = useMemo(() => (row === null ? whole : onlyRow(whole, whole.rows[row]?.first ?? 0)), [whole, row]);
   const scale = layout.scales[current] ?? shape.zoom;
+  /** The zoom the user sees: the window enlarges what is drawn. */
+  const seenScale = (scale * uiScale) / 100;
   // The place to keep while the layout changes (opening, zoom, a page of another size).
   const anchor = useRef<PdfPosition>(initialPosition ?? { page: 0, offset: 0 });
   const report = usePositionReport(onPosition, sizes.length);
@@ -206,7 +211,7 @@ export function PdfScroller(props: PdfScrollerProps) {
       scrollTo(placeAt(pieces, { piece: next.first, down: 0 }));
     },
     turnTo: (place) => scrollTo(placeAt(pieces, { piece: spotOf(pieces, place).piece, down: 0 })),
-    zoom: (direction) => onSettings({ pdfFit: "zoom", pdfZoom: Math.round(nextZoom(scale, direction) * 100) }),
+    zoom: (direction) => onSettings({ pdfFit: "zoom", pdfZoom: Math.round(nextZoom(seenScale, direction) * 100) }),
   };
   /** Goes to the half of the page that has the text. */
   const turnToRange = useCallback((page: number, layer: Element, range: Range) => {
@@ -413,7 +418,7 @@ export function PdfScroller(props: PdfScrollerProps) {
 
   const tools = doc && (
     <div className="flex h-10 shrink-0 items-center justify-center gap-2 border-b border-border px-2">
-      <PdfControls fit={fit} scale={scale} onFit={(pdfFit) => onSettings({ pdfFit })} onZoom={(direction) => navigation.current?.zoom(direction)} onReset={() => onSettings({ pdfFit: "zoom", pdfZoom: 100 })} t={t} />
+      <PdfControls fit={fit} scale={seenScale} onFit={(pdfFit) => onSettings({ pdfFit })} onZoom={(direction) => navigation.current?.zoom(direction)} onReset={() => onSettings({ pdfFit: "zoom", pdfZoom: 100 })} t={t} />
       <PagesMenu view={pageView} onView={onPageView} page={view.place.page} noMargins={noMargins} picking={picking} onPicking={setPicking} t={t} />
     </div>
   );

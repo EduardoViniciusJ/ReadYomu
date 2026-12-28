@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { ClosedBoardNotice } from "./canvas/ClosedBoardNotice";
 import { Commands } from "./commands/Commands";
-import type { Backend, BookSummary, UiLanguage, UiTheme } from "./contracts";
+import type { Backend, BookSummary, UiTheme } from "./contracts";
 import { DEFAULT_LANGUAGE, messages } from "./i18n";
 import { Library } from "./library/Library";
 import { useLibrarySearch } from "./library/search/useLibrarySearch";
@@ -17,6 +17,7 @@ import { useReadingTime } from "./stats/useReadingTime";
 import { UpdateNotice } from "./update/UpdateNotice";
 import { useUpdate } from "./update/useUpdate";
 import { useAppState } from "./useAppState";
+import { UiScaleContext } from "./reader/uiScale";
 import { useDocumentAppearance, useShownTheme } from "./useDocumentAppearance";
 
 interface AppProps {
@@ -42,11 +43,10 @@ export function App({ backend, startBook }: AppProps) {
   const t = messages(language);
   // If the state never arrives, the error still needs colors to be readable.
   const theme = useShownTheme(snapshot?.uiTheme ?? (error ? "dark" : undefined));
-  useDocumentAppearance(language, theme);
+  useDocumentAppearance(language, theme, snapshot?.terminalFontSize);
 
   if (!snapshot || !theme) return error && <StartError text={t[error]} />;
 
-  const changeLanguage = (next: UiLanguage) => void run(() => backend.setUiLanguage(next));
   const changeTheme = (next: UiTheme) => void run(() => backend.setUiTheme(next));
   const read = (book: BookSummary, at: StartAt | null = null, place?: Omit<BookPlace, "quote">) => {
     setToSettings(false);
@@ -81,7 +81,8 @@ export function App({ backend, startBook }: AppProps) {
         notices={<ClosedBoardNotice t={t} />}
         t={t}
       >
-        {screen}
+        {/* For what draws the book, which keeps its size at any size of the interface. */}
+        <UiScaleContext value={snapshot.uiScale}>{screen}</UiScaleContext>
       </MemoryCenter>
     </Commands>
   );
@@ -124,12 +125,8 @@ export function App({ backend, startBook }: AppProps) {
         settingsPage={(menu, exportNotes) => (
           <Settings
             backend={backend}
-            language={snapshot.uiLanguage}
-            theme={snapshot.uiTheme}
-            onLanguage={changeLanguage}
-            onTheme={changeTheme}
-            checkOnOpen={snapshot.checkUpdates}
-            onCheckOnOpen={(enabled) => void run(() => backend.setCheckUpdates(enabled))}
+            snapshot={snapshot}
+            save={run}
             checkNow={update.checkNow}
             onExportNotes={exportNotes}
             error={error}

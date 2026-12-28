@@ -19,10 +19,14 @@ export function useShownTheme(theme: UiTheme | undefined): ShownTheme | undefine
 
 /** Puts theme and language on `<html>` before the first paint. The CSP blocks
     inline styles, so the theme is only an attribute. */
-export function useDocumentAppearance(language: UiLanguage, theme: ShownTheme | undefined) {
+export function useDocumentAppearance(language: UiLanguage, theme: ShownTheme | undefined, terminalFontSize?: number) {
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.lang = language;
     if (theme) root.dataset.theme = `readyomu-${theme}`;
   }, [language, theme]);
+  // The terminals live outside React and watch `<html>`, as they do for the theme.
+  useLayoutEffect(() => {
+    if (terminalFontSize) document.documentElement.dataset.terminalFont = String(terminalFontSize);
+  }, [terminalFontSize]);
 }

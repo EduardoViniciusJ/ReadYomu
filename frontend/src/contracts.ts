@@ -75,7 +75,14 @@ export interface AppSnapshot {
   speech: SpeechSettings;
   /** Ruler, warm light and reminder to rest. */
   comfort: ComfortSettings;
+  /** Percent, one of `UI_SCALES`: menus and screens, never the letter of the book. */
+  uiScale: number;
+  /** Letter of the terminal, in pixels, 10 to 20. */
+  terminalFontSize: number;
 }
+
+/** A part of the settings screen that can go back to its defaults. */
+export type PreferencesSection = "general" | "appearance" | "reading" | "voice" | "ai";
 
 export type WarmMode = "off" | "on" | "schedule";
 
@@ -747,6 +754,14 @@ export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, Pd
   /** The voices whose gender the system knows, by name. */
   getVoiceGenders(): Promise<Record<string, VoiceGender>>;
   setComfortSettings(settings: ComfortSettings): Promise<AppSnapshot>;
+  /** 90, 100, 110, 125 or 150. Refused with `invalid_ui_scale`. */
+  setUiScale(scale: number): Promise<AppSnapshot>;
+  /** From 10 to 20. Refused with `invalid_terminal_font_size`. */
+  setTerminalFontSize(size: number): Promise<AppSnapshot>;
+  /** Only Rust knows the defaults. */
+  restorePreferences(section: PreferencesSection): Promise<AppSnapshot>;
+  /** Shows the app's own data folder in the system's file manager. */
+  openDataDir(): Promise<void>;
   listBooks(): Promise<BookSummary[]>;
   /** Marks the book as opened now. */
   openBook(bookId: string): Promise<BookSummary>;

@@ -1,6 +1,13 @@
 import type { ReadingStep } from "../contracts";
 
 /** Runs `save` one call at a time: two at once could reach the disk in the wrong order. */
+const waiting = new Set<Promise<void>>();
+
+/** Resolves once every write made through `inOrder`, queued ones too, has ended. */
+export async function writesDone(): Promise<void> {
+  while (waiting.size > 0) await Promise.all(waiting);
+}
+
 export function inOrder<T>(save: (value: T) => Promise<unknown>): (value: T) => Promise<unknown> {
   let running: Promise<void> | null = null;
   return (value) => {
@@ -8,9 +15,11 @@ export function inOrder<T>(save: (value: T) => Promise<unknown>): (value: T) => 
     const settled: Promise<void> = turn
       .then(() => {}, () => {})
       .then(() => {
+        waiting.delete(settled);
         if (running === settled) running = null;
       });
     running = settled;
+    waiting.add(settled);
     return turn;
   };
 }
