@@ -144,8 +144,8 @@ describe("PdfView", () => {
     const { onReady, onToc, onLocation } = show(sampleBackend(0));
     await waitFor(() =>
       expect(onToc).toHaveBeenCalledWith([
-        { label: "Cover", href: "0:0", page: "1", subitems: undefined },
-        { label: "Maps", href: "1:500", page: "2", subitems: [{ label: "Rivers", href: "2:0", page: "3", subitems: undefined }] },
+        { label: "Cover", href: "0:0", page: "1", start: 0, subitems: undefined },
+        { label: "Maps", href: "1:500", page: "2", start: 0.375, subitems: [{ label: "Rivers", href: "2:0", page: "3", start: 0.5, subitems: undefined }] },
         { label: "Broken", href: "", page: null, subitems: undefined },
       ]),
     );

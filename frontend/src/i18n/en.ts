@@ -235,6 +235,7 @@ export const en: Messages = {
   exportMarkdown: "Export .md",
   notesExported: "Notes exported.",
   noToc: "This book has no table of contents.",
+  tocRead: "Read",
   openingBook: "Opening the book…",
   pdfPages: "PDF pages",
   zoom: "Zoom",

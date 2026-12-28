@@ -49,7 +49,7 @@ export function PdfView(props: BookViewProps) {
         speech: pdfSpeech(navigation.pages, book.language),
       });
       void navigation.outline().then((outline) => {
-        const toc = tocOf(outline);
+        const toc = tocOf(outline, navigation.pages.count());
         chapters.current = chaptersOf(toc);
         onToc(toc);
         if (shown.current) onLocation(withChapter(shown.current, chapters.current));
@@ -61,7 +61,7 @@ export function PdfView(props: BookViewProps) {
   const save = useMemo(() => inOrder((step: ReadingStep) => backend.saveReadingPosition(book.id, step)), [backend, book.id]);
   const moved = useCallback(
     ({ start, end, arrivedBy }: PdfStep, pageCount: number) => {
-      const progress = pageCount ? Math.min((start.page + start.offset / 1000) / pageCount, 1) : 0;
+      const progress = pageCount ? progressAt(start, pageCount) : 0;
       const visible = { start: locatorOf(start), end: locatorOf(end) };
       const located = { progress, chapter: null, tocHref: null, page: pageOf(start.page, pageCount), visible };
       shown.current = withChapter(located, chapters.current);
@@ -117,13 +117,19 @@ interface Chapter {
 }
 
 /** `href` is "page:offset"; the page is the real one. */
-function tocOf(items: PdfOutlineItem[]): TocItem[] {
+function tocOf(items: PdfOutlineItem[], pageCount: number): TocItem[] {
   return items.map(({ label, place, items: subitems }) => ({
     label,
     href: place ? `${place.page}:${place.offset}` : "",
     page: place ? String(place.page + 1) : null,
-    subitems: subitems.length > 0 ? tocOf(subitems) : undefined,
+    subitems: subitems.length > 0 ? tocOf(subitems, pageCount) : undefined,
+    ...(place && pageCount > 0 && { start: progressAt(place, pageCount) }),
   }));
+}
+
+/** How far into the book a place is, from 0 to 1. */
+function progressAt({ page, offset }: PdfPosition, pageCount: number): number {
+  return Math.min((page + offset / 1000) / pageCount, 1);
 }
 
 function placeOf(href: string): PdfPosition | null {

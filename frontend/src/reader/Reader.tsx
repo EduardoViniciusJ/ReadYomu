@@ -148,7 +148,7 @@ export function Reader({
     setFootnote(null);
     controls.current?.focus();
   }, []);
-  const chapterSeconds = useChapterTime(backend, book.id, location);
+  const { chapterSeconds, bookSeconds } = useChapterTime(backend, book.id, location);
   const controls = useRef<BookViewControls | null>(null);
   // A failure is already told by the view.
   useAiPanelEntry(() => void controls.current?.savePosition().catch(() => {}));
@@ -534,6 +534,8 @@ export function Reader({
             notebook={<NotebookPanel notebook={notebook} onAllNotes={() => setSideTab("notes")} t={t} />}
             toc={toc}
             currentHref={location?.tocHref ?? null}
+            progress={location?.progress ?? Number.NaN}
+            bookSeconds={bookSeconds}
             approximatePages={location?.page?.approximate ?? false}
             onGoTo={(href) => {
               uncover();

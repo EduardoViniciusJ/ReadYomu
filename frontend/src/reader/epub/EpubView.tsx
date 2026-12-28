@@ -9,6 +9,7 @@ import type { BookPages } from "../pages";
 import { epubSpeech } from "../speech/epubSpeech";
 import { clearMark, markRange, offsetOf, rangeAt, rangeNear } from "../textMatch";
 import { sideAt } from "../sideClick";
+import { withStarts } from "../tocProgress";
 import type { BookLocation, BookPlace, BookViewControls, BookViewProps, TocItem } from "../types";
 import { EpubAnnotations, type NoteMark } from "./annotations";
 import { bookStyle } from "./bookStyle";
@@ -230,7 +231,9 @@ export function EpubView(props: BookViewProps) {
       if (closed) return;
       // foliate only logs a chapter it could not load: without this, a blank page and no word.
       if (!view.renderer?.getContents().length) throw new Error("no chapter shown");
-      const toc = tocOf(content.book.toc ?? []);
+      // The same scale as the footer: where the file of the entry starts.
+      const fractions = view.getSectionFractions();
+      const toc = withStarts(tocOf(content.book.toc ?? []), (href) => fractions[content.book.resolveHref?.(href)?.index ?? -1]);
       latest.current.onReady(toc, controls);
       // After the book is on screen: without pages, there is still the percentage.
       pages = await content.pages(() => closed).catch(() => null);
