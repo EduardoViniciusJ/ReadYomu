@@ -5,6 +5,7 @@ mod ai_chats;
 mod bookmarks;
 mod books;
 mod canvas;
+mod canvas_strokes;
 mod collections;
 mod content;
 mod error;
@@ -32,6 +33,7 @@ pub use ai_chats::{AiChat, MAX_AI_CHATS};
 pub use bookmarks::{Bookmark, NewBookmark};
 pub use books::{Added, Annotations, Book, NewBook};
 pub use canvas::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode};
+pub use canvas_strokes::CanvasStroke;
 pub use collections::Collection;
 pub use content::{Content, Segment, TocEntry};
 pub use error::StoreError;
@@ -55,6 +57,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v8.sql"),
     include_str!("library_v9.sql"),
     include_str!("library_v10.sql"),
+    include_str!("library_v11.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,

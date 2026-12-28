@@ -1,6 +1,6 @@
 // For the tests of the canvas.
 import { vi } from "vitest";
-import type { BookNote, Canvas, CanvasNode, Highlight } from "../contracts";
+import type { BookNote, Canvas, CanvasNode, CanvasStroke, Highlight } from "../contracts";
 
 export const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -12,6 +12,18 @@ export const highlightCard = (n: number, highlightId: string, more: Partial<Canv
   textCard(n, { kind: "highlight", highlightId, body: "", ...more });
 
 export const board = (nodes: CanvasNode[], edges: Canvas["edges"] = []): Canvas => ({ nodes, edges });
+
+/** A straight line at `y: n * 100`, drawn after the ones with a smaller `n`. */
+export const stroke = (n: number, more: Partial<CanvasStroke> = {}): CanvasStroke => ({
+  id: uuid(1_000 + n),
+  tool: "pen",
+  color: null,
+  size: 4,
+  points: [0, n * 100, 50, n * 100, 100, n * 100],
+  pressures: null,
+  drawnAt: n,
+  ...more,
+});
 
 export function highlight(id: string, more: Partial<Highlight> = {}): Highlight {
   return {

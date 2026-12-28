@@ -65,6 +65,10 @@ export const CANVAS_KEYS = {
   undo: { label: "undo", keys: ["z"], ctrl: true, shown: "Ctrl + Z" },
   redo: { label: "redo", keys: ["z"], ctrl: true, shift: true, shown: "Ctrl + Shift + Z" },
   remove: { label: "delete", keys: ["delete", "backspace"], shown: "Delete" },
+  select: { label: "toolSelect", keys: ["v"], shown: "V" },
+  pen: { label: "toolPen", keys: ["p"], shown: "P" },
+  marker: { label: "toolMarker", keys: ["m"], shown: "M" },
+  eraser: { label: "toolEraser", keys: ["e"], shown: "E" },
 } satisfies Record<string, Shortcut>;
 
 /** Reading one word at a time. */

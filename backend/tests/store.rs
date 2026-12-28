@@ -218,7 +218,7 @@ fn version_4_library_drops_the_no_spoiler_column_with_a_backup() {
     assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 10);
+    assert_eq!(user_version(&conn), 11);
     assert!(!has_column(&conn, "books", "no_spoiler"));
     let backup = Connection::open(dir.join("backups/readyomu-v4.db")).unwrap();
     let kept: (String, bool) = backup
@@ -234,7 +234,7 @@ fn a_new_library_has_no_no_spoiler_column() {
     let dir = data_dir("new-v5");
     drop(Store::open(&dir).unwrap());
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 10);
+    assert_eq!(user_version(&conn), 11);
     assert!(!has_column(&conn, "books", "no_spoiler"));
 }
 
@@ -266,7 +266,7 @@ fn version_7_library_gets_the_canvas_with_a_backup() {
     assert_eq!(store.library.note("note").unwrap().body, "Minha nota");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 10);
+    assert_eq!(user_version(&conn), 11);
     for table in ["canvas_nodes", "canvas_edges", "canvas_backgrounds"] {
         assert!(has_column(&conn, table, "book_id"), "{table}");
     }
@@ -324,10 +324,11 @@ fn version_9_library_without_board_colors_gets_them_and_keeps_its_cards() {
     );
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 10);
+    assert_eq!(user_version(&conn), 11);
     assert!(dir.join("backups/readyomu-v9.db").is_file());
 }
 
+/// What version 11 brings is only added next to what was there.
 #[test]
 fn version_10_changes_nothing_in_a_library_with_board_colors() {
     let dir = data_dir("version-9-new");
@@ -343,8 +344,34 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
     assert_eq!(store.library.canvas_nodes("book").unwrap().len(), 1);
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 10);
-    assert_eq!(schema(&conn), before);
+    assert_eq!(user_version(&conn), 11);
+    let mut after = schema(&conn);
+    after.retain(|(name, _)| !name.contains("canvas_strokes"));
+    assert_eq!(after, before);
+}
+
+#[test]
+fn version_10_library_gets_the_drawings_with_a_backup() {
+    let dir = data_dir("version-10");
+    let path = dir.join("readyomu.db");
+    drop(version_9_library(&dir));
+    let conn = Connection::open(&path).unwrap();
+    conn.execute_batch(include_str!("../src/store/library_v10.sql"))
+        .unwrap();
+    conn.pragma_update(None, "user_version", 10).unwrap();
+    drop(conn);
+
+    let store = Store::open(&dir).unwrap();
+    assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
+    let cards = store.library.canvas_nodes("book").unwrap();
+    assert_eq!(cards[0].body, "Capitu");
+    drop(store);
+    let conn = Connection::open(&path).unwrap();
+    assert_eq!(user_version(&conn), 11);
+    assert!(has_column(&conn, "canvas_strokes", "book_id"));
+    let backup = Connection::open(dir.join("backups/readyomu-v10.db")).unwrap();
+    assert_eq!(user_version(&backup), 10);
+    assert!(!has_column(&backup, "canvas_strokes", "book_id"));
 }
 
 fn schema(conn: &Connection) -> Vec<(String, Option<String>)> {

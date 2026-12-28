@@ -587,10 +587,30 @@ export interface CanvasEdge {
   label: string;
 }
 
+export type StrokeTool = "pen" | "marker";
+
+/** A freehand stroke, over the cards. */
+export interface CanvasStroke {
+  id: string;
+  tool: StrokeTool;
+  /** Null, only for a pen: the one that reads on the board. */
+  color: HexColor | null;
+  /** On the board, from 1 to 100. */
+  size: number;
+  /** x, y, x, y… on the board. Rust keeps one decimal place. */
+  points: number[];
+  /** From 0 to 1, one for each point; null without a real pen. */
+  pressures: number[] | null;
+  /** In milliseconds: the order on the board. */
+  drawnAt: number;
+}
+
 export interface Canvas {
   /** In the order they were created. */
   nodes: CanvasNode[];
   edges: CanvasEdge[];
+  /** In the order they were drawn. Missing: none. */
+  strokes?: CanvasStroke[];
   /** Missing: the one of the theme. */
   background?: HexColor;
 }
@@ -599,6 +619,8 @@ export interface Canvas {
 export interface CanvasChanges extends Omit<Canvas, "background"> {
   removedNodes: string[];
   removedEdges: string[];
+  /** Missing, as `strokes`: none. */
+  removedStrokes?: string[];
   /** Missing: as it is. Null: the one of the theme. */
   background?: HexColor | null;
 }

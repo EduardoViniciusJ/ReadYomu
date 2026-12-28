@@ -15,14 +15,17 @@ interface ToolsProps {
   background: HexColor | null;
   onBackground: (color: HexColor | null, mark?: string) => void;
   t: Messages;
+  /** At the start: what the mouse does. */
+  drawing: ReactNode;
   /** At the end: what the screen around the board adds. */
   children?: ReactNode;
 }
 
 /** The bar over the board. */
-export function Tools({ onText, onGroup, onUndo, onRedo, background, onBackground, t, children }: ToolsProps) {
+export function Tools({ onText, onGroup, onUndo, onRedo, background, onBackground, t, drawing, children }: ToolsProps) {
   return (
     <div role="toolbar" aria-label={t.canvasTools} className="flex min-h-12 shrink-0 flex-wrap items-center gap-1 border-b border-border bg-card px-2 py-1.5">
+      {drawing}
       <Tool name={t.addTextCard} Icon={TypeIcon} onClick={onText} withName />
       <Tool name={t.groupCards} Icon={GroupIcon} onClick={onGroup} withName />
       <Tool name={t.undo} keys="Ctrl+Z" Icon={Undo2Icon} onClick={onUndo} />
