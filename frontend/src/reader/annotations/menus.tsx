@@ -6,6 +6,7 @@ import { PullPassage } from "../../canvas/PullButtons";
 import type { Highlight, HighlightColor } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookSelection } from "../types";
+import { useColorNames } from "./ColorNames";
 import { COLORS, lastColor } from "./colors";
 
 interface SelectionMenuProps {
@@ -24,13 +25,14 @@ export function SelectionMenu({ selection, onPaint, onWrite, onPull, onDone, ext
   const [copyFailed, setCopyFailed] = useState(false);
   const copy = () => navigator.clipboard.writeText(selection.text).then(onDone, () => setCopyFailed(true));
   const last = lastColor();
+  const { nameOf } = useColorNames(t);
   return (
     // Pressing a button must not undo the selection.
     <div className="flex flex-col gap-2" onMouseDown={(event) => event.preventDefault()}>
       <div className="flex flex-wrap items-center gap-1">
         {selection.place && (
           <>
-            <Action icon={<HighlighterIcon />} label={t.highlight} title={`${t.highlight}: ${t[nameOf(last)]}`} onClick={() => onPaint(last)} />
+            <Action icon={<HighlighterIcon />} label={t.highlight} title={`${t.highlight}: ${nameOf(last)}`} onClick={() => onPaint(last)} />
             <Swatches chosen={null} onPaint={onPaint} t={t} />
             <Line />
             <Action icon={<StickyNoteIcon />} label={t.note} name={t.writeNote} title={`${t.writeNote} (N)`} onClick={onWrite} />
@@ -161,20 +163,19 @@ function Line() {
   return <span aria-hidden="true" className="mx-1 h-8 border-l border-border" />;
 }
 
-const nameOf = (color: HighlightColor) => COLORS.find((each) => each.color === color)?.name ?? "colorYellow";
-
 /** The five colors. The keys 1 to 5 paint too: they are in the name, so the color is not the only sign. */
 function Swatches({ chosen, onPaint, t }: { chosen: HighlightColor | null; onPaint: (color: HighlightColor) => void; t: Messages }) {
+  const { nameOf } = useColorNames(t);
   return (
     <div role="group" aria-label={t.highlightColor} className="flex items-center gap-1.5 px-1">
-      {COLORS.map(({ color, name }, index) => (
+      {COLORS.map(({ color }, index) => (
         <button
           key={color}
           type="button"
-          aria-label={`${t[name]} (${index + 1})`}
+          aria-label={`${nameOf(color)} (${index + 1})`}
           aria-keyshortcuts={String(index + 1)}
           aria-pressed={chosen === null ? undefined : color === chosen}
-          title={`${t[name]} (${index + 1})`}
+          title={`${nameOf(color)} (${index + 1})`}
           className="swatch"
           data-color={color}
           onClick={() => onPaint(color)}

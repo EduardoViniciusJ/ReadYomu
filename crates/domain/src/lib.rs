@@ -6,10 +6,12 @@ mod book;
 mod book_parts;
 mod canvas;
 mod color;
+mod color_name;
 mod comfort;
 mod error;
 mod format;
 mod interface;
+mod invisible;
 mod language;
 mod memory;
 mod notebook;
@@ -51,6 +53,7 @@ pub use canvas::{
     check_drawing_size, check_drawn_at,
 };
 pub use color::Color;
+pub use color_name::{MAX_COLOR_NAME_UNITS, check_color_name};
 pub use comfort::{
     ComfortSettings, ComfortSettingsInput, MAX_REST_MINUTES, MAX_RULER_HEIGHT, MAX_WARM_INTENSITY,
     MIN_REST_MINUTES, MIN_RULER_HEIGHT, MIN_WARM_INTENSITY, MINUTES_PER_DAY, WarmMode,

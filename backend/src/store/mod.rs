@@ -10,6 +10,7 @@ mod canvas;
 mod canvas_images;
 mod canvas_strokes;
 mod collections;
+mod color_names;
 mod content;
 mod error;
 mod highlights;
@@ -45,6 +46,7 @@ pub use canvas::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode};
 pub use canvas_images::StoredImage;
 pub use canvas_strokes::CanvasStroke;
 pub use collections::Collection;
+pub use color_names::ColorNames;
 pub use content::{Content, Segment, TocEntry};
 pub use error::StoreError;
 pub use highlights::{AiHighlight, Highlight, Passage};
@@ -74,6 +76,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v14.sql"),
     include_str!("library_v15.sql"),
     include_str!("library_v16.sql"),
+    include_str!("library_v17.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,

@@ -21,6 +21,7 @@ import { sampleMemory } from "./sampleMemory";
 import { sampleNotebook } from "./sampleNotebook";
 import { sampleCanvas } from "./sampleCanvas";
 import { sampleChats } from "./sampleChats";
+import { sampleColorNames } from "./sampleColorNames";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
 import { sampleTerminal } from "./sampleTerminal";
@@ -217,6 +218,7 @@ export function sampleBackend(count: number): Backend {
       bookmarks.set(bookId, (bookmarks.get(bookId) ?? []).filter(({ id }) => id !== bookmarkId));
     },
     ...sampleAnnotations(),
+    ...sampleColorNames(),
     ...sampleNotebook(),
     getPdfView: async (bookId) => pdfViews.get(bookId) ?? { cropMargins: false, splitPages: false, turn: 0, pageTurns: [], content: null },
     setPdfView: async (bookId, view) => void pdfViews.set(bookId, view),

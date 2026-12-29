@@ -46,6 +46,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "move_highlight",
             "mark_highlight_orphan",
             "delete_highlight",
+            "get_color_names",
+            "set_color_name",
             "list_notes",
             "create_note",
             "edit_note",

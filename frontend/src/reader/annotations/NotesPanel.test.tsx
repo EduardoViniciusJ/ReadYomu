@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BookFormat, BookNote, Highlight } from "../../contracts";
+import { sampleColorNames } from "../../dev/sampleColorNames";
 import { messages } from "../../i18n";
+import { ColorNamesProvider } from "./ColorNames";
 import { NotesPanel } from "./NotesPanel";
 
 afterEach(cleanup);
@@ -179,5 +181,23 @@ describe("the notes panel", () => {
     expect(screen.queryByRole("status")).toBeNull();
     await act(async () => void fireEvent.click(exportButton));
     expect(screen.getByRole("alert").textContent).toBe("Não foi possível salvar o arquivo. Escolha outra pasta.");
+  });
+
+  it("names a color with the pencil and filters by that name", async () => {
+    render(
+      <ColorNamesProvider backend={sampleColorNames()}>
+        <NotesPanel format="epub" highlights={highlights} notes={notes} onGoTo={vi.fn()} onExport={vi.fn(async () => true)} t={t} />
+      </ColorNamesProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Dar nome às cores" }));
+    const field = within(screen.getByRole("dialog", { name: "Dar nome às cores" })).getByLabelText("Azul");
+    fireEvent.change(field, { target: { value: "Definição" } });
+    await act(async () => void fireEvent.blur(field));
+    const named = within(screen.getByRole("group", { name: "Filtrar por cor", hidden: true })).getByRole("button", { name: "Definição", hidden: true });
+    expect(named.textContent).toBe("Definição");
+    fireEvent.click(named);
+    const list = screen.getAllByRole("listitem", { hidden: true });
+    expect(list).toHaveLength(1);
+    expect(list[0]?.textContent).toContain("Trecho h2");
   });
 });

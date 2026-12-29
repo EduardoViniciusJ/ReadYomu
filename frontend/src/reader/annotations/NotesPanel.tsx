@@ -11,8 +11,9 @@ import { dragCard } from "../../canvas/dragCard";
 import type { CardSource, Point } from "../../canvas/model";
 import type { BookPlace } from "../types";
 import { UndoAiEdit } from "./AiEdit";
-import { COLORS } from "./colors";
 import type { Annotations } from "./useAnnotations";
+import { ColorFilter } from "./ColorFilter";
+import { NameColors } from "./ColorNamesForm";
 
 /** A highlight or a note, as the panel lists them. */
 type Item = { kind: "highlight"; item: Highlight } | { kind: "note"; item: BookNote };
@@ -57,22 +58,10 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onUndo
           </p>
         )}
       </div>
-      <div role="group" aria-label={t.filterByColor} className="flex flex-wrap items-center gap-1.5 px-2">
-        <Button variant="ghost" size="xs" chosen={color === null} aria-pressed={color === null} onClick={() => setColor(null)}>
-          {t.allColors}
-        </Button>
-        {COLORS.map(({ color: each, name }) => (
-          <button
-            key={each}
-            type="button"
-            aria-label={t[name]}
-            title={t[name]}
-            aria-pressed={color === each}
-            className="swatch"
-            data-color={each}
-            onClick={() => setColor(color === each ? null : each)}
-          />
-        ))}
+      <div className="flex flex-wrap items-start gap-1.5 px-2">
+        {/* The chosen color again: back to all. */}
+        <ColorFilter color={color} onPick={(next) => setColor(next === color ? null : next)} t={t} />
+        <NameColors t={t} />
       </div>
       <label className="flex items-center gap-2 px-2 text-sm">
         <Checkbox checked={withNote} onChange={(event) => setWithNote(event.target.checked)} />

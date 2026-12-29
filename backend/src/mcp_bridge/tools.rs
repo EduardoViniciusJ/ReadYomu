@@ -76,6 +76,7 @@ pub fn answer(
 
 /// What the AI learns about the open book. No file path, no hash. Title, author
 /// and language come from the book file, so they travel marked as content, cut short.
+/// `colorNames` is there only when the user named a color.
 fn current_book(store: &Store, current: &CurrentBook) -> Result<Value, &'static str> {
     let id = current.get().ok_or(NO_BOOK_OPEN)?;
     let book = library::find(store, &id)?;
@@ -84,12 +85,17 @@ fn current_book(store: &Store, current: &CurrentBook) -> Result<Value, &'static 
         "author": book.author.as_deref().map(short),
         "language": book.language.as_deref().map(short),
     });
-    Ok(json!({
+    let mut answer = json!({
         "id": book.id,
         "format": book.format.tag(),
         "pageCount": book.page_count,
         "progress": book.progress,
         "memory": memory::count(store, &book.id)?,
         "bookContent": content(from_file),
-    }))
+    });
+    let names = store.library.color_names().map_err(|error| error.code())?;
+    if !names.is_empty() {
+        answer["colorNames"] = json!(names);
+    }
+    Ok(answer)
 }

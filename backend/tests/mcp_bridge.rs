@@ -10,7 +10,7 @@ use std::{
 };
 
 use common::{TestApp, assert_denied_by_acl, data_dir};
-use readyomu_domain::BookFormat;
+use readyomu_domain::{BookFormat, HighlightColor};
 use readyomu_lib::store::{Database, NewBook, new_id};
 use readyomu_mcp::app::{connect, exchange};
 use readyomu_protocol::{
@@ -176,6 +176,29 @@ fn get_current_book_answers_the_book_open_in_the_reader() {
             }
         })
     );
+}
+
+/// So "highlight the definitions" finds the color. Without names, the answer above.
+#[test]
+fn get_current_book_tells_the_names_of_the_colors() {
+    let setup = setup("color-names");
+    let id = setup.add_book("O Farol");
+    setup.open_book(&id);
+    let database = setup.app.0.state::<Database>();
+    let library = &database.store().unwrap().library;
+    for (color, name) in [
+        (HighlightColor::Yellow, "Definição"),
+        (HighlightColor::Orange, "Dúvida"),
+    ] {
+        library.set_color_name(color, Some(name)).unwrap();
+    }
+    let names = || setup.current_book().unwrap()["colorNames"].clone();
+    let both = json!({ "yellow": "Definição", "orange": "Dúvida" });
+    assert_eq!(names(), both);
+    for color in [HighlightColor::Yellow, HighlightColor::Orange] {
+        library.set_color_name(color, None).unwrap();
+    }
+    assert_eq!(names(), Value::Null);
 }
 
 #[test]

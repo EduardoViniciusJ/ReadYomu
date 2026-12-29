@@ -18,6 +18,8 @@ const KEYS = new Map<string, MessageKey>([
   ["invalid_pdf_view", "errorInvalidPdfView"],
   ["invalid_quote", "errorInvalidQuote"],
   ["invalid_color", "errorInvalidColor"],
+  ["invalid_color_name", "errorInvalidColorName"],
+  ["color_name_too_long", "errorColorNameTooLong"],
   ["note_empty", "errorNoteEmpty"],
   ["note_too_long", "errorNoteTooLong"],
   ["ai_edit_outdated", "errorAiEditOutdated"],
