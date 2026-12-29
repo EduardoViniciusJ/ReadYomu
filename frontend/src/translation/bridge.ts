@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { OfflineDownload, TranslationStore } from "./contracts";
+import type { DictionaryStore, OfflineDownload, TranslationStore } from "./contracts";
 
 /** The part of the bridge that translates. */
 export const translationBridge: TranslationStore = {
@@ -14,4 +14,13 @@ export const translationBridge: TranslationStore = {
   removeOfflinePackage: (id) => invoke("remove_offline_package", { id }),
   subscribeOfflineDownload: (listener) =>
     getCurrentWindow().listen<OfflineDownload>("offline-download", (event) => listener(event.payload)),
+};
+
+/** The part of the bridge that looks up words. */
+export const dictionaryBridge: DictionaryStore = {
+  lookUpWord: ({ word, from, to, translation }) => invoke("look_up_word", { word, from, to, translation }),
+  listDictionaries: () => invoke("list_dictionaries"),
+  importDictionary: (from, to) => invoke("import_dictionary", { from, to }),
+  removeDictionary: (id) => invoke("remove_dictionary", { id }),
+  setDictionaryEnabled: (id, enabled) => invoke("set_dictionary_enabled", { id, enabled }),
 };

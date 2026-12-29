@@ -18,8 +18,8 @@ const SENSES: WordSenses = {
   chosen: null,
 };
 
-async function show(answer: Partial<Answer>, { sameLanguage = false, onlineNoticeSeen = true } = {}) {
-  const calls = { onStay: vi.fn(), onOut: vi.fn(), onClose: vi.fn(), onPackage: vi.fn() };
+async function show(answer: Partial<Answer>, { sameLanguage = false, onlineNoticeSeen = true, found = [] as WordSenses[] } = {}) {
+  const calls = { onStay: vi.fn(), onOut: vi.fn(), onClose: vi.fn(), onPackage: vi.fn(), onOpenLink: vi.fn() };
   const retry = vi.fn();
   const full: Answer = { text: "", pending: false, error: null, translator: null, skipped: [], senses: null, retry, ...answer };
   const backend = {
@@ -29,7 +29,7 @@ async function show(answer: Partial<Answer>, { sameLanguage = false, onlineNotic
   function Host() {
     const [asking, onAsking] = useState(false);
     return (
-      <TranslationBalloon answer={full} sameLanguage={sameLanguage} rect={RECT} to="pt-BR" backend={backend} saved={{ translator: "offline", onlineNoticeSeen, hover: true }} asking={asking} onAsking={onAsking} t={t} {...calls} />
+      <TranslationBalloon answer={full} found={found} sameLanguage={sameLanguage} rect={RECT} to="pt-BR" backend={backend} saved={{ translator: "offline", onlineNoticeSeen, hover: true }} asking={asking} onAsking={onAsking} t={t} {...calls} />
     );
   }
   render(<Host />);
@@ -62,7 +62,7 @@ describe("TranslationBalloon", () => {
     expect(balloon.textContent).toContain("Uma estrada.");
     expect(balloon.querySelector("dl")).toBeNull();
     cleanup();
-    const later = await show({ text: "Uma estrada.", translator: "google", senses: SENSES });
+    const later = await show({ text: "Uma estrada.", translator: "google" }, { found: [SENSES] });
     expect(later.balloon.querySelector("dl")?.textContent).toBe("nounestrada");
   });
 

@@ -1,5 +1,11 @@
 //! The senses of a word: one format for every source, online or offline.
 
+mod choose;
+mod key;
+pub mod stardict;
+
+pub use choose::choose;
+pub use key::{MAX_WORD_BYTES, word_key};
 use serde::{Deserialize, Serialize};
 
 /// What one source says about a word.

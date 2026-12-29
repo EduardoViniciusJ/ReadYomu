@@ -2,7 +2,7 @@ import { type ReactNode, useMemo, useRef } from "react";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "../../components/ui/popover";
 import type { Messages } from "../../i18n";
-import type { TranslationSettings } from "../../translation/contracts";
+import type { TranslationSettings, WordSenses as Senses } from "../../translation/contracts";
 import { useCloseOnBlur } from "../useCloseOnBlur";
 import { noticeOf } from "./notice";
 import { type PickerStore, TranslatorPicker } from "./TranslatorPicker";
@@ -11,6 +11,9 @@ import { WordSenses } from "./WordSenses";
 
 interface TranslationBalloonProps {
   answer: Answer;
+  /** What each dictionary says of the word. */
+  found: Senses[];
+  onOpenLink: (url: string) => void;
   /** The text is already in the language to translate to: there is nothing to ask. */
   sameLanguage?: boolean;
   /** Where the text is on the app's screen. */
@@ -34,7 +37,7 @@ interface TranslationBalloonProps {
 }
 
 /** The translation over the page. The keyboard stays in the book. */
-export function TranslationBalloon({ answer, sameLanguage = false, rect, to, backend, saved, asking, onAsking, onStay, onOut, onClose, onPackage, save, t }: TranslationBalloonProps) {
+export function TranslationBalloon({ answer, found, onOpenLink, sameLanguage = false, rect, to, backend, saved, asking, onAsking, onStay, onOut, onClose, onPackage, save, t }: TranslationBalloonProps) {
   const anchor = useMemo(() => ({ current: { getBoundingClientRect: () => rect } }), [rect]);
   const content = useRef<HTMLDivElement>(null);
   // A click on the book lands in its frame: the window only loses the focus.
@@ -45,7 +48,7 @@ export function TranslationBalloon({ answer, sameLanguage = false, rect, to, bac
     if (!asking && !content.current?.contains(document.activeElement)) onOut();
   };
   const notice = sameLanguage ? { text: "balloonSameLanguage" as const, action: null } : noticeOf(answer);
-  const { text, pending, senses } = answer;
+  const { text, pending } = answer;
   return (
     // Not modal: Radix's scroll lock injects a <style>, which the CSP blocks.
     <Popover open modal={false}>
@@ -75,7 +78,7 @@ export function TranslationBalloon({ answer, sameLanguage = false, rect, to, bac
             </p>
           )}
           {pending && <p className="text-muted-foreground">{t.translating}</p>}
-          {senses && <WordSenses senses={senses} />}
+          <WordSenses found={found} onOpenLink={onOpenLink} t={t} />
           {notice && <p className="text-xs text-muted-foreground">{t[notice.text]}</p>}
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">

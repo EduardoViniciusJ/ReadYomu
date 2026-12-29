@@ -10,6 +10,7 @@ pub mod citation;
 pub mod collections;
 pub mod color_names;
 pub mod comfort;
+pub mod dictionary;
 pub mod interface;
 pub mod marker;
 pub mod memory;
@@ -105,6 +106,7 @@ impl Controller {
                     .with_ui_scale(saved.ui_scale)
                     .with_terminal_font_size(saved.terminal_font_size)
                     .with_translation(saved.translation)
+                    .with_dictionaries_off(saved.dictionaries_off.clone())
                     .with_ai(saved.ai.clone(), cfg!(windows)),
             ),
             preferences,

@@ -1,6 +1,6 @@
 import type { AppSnapshot } from "../contracts";
 
-// Mirrors backend/src/ipc/translation.rs and offline_packages.rs, crates/translation and crates/dictionary.
+// Mirrors backend/src/ipc/translation.rs and offline_packages.rs, dictionary.rs, crates/translation and crates/dictionary.
 
 export type TranslatorId = "offline" | "google" | "bing";
 
@@ -73,6 +73,10 @@ export interface OfflinePackageInfo {
   /** Whether the app has the engine that uses it. */
   available: boolean;
   installed: boolean;
+  /** What is not in the computer yet, in bytes. */
+  missing: number;
+  /** Whether a dictionary comes with it. */
+  dictionary: boolean;
   /** Only while it is being downloaded. */
   progress: { done: number; total: number } | null;
 }
@@ -85,6 +89,42 @@ export interface OfflineDownload {
   stage: "downloading" | "installed" | "cancelled" | "failed";
   /** Why it failed. */
   code: string | null;
+}
+
+export interface WordRequest {
+  /** Up to 255 bytes. */
+  word: string;
+  /** BCP 47, as `to`. */
+  from: string;
+  to: string;
+  /** The translated sentence, to point out the sense it used. */
+  translation: string | null;
+}
+
+export interface DictionaryInfo {
+  id: string;
+  name: string;
+  license: string | null;
+  /** The site it comes from. */
+  url: string | null;
+  from: string;
+  to: string;
+  words: number;
+  enabled: boolean;
+  /** It came with the package of the offline translator, not from the user. */
+  ours: boolean;
+}
+
+export interface DictionaryStore {
+  /** The imported dictionaries first. More than one item for a dictionary when the word is also a form of another. */
+  lookUpWord(request: WordRequest): Promise<WordSenses[]>;
+  /** In the order they answer. */
+  listDictionaries(): Promise<DictionaryInfo[]>;
+  /** The user chooses the file in the system's window. `false` when nothing was chosen. */
+  importDictionary(from: string, to: string): Promise<boolean>;
+  /** Only an imported one. */
+  removeDictionary(id: string): Promise<void>;
+  setDictionaryEnabled(id: string, enabled: boolean): Promise<AppSnapshot>;
 }
 
 export interface TranslationStore {

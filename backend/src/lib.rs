@@ -14,6 +14,7 @@ pub mod catalog;
 mod citation;
 mod collections;
 mod current_book;
+pub mod dictionary;
 pub mod engines;
 pub mod import;
 pub mod indexer;
@@ -170,7 +171,12 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::offline_packages::list_offline_packages,
             ipc::offline_packages::download_offline_package,
             ipc::offline_packages::cancel_offline_download,
-            ipc::offline_packages::remove_offline_package
+            ipc::offline_packages::remove_offline_package,
+            ipc::dictionary::look_up_word,
+            ipc::dictionary::list_dictionaries,
+            ipc::dictionary::import_dictionary,
+            ipc::dictionary::remove_dictionary,
+            ipc::dictionary::set_dictionary_enabled
         ])
 }
 
@@ -192,6 +198,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(agents::ProgramSearch::from_env());
     app.manage(agents::ClaudeHome::of_terminal());
     app.manage(ipc::agents::ChatStarts::default());
+    app.manage(dictionary::Dictionaries::of_app(data_dir));
     // The tests bring their own.
     if app.try_state::<translation::Translation>().is_none() {
         app.manage(translation::Translation::start(app, data_dir));

@@ -90,7 +90,7 @@ impl OfflineSource for Source {
     }
 
     fn installed(&self) -> bool {
-        self.1.installed(&self.2)
+        self.1.installed(&self.2.without_dictionary())
     }
 
     fn load(&self) -> Result<Arc<dyn Translator>, TranslationError> {

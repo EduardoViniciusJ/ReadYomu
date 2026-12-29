@@ -14,6 +14,7 @@ tauri-build = { version = "=2.8.0", features = [] }
 [dependencies]
 tauri = { version = "=2.13.0", default-features = false, features = ["wry", "compression"] }
 readyomu-domain = { path = "../crates/domain" }
+readyomu-dictionary = { path = "../crates/dictionary" }
 readyomu-formats = { path = "../crates/formats" }
 readyomu-opus-ct2 = { path = "../crates/opus-ct2" }
 readyomu-translation = { path = "../crates/translation" }
@@ -44,6 +45,10 @@ reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-n
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # The token of each run (same version uuid already brings).
 getrandom = "=0.4.4"
+
+# Unpacks imported dictionaries (dictionary/stardict.rs). Same version other
+# dependencies already bring.
+flate2 = "=1.1.11"
 
 # The gender of the voices of the system, which only the registry tells.
 [target.'cfg(windows)'.dependencies]

@@ -165,6 +165,11 @@ fn main_capability_is_local_and_minimal() {
         "allow-download-offline-package",
         "allow-cancel-offline-download",
         "allow-remove-offline-package",
+        "allow-look-up-word",
+        "allow-list-dictionaries",
+        "allow-import-dictionary",
+        "allow-remove-dictionary",
+        "allow-set-dictionary-enabled",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);

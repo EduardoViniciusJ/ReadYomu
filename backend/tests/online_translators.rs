@@ -294,6 +294,84 @@ fn the_real_answers_of_google_are_read() {
     }
 }
 
+fn word<'a>(text: &'a str) -> Request<'a> {
+    Request {
+        text,
+        from: Some("en"),
+        to: "pt-BR",
+        kind: TextKind::Word,
+    }
+}
+
+#[test]
+fn google_is_asked_for_the_senses_only_of_a_word() {
+    let (server, google, _) = setup();
+    server.serve(GOOGLE, example("google-word.json"));
+    google.ask(&word("went")).unwrap();
+    assert!(last(&server).query.contains("dt=t&dt=bd"));
+    let read = google.ask(&sentence("Went.", Some("en"), "pt")).unwrap();
+    assert!(!last(&server).query.contains("dt=bd"));
+    assert_eq!(read.senses, None);
+}
+
+#[test]
+fn the_real_senses_of_google_are_read() {
+    let (server, google, _) = setup();
+    server.serve(GOOGLE, example("google-word.json"));
+    let went = google.ask(&word("went")).unwrap().senses.unwrap();
+    assert_eq!(
+        (went.word.as_str(), went.base.as_deref()),
+        ("went", Some("go"))
+    );
+    assert_eq!(went.credit.name, "Google");
+    assert_eq!(went.chosen, None);
+    assert_eq!(went.entries[0].pos.as_deref(), Some("verb"));
+    assert_eq!(went.entries[0].senses[0].text, "ir");
+    assert_eq!(
+        went.entries[0].senses[0].hint.as_deref(),
+        Some("leave, run, wend")
+    );
+
+    server.serve(GOOGLE, example("google-senses.json"));
+    let bank = google.ask(&word("Bank")).unwrap().senses.unwrap();
+    assert_eq!(bank.base, None);
+    let classes: Vec<_> = bank
+        .entries
+        .iter()
+        .map(|entry| entry.pos.as_deref())
+        .collect();
+    assert_eq!(classes, [Some("noun"), Some("adj"), Some("verb")]);
+    let texts: Vec<_> = bank.entries[0]
+        .senses
+        .iter()
+        .map(|sense| sense.text.as_str())
+        .collect();
+    assert_eq!(texts[..3], ["banco", "margem", "ribanceira"]);
+    let bank = &bank.entries[0].senses[6];
+    assert_eq!(
+        (bank.text.as_str(), bank.hint.as_deref()),
+        ("casa bancária", None)
+    );
+}
+
+#[test]
+fn senses_google_does_not_send_are_no_error() {
+    let (server, google, _) = setup();
+    for senses in [
+        "null",
+        "[]",
+        "{}",
+        "[[]]",
+        "[[\"verb\"]]",
+        "[[1,2,3,4]]",
+        "[[\"noun\",[],[[null]],\"x\"]]",
+    ] {
+        let answer = format!("[[[\"foi\",\"went\"]],{senses},\"en\"]");
+        server.serve(GOOGLE, Reply::ok(answer.as_bytes()));
+        assert_eq!(google.ask(&word("went")), plain("foi", "en"), "{senses}");
+    }
+}
+
 #[test]
 fn the_real_answers_of_bing_are_read() {
     let (server, _, bing) = setup();

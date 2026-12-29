@@ -50,3 +50,6 @@ Thumbs.db
 
 # Big sample books for development (frontend/src/dev/samplePdf.ts)
 /frontend/dev-books/
+
+# Python
+__pycache__/

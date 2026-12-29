@@ -113,6 +113,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "download_offline_package",
             "cancel_offline_download",
             "remove_offline_package",
+            "look_up_word",
+            "list_dictionaries",
+            "import_dictionary",
+            "remove_dictionary",
+            "set_dictionary_enabled",
         ]),
     ))?;
     Ok(())

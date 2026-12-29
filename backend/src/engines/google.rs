@@ -1,9 +1,9 @@
 use readyomu_domain::TranslatorId;
-use readyomu_translation::{Request, Translation};
+use readyomu_translation::{Request, TextKind, Translation};
 use serde_json::Value;
 
 use super::{
-    Address, OnlineService, Refusal, languages,
+    Address, OnlineService, Refusal, google_senses, languages,
     online::{check_length, send, translation},
 };
 
@@ -38,15 +38,24 @@ impl OnlineService for GoogleTranslator {
     fn ask(&self, request: &Request) -> Result<Translation, Refusal> {
         check_length(request.text)?;
         let from = request.from.map_or("auto", code);
-        let query = [
+        let mut query = vec![
             ("client", "gtx"),
             ("sl", from),
             ("tl", code(request.to)),
             ("dt", "t"),
             ("q", request.text),
         ];
+        let word = request.kind == TextKind::Word;
+        if word {
+            query.insert(4, ("dt", "bd"));
+        }
         let answer = send(self.address.get(PATH, &query), MAX_ANSWER)?;
-        read(&answer.body)
+        let answer = serde_json::from_slice(&answer.body).map_err(|_| Refusal::Broken)?;
+        let mut translation = read(&answer)?;
+        if word {
+            translation.senses = google_senses::read(&answer[1], request.text);
+        }
+        Ok(translation)
     }
 }
 
@@ -56,8 +65,7 @@ fn code(tag: &str) -> &str {
 
 /// The answer is a list: first the pieces of the translation, each with its original;
 /// third, the language of the text.
-fn read(body: &[u8]) -> Result<Translation, Refusal> {
-    let answer: Value = serde_json::from_slice(body).map_err(|_| Refusal::Broken)?;
+fn read(answer: &Value) -> Result<Translation, Refusal> {
     let pieces = answer[0].as_array().ok_or(Refusal::Broken)?;
     let text: String = pieces
         .iter()

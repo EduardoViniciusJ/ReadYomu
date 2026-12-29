@@ -35,6 +35,22 @@ it("asks with the names the commands have", async () => {
   ]);
 });
 
+it("asks the dictionaries with the names the commands have", async () => {
+  const request = { word: "went", from: "en", to: "pt-BR", translation: "Ele foi." };
+  await bridge.lookUpWord(request);
+  await bridge.listDictionaries();
+  await bridge.importDictionary("en", "pt");
+  await bridge.removeDictionary("x");
+  await bridge.setDictionaryEnabled("en-pt", false);
+  expect(command.mock.calls).toEqual([
+    ["look_up_word", request],
+    ["list_dictionaries", {}],
+    ["import_dictionary", { from: "en", to: "pt" }],
+    ["remove_dictionary", { id: "x" }],
+    ["set_dictionary_enabled", { id: "en-pt", enabled: false }],
+  ]);
+});
+
 it("hears how the download goes until it unsubscribes", async () => {
   const listener = vi.fn();
   const stop = await bridge.subscribeOfflineDownload(listener);

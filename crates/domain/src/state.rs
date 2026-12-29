@@ -1,5 +1,8 @@
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
+mod dictionaries;
 mod marker;
 mod restore;
 
@@ -92,6 +95,8 @@ pub struct AppSnapshot {
     pub terminal_font_size: TerminalFontSize,
     /// Who translates, and whether the user knows that the text may leave the computer.
     pub translation: TranslationSettings,
+    /// The ids of the dictionaries that do not answer.
+    pub dictionaries_off: BTreeSet<String>,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -111,6 +116,7 @@ pub struct AppState {
     ui_scale: UiScale,
     terminal_font_size: TerminalFontSize,
     translation: TranslationSettings,
+    dictionaries_off: BTreeSet<String>,
 }
 
 impl Default for AppState {
@@ -137,6 +143,7 @@ impl AppState {
             ui_scale: UiScale::default(),
             terminal_font_size: TerminalFontSize::default(),
             translation: TranslationSettings::default(),
+            dictionaries_off: BTreeSet::new(),
         }
     }
 
@@ -223,6 +230,7 @@ impl AppState {
             ui_scale: self.ui_scale,
             terminal_font_size: self.terminal_font_size,
             translation: self.translation,
+            dictionaries_off: self.dictionaries_off.clone(),
         }
     }
 
@@ -622,6 +630,7 @@ mod tests {
                 "terminalFontSize": 13,
                 "markerColor": "yellow",
                 "translation": { "translator": "offline", "onlineNoticeSeen": false, "hover": true },
+                "dictionariesOff": [],
                 "speech": { "rate": 100, "voices": {} },
                 "comfort": {
                     "ruler": { "enabled": false, "height": 40 },

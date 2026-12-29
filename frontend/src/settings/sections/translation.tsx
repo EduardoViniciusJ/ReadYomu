@@ -1,11 +1,15 @@
 import { LanguagesIcon } from "lucide-react";
 import { useTranslators } from "../../translation/useTranslators";
+import { useDictionaries } from "../../translation/useDictionaries";
+import { DictionarySettings } from "../DictionarySettings";
 import { OfflinePackage } from "../OfflinePackage";
 import { TranslatorChoice } from "../TranslatorChoice";
 import type { Section, SectionProps, SettingsGroup } from "../types";
 
 function useGroups({ backend, snapshot, save, t }: SectionProps): SettingsGroup[] {
   const { translators, packages, error, download, cancel, remove } = useTranslators(backend);
+  const missing = packages.map((one) => one.missing).join();
+  const { dictionaries, importing, error: dictionaryError, add, remove: removeDictionary, openLink } = useDictionaries(backend, missing);
   return [
     {
       id: "translator",
@@ -22,6 +26,26 @@ function useGroups({ backend, snapshot, save, t }: SectionProps): SettingsGroup[
           onDownload={download}
           onCancel={cancel}
           onRemove={remove}
+          language={snapshot.uiLanguage}
+          t={t}
+        />
+      ),
+    },
+    {
+      id: "dictionaries",
+      words: ["dictionaries", "dictionaryImport", "dictionaryImportHint"],
+      content: (
+        <DictionarySettings
+          backend={backend}
+          dictionaries={dictionaries}
+          off={snapshot.dictionariesOff}
+          packed={packages.some((one) => one.dictionary)}
+          importing={importing}
+          error={dictionaryError}
+          save={save}
+          onImport={add}
+          onRemove={removeDictionary}
+          onOpenLink={openLink}
           language={snapshot.uiLanguage}
           t={t}
         />

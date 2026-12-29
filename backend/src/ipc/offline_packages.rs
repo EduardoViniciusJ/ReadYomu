@@ -9,6 +9,7 @@ use tauri::{Emitter, Manager, Runtime, State, WebviewWindow, async_runtime::spaw
 use super::{CommandError, MAIN_WINDOW, authorize};
 use crate::{
     catalog::{Package, PackageError, Progress, Stage},
+    dictionary::Dictionaries,
     translation::Translation,
 };
 
@@ -25,6 +26,10 @@ pub struct PackageInfo {
     /// Whether the app has the engine that uses it.
     available: bool,
     installed: bool,
+    /// What is not in the computer yet, in bytes.
+    missing: u64,
+    /// Whether a dictionary comes with it.
+    dictionary: bool,
     /// Only while it is being downloaded.
     progress: Option<Downloaded>,
 }
@@ -83,6 +88,8 @@ pub fn list_offline_packages<R: Runtime>(
         size: package.size(),
         available: translation.offline.available(),
         installed: translation.downloads.installed(package),
+        missing: translation.downloads.missing(package),
+        dictionary: package.has_dictionary(),
         progress: running
             .as_ref()
             .filter(|running| running.package == package.id)
@@ -136,7 +143,9 @@ pub async fn remove_offline_package<R: Runtime>(
     let remove = move || {
         let translation = app.state::<Translation>();
         let package = find(&translation, &id)?;
-        let remove = || translation.downloads.remove(&package);
+        // The dictionary of the package may be open too.
+        let dictionaries = app.state::<Dictionaries>();
+        let remove = || dictionaries.while_closed(|| translation.downloads.remove(&package));
         let removed = translation.offline.while_unloaded(REMOVAL_PATIENCE, remove);
         let removed = removed.unwrap_or(Err(PackageError::Busy));
         Ok(removed.map_err(PackageError::code)?)

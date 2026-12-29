@@ -7,7 +7,7 @@ import type { OfflineDownload, OfflinePackageInfo } from "../translation/contrac
 
 afterEach(cleanup);
 
-const MODEL: OfflinePackageInfo = { id: "en-pt", size: 238_316_409, available: true, installed: false, progress: null };
+const MODEL: OfflinePackageInfo = { id: "en-pt", size: 238_316_409, available: true, installed: false, missing: 238_316_409, dictionary: true, progress: null };
 
 /** The section open, with a package whose downloads the test tells. */
 async function open(overrides: Partial<Backend> = {}, model: Partial<OfflinePackageInfo> = {}) {
@@ -21,7 +21,7 @@ async function open(overrides: Partial<Backend> = {}, model: Partial<OfflinePack
     downloadOfflinePackage: vi.fn(async () => {}),
     cancelOfflineDownload: vi.fn(async () => {}),
     removeOfflinePackage: vi.fn(async () => {
-      known = { ...known, installed: false };
+      known = { ...known, installed: false, missing: known.size };
     }),
     subscribeOfflineDownload: async (listener) => {
       tell = listener;
@@ -38,7 +38,7 @@ async function open(overrides: Partial<Backend> = {}, model: Partial<OfflinePack
   await act(async () => {});
   const download = (stage: OfflineDownload["stage"], done: number, code: string | null = null) =>
     act(async () => {
-      known = { ...known, installed: stage === "installed" };
+      known = { ...known, installed: stage === "installed", missing: stage === "installed" ? 0 : known.missing };
       tell({ id: "en-pt", done, total: MODEL.size, stage, code });
     });
   return { backend, download };
@@ -144,4 +144,115 @@ it("offers no download where the translator of this computer is not available", 
   expect((screen.getByRole("button", { name: "Baixar" }) as HTMLButtonElement).disabled).toBe(true);
   expect(screen.getAllByText("Não disponível neste computador.")).toHaveLength(2);
   expect(screen.queryByText("Falta baixar o pacote abaixo.")).toBeNull();
+});
+
+it("offers only what is missing to who already had the translator", async () => {
+  const { backend } = await open({}, { size: 250_870_649, missing: 12_554_240 });
+  expect(screen.getByText(/^Falta baixar 13\sMB\.$/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Remover" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Baixar" }));
+  expect(backend.downloadOfflinePackage).toHaveBeenCalledWith("en-pt");
+});
+
+const dictionaries = () => within(screen.getByRole("region", { name: "Dicionários" }));
+
+it("turns a dictionary off, and the default turns it on", async () => {
+  await open();
+  const ours = () => dictionaries().getByRole("checkbox", { name: "Wiktionary" }) as HTMLInputElement;
+  expect(ours().checked).toBe(true);
+  expect(dictionaries().getByText("inglês → português · 58.306 verbetes")).toBeTruthy();
+  fireEvent.click(ours());
+  await waitFor(() => expect(ours().checked).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Restaurar padrão" }));
+  await waitFor(() => expect(ours().checked).toBe(true));
+  fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
+  await waitFor(() => expect(ours().checked).toBe(false));
+});
+
+it("imports a dictionary with its languages and removes it", async () => {
+  const sample = sampleBackend(0);
+  const importDictionary = vi.fn(sample.importDictionary);
+  await open({ ...sample, importDictionary });
+  fireEvent.change(dictionaries().getByRole("combobox", { name: "Idioma das palavras" }), { target: { value: "es" } });
+  fireEvent.click(dictionaries().getByRole("button", { name: "Escolher arquivo…" }));
+  await waitFor(() => expect(dictionaries().getByText(/^espanhol → português/)).toBeTruthy());
+  expect(importDictionary).toHaveBeenCalledWith("es", "pt");
+  // Ours has no button: it goes with its package.
+  fireEvent.click(dictionaries().getByRole("button", { name: "Remover: Exemplo importado" }));
+  fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remover" }));
+  await waitFor(() => expect(dictionaries().queryByText("Exemplo importado")).toBeNull());
+});
+
+it("says why a dictionary was refused, and nothing when none was chosen", async () => {
+  const importDictionary = vi.fn(async () => false);
+  await open({ importDictionary });
+  const choose = () => dictionaries().getByRole("button", { name: "Escolher arquivo…" });
+  await act(async () => void fireEvent.click(choose()));
+  expect(dictionaries().queryByRole("alert")).toBeNull();
+  importDictionary.mockRejectedValueOnce({ code: "dictionary_corrupted" });
+  await act(async () => void fireEvent.click(choose()));
+  expect(dictionaries().getByRole("alert").textContent).toMatch(/com defeito/);
+  expect((choose() as HTMLButtonElement).disabled).toBe(false);
+});
+
+it("credits our dictionary, or says where it comes from", async () => {
+  const openExternalLink = vi.fn(async () => {});
+  await open({ openExternalLink });
+  expect(dictionaries().getByText(/CC BY-SA 4\.0/)).toBeTruthy();
+  fireEvent.click(dictionaries().getByRole("button", { name: "Wiktionary" }));
+  expect(openExternalLink).toHaveBeenCalledWith("https://en.wiktionary.org/");
+  cleanup();
+  await open({ listDictionaries: async () => [] });
+  expect(dictionaries().getByText(/vem com o pacote/)).toBeTruthy();
+  cleanup();
+  await open({ listDictionaries: async () => [] }, { dictionary: false });
+  expect(dictionaries().queryByText(/vem com o pacote/)).toBeNull();
+});
+
+const goTo = async (section: string) => {
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Seções das configurações" })).getByRole("button", { name: section }));
+  await act(async () => {});
+};
+
+it("keeps following an import when the reader looks at another section", async () => {
+  const sample = sampleBackend(0);
+  let finish: (code?: string) => void = () => {};
+  const importDictionary = vi.fn(async (from: string, to: string) => {
+    const code = await new Promise<string | undefined>((resolve) => (finish = resolve));
+    if (code) throw { code };
+    return sample.importDictionary(from, to);
+  });
+  await open({ ...sample, importDictionary });
+  fireEvent.click(dictionaries().getByRole("button", { name: "Escolher arquivo…" }));
+  await goTo("Geral");
+  await goTo("Tradução");
+  expect((dictionaries().getByRole("button", { name: "Importando…" }) as HTMLButtonElement).disabled).toBe(true);
+  await act(async () => finish());
+  expect(dictionaries().getByText("Exemplo importado")).toBeTruthy();
+
+  fireEvent.click(dictionaries().getByRole("button", { name: "Escolher arquivo…" }));
+  await goTo("Geral");
+  await act(async () => finish("dictionary_corrupted"));
+  await goTo("Tradução");
+  expect(dictionaries().getByRole("alert").textContent).toMatch(/com defeito/);
+});
+
+it("undoes the default even when a dictionary left in between", async () => {
+  const sample = sampleBackend(0);
+  await sample.importDictionary("es", "pt");
+  const mine = (await sample.listDictionaries()).find(({ ours }) => !ours)!;
+  const setDictionaryEnabled = async (id: string, enabled: boolean) => {
+    if (!(await sample.listDictionaries()).some((one) => one.id === id)) throw { code: "dictionary_not_found" };
+    return sample.setDictionaryEnabled(id, enabled);
+  };
+  await sample.setDictionaryEnabled(mine.id, false);
+  await sample.setDictionaryEnabled("en-pt", false);
+  await open({ ...sample, setDictionaryEnabled });
+  fireEvent.click(screen.getByRole("button", { name: "Restaurar padrão" }));
+  await screen.findByRole("button", { name: "Desfazer" });
+  await sample.removeDictionary(mine.id);
+  await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Desfazer" })));
+  const ours = () => dictionaries().getByRole("checkbox", { name: "Wiktionary" }) as HTMLInputElement;
+  await waitFor(() => expect(ours().checked).toBe(false));
+  expect(screen.queryByRole("alert")).toBeNull();
 });

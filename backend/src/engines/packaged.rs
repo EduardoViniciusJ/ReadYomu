@@ -20,7 +20,7 @@ impl OfflineSource for PackagedEngine {
     }
 
     fn installed(&self) -> bool {
-        self.downloads.installed(&self.package)
+        self.downloads.installed(&self.package.without_dictionary())
     }
 
     fn load(&self) -> Result<Arc<dyn Translator>, TranslationError> {

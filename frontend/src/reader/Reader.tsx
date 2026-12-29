@@ -322,6 +322,7 @@ export function Reader({
     blocked: speedReading.open || covered || annotationMenu.menu !== null || footnote !== null || citation.open || links.asking || !!studied.card,
     onError: failed,
     onPackage,
+    onOpenLink: (url) => void backend.openExternalLink(url).catch(failed),
     saveWord: studied.save,
     t,
   });

@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Messages } from "../../i18n";
-import type { TranslationSettings, TranslationStore } from "../../translation/contracts";
+import type { DictionaryStore, TranslationSettings, TranslationStore } from "../../translation/contracts";
 import { sentencesIn } from "../speech/sentences";
 import { primaryLanguage } from "../speech/voices";
 import { markRange } from "../textMatch";
@@ -13,13 +13,14 @@ import type { PlacedText } from "./textAt";
 import { TranslationBalloon } from "./TranslationBalloon";
 import { useAnswer } from "./useAnswer";
 import type { TextWatcher } from "./watchText";
+import { useWordSenses } from "./useWordSenses";
 import { wordAt } from "./wordAt";
 
 /** Time to go from the text to the balloon. */
 export const LEAVE_MS = 250;
 export const TRANSLATED_MARK = "translated";
 
-export type BalloonStore = Pick<TranslationStore, "translate" | "listTranslators" | "setTranslator" | "setTranslationHover">;
+export type BalloonStore = Pick<TranslationStore, "translate" | "listTranslators" | "setTranslator" | "setTranslationHover"> & Pick<DictionaryStore, "lookUpWord">;
 
 interface Options {
   backend: BalloonStore;
@@ -31,6 +32,8 @@ interface Options {
   blocked: boolean;
   onError: (reason: unknown) => void;
   onPackage?: () => void;
+  /** Opens the page of a dictionary in the browser. */
+  onOpenLink: (url: string) => void;
   /** Keeps the word of the balloon to study. */
   saveWord?: Save;
   t: Messages;
@@ -46,13 +49,18 @@ interface Target {
 }
 
 /** Which text the balloon translates, and until when it stays. */
-export function useTranslationBalloon({ backend, saved, from, to, blocked, onError, onPackage, saveWord, t }: Options) {
+export function useTranslationBalloon({ backend, saved, from, to, blocked, onError, onPackage, onOpenLink, saveWord, t }: Options) {
   const [target, setTarget] = useState<Target | null>(null);
   /** The notice of the online translators is over the page, and the balloon waits under it. */
   const [asking, setAsking] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const sameLanguage = from !== null && primaryLanguage(from) === primaryLanguage(to);
   const answer = useAnswer(backend, useMemo(() => (target && !sameLanguage ? { ...target, from, to } : null), [target, sameLanguage, from, to]), saved.translator);
+
+  // Also when nobody could translate: the dictionaries need no internet.
+  const isWord = target?.word && from && !sameLanguage && !answer.pending;
+  const listed = useWordSenses(backend, isWord ? { word: target.word ?? "", from, to, translation: answer.text || null } : null);
+  const found = [listed ?? [], answer.senses ?? []].flat();
 
   const close = useCallback(() => {
     clearTimeout(timer.current);
@@ -108,10 +116,10 @@ export function useTranslationBalloon({ backend, saved, from, to, blocked, onErr
   };
 
   const save = target?.word && saveWord && !sameLanguage && !answer.pending && (
-    <SaveWord key={JSON.stringify([target.word, target.sentences])} word={target.word} sentence={target.sentences[0] ?? ""} senses={answer.senses} place={target.place} saveWord={saveWord} t={t} />
+    <SaveWord key={JSON.stringify([target.word, target.sentences])} word={target.word} sentence={target.sentences[0] ?? ""} found={found} place={target.place} saveWord={saveWord} t={t} />
   );
   const balloon: ReactNode = target && !blocked && (
-    <TranslationBalloon answer={answer} sameLanguage={sameLanguage} rect={target.rect} to={to} backend={backend} saved={saved} asking={asking} onAsking={onAsking} onStay={stay} onOut={out} onClose={close} onPackage={onPackage} save={save || null} t={t} />
+    <TranslationBalloon answer={answer} found={found} onOpenLink={onOpenLink} sameLanguage={sameLanguage} rect={target.rect} to={to} backend={backend} saved={saved} asking={asking} onAsking={onAsking} onStay={stay} onOut={out} onClose={close} onPackage={onPackage} save={save || null} t={t} />
   );
   return { balloon, watcher, translate, toggle, close };
 }

@@ -97,6 +97,15 @@ const KEYS = new Map<string, MessageKey>([
   ["word_too_long", "errorWordTooLong"],
   ["word_sentence_too_long", "errorWordSentenceTooLong"],
   ["word_translation_too_long", "errorWordTranslationTooLong"],
+  ["dictionary_not_stardict", "errorDictionaryNotStarDict"],
+  ["dictionary_incomplete", "errorDictionaryIncomplete"],
+  ["dictionary_too_large", "errorDictionaryTooLarge"],
+  ["dictionary_corrupted", "errorDictionaryCorrupted"],
+  ["dictionary_shelf_full", "errorDictionaryFull"],
+  ["dictionary_already_there", "errorDictionaryThere"],
+  ["dictionary_unreadable", "errorDictionaryUnreadable"],
+  ["dictionary_disk", "errorPackageDisk"],
+  ["dictionary_not_found", "errorDictionaryNotFound"],
 ]);
 
 function isCommandError(error: unknown): error is CommandError {

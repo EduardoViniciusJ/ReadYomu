@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppSnapshot } from "../../contracts";
 import { messages } from "../../i18n";
-import type { TranslationRequest } from "../../translation/contracts";
+import type { TranslationRequest, WordRequest, WordSenses } from "../../translation/contracts";
 import type { SavedWord } from "../../vocabulary/contracts";
 import type { PlacedText } from "./textAt";
 import { LEAVE_MS, useTranslationBalloon } from "./useTranslationBalloon";
@@ -26,16 +26,20 @@ async function show({ from = "en" as string | null, hover = true, blocked = fals
   const translate = vi.fn(async ({ text, from, to }: TranslationRequest) => ({ text: `<${text}>`, senses: null, from, to, translator: "offline" as const, skipped: [] }));
   const saveWord = vi.fn(async () => ({ status: "saved" }) as SavedWord);
   const setTranslationHover = vi.fn(async () => ({}) as AppSnapshot);
-  const backend = { translate, setTranslationHover, listTranslators: async () => (["offline", "google"] as const).map((id) => ({ id, state: "ready" as const, from: [], to: [], detects: false })), setTranslator: async () => ({}) as AppSnapshot };
+  const lookUpWord = vi.fn(async ({ word }: WordRequest): Promise<WordSenses[]> => [
+    { word, base: null, credit: { name: "Mine", license: null, url: null }, entries: [{ pos: "noun", ipa: null, note: null, senses: [{ text: `[${word}]`, hint: null, region: null }] }], chosen: null },
+  ]);
+  const backend = { translate, lookUpWord, setTranslationHover, listTranslators: async () => (["offline", "google"] as const).map((id) => ({ id, state: "ready" as const, from: [], to: [], detects: false })), setTranslator: async () => ({}) as AppSnapshot };
   let balloon = null as unknown as ReturnType<typeof useTranslationBalloon>;
   function Host({ blocked }: { blocked: boolean }) {
-    balloon = useTranslationBalloon({ backend, saved: { translator: "offline", onlineNoticeSeen: false, hover }, from, to: "pt-BR", blocked, onError: () => {}, saveWord, t });
+    balloon = useTranslationBalloon({ backend, saved: { translator: "offline", onlineNoticeSeen: false, hover }, from, to: "pt-BR", blocked, onError: () => {}, onOpenLink: () => {}, saveWord, t });
     return balloon.balloon;
   }
   const view = render(<Host blocked={blocked} />);
   const settle = () => act(async () => {});
   return {
     translate,
+    lookUpWord,
     saveWord,
     setTranslationHover,
     now: () => balloon,
@@ -67,13 +71,36 @@ describe("useTranslationBalloon", () => {
     expect(shown()).toContain("<Two roads.>");
   });
 
+  it("asks the dictionaries about the word, once the sentence is translated", async () => {
+    const { rest, lookUpWord } = await show();
+    await rest(pointed("One road."));
+    expect(lookUpWord).not.toHaveBeenCalled();
+    await rest(pointed("One road.", "road"));
+    expect(lookUpWord).toHaveBeenCalledExactlyOnceWith({ word: "road", from: "en", to: "pt-BR", translation: "<One road.>" });
+    expect(shown()).toContain("[road]");
+  });
+
+  it("still asks the dictionaries when nobody could translate", async () => {
+    const { rest, translate, lookUpWord } = await show();
+    translate.mockRejectedValueOnce({ code: "translator_unavailable" });
+    await rest(pointed("One road.", "road"));
+    expect(lookUpWord).toHaveBeenCalledExactlyOnceWith({ word: "road", from: "en", to: "pt-BR", translation: null });
+    expect(shown()).toContain("[road]");
+  });
+
+  it("asks no dictionary when the language of the book is not known", async () => {
+    const { rest, lookUpWord } = await show({ from: null });
+    await rest(pointed("One road.", "road"));
+    expect(lookUpWord).not.toHaveBeenCalled();
+  });
+
   it("keeps a word to study, and only a word", async () => {
     const { rest, saveWord } = await show();
     await rest(pointed("One road."));
     expect(screen.queryByRole("button", { name: t.saveWord })).toBeNull();
     await rest(pointed("One road.", "road"));
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: t.saveWord })));
-    expect(saveWord).toHaveBeenCalledExactlyOnceWith({ word: "road", sentence: "One road.", translation: null, place: { segment: 0, offset: 4, anchor: { cfi: "epubcfi(/6/2)" } } }, false);
+    expect(saveWord).toHaveBeenCalledExactlyOnceWith({ word: "road", sentence: "One road.", translation: "[road]", place: { segment: 0, offset: 4, anchor: { cfi: "epubcfi(/6/2)" } } }, false);
   });
 
   it("gives the mouse time to get to the balloon", async () => {

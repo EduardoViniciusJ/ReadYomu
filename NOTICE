@@ -78,6 +78,17 @@ webpki-root-certs (1.0.12)
   (in the repository: backend/licenses/webpki-root-certs.txt).
 
 ------------------------------------------------------------------------
+Wiktionary (English to Portuguese dictionary)
+  https://en.wiktionary.org
+  Copyright its contributors. Creative Commons Attribution-ShareAlike 4.0
+  (https://creativecommons.org/licenses/by-sa/4.0/).
+  The app downloads the dictionary with the offline translator; it does not come
+  in the installer. It is a changed version: only the words with a Portuguese
+  translation, with their part of speech, pronunciation, forms and translations.
+  It keeps the same license. How it is made: tools/dictionary.
+  Extracted with wiktextract (https://github.com/tatuylonen/wiktextract).
+
+------------------------------------------------------------------------
 Fonts, shipped in frontend/src/fonts. SIL Open Font License, Version 1.1.
 The text ships with the app, in licenses/fonts-ofl.txt
 (in the repository: backend/licenses/fonts-ofl.txt).
