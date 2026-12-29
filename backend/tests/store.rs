@@ -607,7 +607,8 @@ fn version_15_library_gets_the_edits_of_the_ai_with_a_backup() {
     assert_eq!(user_version(&conn), 17);
     assert!(has_column(&conn, "ai_edits", "note_id"));
     let mut after = schema(&conn);
-    after.retain(|(name, _)| !name.contains("ai_edits") && name != "sqlite_sequence");
+    let new = ["ai_edits", "sqlite_sequence", "highlight_color_names"];
+    after.retain(|(name, _)| !new.iter().any(|new| name.contains(new)));
     assert_eq!(after, before);
     let backup = Connection::open(dir.join("backups/readyomu-v15.db")).unwrap();
     assert_eq!(user_version(&backup), 15);

@@ -20,6 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "search_library",
             "list_books",
             "open_book",
+            "take_book_link",
             "close_book",
             "remove_book",
             "list_collections",

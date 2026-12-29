@@ -378,6 +378,23 @@ export interface AnnotationStore {
   subscribeAnnotations(listener: (bookId: string) => void): Promise<() => void>;
 }
 
+/** Where a link of an exported note points: a book and one of its highlights or notes. */
+export interface BookLinkTarget {
+  bookId: string;
+  highlight?: string;
+  note?: string;
+}
+
+export interface BookLinks {
+  /**
+   * The link waiting to be followed, once; `null` without one. Refused with
+   * `book_link_invalid`, `book_link_book_missing` or `book_link_item_missing`.
+   */
+  takeBookLink(): Promise<BookLinkTarget | null>;
+  /** Calls `listener` when a link arrives; resolves to the unsubscribe function. */
+  subscribeBookLinks(listener: () => void): Promise<() => void>;
+}
+
 /** What happened to the books exported to a folder. */
 export interface FolderExport {
   /** Files that are now up to date. */
@@ -780,7 +797,7 @@ export interface CanvasStore {
   exportCanvas(bookId: string, bytes: Uint8Array): Promise<boolean>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore {
+export interface Backend extends ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

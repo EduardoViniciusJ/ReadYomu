@@ -198,6 +198,8 @@ export function sampleBackend(count: number): Backend {
     installUpdate: () => Promise.reject({ code: "update_unavailable" }),
     subscribeUpdateProgress: async () => () => {},
     closeBook: async () => {},
+    takeBookLink: async () => null,
+    subscribeBookLinks: async () => () => {},
     ...sampleTerminal(),
     setCheckUpdates: async (checkUpdates) => change({ checkUpdates }),
     dismissTerminalNotice: async () => change({ terminalNoticeSeen: true }),

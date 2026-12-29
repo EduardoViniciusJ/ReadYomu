@@ -4,6 +4,7 @@ pub mod agents;
 pub mod ai_chats;
 pub mod ai_edits;
 pub mod annotations;
+pub mod book_link;
 pub mod canvas;
 pub mod collections;
 pub mod color_names;

@@ -55,6 +55,15 @@ describe("bridge", () => {
     expect(command).toHaveBeenLastCalledWith("get_voice_genders", {});
   });
 
+  it("takes the waiting link and hears of a new one", async () => {
+    await bridge.takeBookLink();
+    expect(command).toHaveBeenLastCalledWith("take_book_link", {});
+    const listener = vi.fn();
+    await bridge.subscribeBookLinks(listener);
+    await emit("book-link");
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
   it("lists, opens, closes and removes books", async () => {
     await bridge.listBooks();
     expect(command).toHaveBeenLastCalledWith("list_books", {});

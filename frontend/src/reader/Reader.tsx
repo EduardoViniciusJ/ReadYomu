@@ -3,6 +3,7 @@ import { type ComponentType, useCallback, useEffect, useRef, useState } from "re
 import type {
   AiSettings,
   Backend,
+  BookLinkTarget,
   BookSummary,
   ComfortSettings,
   HighlightPlace,
@@ -31,6 +32,7 @@ import { FootnotePopover } from "./FootnotePopover";
 import { HighlightCounter } from "./highlightNav/HighlightCounter";
 import { ProgressMarks } from "./highlightNav/ProgressMarks";
 import { useHighlightNav } from "./highlightNav/useHighlightNav";
+import { useLinkedPassage } from "../links/useLinkedPassage";
 import { NotebookPanel } from "./notebook/NotebookPanel";
 import { useNotebook } from "./notebook/useNotebook";
 import { ReaderFooter } from "./ReaderFooter";
@@ -96,6 +98,9 @@ interface ReaderProps {
   engine?: SpeechEngine | null;
   /** Goes there instead of where the reading stopped. */
   startPlace?: Omit<BookPlace, "quote">;
+  /** A highlight or note a link asks to show, in this book. */
+  linked?: BookLinkTarget | null;
+  onLinked?: () => void;
 }
 
 const NO_SPEECH: SpeechSettings = { rate: 100, voices: {} };
@@ -118,6 +123,8 @@ export function Reader({
   comfort: savedComfort = NO_COMFORT,
   engine = SYSTEM_SPEECH,
   startPlace,
+  linked = null,
+  onLinked = () => {},
 }: ReaderProps) {
   const [toc, setToc] = useState<TocItem[] | null>(null);
   const [location, setLocation] = useState<BookLocation | null>(null);
@@ -242,6 +249,8 @@ export function Reader({
   const moved = () => {
     readAloud.moved();
     speedReading.moved();
+    // Whoever moved on does not want to be taken back by a link still loading.
+    passage.giveUp();
     nav.forget();
     bars.turned();
   };
@@ -316,6 +325,16 @@ export function Reader({
     },
     [goToPassage],
   );
+  const passage = useLinkedPassage({
+    linked,
+    opened,
+    highlights: annotations.highlights,
+    notes: annotations.notes,
+    listed: annotations.listed,
+    onHighlight: nav.goToHighlight,
+    onPlace: goToPassage,
+    onDone: onLinked,
+  });
   const showHit = (hit: SearchHit, occurrence: number) => {
     uncover();
     controls.current?.show(hit, occurrence);

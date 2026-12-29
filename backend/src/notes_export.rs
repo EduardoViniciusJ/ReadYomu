@@ -1,6 +1,6 @@
 //! The highlights and notes of a book, as a Markdown file.
 
-use readyomu_domain::{BookFormat, HighlightColor, Location, UiLanguage};
+use readyomu_domain::{BookFormat, BookLink, HighlightColor, LinkTarget, Location, UiLanguage};
 
 use crate::library::find;
 use crate::places::{Place, Places};
@@ -34,6 +34,8 @@ struct Labels {
     not_found: &'static str,
     nothing: &'static str,
     notes: &'static str,
+    /// The text of the link back to the app.
+    open: &'static str,
     /// Yellow, green, blue, pink and orange.
     colors: [&'static str; 5],
 }
@@ -44,6 +46,7 @@ const PT_BR: Labels = Labels {
     not_found: "texto não encontrado no livro",
     nothing: "Nenhum destaque ou nota.",
     notes: "notas",
+    open: "Abrir no ReadYomu",
     colors: ["amarelo", "verde", "azul", "rosa", "laranja"],
 };
 
@@ -53,6 +56,7 @@ const EN: Labels = Labels {
     not_found: "text not found in the book",
     nothing: "No highlights or notes.",
     notes: "notes",
+    open: "Open in ReadYomu",
     colors: ["yellow", "green", "blue", "pink", "orange"],
 };
 
@@ -89,6 +93,13 @@ enum Item {
 }
 
 impl Item {
+    fn target(&self) -> LinkTarget {
+        match self {
+            Self::Highlight(highlight) => LinkTarget::Highlight(highlight.id.clone()),
+            Self::Note(note) => LinkTarget::Note(note.id.clone()),
+        }
+    }
+
     fn location(&self) -> Option<Location> {
         match self {
             Self::Highlight(highlight) => Some(highlight.passage.location),
@@ -130,22 +141,23 @@ fn markdown(
     }
     for item in items {
         blocks.push("---".into());
-        blocks.extend(item_blocks(item, book.format, places, labels, names));
+        blocks.extend(item_blocks(item, book, places, labels, names));
     }
     blocks.join("\n\n") + "\n"
 }
 
 fn item_blocks(
     item: Item,
-    format: BookFormat,
+    book: &Book,
     places: &Places,
     labels: &Labels,
     names: &ColorNames,
 ) -> Vec<String> {
+    let link = back_link(&item, &book.id, labels);
     let place = item.location().map(|at| places.at(at));
     let mut blocks = Vec::new();
     let mut about = match &place {
-        Some(place) => place_words(place, format),
+        Some(place) => place_words(place, book.format),
         None => vec![labels.whole_book.to_owned()],
     };
     match item {
@@ -159,10 +171,18 @@ fn item_blocks(
         }
         Item::Note(item) => blocks.push(note(&item.body, labels)),
     }
-    if !about.is_empty() {
-        blocks.push(format!("*{}*", about.join(" · ")));
-    }
+    about.push(link);
+    blocks.push(format!("*{}*", about.join(" · ")));
     blocks
+}
+
+/// Opens the app at this item. Its address holds only ids, nothing to escape.
+fn back_link(item: &Item, book_id: &str, labels: &Labels) -> String {
+    let link = BookLink {
+        book: book_id.to_owned(),
+        target: item.target(),
+    };
+    format!("[{}]({})", labels.open, link.url())
 }
 
 fn place_words(place: &Place, format: BookFormat) -> Vec<String> {

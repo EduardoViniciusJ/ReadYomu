@@ -136,6 +136,8 @@ export const bridge: Backend = {
   readCanvasImage: (bookId, imageId) => readBytes("read_canvas_image", { bookId, imageId }),
   exportCanvas: (bookId, bytes) => invoke("export_canvas", rawBytes(bytes), { headers: { "book-id": bookId } }),
   openExternalLink: (url) => invoke("open_external_link", { url }),
+  takeBookLink: () => invoke("take_book_link"),
+  subscribeBookLinks: (listener) => getCurrentWindow().listen("book-link", () => listener()),
   setFullScreen: (on) => getCurrentWindow().setFullscreen(on),
   recordReading: (bookId, seconds) =>
     invoke("record_reading", { bookId, seconds, utcOffsetMinutes: utcOffsetMinutes() }),

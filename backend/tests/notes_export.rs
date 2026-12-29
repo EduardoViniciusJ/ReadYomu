@@ -6,7 +6,8 @@ mod fixtures;
 use std::{fs, path::Path};
 
 use readyomu_domain::{
-    BookFormat, HighlightAnchor, HighlightColor, Location, NoteAnchor, PagePart, Rect, UiLanguage,
+    BookFormat, BookLink, HighlightAnchor, HighlightColor, LinkTarget, Location, NoteAnchor,
+    PagePart, Rect, UiLanguage,
 };
 use readyomu_lib::import::{library_dir, original_path};
 use readyomu_lib::notes_export::export;
@@ -128,11 +129,49 @@ fn sample_book(store: &Store) -> String {
     book
 }
 
+/// The link that ends the place line of an item.
+fn link(label: &str, book: &str, target: LinkTarget) -> String {
+    let link = BookLink {
+        book: book.into(),
+        target,
+    };
+    format!("[{label}]({})", link.url())
+}
+
+/// The links of the highlights and of the notes of a book, in the order of the store.
+fn links(store: &Store, label: &str, book: &str) -> (Vec<String>, Vec<String>) {
+    let highlights = store.library.highlights(book).unwrap();
+    let highlights = highlights
+        .into_iter()
+        .map(|item| link(label, book, LinkTarget::Highlight(item.id)));
+    let notes = store.library.notes(book).unwrap().into_iter();
+    let notes = notes.map(|item| link(label, book, LinkTarget::Note(item.id)));
+    (highlights.collect(), notes.collect())
+}
+
+/// The link of the note whose text is `body`.
+fn note_link(store: &Store, label: &str, book: &str, body: &str) -> String {
+    let notes = store.library.notes(book).unwrap();
+    let note = notes.into_iter().find(|note| note.body == body).unwrap();
+    link(label, book, LinkTarget::Note(note.id))
+}
+
 #[test]
 fn the_markdown_has_title_author_and_each_item_in_book_order() {
     let store = store("order");
     let book = sample_book(&store);
     let exported = export(&store, &book, UiLanguage::PtBr).unwrap();
+    let open = "Abrir no ReadYomu";
+    let (highlights, _) = links(&store, open, &book);
+    let highlight = format!("*Capítulo 1 · ≈ p. 2 · amarelo · {}*", highlights[0]);
+    let whole = format!(
+        "*Livro inteiro · {}*",
+        note_link(&store, open, &book, "Ler de novo")
+    );
+    let end = format!(
+        "*Capítulo 2 · ≈ p. 3 · {}*",
+        note_link(&store, open, &book, "Fim")
+    );
     let expected = lines(&[
         "# Dom \\*Casmurro\\*",
         "",
@@ -142,7 +181,7 @@ fn the_markdown_has_title_author_and_each_item_in_book_order() {
         "",
         "**Nota:** Ler de novo",
         "",
-        "*Livro inteiro*",
+        &whole,
         "",
         "---",
         "",
@@ -150,13 +189,13 @@ fn the_markdown_has_title_author_and_each_item_in_book_order() {
         "",
         "**Nota:** Bonita",
         "",
-        "*Capítulo 1 · ≈ p. 2 · amarelo*",
+        &highlight,
         "",
         "---",
         "",
         "**Nota:** Fim",
         "",
-        "*Capítulo 2 · ≈ p. 3*",
+        &end,
         "",
     ]);
     assert_eq!(exported.markdown, expected);
@@ -167,11 +206,14 @@ fn the_labels_follow_the_language_of_the_app() {
     let store = store("english");
     let book = sample_book(&store);
     let markdown = export(&store, &book, UiLanguage::En).unwrap().markdown;
+    let open = "Open in ReadYomu";
+    let (highlights, _) = links(&store, open, &book);
+    let whole = note_link(&store, open, &book, "Ler de novo");
     for line in [
         "**Note:** Ler de novo",
-        "*Whole book*",
+        &format!("*Whole book · {whole}*"),
         "**Note:** Bonita",
-        "*Capítulo 1 · ≈ p. 2 · yellow*",
+        &format!("*Capítulo 1 · ≈ p. 2 · yellow · {}*", highlights[0]),
     ] {
         assert!(
             markdown.contains(&format!("\n{line}\n")),
@@ -269,18 +311,15 @@ fn a_pdf_page_is_exact_and_a_lost_highlight_says_so() {
     store.library.mark_highlight_orphan(&id).unwrap();
 
     let markdown = export(&store, &book, UiLanguage::PtBr).unwrap().markdown;
-    let item = lines(&[
-        "> Página",
-        "",
-        "*p. 6 · rosa · texto não encontrado no livro*",
-        "",
-    ]);
+    let target = LinkTarget::Highlight(id.clone());
+    let open = link("Abrir no ReadYomu", &book, target.clone());
+    let place = format!("*p. 6 · rosa · texto não encontrado no livro · {open}*");
+    let item = lines(&["> Página", "", &place, ""]);
     assert!(markdown.ends_with(&item), "{markdown}");
     let english = export(&store, &book, UiLanguage::En).unwrap().markdown;
-    assert!(
-        english.ends_with("*p. 6 · pink · text not found in the book*\n"),
-        "{english}"
-    );
+    let open = link("Open in ReadYomu", &book, target);
+    let place = format!("*p. 6 · pink · text not found in the book · {open}*\n");
+    assert!(english.ends_with(&place), "{english}");
 }
 
 #[test]
@@ -298,6 +337,8 @@ fn markdown_characters_are_escaped() {
     highlight(&store, &book, passage, HighlightColor::Blue, Some(note));
 
     let markdown = export(&store, &book, UiLanguage::PtBr).unwrap().markdown;
+    let (highlights, _) = links(&store, "Abrir no ReadYomu", &book);
+    let place = format!("*azul · {}*", highlights[0]);
     let expected = lines(&[
         "# O \\*livro\\* \\#1 segunda linha",
         "",
@@ -317,7 +358,7 @@ fn markdown_characters_are_escaped() {
         "12\\) doze\\",
         "\\===",
         "",
-        "*azul*",
+        &place,
         "",
     ]);
     assert_eq!(markdown, expected);
@@ -419,14 +460,17 @@ fn the_pages_of_the_publisher_replace_the_estimate_when_the_book_has_them() {
     let markdown = export(&store, &book, UiLanguage::PtBr).unwrap().markdown;
     // Before the first printed page the book says nothing: the estimate stays.
     assert!(
-        markdown.contains("*Capítulo 1 · ≈ p. 1 · amarelo*"),
+        markdown.contains("*Capítulo 1 · ≈ p. 1 · amarelo · [Abrir no ReadYomu](readyomu://open/"),
         "{markdown}"
     );
     assert!(
-        markdown.contains("*Capítulo 1 · p. 11 · amarelo*"),
+        markdown.contains("*Capítulo 1 · p. 11 · amarelo · [Abrir no ReadYomu](readyomu://open/"),
         "{markdown}"
     );
-    assert!(markdown.contains("*Capítulo 2 · p. xii*"), "{markdown}");
+    assert!(
+        markdown.contains("*Capítulo 2 · p. xii · [Abrir no ReadYomu](readyomu://open/"),
+        "{markdown}"
+    );
 }
 
 #[test]
@@ -436,5 +480,7 @@ fn a_book_file_without_pages_keeps_the_estimate() {
     note(&store, &book, Some(at(1, 3)), "Fim");
 
     let markdown = export(&store, &book, UiLanguage::En).unwrap().markdown;
-    assert!(markdown.ends_with("*Capítulo 2 · ≈ p. 1*\n"), "{markdown}");
+    let open = note_link(&store, "Open in ReadYomu", &book, "Fim");
+    let place = format!("*Capítulo 2 · ≈ p. 1 · {open}*\n");
+    assert!(markdown.ends_with(&place), "{markdown}");
 }

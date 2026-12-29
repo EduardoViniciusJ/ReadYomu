@@ -49,12 +49,14 @@ export function useHighlightNav({ highlights, notes, bookmarks, location, contro
     const next = location && neighbor(list, current.id, location.visible.start, direction, order);
     if (next) jumpTo(next);
   };
+  /** A jump from outside `[` and `]`, which leaves a place to come back to. */
+  const goToHighlight = (highlight: Highlight) => {
+    onMark?.();
+    jumpTo(highlight);
+  };
   const goToMark = ({ id, place }: Mark) => {
     const highlight = list.find((one) => one.id === id);
-    if (highlight) {
-      onMark?.();
-      return jumpTo(highlight);
-    }
+    if (highlight) return goToHighlight(highlight);
     travel((view) => view.goToPlace(place));
   };
 
@@ -69,6 +71,7 @@ export function useHighlightNav({ highlights, notes, bookmarks, location, contro
     counter: counter(list, current.id),
     jump,
     goToMark,
+    goToHighlight,
     clusters,
     /** The user moved by hand: the next jump starts from where they are. */
     forget: () => current.set(null),
