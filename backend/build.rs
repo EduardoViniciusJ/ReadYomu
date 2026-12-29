@@ -50,6 +50,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "create_note",
             "edit_note",
             "delete_note",
+            "undo_note_edit",
+            "undo_highlight_edit",
             "export_notes_markdown",
             "export_notes_folder",
             "get_notebook",

@@ -615,6 +615,7 @@ export function Reader({
                   notes={annotations.notes}
                   onGoTo={goToPassage}
                   onExport={() => backend.exportNotesMarkdown(book.id)}
+                  onUndoAiEdit={annotations.undoAiEdit}
                   onAddCard={
                     layout.board && canvas.canvas
                       ? (source, at) => board.current?.addCard(source, at)

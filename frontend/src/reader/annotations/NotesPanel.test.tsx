@@ -54,8 +54,11 @@ const notes = [note("n1", { segment: 4, offset: 0 }, "Solta"), note("n0", null, 
 
 function show(format: BookFormat = "epub", shown = { highlights, notes }, onExport = vi.fn(async () => true)) {
   const onGoTo = vi.fn();
-  render(<NotesPanel format={format} highlights={shown.highlights} notes={shown.notes} onGoTo={onGoTo} onExport={onExport} t={t} />);
-  return { onGoTo, onExport };
+  const onUndoAiEdit = vi.fn(async () => "undone" as const);
+  render(
+    <NotesPanel format={format} highlights={shown.highlights} notes={shown.notes} onGoTo={onGoTo} onExport={onExport} onUndoAiEdit={onUndoAiEdit} t={t} />,
+  );
+  return { onGoTo, onExport, onUndoAiEdit };
 }
 
 const items = () => screen.getAllByRole("listitem").map((item) => item.textContent);
@@ -92,6 +95,26 @@ describe("the notes panel", () => {
     show("epub", { highlights: [highlight("h1", 1, 10), highlight("h2", 2, 0, { source: "ai" })], notes: [made] });
     expect(items()).toEqual(["Trecho h1Capítulo 1 · p. ≈3", "Trecho h2IACapítulo 1 · p. ≈3", "SoltaIACapítulo 2 · p. ≈9"]);
     expect(screen.getAllByTitle("Feito pela IA")).toHaveLength(2);
+  });
+
+  it("marks what the AI edited, and undoes it without leaving the page", async () => {
+    const aiEdit = { id: 7, changedSince: false, oldText: "antes" };
+    const edited = [highlight("h1", 1, 10), highlight("h2", 2, 0, { note: "da IA", aiEdit })];
+    const { onGoTo, onUndoAiEdit } = show("epub", {
+      highlights: edited,
+      notes: [{ ...note("n0", null, "Do livro todo"), aiEdit: { ...aiEdit, id: 8 } }],
+    });
+    expect(items()).toEqual([
+      "Do livro todoEditada pela IALivro inteiroDesfazer",
+      "Trecho h1Capítulo 1 · p. ≈3",
+      "Trecho h2da IAEditada pela IACapítulo 1 · p. ≈3Desfazer",
+    ]);
+    const undo = (name: string) => act(async () => void fireEvent.click(screen.getByRole("button", { name })));
+    await undo("Desfazer a edição da IA: Trecho h2");
+    expect(onUndoAiEdit).toHaveBeenLastCalledWith("highlight", "h2", 7, false);
+    await undo("Desfazer a edição da IA: Do livro todo");
+    expect(onUndoAiEdit).toHaveBeenLastCalledWith("note", "n0", 8, false);
+    expect(onGoTo).not.toHaveBeenCalled();
   });
 
   it("shows the exact page of a PDF", () => {

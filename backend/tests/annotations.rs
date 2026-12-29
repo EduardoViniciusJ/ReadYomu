@@ -142,6 +142,10 @@ fn highlight_commands(id: &str) -> Vec<(&'static str, Value)> {
         ("move_highlight", new_place),
         ("mark_highlight_orphan", json!({ "id": id })),
         ("delete_highlight", json!({ "id": id })),
+        (
+            "undo_highlight_edit",
+            json!({ "id": id, "editId": 1, "confirmed": false }),
+        ),
     ]
 }
 
@@ -150,6 +154,10 @@ fn note_commands(id: &str) -> Vec<(&'static str, Value)> {
     vec![
         ("edit_note", json!({ "id": id, "body": "outra" })),
         ("delete_note", json!({ "id": id })),
+        (
+            "undo_note_edit",
+            json!({ "id": id, "editId": 1, "confirmed": false }),
+        ),
     ]
 }
 
@@ -166,7 +174,7 @@ fn only_the_local_main_window_may_call_the_commands() {
         note_commands(&id),
     ]
     .concat();
-    assert_eq!(commands.len(), 13);
+    assert_eq!(commands.len(), 15);
     for (cmd, body) in commands {
         for (url, window) in [(LOCAL_URL, &other), ("https://example.com", &setup.main)] {
             let error = call(url, window, cmd, body.clone()).expect_err(cmd);

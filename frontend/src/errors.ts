@@ -20,6 +20,7 @@ const KEYS = new Map<string, MessageKey>([
   ["invalid_color", "errorInvalidColor"],
   ["note_empty", "errorNoteEmpty"],
   ["note_too_long", "errorNoteTooLong"],
+  ["ai_edit_outdated", "errorAiEditOutdated"],
   ["canvas_full", "errorCanvasFull"],
   ["canvas_text_too_long", "errorCanvasTextTooLong"],
   ["invalid_image", "errorInvalidImage"],
@@ -72,6 +73,9 @@ const KEYS = new Map<string, MessageKey>([
 function isCommandError(error: unknown): error is CommandError {
   return typeof error === "object" && error !== null && "code" in error;
 }
+
+/** Whether a call was refused with this code. */
+export const isRefused = (error: unknown, code: string) => isCommandError(error) && error.code === code;
 
 /** Text key for a failed call; unknown errors never leak their content. */
 export function errorKey(error: unknown): MessageKey {
