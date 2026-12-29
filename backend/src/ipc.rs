@@ -6,6 +6,7 @@ pub mod ai_edits;
 pub mod annotations;
 pub mod canvas;
 pub mod collections;
+pub mod color_names;
 pub mod comfort;
 pub mod interface;
 pub mod memory;

@@ -225,6 +225,18 @@ export interface Bookmark extends NewBookmark {
 /** A key; the real color depends on the theme. */
 export type HighlightColor = "yellow" | "green" | "blue" | "pink" | "orange";
 
+/** What each color means to the user, in every book. Only the ones they named. */
+export type ColorNames = Partial<Record<HighlightColor, string>>;
+
+export interface ColorNameStore {
+  getColorNames(): Promise<ColorNames>;
+  /**
+   * Answers with every name; one with only spaces takes it away. Refused with
+   * `invalid_color`, `invalid_color_name` or `color_name_too_long` (30 UTF-16 units).
+   */
+  setColorName(color: HighlightColor, name: string): Promise<ColorNames>;
+}
+
 /** In fractions of the page, from its top left corner. */
 export interface PageRect {
   x: number;
@@ -768,7 +780,7 @@ export interface CanvasStore {
   exportCanvas(bookId: string, bytes: Uint8Array): Promise<boolean>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, NotebookStore, PdfViewStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore {
+export interface Backend extends ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

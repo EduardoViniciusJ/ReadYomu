@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Backend, BookFormat, BookNote, Highlight, HighlightPlace } from "../../contracts";
+import type { Backend, BookFormat, BookNote, ColorNames, Highlight, HighlightPlace } from "../../contracts";
 import { sampleAnnotations } from "../../dev/sampleAnnotations";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../../dev/sampleBackend";
+import { sampleColorNames } from "../../dev/sampleColorNames";
 import { messages } from "../../i18n";
 import { Reader } from "../Reader";
 import type { BookViewControls, BookViewProps } from "../types";
+import { ColorNamesProvider } from "./ColorNames";
 import { useAnnotations } from "./useAnnotations";
 import { chooseTool } from "../testTools";
 
@@ -25,8 +27,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open({ highlights = [], notes = [], format = "epub" }: { highlights?: Highlight[]; notes?: BookNote[]; format?: BookFormat } = {}) {
-  const backend: Backend = { ...sampleBackend(0), ...sampleAnnotations(highlights, notes) };
+async function open({ highlights = [], notes = [], format = "epub", names = {} }: { highlights?: Highlight[]; notes?: BookNote[]; format?: BookFormat; names?: ColorNames } = {}) {
+  const backend: Backend = { ...sampleBackend(0), ...sampleAnnotations(highlights, notes), ...sampleColorNames(names) };
   const controls = {
     goLeft: vi.fn(),
     goRight: vi.fn(),
@@ -43,7 +45,11 @@ async function open({ highlights = [], notes = [], format = "epub" }: { highligh
   };
   const book = { id: "b1", title: "T", author: null, language: null, format, status: "reading", progress: 0, lastOpenedAt: null, importedAt: 0, pageCount: null } as const;
   const views = { epub: View, txt: View, pdf: View };
-  render(<Reader backend={backend} book={book} language="pt-BR" t={t} settings={DEFAULT_READING_SETTINGS} onClose={() => {}} views={views} />);
+  render(
+    <ColorNamesProvider backend={backend}>
+      <Reader backend={backend} book={book} language="pt-BR" t={t} settings={DEFAULT_READING_SETTINGS} onClose={() => {}} views={views} />
+    </ColorNamesProvider>,
+  );
   const view = () => props as BookViewProps;
   await act(async () => view().onReady([], controls));
   return {
@@ -117,6 +123,20 @@ describe("menu of a selection", () => {
     expect(within(menu() as HTMLElement).getByRole("button", { name: "Destaque" }).title).toBe("Destaque: Laranja");
     await press("Destaque");
     expect(view().highlights[1]).toMatchObject({ offset: 90, color: "orange" });
+  });
+
+  it("calls a color by the name the user gave it", async () => {
+    const { select, backend } = await open({ names: { blue: "Definição" } });
+    const create = vi.spyOn(backend, "createHighlight");
+    await select();
+    const swatch = within(menu() as HTMLElement).getByRole("button", { name: "Definição (3)" });
+    expect(swatch.title).toBe("Definição (3)");
+    expect(within(menu() as HTMLElement).getByRole("button", { name: "Verde (2)" })).toBeTruthy();
+    await press("Definição (3)");
+    expect(create.mock.calls[0]?.[2]).toBe("blue");
+    // The button of the last color says the name too.
+    await select();
+    expect(within(menu() as HTMLElement).getByRole("button", { name: "Destaque" }).title).toBe("Destaque: Definição");
   });
 
   it("closes when the selection ends", async () => {

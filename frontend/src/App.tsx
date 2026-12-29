@@ -10,6 +10,7 @@ import { MemoryCenter } from "./memory/MemoryCenter";
 import { NO_COMFORT } from "./reader/comfort/defaults";
 import { RestNotice } from "./reader/comfort/RestNotice";
 import { useRestReminder } from "./reader/comfort/useRestReminder";
+import { ColorNamesProvider } from "./reader/annotations/ColorNames";
 import { Reader } from "./reader/Reader";
 import type { BookPlace, StartAt } from "./reader/types";
 import { Settings } from "./settings/Settings";
@@ -82,7 +83,9 @@ export function App({ backend, startBook }: AppProps) {
         t={t}
       >
         {/* For what draws the book, which keeps its size at any size of the interface. */}
-        <UiScaleContext value={snapshot.uiScale}>{screen}</UiScaleContext>
+        <UiScaleContext value={snapshot.uiScale}>
+          <ColorNamesProvider backend={backend}>{screen}</ColorNamesProvider>
+        </UiScaleContext>
       </MemoryCenter>
     </Commands>
   );

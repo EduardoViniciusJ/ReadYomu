@@ -4,7 +4,7 @@ use readyomu_domain::{BookFormat, HighlightColor, Location, UiLanguage};
 
 use crate::library::find;
 use crate::places::{Place, Places};
-use crate::store::{Book, Highlight, Note, Store, StoreError};
+use crate::store::{Book, ColorNames, Highlight, Note, Store, StoreError};
 
 /// Characters of the title kept in the file name.
 const MAX_NAME_CHARS: usize = 100;
@@ -66,6 +66,7 @@ pub fn export(
     let highlights = store.library.highlights(&book.id).map_err(code)?;
     let notes = store.library.notes(&book.id).map_err(code)?;
     let places = Places::of(store, &book).map_err(code)?;
+    let names = store.library.color_names().map_err(code)?;
     let labels = match language {
         UiLanguage::PtBr => &PT_BR,
         UiLanguage::En => &EN,
@@ -74,7 +75,7 @@ pub fn export(
     Ok(NotesExport {
         file_name: file_name(&book.title, labels),
         empty: items.is_empty(),
-        markdown: markdown(&book, items, &places, labels),
+        markdown: markdown(&book, items, &places, labels, &names),
     })
 }
 
@@ -110,7 +111,13 @@ fn items(highlights: Vec<Highlight>, notes: Vec<Note>) -> Vec<Item> {
     items
 }
 
-fn markdown(book: &Book, items: Vec<Item>, places: &Places, labels: &Labels) -> String {
+fn markdown(
+    book: &Book,
+    items: Vec<Item>,
+    places: &Places,
+    labels: &Labels,
+    names: &ColorNames,
+) -> String {
     let mut blocks = vec![format!("# {}", escape_line(&one_line(&book.title)))];
     let author = book.author.as_deref().map(one_line);
     blocks.extend(
@@ -123,12 +130,18 @@ fn markdown(book: &Book, items: Vec<Item>, places: &Places, labels: &Labels) -> 
     }
     for item in items {
         blocks.push("---".into());
-        blocks.extend(item_blocks(item, book.format, places, labels));
+        blocks.extend(item_blocks(item, book.format, places, labels, names));
     }
     blocks.join("\n\n") + "\n"
 }
 
-fn item_blocks(item: Item, format: BookFormat, places: &Places, labels: &Labels) -> Vec<String> {
+fn item_blocks(
+    item: Item,
+    format: BookFormat,
+    places: &Places,
+    labels: &Labels,
+    names: &ColorNames,
+) -> Vec<String> {
     let place = item.location().map(|at| places.at(at));
     let mut blocks = Vec::new();
     let mut about = match &place {
@@ -139,7 +152,7 @@ fn item_blocks(item: Item, format: BookFormat, places: &Places, labels: &Labels)
         Item::Highlight(highlight) => {
             blocks.push(quote(&highlight.passage.quote));
             blocks.extend(highlight.note.map(|text| note(&text, labels)));
-            about.push(color_name(highlight.color, labels).to_owned());
+            about.push(color_name(highlight.color, labels, names));
             if highlight.orphan {
                 about.push(labels.not_found.to_owned());
             }
@@ -168,7 +181,11 @@ fn place_words(place: &Place, format: BookFormat) -> Vec<String> {
     chapter.into_iter().chain(page).collect()
 }
 
-fn color_name(color: HighlightColor, labels: &Labels) -> &'static str {
+/// What the user calls the color, or its own name.
+fn color_name(color: HighlightColor, labels: &Labels, names: &ColorNames) -> String {
+    if let Some(name) = names.get(color.tag()) {
+        return escape_line(name);
+    }
     let index = match color {
         HighlightColor::Yellow => 0,
         HighlightColor::Green => 1,
@@ -176,7 +193,7 @@ fn color_name(color: HighlightColor, labels: &Labels) -> &'static str {
         HighlightColor::Pink => 3,
         HighlightColor::Orange => 4,
     };
-    labels.colors[index]
+    labels.colors[index].to_owned()
 }
 
 /// Every line of the text, in a block quote.

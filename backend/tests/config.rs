@@ -100,6 +100,8 @@ fn main_capability_is_local_and_minimal() {
         "allow-move-highlight",
         "allow-mark-highlight-orphan",
         "allow-delete-highlight",
+        "allow-get-color-names",
+        "allow-set-color-name",
         "allow-list-notes",
         "allow-create-note",
         "allow-edit-note",

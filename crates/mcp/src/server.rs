@@ -184,7 +184,7 @@ impl ReadYomu {
     }
 
     #[tool(
-        description = "The book open in ReadYomu now: id, title, author, language, format, page count (PDF) and reading progress from 0 to 1."
+        description = "The book open in ReadYomu now: id, title, author, language, format, page count (PDF), reading progress from 0 to 1 and `colorNames`: what each highlight color means to the user, when they named it."
     )]
     async fn get_current_book(&self) -> CallToolResult {
         self.ask(Tool::GetCurrentBook).await

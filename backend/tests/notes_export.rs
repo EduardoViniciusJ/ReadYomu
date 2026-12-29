@@ -181,6 +181,72 @@ fn the_labels_follow_the_language_of_the_app() {
     assert!(!markdown.contains("Nota:"), "{markdown}");
 }
 
+/// One highlight of each color, in the order of the menu.
+fn five_colors(store: &Store) -> String {
+    let book = add_book(store, BookFormat::Epub, "Cores", None);
+    let colors = [
+        HighlightColor::Yellow,
+        HighlightColor::Green,
+        HighlightColor::Blue,
+        HighlightColor::Pink,
+        HighlightColor::Orange,
+    ];
+    for (offset, color) in (0..).zip(colors) {
+        let passage = (at(0, offset), text_anchor(), "Frase");
+        highlight(store, &book, passage, color, None);
+    }
+    book
+}
+
+/// The line under each highlight.
+fn color_lines(store: &Store, book: &str, language: UiLanguage) -> Vec<String> {
+    let markdown = export(store, book, language).unwrap().markdown;
+    let lines = markdown.lines().filter(|line| line.starts_with('*'));
+    lines.map(Into::into).collect()
+}
+
+#[test]
+fn a_named_color_goes_by_its_name_in_both_languages() {
+    let store = store("color-names");
+    let book = five_colors(&store);
+    let library = &store.library;
+    for (color, name) in [
+        (HighlightColor::Yellow, "Definição"),
+        (HighlightColor::Pink, "Personagem"),
+    ] {
+        library.set_color_name(color, Some(name)).unwrap();
+    }
+    let lines = |language| color_lines(&store, &book, language).join(" ");
+    assert_eq!(
+        lines(UiLanguage::PtBr),
+        "*Definição* *verde* *azul* *Personagem* *laranja*"
+    );
+    assert_eq!(
+        lines(UiLanguage::En),
+        "*Definição* *green* *blue* *Personagem* *orange*"
+    );
+    // Without the name, the color again.
+    library
+        .set_color_name(HighlightColor::Yellow, None)
+        .unwrap();
+    assert!(lines(UiLanguage::PtBr).starts_with("*amarelo* *verde*"));
+}
+
+#[test]
+fn the_name_of_a_color_never_becomes_formatting() {
+    let store = store("color-names-escape");
+    let book = five_colors(&store);
+    let name = Some("**a** _b_ [c](d) <i>");
+    let library = &store.library;
+    library
+        .set_color_name(HighlightColor::Yellow, name)
+        .unwrap();
+    assert_eq!(
+        color_lines(&store, &book, UiLanguage::PtBr)[0],
+        r"*\*\*a\*\* \_b\_ \[c\](d) \<i\>*"
+    );
+}
+
 #[test]
 fn a_pdf_page_is_exact_and_a_lost_highlight_says_so() {
     let store = store("pdf");

@@ -1,6 +1,7 @@
 import { BookOpenIcon } from "lucide-react";
 import { useMemo } from "react";
 import type { BookFormat } from "../../contracts";
+import { ColorNamesForm } from "../../reader/annotations/ColorNamesForm";
 import { useComfort } from "../../reader/comfort/useComfort";
 import { BarsSwitch, ClickToTurn, FlowCards } from "../../reader/settings/BehaviorTab";
 import { ComfortTab } from "../../reader/settings/ComfortTab";
@@ -81,6 +82,15 @@ function useGroups({ backend, snapshot, save, t }: SectionProps): SettingsGroup[
           </Group>
           <LayoutTab {...props("pdf")} />
           <ThemeTab {...props("pdf")} />
+        </Block>
+      ),
+    },
+    {
+      id: "colorNames",
+      words: ["colorNames", "colorNamesHint", "highlightColor", "colorYellow", "colorGreen", "colorBlue", "colorPink", "colorOrange"],
+      content: (
+        <Block title={t.colorNames}>
+          <ColorNamesForm t={t} />
         </Block>
       ),
     },

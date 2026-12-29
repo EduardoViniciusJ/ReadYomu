@@ -70,6 +70,20 @@ describe("settings screen", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Updates" })).toBeTruthy();
   });
 
+  it("names the highlight colors under Reading, and restoring the section keeps the names", async () => {
+    const sample = sampleBackend(0);
+    const setColorName = vi.fn(sample.setColorName);
+    open({}, { getColorNames: sample.getColorNames, setColorName });
+    const settings = await goToSettings("Leitura");
+    const block = within(settings.getByRole("region", { name: "Cores dos destaques" }));
+    fireEvent.change(block.getByLabelText("Amarelo"), { target: { value: "Definição" } });
+    await act(async () => void fireEvent.blur(block.getByLabelText("Amarelo")));
+    expect(setColorName).toHaveBeenCalledWith("yellow", "Definição");
+    await act(async () => void fireEvent.click(settings.getByRole("button", { name: "Restaurar padrão" })));
+    const field = within(settings.getByRole("region", { name: "Cores dos destaques" })).getByLabelText<HTMLInputElement>("Amarelo");
+    expect(field.value).toBe("Definição");
+  });
+
   it("offers the theme of the brand first, the other three and the one of the system, and each changes the colors", async () => {
     const backend = open();
     const settings = await goToSettings("Aparência");

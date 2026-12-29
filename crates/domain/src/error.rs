@@ -13,6 +13,9 @@ pub enum DomainError {
     InvalidAnchor,
     InvalidQuote,
     InvalidColor,
+    /// It has characters the user would not see.
+    InvalidColorName,
+    ColorNameTooLong,
     EmptyNote,
     NoteTooLong,
     NotebookTooLong,
@@ -74,6 +77,8 @@ impl DomainError {
             Self::InvalidAnchor => "invalid_anchor",
             Self::InvalidQuote => "invalid_quote",
             Self::InvalidColor => "invalid_color",
+            Self::InvalidColorName => "invalid_color_name",
+            Self::ColorNameTooLong => "color_name_too_long",
             Self::EmptyNote => "note_empty",
             Self::NoteTooLong => "note_too_long",
             Self::NotebookTooLong => "notebook_too_long",

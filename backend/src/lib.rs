@@ -95,6 +95,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::annotations::move_highlight,
             ipc::annotations::mark_highlight_orphan,
             ipc::annotations::delete_highlight,
+            ipc::color_names::get_color_names,
+            ipc::color_names::set_color_name,
             ipc::annotations::list_notes,
             ipc::annotations::create_note,
             ipc::annotations::edit_note,

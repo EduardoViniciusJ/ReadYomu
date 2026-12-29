@@ -4,7 +4,7 @@ import { IconButton } from "../../components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import type { HighlightColor } from "../../contracts";
 import type { Messages } from "../../i18n";
-import { COLORS } from "../annotations/colors";
+import { ColorFilter } from "../annotations/ColorFilter";
 
 interface HighlightCounterProps {
   at: number | null;
@@ -40,15 +40,8 @@ export function HighlightCounter({ at, total, color, onColor, onJump, t }: Highl
             <ListFilterIcon />
           </Button>
         </PopoverTrigger>
-        <PopoverContent aria-label={t.filterByColor} side="top" sideOffset={4} collisionPadding={8}>
-          <div role="group" aria-label={t.filterByColor} className="flex items-center gap-1.5">
-            <Button variant="ghost" size="xs" chosen={color === null} aria-pressed={color === null} onClick={() => onColor(null)}>
-              {t.allColors}
-            </Button>
-            {COLORS.map(({ color: each, name }) => (
-              <button key={each} type="button" aria-label={t[name]} title={t[name]} aria-pressed={color === each} className="swatch" data-color={each} onClick={() => onColor(each)} />
-            ))}
-          </div>
+        <PopoverContent aria-label={t.filterByColor} side="top" sideOffset={4} collisionPadding={8} className="max-w-80">
+          <ColorFilter color={color} onPick={onColor} t={t} />
         </PopoverContent>
       </Popover>
     </div>
