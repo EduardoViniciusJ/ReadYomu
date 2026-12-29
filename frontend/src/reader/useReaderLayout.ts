@@ -4,6 +4,9 @@ import { clampPanelWidth, DEFAULT_PANEL_WIDTH, MIN_PANEL_WIDTH } from "./panelWi
 import type { Panel } from "./useReaderPanel";
 import { useWindowWidth } from "./useWindow";
 
+/** The narrowest the top bar can be with every button whole. */
+const TOP_BAR_MIN = 360;
+
 /** How the book, the board and the panel share the width of the window. */
 export function useReaderLayout(panel: Panel | null, savedPanelWidth: number) {
   const windowWidth = useWindowWidth();
@@ -20,6 +23,9 @@ export function useReaderLayout(panel: Panel | null, savedPanelWidth: number) {
   const besidePanel = panel === null || panelOver ? 0 : panel === "toc" ? panelWidth : DEFAULT_PANEL_WIDTH;
   const space = windowWidth - besidePanel;
   return {
+    /** The top bar does not fit beside the panel: it takes the window and the panel starts below it. */
+    barAcross: besidePanel > 0 && space < TOP_BAR_MIN,
+    besidePanel,
     board,
     setBoard,
     /** Whatever happens in the book has to be seen: the board stops covering it. */

@@ -98,7 +98,7 @@ export function ConnectAi({ backend, bookId, ai, ready, onStart, t }: ConnectAiP
 
   return (
     <section aria-label={t.connectAi} className="flex flex-col gap-2 text-sm">
-      <header className="flex items-center justify-between gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium">{t.connectAi}</h3>
         <Button variant="ghost" size="xs" disabled={checking} onClick={recheck}>
           <RefreshCwIcon />
@@ -188,7 +188,7 @@ function AgentRow({ info, state, last, given, ready, starting, onRun, onInstall,
             {last && <Extra text={t.aiLastUsed} />}
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {(state === "notInstalled" || state === "failed") && (
             <Button aria-label={`${t.aiInstall} ${name}`} onClick={onInstall}>
               <DownloadIcon />

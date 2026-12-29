@@ -21,7 +21,7 @@ interface PdfControlsProps {
 export function PdfControls({ fit, scale, onFit, onZoom, onReset, t }: PdfControlsProps) {
   const percent = Math.round(scale * 100);
   return (
-    <div role="toolbar" aria-label={t.zoom} className="flex gap-2 text-sm">
+    <div role="toolbar" aria-label={t.zoom} className="flex flex-wrap justify-center gap-2 text-sm">
       <ButtonGroup>
         <Fit name={t.fitPage} keys="Ctrl 0" chosen={fit === "page"} onChoose={() => onFit("page")}>
           <MoveVerticalIcon />

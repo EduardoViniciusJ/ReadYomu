@@ -19,12 +19,12 @@ interface BookDetailProps {
   onClose: () => void;
 }
 
-/** The chosen book, at the right of the shelf. */
+/** The chosen book, at the right of the shelf; over it in a narrow window. */
 export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRemove, onExportNotes, onClose }: BookDetailProps) {
   return (
     <aside
       aria-label={t.details}
-      className="flex w-76 shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-card p-6"
+      className="flex w-76 shrink-0 flex-col gap-4 overflow-y-auto border-l border-border bg-card p-6 max-md:fixed max-md:inset-y-0 max-md:right-0 max-md:z-30"
     >
       <IconButton
         className="self-end"

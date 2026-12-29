@@ -142,6 +142,8 @@ export function Reader({
   const { comfort, changeComfort, comfortError } = useComfort(backend, savedComfort);
   const layout = useReaderLayout(panel.open, settings.sidePanelWidth);
   const { covered, uncover } = layout;
+  // The panel is taken out of the row and starts below the top bar.
+  const panelBelowBar = layout.panelOver || layout.barAcross;
   // The last action that failed; the book stays open.
   const [actionError, setActionError] = useState<MessageKey | null>(null);
   // An error stays over the page until it is read; failing again shows it again.
@@ -492,7 +494,7 @@ export function Reader({
               t={t}
             />
           </div>
-          <div className="relative flex min-h-0 flex-1">
+          <div className="relative flex min-h-0 flex-1" style={{ paddingRight: layout.barAcross ? layout.besidePanel : undefined }}>
             <main
               ref={page}
               inert={covered}
@@ -596,7 +598,7 @@ export function Reader({
             )}
           </div>
         </div>
-        <div className={layout.panelOver ? "contents [&>#reader-panel]:absolute [&>#reader-panel]:top-14 [&>#reader-panel]:right-0 [&>#reader-panel]:bottom-0 [&>#reader-panel]:z-20" : "contents"}>
+        <div className={panelBelowBar ? "contents [&>#reader-panel]:absolute [&>#reader-panel]:top-14 [&>#reader-panel]:right-0 [&>#reader-panel]:bottom-0 [&>#reader-panel]:z-20" : "contents"}>
           {panel.open === "settings" && (
             <SettingsPanel
               settings={settings}

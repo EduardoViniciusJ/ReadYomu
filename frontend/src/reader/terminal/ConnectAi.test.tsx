@@ -48,6 +48,20 @@ const pathField = async (name: string) => {
 };
 
 describe("connect your AI", () => {
+  it("lets the buttons of a program break, as with both steps and the menu", async () => {
+    setup({ statuses: [{ agent: "opencode", state: "installed", path: "C:\\npm\\opencode.cmd" }] });
+    await settle();
+    const buttons = screen.getByRole("button", { name: "Mais opções OpenCode" }).parentElement!;
+    expect(buttons.classList.contains("flex-wrap")).toBe(true);
+  });
+
+  it("lets the check button go under the title in a narrow panel", async () => {
+    setup();
+    await settle();
+    const header = screen.getByRole("button", { name: "Verificar de novo" }).parentElement!;
+    expect(header.classList.contains("flex-wrap")).toBe(true);
+  });
+
   it("lists the main programs first and OpenCode as an option, each with its state", async () => {
     setup();
     expect(screen.getAllByText("Verificando…").length).toBeGreaterThan(0);
