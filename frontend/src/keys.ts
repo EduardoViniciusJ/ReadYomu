@@ -44,6 +44,7 @@ export const READER_KEYS = {
   goTo: { label: "keyGoTo", keys: ["g"], ctrl: true, shown: "Ctrl + G" },
   bookmark: { label: "keyBookmark", keys: ["d"], ctrl: true, shown: "Ctrl + D" },
   note: { label: "keyNote", keys: ["m"], ctrl: true, shown: "Ctrl + M" },
+  marker: { label: "keyMarker", keys: ["m"], shown: "M" },
   nextHighlight: { label: "keyNextHighlight", keys: ["h"], ctrl: true, shown: "Ctrl + H" },
   prevBookHighlight: { label: "keyPrevBookHighlight", keys: ["["], shown: "[" },
   nextBookHighlight: { label: "keyNextBookHighlight", keys: ["]"], shown: "]" },

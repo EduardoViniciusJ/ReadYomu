@@ -10,6 +10,8 @@ export interface Shortcuts {
   goTo(): void;
   bookmark(): void;
   note(): void;
+  /** Turns the marker mode on and off. */
+  marker(): void;
   nextHighlight(): void;
   prevBookHighlight(): void;
   nextBookHighlight(): void;
@@ -49,11 +51,11 @@ function actionOf(event: KeyboardEvent, shortcuts: Shortcuts): (() => boolean | 
   if (!name) return null;
   const withArrows = event.key.startsWith("Arrow");
   // Keys with no Ctrl are also typed.
-  const typed = name === "prevBookHighlight" || name === "nextBookHighlight";
+  const typed = name === "marker" || name === "prevBookHighlight" || name === "nextBookHighlight";
   return (withArrows && usesArrows(event.target)) || (typed && typing(event.target)) ? null : shortcuts[name];
 }
 
-function typing(target: EventTarget | null): boolean {
+export function typing(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("input, textarea, select, [contenteditable], [role=dialog]") !== null;
 }
 

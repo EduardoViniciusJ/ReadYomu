@@ -4,6 +4,7 @@ import type { BookFormat, BookNote, Highlight, HighlightPlace, PassagePlace, Pas
 import type { FoliateOverlayer, FoliateView } from "../../vendor/foliate-js/view.js";
 import { contextOf, findAgain, firstRect, readable, sameText, type Span, spanOf, textRects } from "../annotations/quote";
 import { rangeAt } from "../textMatch";
+import { createGesture } from "../marker/gesture";
 import type { BookSelection, BookViewProps, ShownAnnotation } from "../types";
 import { drawHighlight } from "./highlightDrawing";
 import type { Places } from "./places";
@@ -36,6 +37,8 @@ export class EpubAnnotations {
   /** Already looked for, so a text that is not there is not looked for at every page. */
   #lookedFor = new Set<string>();
   #selecting = false;
+  /** Says whether the selection is one the marker mode may paint. */
+  readonly #gesture = createGesture();
   #closed = false;
   /** This press takes a selection away. */
   #dismissing = false;
@@ -72,11 +75,16 @@ export class EpubAnnotations {
   /** Listens to a chapter that was just loaded, after foliate's own listeners. */
   watch(doc: Document) {
     const later = () => setTimeout(() => this.#reportSelection(doc), 0);
-    doc.addEventListener("pointerdown", () => {
+    doc.addEventListener("pointerdown", (event) => {
       this.#dismissing = this.#selecting;
+      this.#gesture.down(event);
     });
-    doc.addEventListener("pointerup", later);
+    doc.addEventListener("pointerup", (event) => {
+      this.#gesture.up(event);
+      later();
+    });
     doc.addEventListener("keyup", (event) => {
+      this.#gesture.keyUp(event);
       if (event.shiftKey || event.key === "Shift" || event.ctrlKey) later();
     });
     doc.addEventListener("selectionchange", () => {
@@ -292,7 +300,8 @@ export class EpubAnnotations {
     const span = page && spanOf(doc.body, range);
     // Rust cuts its raw text: the end comes from there, not from the readable text.
     const end = page && span ? this.places.locate({ index: page.index, offset: span.end }) : undefined;
-    return { place: page && this.#placeOf(page.index, doc.body, range), end, text, rect };
+    const marked = this.#gesture.markable() ? { markable: true, unchanged: this.#gesture.unchanged() } : {};
+    return { place: page && this.#placeOf(page.index, doc.body, range), end, text, rect, ...marked };
   }
 
   /** The end of the visible part of a highlight; null when it is in another page. */

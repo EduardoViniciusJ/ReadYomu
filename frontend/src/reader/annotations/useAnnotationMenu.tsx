@@ -98,7 +98,7 @@ export function useAnnotationMenu({ annotations, controls, format, onPull, onExp
   );
   /** Takes the menu away, unless a note is being written in it. */
   const dismiss = () => setOpen((current) => (current?.writing ? current : null));
-  return { menu, onSelection, onAnnotation, writeHere, showNext, dismiss };
+  return { menu, writing: Boolean(open?.writing), onSelection, onAnnotation, writeHere, showNext, dismiss };
 }
 
 const textOf = ({ place, text }: BookSelection) => (place ? placeKey(place) : text);

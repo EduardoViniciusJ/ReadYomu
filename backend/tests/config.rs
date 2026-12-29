@@ -62,6 +62,7 @@ fn main_capability_is_local_and_minimal() {
         "allow-set-ui-theme",
         "allow-set-reading-settings",
         "allow-set-speech-settings",
+        "allow-set-marker-color",
         "allow-get-book-language",
         "allow-get-voice-genders",
         "allow-set-comfort-settings",

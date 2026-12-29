@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { lastColor, rememberColor } from "./reader/annotations/colors";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "./dev/sampleBackend";
 import { NO_COMFORT } from "./reader/comfort/defaults";
 import type { AppSnapshot, Backend, BookSummary, UiLanguage, UiTheme } from "./contracts";
@@ -14,6 +15,7 @@ const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: U
   terminalNoticeSeen: false,
   speech: { rate: 100, voices: {} },
   comfort: NO_COMFORT,
+  markerColor: "yellow",
   checkUpdates: true, uiScale: 100, terminalFontSize: 13,
   ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
 });
@@ -77,6 +79,18 @@ afterEach(() => {
 });
 
 describe("App", () => {
+  it("starts with the saved highlight color and saves the next one", async () => {
+    const setMarkerColor = vi.fn(async () => ({ ...snapshot(4), markerColor: "green" as const }));
+    const { backend } = fakeBackend({ getState: vi.fn(async () => ({ ...snapshot(3), markerColor: "pink" as const })), setMarkerColor });
+    render(<App backend={backend} />);
+    await vi.waitFor(() => expect(lastColor()).toBe("pink"));
+
+    await act(async () => rememberColor("green"));
+
+    expect(setMarkerColor).toHaveBeenCalledExactlyOnceWith("green");
+    expect(lastColor()).toBe("green");
+  });
+
   it("opens in the library", async () => {
     render(<App backend={fakeBackend().backend} />);
     expect(await heading("Todos os livros")).toBeTruthy();

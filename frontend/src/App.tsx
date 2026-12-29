@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { ClosedBoardNotice } from "./canvas/ClosedBoardNotice";
 import { Commands } from "./commands/Commands";
 import type { Backend, BookSummary, UiTheme } from "./contracts";
@@ -9,6 +9,7 @@ import { useBookLink } from "./links/useBookLink";
 import { useLibrarySearch } from "./library/search/useLibrarySearch";
 import { useImports } from "./library/useImports";
 import { MemoryCenter } from "./memory/MemoryCenter";
+import { bindColor } from "./reader/annotations/colors";
 import { NO_COMFORT } from "./reader/comfort/defaults";
 import { RestNotice } from "./reader/comfort/RestNotice";
 import { useRestReminder } from "./reader/comfort/useRestReminder";
@@ -47,6 +48,10 @@ export function App({ backend, startBook }: AppProps) {
   // If the state never arrives, the error still needs colors to be readable.
   const theme = useShownTheme(snapshot?.uiTheme ?? (error ? "readyomu" : undefined));
   useDocumentAppearance(language, theme, snapshot?.terminalFontSize);
+  const markerColor = snapshot?.markerColor;
+  useEffect(() => {
+    if (markerColor) bindColor(markerColor, (color) => run(() => backend.setMarkerColor(color)));
+  }, [markerColor, backend, run]);
   const read = (book: BookSummary, at: StartAt | null = null, place?: Omit<BookPlace, "quote">) => {
     setToSettings(false);
     setStartAt(at);

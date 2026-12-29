@@ -26,8 +26,10 @@ const MAX_PDF_OFFSET: u32 = 1_000;
 const ROUNDING: f64 = 0.001;
 
 /// A key: the real color comes from the theme.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum HighlightColor {
+    #[default]
     Yellow,
     Green,
     Blue,

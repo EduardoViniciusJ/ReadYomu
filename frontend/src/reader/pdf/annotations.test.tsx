@@ -99,6 +99,20 @@ const saved = (place: HighlightPlace, more: Partial<Highlight> = {}): Highlight 
 });
 
 describe("selecting in a PDF", () => {
+  it("says which selections the marker may paint: dragged, not clicked", async () => {
+    const { onSelection } = await open();
+    const drag = async (to: number) => {
+      onSelection.mockClear();
+      fireEvent(layer(0), new MouseEvent("pointerdown", { bubbles: true, clientX: 10 }));
+      act(() => selectFrom(0, "coração", 0, "aberto"));
+      fireEvent(window, new MouseEvent("pointerup", { clientX: to }));
+      await waitFor(() => expect(onSelection).toHaveBeenCalled());
+      return onSelection.mock.calls.at(-1)?.[0];
+    };
+    expect((await drag(90)).markable).toBe(true);
+    expect((await drag(10)).markable).toBeUndefined();
+  });
+
   it("waits for the button to be released, and tells the place", async () => {
     const { onSelection } = await open();
     press();

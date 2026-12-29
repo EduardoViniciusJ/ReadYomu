@@ -1,6 +1,7 @@
 import { type MouseEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { Highlight } from "../../contracts";
 import { readable, textRects } from "../annotations/quote";
+import { createGesture } from "../marker/gesture";
 import type { BookSelection, BookViewProps, ShownAnnotation } from "../types";
 import { MAX_PAGES, movedIn, placeOf } from "./highlights";
 import { layersOf, pageIndex, pointIn, sheetOf } from "./sheets";
@@ -20,6 +21,8 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
   const pressed = useRef(false);
   /** This press takes a selection away. */
   const dismissing = useRef(false);
+  /** Says whether the selection is one the marker mode may paint. */
+  const gesture = useRef(createGesture());
   const settling = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Pages in the selection: if one left the screen and the DOM, the selection would break. */
   const [held, setHeld] = useState<number[]>([]);
@@ -35,7 +38,8 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
     if (waiting.current) return;
     // Of two halves with the same text, the ones the selection goes through.
     const layers = range ? drawn.flat().filter((layer) => range.intersectsNode(layer)) : [];
-    const next = range && selectionOf(element, range, pages, layers);
+    const found = range && selectionOf(element, range, pages, layers);
+    const next = found && gesture.current.markable() ? { ...found, markable: true, unchanged: gesture.current.unchanged() } : found;
     if (!next && !selecting.current) return;
     selecting.current = next !== null;
     latest.current.onSelection(next);
@@ -53,19 +57,23 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
       if (!range && selecting.current) report();
     };
     const later = () => setTimeout(report, 0);
-    const down = () => {
+    const down = (event: PointerEvent) => {
+      gesture.current.down(event);
       pressed.current = true;
       dismissing.current = selectedIn(element) !== null;
       element.toggleAttribute("data-selecting", true);
     };
     // Also when the button is released out of the window.
-    const up = () => {
+    const up = (event: Event) => {
+      // Cancelled or out of the window: nothing says where it ended.
+      gesture.current.up(event.type === "pointerup" ? (event as PointerEvent) : undefined);
       if (!pressed.current) return;
       pressed.current = false;
       element.toggleAttribute("data-selecting", false);
       later();
     };
     const keyUp = (event: KeyboardEvent) => {
+      gesture.current.keyUp(event);
       if (event.shiftKey || event.key === "Shift" || event.ctrlKey) later();
     };
     // From one half of a page to the other, the browser has part of the text twice.

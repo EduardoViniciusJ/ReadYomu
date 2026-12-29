@@ -8,6 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "set_ui_theme",
             "set_reading_settings",
             "set_speech_settings",
+            "set_marker_color",
             "get_book_language",
             "get_voice_genders",
             "set_comfort_settings",

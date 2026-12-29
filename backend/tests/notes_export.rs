@@ -240,11 +240,12 @@ fn five_colors(store: &Store) -> String {
     book
 }
 
-/// The line under each highlight.
+/// The line under each highlight, without the link back to the app.
 fn color_lines(store: &Store, book: &str, language: UiLanguage) -> Vec<String> {
     let markdown = export(store, book, language).unwrap().markdown;
     let lines = markdown.lines().filter(|line| line.starts_with('*'));
-    lines.map(Into::into).collect()
+    let about = |line: &str| line.rsplit_once(" · [").unwrap().0.to_owned() + "*";
+    lines.map(about).collect()
 }
 
 #[test]

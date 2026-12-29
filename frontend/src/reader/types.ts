@@ -67,6 +67,10 @@ export interface BookSelection {
   text: string;
   /** Where its end is on the app's screen. */
   rect: DOMRect;
+  /** Dragged over or picked with Shift, and already released: the marker mode paints it. */
+  markable?: boolean;
+  /** One per gesture: true while no other press or key selection came after it. */
+  unchanged?: () => boolean;
 }
 
 /** A highlight or note on screen. */

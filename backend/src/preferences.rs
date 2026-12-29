@@ -7,8 +7,8 @@ use std::{
 };
 
 use readyomu_domain::{
-    AiSettings, AppSnapshot, ComfortSettings, ReadingSettings, SpeechSettings, TerminalFontSize,
-    UiLanguage, UiScale, UiTheme,
+    AiSettings, AppSnapshot, ComfortSettings, HighlightColor, ReadingSettings, SpeechSettings,
+    TerminalFontSize, UiLanguage, UiScale, UiTheme,
 };
 use serde::{Deserialize, Serialize};
 
@@ -34,6 +34,8 @@ pub struct Preferences {
     pub speech: SpeechSettings,
     /// Ruler, warm light and reminder to rest.
     pub comfort: ComfortSettings,
+    /// The last highlight color used.
+    pub marker_color: HighlightColor,
     /// Percent: how large the menus and screens are.
     pub ui_scale: UiScale,
     pub terminal_font_size: TerminalFontSize,
@@ -51,6 +53,7 @@ impl Default for Preferences {
             ai: AiSettings::default(),
             speech: SpeechSettings::default(),
             comfort: ComfortSettings::default(),
+            marker_color: HighlightColor::default(),
             ui_scale: UiScale::default(),
             terminal_font_size: TerminalFontSize::default(),
         }
@@ -69,6 +72,7 @@ impl From<&AppSnapshot> for Preferences {
             ai: snapshot.ai.clone(),
             speech: snapshot.speech.clone(),
             comfort: snapshot.comfort,
+            marker_color: snapshot.marker_color,
             ui_scale: snapshot.ui_scale,
             terminal_font_size: snapshot.terminal_font_size,
         }
@@ -177,6 +181,7 @@ mod tests {
             ui_scale: scale(125),
             terminal_font_size: letter(18),
             comfort: comfort(),
+            marker_color: HighlightColor::Yellow,
         }
     }
 
@@ -213,6 +218,7 @@ mod tests {
                 "check_updates": false,
                 "ui_scale": 125,
                 "terminal_font_size": 18,
+                "marker_color": "yellow",
                 "speech": { "rate": 150, "voices": { "en": "A voice" } },
                 "comfort": {
                     "ruler": { "enabled": true, "height": 48 },

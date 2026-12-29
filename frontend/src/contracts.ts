@@ -75,6 +75,8 @@ export interface AppSnapshot {
   speech: SpeechSettings;
   /** Ruler, warm light and reminder to rest. */
   comfort: ComfortSettings;
+  /** The last highlight color used: the next highlight starts with it. */
+  markerColor: HighlightColor;
   /** Percent, one of `UI_SCALES`: menus and screens, never the letter of the book. */
   uiScale: number;
   /** Letter of the terminal, in pixels, 10 to 20. */
@@ -809,6 +811,7 @@ export interface Backend extends ReadingTime, AnnotationStore, ColorNameStore, N
   /** The voices whose gender the system knows, by name. */
   getVoiceGenders(): Promise<Record<string, VoiceGender>>;
   setComfortSettings(settings: ComfortSettings): Promise<AppSnapshot>;
+  setMarkerColor(color: HighlightColor): Promise<AppSnapshot>;
   /** 90, 100, 110, 125 or 150. Refused with `invalid_ui_scale`. */
   setUiScale(scale: number): Promise<AppSnapshot>;
   /** From 10 to 20. Refused with `invalid_terminal_font_size`. */

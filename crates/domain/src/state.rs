@@ -1,10 +1,11 @@
 use serde::{Deserialize, Serialize};
 
+mod marker;
 mod restore;
 
 use crate::{
-    AiAgent, AiSettings, ComfortSettings, DomainError, ReadingSettings, SpeechSettings,
-    TerminalFontSize, UiScale, check_program_name, check_program_path,
+    AiAgent, AiSettings, ComfortSettings, DomainError, HighlightColor, ReadingSettings,
+    SpeechSettings, TerminalFontSize, UiScale, check_program_name, check_program_path,
 };
 
 /// Languages the interface is available in. The wire format is the language tag.
@@ -76,6 +77,7 @@ pub struct AppSnapshot {
     pub speech: SpeechSettings,
     /// Ruler, warm light and reminder to rest.
     pub comfort: ComfortSettings,
+    pub marker_color: HighlightColor,
     /// Percent: how large the menus and screens are.
     pub ui_scale: UiScale,
     pub terminal_font_size: TerminalFontSize,
@@ -94,6 +96,7 @@ pub struct AppState {
     check_updates: bool,
     speech: SpeechSettings,
     comfort: ComfortSettings,
+    marker_color: HighlightColor,
     ui_scale: UiScale,
     terminal_font_size: TerminalFontSize,
 }
@@ -118,6 +121,7 @@ impl AppState {
             ai: AiSettings::default(),
             speech: SpeechSettings::default(),
             comfort: ComfortSettings::default(),
+            marker_color: HighlightColor::default(),
             ui_scale: UiScale::default(),
             terminal_font_size: TerminalFontSize::default(),
         }
@@ -194,6 +198,7 @@ impl AppState {
             ai: self.ai.clone(),
             speech: self.speech.clone(),
             comfort: self.comfort,
+            marker_color: self.marker_color,
             ui_scale: self.ui_scale,
             terminal_font_size: self.terminal_font_size,
         }
@@ -570,6 +575,7 @@ mod tests {
                 "checkUpdates": true,
                 "uiScale": 100,
                 "terminalFontSize": 13,
+                "markerColor": "yellow",
                 "speech": { "rate": 100, "voices": {} },
                 "comfort": {
                     "ruler": { "enabled": false, "height": 40 },
