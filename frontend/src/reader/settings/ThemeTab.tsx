@@ -2,6 +2,7 @@ import { useId } from "react";
 import type { PageTheme, PdfTheme, ReadingSettings } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
 import { type PageColors, pageColors, PRESET_COLORS } from "../epub/pageColors";
+import { LineColors } from "./LineColors";
 import { Group, Switch } from "./parts";
 import type { TabProps } from "./SettingsPanel";
 
@@ -44,7 +45,7 @@ export function ThemeTab({ settings, format, change, t }: TabProps) {
         t={t}
       />
       {settings.pageTheme === "custom" && <ColorPicker color={settings.customColor} onColor={(customColor) => change({ customColor })} t={t} />}
-      <Switch title={t.lineColors} hint={t.lineColorsHint} on={settings.lineColors} onChange={(lineColors) => change({ lineColors })} />
+      <LineColors settings={settings} change={change} t={t} />
     </Group>
   );
 }

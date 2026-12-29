@@ -1,8 +1,7 @@
 import type { ReadingFont, ReadingSettings } from "../../contracts";
 import { bookFonts, SANS, SERIF } from "./bookFonts";
-import { lineColors } from "./lineColors";
-import { lineHighlight } from "./linePaint";
-import { type PageColors, pageColors } from "./pageColors";
+import { lineStyle } from "./lines";
+import { pageColors } from "./pageColors";
 import { clearOfBars } from "./columns";
 
 const FONTS: Record<Exclude<ReadingFont, "book">, string> = {
@@ -39,7 +38,7 @@ ${textFlow === "scroll" ? `body { box-sizing: content-box !important; padding: $
 p, li, dd, dt, blockquote, div { line-height: ${lineSpacing / 100} !important; }
 ::highlight(search) { background-color: #F5D90A; color: #09090B; }
 ::highlight(reading) { background-color: rgb(128 128 128 / 0.3); text-decoration: underline; }
-${settings.lineColors ? gradient(page) : ""}
+${lineStyle(settings, page)}
 ${pageTheme === "light" ? "" : recolor(text, link)}`;
 }
 
@@ -49,8 +48,6 @@ function typeface(family: string, weight: number): string {
 body { font-family: ${family} !important; font-weight: ${weight} !important; }
 body *:not(${CODE}) { font-family: inherit !important; }`;
 }
-
-const gradient = (page: PageColors) => lineColors(page).map((color, step) => `::highlight(${lineHighlight(step)}) { color: ${color}; }`).join("\n");
 
 /** The book was made for white paper, so its own colors would be unreadable here. */
 function recolor(text: string, link: string): string {

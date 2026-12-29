@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useDialogOpen } from "../../components/ui/dialog";
 import type { ReadingSettings } from "../../contracts";
 import type { MessageKey, Messages } from "../../i18n";
 import type { Annotations } from "../annotations/useAnnotations";
@@ -66,6 +67,12 @@ export function useSpeedReading({ controls, annotations, settings, onSettings, e
       document.removeEventListener("visibilitychange", pause);
     };
   }, [open]);
+
+  // Nor behind a dialog of the app, such as the memory: the window keeps the focus then.
+  const covered = useDialogOpen();
+  useEffect(() => {
+    if (covered) session.current?.pause();
+  }, [covered]);
 
   // After the view placed the highlights: its effects run before the ones of the frame.
   const sentence = state?.sentence ?? null;

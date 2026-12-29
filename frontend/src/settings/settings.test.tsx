@@ -295,6 +295,8 @@ describe("the choices of the reader and of the interface", () => {
   it.each([
     ["barras", "switch", "Barras sempre visíveis"],
     ["tamanho da interface", "combobox", "Tamanho da interface"],
+    ["gradiente", "radiogroup", "Cores nas linhas"],
+    ["3 cores", "radiogroup", "Cores nas linhas"],
   ])("finds %s by the search", async (typed, role, name) => {
     open();
     const settings = await goToSettings();

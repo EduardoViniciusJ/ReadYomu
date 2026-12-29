@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { PageTheme } from "../../contracts";
 import { DEFAULT_READING_SETTINGS } from "../../dev/sampleBackend";
-import { contrast, customPage, highlighted, measure, MIN_CONTRAST, pageColors, PRESET_COLORS, readable } from "./pageColors";
+import { contrast, customPage, guideColor, highlighted, measure, MIN_CONTRAST, pageColors, PRESET_COLORS, readable } from "./pageColors";
 
 const hex = (value: number) => value.toString(16).padStart(2, "0");
 
@@ -46,4 +47,26 @@ describe("page colors", () => {
     expect(pageColors(settings).background).toBe("#FFFFFF");
     expect(pageColors({ ...settings, pageTheme: "custom" }).background).toBe("#1e2a3b");
   });
+});
+
+const THEMES: PageTheme[] = ["light", "sepia", "gray", "dark", "contrast"];
+const PAGES = [
+  ...THEMES.map((pageTheme) => [pageTheme, pageColors({ ...DEFAULT_READING_SETTINGS, pageTheme })] as const),
+  ...PRESET_COLORS.map((color) => [color, customPage(color)] as const),
+];
+
+describe.each(PAGES)("on the %s page", (_name, page) => {
+  it("the guide letter is red and reads at 4.5:1 or more", () => {
+    const color = guideColor(page);
+    const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16));
+    expect(red - Math.max(green, blue), color).toBeGreaterThan(60);
+    expect(contrast(color, page.background), color).toBeGreaterThanOrEqual(MIN_CONTRAST);
+  });
+});
+
+it("on any color picked by hand, the guide letter still reads well", () => {
+  for (const background of ["#e10096", "#7f7f7f", "#808000", "#ff0000", "#00a0a0", "#ff8000"]) {
+    const color = guideColor(customPage(background));
+    expect(contrast(color, background), `${color} on ${background}`).toBeGreaterThanOrEqual(MIN_CONTRAST);
+  }
 });

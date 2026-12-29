@@ -136,6 +136,12 @@ export class EpubAnnotations {
     });
   }
 
+  /** Where the highlights of the chapter on screen are. */
+  highlightRanges(): Range[] {
+    const doc = this.#page()?.doc;
+    return [...this.#ranges.values()].flatMap(({ range }) => (range.startContainer.ownerDocument === doc ? [range] : []));
+  }
+
   /** The notes of the page on screen, in reading order. */
   noteMarks(): NoteMark[] {
     const page = this.#page();

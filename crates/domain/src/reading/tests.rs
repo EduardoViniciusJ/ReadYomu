@@ -23,7 +23,9 @@ fn settings() -> Value {
         "pdfKeepImages": false,
         "pdfZoom": 150,
         "speedReadingWpm": 325,
-        "lineColors": true,
+        "lineMode": "three",
+        "lineGradient": "earth",
+        "lineTrio": ["#aa0000", "#00aa00", "#0000aa"],
         "barsAlwaysVisible": true
     })
 }
@@ -203,12 +205,18 @@ fn the_panel_width_must_be_a_whole_number_in_range() {
 }
 
 /// The choices with a name, and what they are when missing.
-const CHOICES: [(&str, &[&str], &str); 5] = [
+const CHOICES: [(&str, &[&str], &str); 7] = [
     ("textFlow", &["pages", "scroll"], "pages"),
     ("pdfFit", &["page", "width", "zoom"], "page"),
     ("pdfPages", &["one", "two", "auto"], "auto"),
     ("pdfFlow", &["scroll", "pages"], "scroll"),
     ("pdfTheme", &["light", "dark"], "light"),
+    ("lineMode", &["off", "gradient", "three"], "off"),
+    (
+        "lineGradient",
+        &["blue", "green", "purple", "earth", "teal"],
+        "blue",
+    ),
 ];
 
 /// The settings read from a file with one field changed.
@@ -244,7 +252,7 @@ fn every_named_choice_is_kept_and_any_other_refused() {
 
 #[test]
 fn switches_are_kept_and_must_be_true_or_false() {
-    for field in ["clickToTurn", "pdfKeepImages", "lineColors"] {
+    for field in ["clickToTurn", "pdfKeepImages"] {
         for value in [true, false] {
             assert_eq!(opened(field, json!(value)).unwrap()[field], value);
         }
@@ -275,7 +283,7 @@ fn settings_saved_before_the_new_choices_still_open_as_the_book_was_shown() {
         ("clickToTurn", json!(true)),
         ("pdfKeepImages", json!(true)),
         ("speedReadingWpm", json!(250)),
-        ("lineColors", json!(false)),
+        ("lineTrio", json!(["#1d4ed8", "#9a3412", "#15803d"])),
         ("barsAlwaysVisible", json!(false)),
     ];
     defaults.extend(CHOICES.map(|(field, _, default)| (field, json!(default))));
@@ -294,6 +302,79 @@ fn settings_saved_before_the_new_choices_still_open_as_the_book_was_shown() {
     }
     assert_eq!(read["fontSize"], 20);
     assert_eq!(read["pdfZoom"], 150);
+}
+
+#[test]
+fn the_three_colors_of_the_lines_are_kept_in_order_and_in_small_letters() {
+    let trio = json!(["#A0B1C2", "#000000", "#a0b1c2"]);
+    assert_eq!(
+        opened("lineTrio", trio).unwrap()["lineTrio"],
+        json!(["#a0b1c2", "#000000", "#a0b1c2"])
+    );
+}
+
+#[test]
+fn the_lines_take_exactly_three_colors_as_hex_rrggbb() {
+    for value in [
+        json!([]),
+        json!(["#aa0000", "#00aa00"]),
+        json!(["#aa0000", "#00aa00", "#0000aa", "#aaaaaa"]),
+        json!(["#aa0000", "#00aa00", "blue"]),
+        json!(["#aa0000", "#00aa00", "#0000aa; color: red"]),
+        json!(["#aa0000", "#00aa00", null]),
+        json!("#aa0000"),
+    ] {
+        assert!(opened("lineTrio", value.clone()).is_err(), "{value}");
+    }
+}
+
+/// As saved when the lines had only the gradient, turned on or off.
+fn saved_with_line_colors(on: Value) -> Value {
+    let mut saved = settings();
+    for field in ["lineMode", "lineGradient", "lineTrio"] {
+        saved.as_object_mut().unwrap().remove(field);
+    }
+    saved["lineColors"] = on;
+    saved
+}
+
+#[test]
+fn the_gradient_turned_on_before_the_other_modes_stays_on() {
+    for (on, mode) in [
+        (json!(true), "gradient"),
+        (json!(false), "off"),
+        (json!(null), "off"),
+    ] {
+        let read = serde_json::from_value::<ReadingSettings>(saved_with_line_colors(on)).unwrap();
+        let read = serde_json::to_value(read).unwrap();
+        assert_eq!(read["lineMode"], mode);
+        assert_eq!(read["lineGradient"], "blue", "the only colors it had");
+        assert_eq!(read["fontSize"], 20, "nothing else is lost");
+        assert_eq!(read.get("lineColors"), None, "never saved again");
+    }
+    let bad = saved_with_line_colors(json!("true"));
+    assert!(serde_json::from_value::<ReadingSettings>(bad).is_err());
+}
+
+#[test]
+fn the_mode_of_the_lines_wins_over_the_old_switch() {
+    let mut both = settings();
+    both["lineMode"] = json!("off");
+    both["lineColors"] = json!(true);
+    let read = serde_json::from_value::<ReadingSettings>(both).unwrap();
+    assert_eq!(serde_json::to_value(read).unwrap()["lineMode"], "off");
+}
+
+#[test]
+fn restoring_turns_the_colors_of_the_lines_off_and_brings_the_first_ones_back() {
+    let chosen: ReadingSettings = serde_json::from_value(settings()).unwrap();
+    let restored = serde_json::to_value(chosen.restored()).unwrap();
+    assert_eq!(restored["lineMode"], "off");
+    assert_eq!(restored["lineGradient"], "blue");
+    assert_eq!(
+        restored["lineTrio"],
+        json!(["#1d4ed8", "#9a3412", "#15803d"])
+    );
 }
 
 #[test]

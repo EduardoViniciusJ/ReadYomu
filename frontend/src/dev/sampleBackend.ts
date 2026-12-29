@@ -88,7 +88,9 @@ export const DEFAULT_READING_SETTINGS: ReadingSettings = {
   pdfZoom: 100,
   speedReadingWpm: 250,
   barsAlwaysVisible: false,
-  lineColors: false,
+  lineMode: "off",
+  lineGradient: "blue",
+  lineTrio: ["#1d4ed8", "#9a3412", "#15803d"],
 };
 
 /** A year of reading with some days off. The streaks here are only for show. */
