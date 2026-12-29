@@ -2,6 +2,7 @@
 // page: the highlights are drawn by foliate's overlayer, outside the frame.
 import type { BookFormat, BookNote, Highlight, HighlightPlace, PassagePlace, PassageRequest } from "../../contracts";
 import type { FoliateOverlayer, FoliateView } from "../../vendor/foliate-js/view.js";
+import { boxAround } from "../translate/anchor";
 import { contextOf, findAgain, firstRect, readable, sameText, type Span, spanOf, textRects } from "../annotations/quote";
 import { rangeAt } from "../textMatch";
 import { createGesture } from "../marker/gesture";
@@ -326,7 +327,7 @@ export class EpubAnnotations {
     const end = page && span ? this.places.locate({ index: page.index, offset: span.end }) : undefined;
     const marked = this.#gesture.markable() ? { markable: true, unchanged: this.#gesture.unchanged() } : {};
     const sentence = () => sentenceOf(range, doc.body, doc.documentElement.lang || null);
-    return { place: page && this.#placeOf(page.index, doc.body, range), end, text, rect, sentence, ...marked };
+    return { place: page && this.#placeOf(page.index, doc.body, range), end, text, rect, area: boxAround(rects), sentence, ...marked };
   }
 
   /** The end of the visible part of a highlight; null when it is in another page. */

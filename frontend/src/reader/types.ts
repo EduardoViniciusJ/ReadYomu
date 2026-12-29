@@ -74,6 +74,8 @@ export interface BookSelection {
   printed?: PrintedPages;
   /** Where its end is on the app's screen. */
   rect: DOMRect;
+  /** All of it that is on the app's screen. */
+  area?: DOMRect;
   /** Dragged over or picked with Shift, and already released: the marker mode paints it. */
   markable?: boolean;
   /** One per gesture: true while no other press or key selection came after it. */

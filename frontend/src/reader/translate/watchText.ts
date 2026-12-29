@@ -8,6 +8,8 @@ export const REST_MS = 300;
 export interface TextWatcher {
   /** Off, or something else is over the book: nothing is looked for. */
   isOn(): boolean;
+  /** The balloon has all of the text told, and not only its word. */
+  isWhole(): boolean;
   /** The mouse rests on a text. */
   rest(text: PlacedText): void;
   /** It left the text told last. */
@@ -34,8 +36,8 @@ export function watchText({ watcher, find, paragraphs, inside }: Options) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Where the mouse is. */
   let mouse: { doc: Document; x: number; y: number } | null = null;
-  /** What was told last, and whether the mouse is still on it. Settled, only leaving it brings another. */
-  let told: { isSettled: boolean; boxes: DOMRect[]; isOver: boolean } | null = null;
+  /** What was told last, where all of it and its word are, and whether the mouse is still on it. Settled, only leaving it brings another; `closedWhole` is how the balloon was when Escape took it away. */
+  let told: { isSettled: boolean; whole: DOMRect[]; word: DOMRect[]; isOver: boolean; closedWhole?: boolean } | null = null;
   /** Ctrl alone is held: with another key, or the wheel, it is a shortcut. */
   let ctrlHeld = false;
 
@@ -44,7 +46,7 @@ export function watchText({ watcher, find, paragraphs, inside }: Options) {
     const isParagraph = ctrlHeld && paragraphs;
     const text = find(mouse.doc, mouse, isParagraph);
     if (!text) return;
-    told = { isSettled: isParagraph, boxes: Array.from(text.range.getClientRects?.() ?? []), isOver: true };
+    told = { isSettled: isParagraph, whole: boxesOf(text.range), word: boxesOf(text.spot), isOver: true };
     watcher()?.rest(text);
   };
   const wait = () => {
@@ -62,13 +64,15 @@ export function watchText({ watcher, find, paragraphs, inside }: Options) {
     clearTimeout(timer);
     mouse = null;
     if (told?.isOver) watcher()?.out();
-    if (told) told = { ...told, isOver: false, isSettled: false };
+    if (told) told = { ...told, isOver: false, isSettled: false, closedWhole: undefined };
   };
 
   /** Tells when the mouse leaves the text of the balloon, or comes back. */
   const follow = (x: number, y: number) => {
     if (!told) return;
-    const isOver = told.boxes.some((box) => holds(box, x, y));
+    // The dictionary of a word goes away with it; the translation of a sentence stays over all of it.
+    const boxes = (told.closedWhole ?? watcher()?.isWhole()) ? told.whole : told.word;
+    const isOver = boxes.some((box) => holds(box, x, y));
     if (isOver === told.isOver) return;
     if (isOver) {
       told.isOver = true;
@@ -96,7 +100,7 @@ export function watchText({ watcher, find, paragraphs, inside }: Options) {
     // The balloon closes itself, and nobody else takes the key.
     if (event.key === "Escape") {
       clearTimeout(timer);
-      if (told?.isOver) told.isSettled = true;
+      if (told?.isOver) told = { ...told, isSettled: true, closedWhole: watcher()?.isWhole() };
       else told = null;
       return;
     }
@@ -132,5 +136,7 @@ export function watchText({ watcher, find, paragraphs, inside }: Options) {
     },
   };
 }
+
+const boxesOf = (range: Range) => Array.from(range.getClientRects?.() ?? []);
 
 const isSelecting = (doc: Document) => doc.getSelection()?.isCollapsed === false;

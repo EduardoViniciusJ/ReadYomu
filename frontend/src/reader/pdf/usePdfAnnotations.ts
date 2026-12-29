@@ -2,6 +2,7 @@ import { type MouseEvent, type RefObject, useCallback, useEffect, useRef, useSta
 import type { Highlight } from "../../contracts";
 import { readable, textRects } from "../annotations/quote";
 import { createGesture } from "../marker/gesture";
+import { boxAround } from "../translate/anchor";
 import type { BookSelection, BookViewProps, ShownAnnotation } from "../types";
 import { MAX_PAGES, movedIn, placeOf } from "./highlights";
 import { layersOf, pageIndex, pointIn, sheetOf } from "./sheets";
@@ -190,7 +191,8 @@ function pagesOf(scroller: HTMLElement, range: Range): number[] {
 
 function selectionOf(scroller: HTMLElement, range: Range, pages: number[], layers: HTMLElement[]): BookSelection | null {
   const rects = textRects(range);
-  const rect = rects.filter((one) => isOnScreen(one, scroller)).at(-1) ?? rects.at(-1);
+  const onScreen = rects.filter((one) => isOnScreen(one, scroller));
+  const rect = onScreen.at(-1) ?? rects.at(-1);
   if (!rect) return null;
   // The pages in the middle are not drawn, so not even the text is known.
   if (pages.length > MAX_PAGES) return { place: null, whyNot: "errorInvalidAnchor", text: "", rect };
@@ -198,7 +200,7 @@ function selectionOf(scroller: HTMLElement, range: Range, pages: number[], layer
   const place = placeOf(layers, range);
   if (!text || !place) return null;
   const layer = layers.find((one) => one.contains(range.startContainer));
-  return { place, text: place.quote, lines: readable(range), rect, sentence: () => (layer ? sentenceOf(range, layer, null) : "") };
+  return { place, text: place.quote, lines: readable(range), rect, area: onScreen.length > 0 ? boxAround(onScreen) : rect, sentence: () => (layer ? sentenceOf(range, layer, null) : "") };
 }
 
 /** The newest one wins where two meet. */

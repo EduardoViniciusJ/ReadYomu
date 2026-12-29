@@ -51,6 +51,7 @@ import { useAiPanelEntry, useAiSelection } from "./aiReading";
 import { usePassageRequests } from "./annotations/usePassageRequests";
 import { TerminalPanel, useChats } from "./terminal/TerminalPanel";
 import type { TranslationSettings } from "../translation/contracts";
+import { translatesItself } from "./translate/selected";
 import { useTranslationBalloon } from "./translate/useTranslationBalloon";
 import type { ReaderTool } from "./ToolsMenu";
 import { TopBar } from "./TopBar";
@@ -236,6 +237,10 @@ export function Reader({
   const translate = useRef<(selection: BookSelection) => void>(() => {});
   const textLanguage = useBookLanguage(backend, book.id, book.language).language;
   const studied = useReaderWords(backend, book, t);
+  const menuBox = useRef<HTMLDivElement>(null);
+  const balloonBox = useRef<HTMLDivElement>(null);
+  /** Its balloon was closed: the button is the way to have it back. */
+  const [dismissed, setDismissed] = useState<BookSelection | null>(null);
   const annotationMenu = useAnnotationMenu({
     annotations,
     controls,
@@ -243,6 +248,9 @@ export function Reader({
     onPull: pullPassage,
     onCite: citation.cite,
     onTranslate: (selection) => translate.current(selection),
+    translatesItself: (selection) => selection !== dismissed && translatesItself(selection, { hover: translation.hover, from: textLanguage, to: language }),
+    box: menuBox,
+    balloon: balloonBox,
     saveWord: studied.save,
     onExplain: chats
       ? () => {
@@ -315,11 +323,15 @@ export function Reader({
   });
   const speedReading = useSpeedReading({ controls, annotations, settings, onSettings: changeSettings, error: shownError, t });
   const balloon = useTranslationBalloon({
+    selected: annotationMenu.selected,
+    menu: menuBox,
+    box: balloonBox,
+    onDismissed: setDismissed,
     backend,
     saved: translation,
     from: textLanguage,
     to: language,
-    blocked: speedReading.open || covered || annotationMenu.menu !== null || footnote !== null || citation.open || links.asking || !!studied.card,
+    blocked: speedReading.open || covered || (annotationMenu.menu !== null && !annotationMenu.selected) || footnote !== null || citation.open || links.asking || !!studied.card,
     onError: failed,
     onPackage,
     onOpenLink: (url) => void backend.openExternalLink(url).catch(failed),

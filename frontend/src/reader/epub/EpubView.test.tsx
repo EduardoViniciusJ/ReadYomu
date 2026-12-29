@@ -191,7 +191,7 @@ describe("the text under the mouse", () => {
 
   it("is told where there is text; on a link, only its preview opens", async () => {
     const rest = vi.fn();
-    const textWatcher = { isOn: () => true, rest, out: vi.fn(), stay: vi.fn(), close: vi.fn() };
+    const textWatcher = { isOn: () => true, isWhole: () => true, rest, out: vi.fn(), stay: vi.fn(), close: vi.fn() };
     show(epubBackend(SAMPLE_EPUB), book, { textWatcher });
     type Opened = Element & { book?: object };
     const view = await waitFor(() => {

@@ -12,7 +12,7 @@ const entry = (pos: string | null, ...texts: string[]): WordEntry => ({ pos, ipa
 const senses = (entries: WordEntry[], more: Partial<Senses> = {}): Senses => ({ word: "went", base: "go", credit: { name: "Mine", license: null, url: null }, entries, chosen: null, ...more });
 const show = (...found: Senses[]) => {
   const onOpenLink = vi.fn();
-  const { container } = render(<WordSenses found={found} onOpenLink={onOpenLink} t={messages("pt-BR")} />);
+  const { container } = render(<WordSenses found={found} isInside onOpenLink={onOpenLink} t={messages("pt-BR")} />);
   const lines = () => [...container.querySelectorAll("dl > div")].map((line) => line.textContent);
   const heads = () => [...container.querySelectorAll("section > p:first-child")].map((line) => line.textContent);
   return { container, onOpenLink, lines, heads };
@@ -21,7 +21,7 @@ const show = (...found: Senses[]) => {
 it("lists the senses by part of speech, with the base form", () => {
   const { lines, heads } = show(senses([entry("verb", "ir", "partir"), entry(null, "ida"), entry("root", "x")]));
   expect(heads()).toEqual(["went (go)"]);
-  expect(lines()).toEqual(["verboir, partir", "ida", "rootx"]);
+  expect(lines()).toEqual(["verbo: ir, partir", "ida", "root: x"]);
 });
 
 it("points out the sense of the sentence and leaves most of the others for later", () => {
@@ -29,8 +29,8 @@ it("points out the sense of the sentence and leaves most of the others for later
   expect(heads()).toEqual(["bank /ˈbæŋk/"]);
   expect(container.querySelector("mark")?.textContent).toBe("margem");
   // The two nouns are one line, the same translation comes once and the verb is not left out.
-  expect(lines()).toEqual(["substantivomargem, banco, banqueiro, caixa, banca", "verbodepositar"]);
-  fireEvent.click(screen.getByRole("button", { name: "Mais 1" }));
+  expect(lines()).toEqual(["substantivo: margem, banco, banqueiro", "verbo: depositar"]);
+  fireEvent.click(screen.getByRole("button", { name: "Mais 3" }));
   expect(container.textContent).toContain("ribeira (PT) · edge of river or lake");
   fireEvent.click(screen.getByRole("button", { name: "Mostrar menos" }));
   expect(container.textContent).not.toContain("ribeira");
@@ -47,7 +47,21 @@ it("puts the word the sentence used first, without changing the order of the dic
     senses([entry("noun", "serra")], { ...ours, word: "saw", base: null }),
     senses([entry("verb", "ver")], { ...ours, word: "saw", base: "see", chosen: { entry: 0, sense: 0 } }),
   );
+  // One source is enough; the others are one click away.
+  expect(heads()).toEqual(["saw (mine)"]);
+  fireEvent.click(screen.getByRole("button", { name: "Outras fontes" }));
   expect(heads()).toEqual(["saw (mine)", "saw (see)", "saw"]);
+});
+
+it("keeps the words of one source together, and offers another only to who came to the balloon", () => {
+  const saw = [senses([entry("noun", "serra")], { word: "saw", base: null }), senses([entry("verb", "ver")], { word: "saw", base: "see" })];
+  expect(show(...saw).heads()).toEqual(["saw", "saw (see)"]);
+  expect(screen.queryByRole("button", { name: "Outras fontes" })).toBeNull();
+  cleanup();
+  render(<WordSenses found={[...saw, SAMPLE_BANK]} isInside={false} onOpenLink={() => {}} t={messages("pt-BR")} />);
+  expect(screen.queryByRole("button", { name: "Outras fontes" })).toBeNull();
+  // Where it comes from is always there.
+  expect(screen.getAllByText(/Fonte:/)).toHaveLength(2);
 });
 
 it("credits who made the dictionary and opens its page", () => {
@@ -94,7 +108,7 @@ it("says a region only when the translation is always of that region", () => {
     { text: "rato", hint: "animal", region: null },
     { text: "ratinho", hint: "animal", region: "PT" },
     { text: "ratinho", hint: "device", region: "PT" },
-    ...["a", "b", "c", "d"].map((text) => ({ text, hint: null, region: null })),
+    ...["a", "b"].map((text) => ({ text, hint: null, region: null })),
   ];
   const { container } = show(senses([mouse]));
   fireEvent.click(screen.getByRole("button", { name: "Mais 1" }));

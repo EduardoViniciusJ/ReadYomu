@@ -105,6 +105,16 @@ const ONE = `<body><h1>Um</h1><p>A avó disse: “coração 👩‍👩‍👧 a
 const TWO = `<body><h1>Dois</h1><p>Outro capítulo, com outras palavras dentro.</p></body>`;
 
 describe("EpubAnnotations", () => {
+  it("tells where a selection ends and all it takes of the screen", async () => {
+    const { select } = open([ONE, TWO]);
+    Range.prototype.getClientRects = function (this: Range) {
+      return [this.toString().includes("mar") ? new DOMRect(100, 40, 60, 20) : new DOMRect(120, 10, 200, 20)] as unknown as DOMRectList;
+    };
+    const { rect, area } = await select("aberto", "O mar");
+    expect(rect).toMatchObject({ left: 100, top: 40, width: 60, height: 20 });
+    expect(area).toMatchObject({ left: 100, top: 10, width: 220, height: 50 });
+  });
+
   it("tells the place, the text and what is around a selection", async () => {
     const { select } = open([ONE, TWO]);
     const { place, text } = await select("coração 👩‍👩‍👧 aberto");

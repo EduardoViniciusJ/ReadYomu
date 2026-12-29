@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { MessageKey, Messages } from "../../i18n";
 import type { WordSenses as Senses } from "../../translation/contracts";
-import { fewOf, hiddenIn, inOrder, ipaOf, partsOf, startOf, type ShownSense } from "./shownSenses";
+import { fewOf, hiddenIn, inOrder, ipaOf, partsOf, saysSomething, startOf, type ShownSense } from "./shownSenses";
 
 const PARTS: Record<string, MessageKey> = {
   noun: "posNoun",
@@ -21,28 +21,42 @@ const PARTS: Record<string, MessageKey> = {
   proverb: "posProverb",
 };
 
+const LINK = "cursor-pointer underline underline-offset-2 hover:text-foreground";
+
 interface WordSensesProps {
   /** What each dictionary says, in the order they answer. */
   found: Senses[];
+  /** The mouse is over the balloon: there is room for what is not the word. */
+  isInside: boolean;
   /** Opens the page of the credit in the browser. */
   onOpenLink: (url: string) => void;
   t: Messages;
 }
 
 /** The senses of a word. They are only text: React writes them, never as markup. */
-export function WordSenses({ found, onOpenLink, t }: WordSensesProps) {
-  const listed = inOrder(found).filter(({ entries }) => entries.some(({ senses, note, ipa }) => senses.length > 0 || note || ipa));
+export function WordSenses({ found, isInside, onOpenLink, t }: WordSensesProps) {
+  const [all, setAll] = useState(false);
+  const listed = inOrder(found).filter(saysSomething);
   if (listed.length === 0) return null;
+  // A word may have more than one item in the same source.
+  const first = listed.filter(({ credit }) => credit.name === listed[0]?.credit.name);
   return (
-    <div className="space-y-2 border-t border-border pt-2 text-sm wrap-anywhere">
-      {listed.map((senses, at) => (
-        <OneWord key={`${senses.credit.name} ${senses.base ?? ""} ${at}`} senses={senses} onOpenLink={onOpenLink} t={t} />
+    <div className="space-y-2 text-sm wrap-anywhere">
+      {(all ? listed : first).map((senses, at) => (
+        <OneWord key={`${senses.credit.name} ${senses.base ?? ""} ${at}`} senses={senses} onOpenLink={onOpenLink} t={t}>
+          {/* In the line of the last credit, not to change the height under the mouse. */}
+          {isInside && !all && first.length < listed.length && at === first.length - 1 && (
+            <button type="button" className={LINK} onClick={() => setAll(true)}>
+              {t.sensesOthers}
+            </button>
+          )}
+        </OneWord>
       ))}
     </div>
   );
 }
 
-function OneWord({ senses, onOpenLink, t }: { senses: Senses } & Omit<WordSensesProps, "found">) {
+function OneWord({ senses, onOpenLink, children, t }: { senses: Senses; children?: ReactNode } & Omit<WordSensesProps, "found" | "isInside">) {
   const { word, base, credit, entries } = senses;
   const [whole, setWhole] = useState(false);
   const parts = partsOf(senses);
@@ -61,9 +75,9 @@ function OneWord({ senses, onOpenLink, t }: { senses: Senses } & Omit<WordSenses
       {parts.length > 0 && (
         <dl className="space-y-0.5">
           {(whole ? parts : few).map(({ pos, senses }) => (
-            <div key={pos} className="flex gap-2">
-              {pos && <dt className="shrink-0 text-muted-foreground italic">{nameOf(pos, t)}</dt>}
-              <dd className="min-w-0">
+            <div key={pos}>
+              {pos && <dt className="inline text-muted-foreground italic">{nameOf(pos, t)}: </dt>}
+              <dd className={whole ? undefined : "inline"}>
                 {whole ? <Explained senses={senses} t={t} /> : senses.map((sense, at) => <Sense key={at} sense={sense} last={at === senses.length - 1} t={t} />)}
               </dd>
             </div>
@@ -78,10 +92,11 @@ function OneWord({ senses, onOpenLink, t }: { senses: Senses } & Omit<WordSenses
       <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground">
         <Credit credit={credit} onOpenLink={onOpenLink} t={t} />
         {(hidden > 0 || long || whole) && (
-          <button type="button" className="cursor-pointer underline underline-offset-2 hover:text-foreground" aria-expanded={whole} onClick={() => setWhole(!whole)}>
+          <button type="button" className={LINK} aria-expanded={whole} onClick={() => setWhole(!whole)}>
             {whole ? t.sensesFewer : hidden > 0 ? t.sensesMore.replace("{n}", String(hidden)) : t.sensesAll}
           </button>
         )}
+        {children}
       </p>
     </section>
   );
@@ -122,13 +137,13 @@ function Explained({ senses, t }: { senses: ShownSense[]; t: Messages }) {
   );
 }
 
-function Credit({ credit: { name, license, url }, onOpenLink, t }: { credit: Senses["credit"] } & Omit<WordSensesProps, "found">) {
+function Credit({ credit: { name, license, url }, onOpenLink, t }: { credit: Senses["credit"] } & Omit<WordSensesProps, "found" | "isInside">) {
   const text = [name, license].filter(Boolean).join(", ");
   return (
     <span>
       {t.sensesFrom}{" "}
       {url ? (
-        <button type="button" className="cursor-pointer underline underline-offset-2 hover:text-foreground" onClick={() => onOpenLink(url)}>
+        <button type="button" className={LINK} onClick={() => onOpenLink(url)}>
           {text}
         </button>
       ) : (

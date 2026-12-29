@@ -1,8 +1,6 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Messages } from "../../i18n";
-import type { DictionaryStore, TranslationSettings, TranslationStore } from "../../translation/contracts";
-import { sentencesIn } from "../speech/sentences";
-import { primaryLanguage } from "../speech/voices";
+import type { TranslationSettings, TranslationStore, TranslatorId } from "../../translation/contracts";
 import { markRange } from "../textMatch";
 import type { BookSelection } from "../types";
 import type { NotePlace } from "../../contracts";
@@ -11,16 +9,18 @@ import type { SaveWord as Save } from "../vocabulary/useSaveWord";
 import { SaveWord } from "./SaveWord";
 import type { PlacedText } from "./textAt";
 import { TranslationBalloon } from "./TranslationBalloon";
-import { useAnswer } from "./useAnswer";
+import { type Answer, useAnswer } from "./useAnswer";
+import { isSameLanguage, selectedText, translatesItself } from "./selected";
 import type { TextWatcher } from "./watchText";
-import { useWordSenses } from "./useWordSenses";
-import { wordAt } from "./wordAt";
+import { useWordAnswer, type WordStore } from "./useWordAnswer";
 
 /** Time to go from the text to the balloon. */
 export const LEAVE_MS = 250;
+/** A selection made with the keys, or with more clicks, is still growing before this. */
+export const SETTLED_MS = 250;
 export const TRANSLATED_MARK = "translated";
 
-export type BalloonStore = Pick<TranslationStore, "translate" | "listTranslators" | "setTranslator" | "setTranslationHover"> & Pick<DictionaryStore, "lookUpWord">;
+export type BalloonStore = WordStore & Pick<TranslationStore, "listTranslators" | "setTranslator" | "setTranslationHover">;
 
 interface Options {
   backend: BalloonStore;
@@ -30,6 +30,13 @@ interface Options {
   to: string;
   /** Something else is over the book, or has the mouse. */
   blocked: boolean;
+  /** What is selected, with its menu open. */
+  selected: BookSelection | null;
+  menu: RefObject<HTMLElement | null>;
+  /** Gets the balloon, for its menu to know it. */
+  box?: RefObject<HTMLDivElement | null>;
+  /** The balloon of the selection was closed, and the selection is still there. */
+  onDismissed?: (selection: BookSelection) => void;
   onError: (reason: unknown) => void;
   onPackage?: () => void;
   /** Opens the page of a dictionary in the browser. */
@@ -40,38 +47,42 @@ interface Options {
 }
 
 interface Target {
+  /** What opened it: the balloon of a selection goes away with it, and the one of a button is closed by the user. */
+  by: "mouse" | "selection" | "button";
   sentences: string[];
   word: string | null;
   rect: DOMRect;
-  /** In the page; null for a selection, which is already marked. */
+  /** Only of a selection. */
+  end?: DOMRect;
+  /** All of it in the page, and its word; null for a selection, which is already marked. */
   range: Range | null;
+  spot: Range | null;
   place: () => NotePlace | null;
 }
 
 /** Which text the balloon translates, and until when it stays. */
-export function useTranslationBalloon({ backend, saved, from, to, blocked, onError, onPackage, onOpenLink, saveWord, t }: Options) {
+export function useTranslationBalloon({ backend, saved, from, to, blocked, selected, menu, box, onDismissed, onError, onPackage, onOpenLink, saveWord, t }: Options) {
   const [target, setTarget] = useState<Target | null>(null);
   /** The notice of the online translators is over the page, and the balloon waits under it. */
   const [asking, setAsking] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const sameLanguage = from !== null && primaryLanguage(from) === primaryLanguage(to);
-  const answer = useAnswer(backend, useMemo(() => (target && !sameLanguage ? { ...target, from, to } : null), [target, sameLanguage, from, to]), saved.translator);
+  const sameLanguage = isSameLanguage(from, to);
+  const shown = useShown({ backend, target, from, to, sameLanguage, translator: saved.translator });
 
-  // Also when nobody could translate: the dictionaries need no internet.
-  const isWord = target?.word && from && !sameLanguage && !answer.pending;
-  const listed = useWordSenses(backend, isWord ? { word: target.word ?? "", from, to, translation: answer.text || null } : null);
-  const found = [listed ?? [], answer.senses ?? []].flat();
-
+  const by = target?.by;
+  const latest = useRef({ by, selected, onDismissed, isWhole: shown.isWhole, isOn: false, out: () => {} });
+  latest.current = { ...latest.current, by, selected, onDismissed, isWhole: shown.isWhole };
   const close = useCallback(() => {
     clearTimeout(timer.current);
+    const { by, selected, onDismissed } = latest.current;
+    if (by === "selection" && selected) onDismissed?.(selected);
     setTarget(null);
     setAsking(false);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
   const stay = useCallback(() => clearTimeout(timer.current), []);
-  const range = target?.range ?? null;
-  useMark(range);
-  const isPinned = target !== null && range === null;
+  useMark((shown.isWhole ? target?.range : shown.isReady && target?.spot) || null);
+  const isPinned = target !== null && by !== "mouse";
   const out = useCallback(() => {
     clearTimeout(timer.current);
     // What the user asked for with a button stays until it is closed.
@@ -82,19 +93,19 @@ export function useTranslationBalloon({ backend, saved, from, to, blocked, onErr
     setAsking(asking);
   }, []);
 
-  const isOn = saved.hover && !blocked && !sameLanguage && !isPinned && !asking;
+  const isOn = saved.hover && !blocked && !sameLanguage && !isPinned && !asking && !selected;
   useEffect(() => {
     if (blocked) close();
   }, [blocked, close]);
 
-  const latest = useRef({ isOn, out });
-  latest.current = { isOn, out };
+  latest.current = { ...latest.current, isOn, out };
   const watcher = useMemo(
     (): TextWatcher => ({
       isOn: () => latest.current.isOn,
+      isWhole: () => latest.current.isWhole,
       rest: (text) => {
         stay();
-        setTarget((current) => (current && isSame(current, text) ? current : { ...text }));
+        setTarget((current) => (current && isSame(current, text) ? current : { ...text, by: "mouse" }));
       },
       out: () => latest.current.out(),
       stay,
@@ -107,25 +118,63 @@ export function useTranslationBalloon({ backend, saved, from, to, blocked, onErr
     close();
     backend.setTranslationHover(!saved.hover).catch(onError);
   };
-  const translate = ({ text, lines = text, rect, place }: BookSelection) => {
-    stay();
-    const sentences = sentencesIn(lines, from);
-    const [only = ""] = sentences;
-    const word = sentences.length === 1 ? wordAt(only, 0, from) : null;
-    setTarget({ sentences, word: word?.[1] === only.length ? only : null, rect, range: null, place: () => place && pointOf(place) });
-  };
-
-  const save = target?.word && saveWord && !sameLanguage && !answer.pending && (
-    <SaveWord key={JSON.stringify([target.word, target.sentences])} word={target.word} sentence={target.sentences[0] ?? ""} found={found} place={target.place} saveWord={saveWord} t={t} />
+  const open = useCallback(
+    (selection: BookSelection, by: Target["by"]) => {
+      const { rect: end, area = end, place } = selection;
+      stay();
+      setTarget({ ...selectedText(selection, from), by, rect: area, end, range: null, spot: null, place: () => place && pointOf(place) });
+    },
+    [from, stay],
   );
-  const balloon: ReactNode = target && !blocked && (
-    <TranslationBalloon answer={answer} found={found} onOpenLink={onOpenLink} sameLanguage={sameLanguage} rect={target.rect} to={to} backend={backend} saved={saved} asking={asking} onAsking={onAsking} onStay={stay} onOut={out} onClose={close} onPackage={onPackage} save={save || null} t={t} />
+  const translate = (selection: BookSelection) => open(selection, "button");
+  const { hover } = saved;
+  const itself = useMemo(() => (selected && translatesItself(selected, { hover, from, to }) ? selected : null), [selected, hover, from, to]);
+  useEffect(() => {
+    if (itself) {
+      const settled = setTimeout(() => open(itself, "selection"), SETTLED_MS);
+      return () => clearTimeout(settled);
+    }
+    if (latest.current.by === "selection") close();
+  }, [itself, open, close]);
+
+  const { answer, found, isWhole, isReady } = shown;
+  const save = target?.word && saveWord && !sameLanguage && !answer.pending && (
+    <SaveWord key={JSON.stringify([target.word, target.sentences])} word={target.word} sentence={target.sentences[0] ?? ""} found={found} alone={isWhole ? null : answer.text || null} place={target.place} saveWord={saveWord} t={t} />
+  );
+  const balloon: ReactNode = target && isReady && !blocked && (
+    <TranslationBalloon box={box} isSmall={!isWhole} menu={by === "selection" ? menu : undefined} answer={answer} found={found} onOpenLink={onOpenLink} sameLanguage={sameLanguage} rect={target.rect} end={target.end} to={to} backend={backend} saved={saved} asking={asking} onAsking={onAsking} onStay={stay} onOut={out} onClose={close} onPackage={onPackage} save={save || null} t={t} />
   );
   return { balloon, watcher, translate, toggle, close };
 }
 
-const isSame = ({ sentences, word, range }: Target, next: PlacedText) =>
-  range !== null && word === next.word && sentences.join() === next.sentences.join() && range.startContainer === next.range.startContainer && range.startOffset === next.range.startOffset;
+interface Asked extends Pick<Options, "backend" | "from" | "to"> {
+  target: Target | null;
+  sameLanguage: boolean;
+  translator: TranslatorId;
+}
+
+/** What the balloon shows: only the word or, when nobody knows it, the whole text around it. */
+function useShown({ backend, target, from, to, sameLanguage, translator }: Asked) {
+  const word = sameLanguage ? null : (target?.word ?? null);
+  const known = useWordAnswer(backend, word ? { word, from, to } : null, translator);
+  const text = target && JSON.stringify([translator, target.sentences]);
+  /** The text shown whole last: it stays while another word of it is looked for. */
+  const [last, setLast] = useState<string | null>(null);
+  const isSettled = !word || known.state === "known" || known.state === "unknown";
+  const isWhole = !word || known.state === "unknown" || (!isSettled && last === text);
+  useEffect(() => {
+    if (isSettled) setLast(isWhole ? text : null);
+  }, [isSettled, isWhole, text]);
+  const whole = useAnswer(backend, useMemo(() => (target && isWhole && !sameLanguage ? { sentences: target.sentences, from, to } : null), [target, isWhole, sameLanguage, from, to]), translator);
+  if (isWhole) return { answer: whole, found: [], isWhole, isReady: true };
+  const answer: Answer = { ...whole, text: known.alone ?? "", pending: known.state === "waiting", translator: known.translator, skipped: known.skipped };
+  return { answer, found: known.found, isWhole, isReady: known.state !== "looking" };
+}
+
+const isSame = ({ sentences, word, range, spot }: Target, next: PlacedText) =>
+  word === next.word && sentences.join() === next.sentences.join() && startsWith(range, next.range) && (!word || startsWith(spot, next.spot));
+
+const startsWith = (one: Range | null, other: Range) => one?.startContainer === other.startContainer && one.startOffset === other.startOffset;
 
 /** Underlines what is translated, in the page of the book. */
 function useMark(range: Range | null) {

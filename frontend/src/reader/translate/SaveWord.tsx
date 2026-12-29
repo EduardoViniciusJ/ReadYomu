@@ -9,19 +9,21 @@ interface SaveWordProps {
   sentence: string;
   /** What each dictionary says of it. */
   found: WordSenses[];
+  /** Its translation, when none of them has it. Never by the model, which gets a word alone wrong too often. */
+  alone: string | null;
   place: () => NotePlace | null;
   saveWord: Save;
   t: Messages;
 }
 
 /** Keeps the word of the balloon, with its sentence, its sense and its place. */
-export function SaveWord({ word, sentence, found, place, saveWord, t }: SaveWordProps) {
+export function SaveWord({ word, sentence, found, alone, place, saveWord, t }: SaveWordProps) {
   const at = place();
   if (!at) return null;
-  return <SaveWordButton word={() => ({ word, sentence, translation: senseOf(found), place: at })} saveWord={saveWord} t={t} />;
+  return <SaveWordButton word={() => ({ word, sentence, translation: senseOf(found) ?? alone, place: at })} saveWord={saveWord} t={t} />;
 }
 
-/** The sense the source points out or, without one, the first. Never the word alone by the model. */
+/** The sense the source points out or, without one, the first. */
 function senseOf(found: WordSenses[]): string | null {
   for (const { chosen, entries } of found) {
     if (chosen) return entries[chosen.entry]?.senses[chosen.sense]?.text ?? null;

@@ -11,8 +11,8 @@ const place = { segment: 2, offset: 40, anchor: { cfi: "epubcfi(/6/4)" } };
 const sense = (text: string) => ({ text, hint: null, region: null });
 const senses = (chosen: WordSenses["chosen"]): WordSenses => ({ word: "road", base: null, credit: { name: "x", license: null, url: null }, entries: [{ pos: "noun", ipa: null, note: null, senses: [sense("rua"), sense("estrada")] }], chosen });
 
-function show(found: WordSenses[], saveWord = vi.fn<Save>(async () => ({ status: "saved" }) as Awaited<ReturnType<Save>>), at: typeof place | null = place) {
-  render(<SaveWord word="road" sentence="One road." found={found} place={() => at} saveWord={saveWord} t={t} />);
+function show(found: WordSenses[], alone: string | null = null, saveWord = vi.fn<Save>(async () => ({ status: "saved" }) as Awaited<ReturnType<Save>>), at: typeof place | null = place) {
+  render(<SaveWord word="road" sentence="One road." found={found} alone={alone} place={() => at} saveWord={saveWord} t={t} />);
   return saveWord;
 }
 const save = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: t.saveWord })));
@@ -27,13 +27,19 @@ it("saves the word with its sentence, place and the sense in evidence", async ()
   }
 });
 
+it("saves the translation of the word when nobody has its senses", async () => {
+  const saveWord = show([], "estrada");
+  await save();
+  expect(saveWord.mock.calls[0]?.[0].translation).toBe("estrada");
+});
+
 it("says why it was not saved", async () => {
-  show([], vi.fn(async () => Promise.reject({ code: "database_unavailable" })));
+  show([], null, vi.fn(async () => Promise.reject({ code: "database_unavailable" })));
   await save();
   expect(screen.getByRole("alert").textContent).not.toBe("");
 });
 
 it("has no button where the book cannot tell the place", () => {
-  show([], undefined, null);
+  show([], null, undefined, null);
   expect(screen.queryByRole("button")).toBeNull();
 });

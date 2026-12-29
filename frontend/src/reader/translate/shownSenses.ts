@@ -13,8 +13,8 @@ export interface ShownPart {
   senses: ShownSense[];
 }
 
-/** How many senses come with the one of the sentence before the reader asks for all. */
-export const FEW = 5;
+/** How many senses of each part of speech, so that each one takes a line, before the reader asks for all. */
+export const FEW = 3;
 
 /** The same translation once more: of a region only when it always is. */
 function join(known: ShownSense, { hint, region }: Pick<ShownSense, "hint" | "region">, used: boolean) {
@@ -40,17 +40,10 @@ export function partsOf({ entries, chosen }: WordSenses): ShownPart[] {
   return parts.filter(({ senses }) => senses.length > 0);
 }
 
-/** The one of the sentence and a few more, the first of each part of speech before the second of any. */
+/** The first of each part of speech; the one of the sentence comes before them. */
 export function fewOf(parts: ShownPart[]): ShownPart[] {
-  const others = parts.flatMap(({ senses }) => senses.filter(({ chosen }) => !chosen).map((sense, turn) => ({ sense, turn })));
-  others.sort((a, b) => a.turn - b.turn);
-  const few = new Set(others.slice(0, FEW).map(({ sense }) => sense));
-  return parts
-    .map(({ pos, senses }) => {
-      const kept = senses.filter((sense) => sense.chosen || few.has(sense));
-      return { pos, senses: kept.sort((a, b) => Number(b.chosen) - Number(a.chosen)) };
-    })
-    .filter(({ senses }) => senses.length > 0);
+  const usedFirst = (senses: ShownSense[]) => [...senses].sort((a, b) => Number(b.chosen) - Number(a.chosen));
+  return parts.map(({ pos, senses }) => ({ pos, senses: usedFirst(senses).slice(0, FEW) }));
 }
 
 /** Most pronunciations in the first line. */
@@ -72,6 +65,12 @@ const count = (parts: ShownPart[]) => parts.reduce((sum, { senses }) => sum + se
 
 /** How many senses `few` leaves out of `parts`. */
 export const hiddenIn = (parts: ShownPart[], few: ShownPart[]) => count(parts) - count(few);
+
+/** Whether there is anything to show of it. */
+export const saysSomething = ({ entries }: WordSenses) => entries.some(({ senses, note, ipa }) => senses.length > 0 || note || ipa);
+
+/** Whether it tells what the word means: a pronunciation alone does not. */
+export const hasMeaning = ({ entries }: WordSenses) => entries.some(({ senses, note }) => senses.length > 0 || note);
 
 /** The word the sentence used first: `saw` is `see` in most of them. Within one dictionary, so the order of the dictionaries stays. */
 export function inOrder(found: WordSenses[]): WordSenses[] {

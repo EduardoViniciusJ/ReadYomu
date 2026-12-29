@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Popover, PopoverAnchor, PopoverContent } from "../../components/ui/popover";
 import type { Point } from "../../canvas/model";
 import type { Highlight, HighlightColor, NotePlace } from "../../contracts";
@@ -6,6 +6,7 @@ import type { Messages } from "../../i18n";
 import type { BookSelection, ShownAnnotation } from "../types";
 import { CiteButton } from "../citation/CiteButton";
 import { ExplainButton } from "../explain/ExplainButton";
+import { hasWords } from "../translate/selected";
 import { TranslateButton } from "../translate/TranslateButton";
 import { savable } from "../vocabulary/savable";
 import { SaveWordButton } from "../vocabulary/SaveWordButton";
@@ -37,13 +38,18 @@ interface AnnotationMenuProps {
   onTranslate?: (selection: BookSelection) => void;
   /** Keeps a selected word to study. */
   saveWord?: SaveWord;
+  /** Gets the menu, for the balloon to keep clear of it. */
+  box?: RefObject<HTMLDivElement | null>;
+  /** The balloon with the translation, open with the menu: using it does not close the menu. */
+  balloon?: RefObject<HTMLElement | null>;
   t: Messages;
 }
 
 /** The menu over the book. Give it a `key` per target, so each one starts fresh. */
-export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull, onExplain, onCite, onTranslate, saveWord, t }: AnnotationMenuProps) {
+export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull, onExplain, onCite, onTranslate, saveWord, box, balloon, t }: AnnotationMenuProps) {
   const anchor = useRef({ getBoundingClientRect: () => target.rect });
-  const content = useRef<HTMLDivElement>(null);
+  const own = useRef<HTMLDivElement>(null);
+  const content = box ?? own;
   const [writing, setWriting] = useState(target.kind === "here");
   // A note half written is not lost by a click outside.
   const changed = useRef(false);
@@ -94,7 +100,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
     />
   );
 
-  const translate = onTranslate && target.kind === "selection" && /[\p{L}\p{N}]/u.test(target.selection.text) && (
+  const translate = onTranslate && target.kind === "selection" && hasWords(target.selection.text) && (
     <TranslateButton
       onClick={() => {
         onClose(false);
@@ -117,6 +123,8 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
   const leave = () => {
     if (!changed.current) onClose(false);
   };
+  /** In the balloon, or in the notice it opens. */
+  const isInBalloon = (at: EventTarget | null) => balloon?.current?.contains(at as Node) || (at instanceof Element && at.closest("[role=alertdialog]") !== null);
   const latestLeave = useRef(leave);
   latestLeave.current = leave;
   useEffect(() => {
@@ -126,7 +134,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
     const left = () => latestLeave.current();
     // The book moves away under the menu.
     const scrolled = (event: Event) => {
-      if (!content.current?.contains(event.target as Node)) left();
+      if (!content.current?.contains(event.target as Node) && !balloon?.current?.contains(event.target as Node)) left();
     };
     window.addEventListener("blur", left);
     window.addEventListener("scroll", scrolled, true);
@@ -134,7 +142,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
       window.removeEventListener("blur", left);
       window.removeEventListener("scroll", scrolled, true);
     };
-  }, [target.kind, writing]);
+  }, [target.kind, writing, content, balloon]);
 
   // Deleted, or not listed yet.
   if ((target.kind === "highlight" && !highlight) || (target.kind === "note" && !note)) return null;
@@ -156,7 +164,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
           event.preventDefault();
           onClose(true);
         }}
-        onInteractOutside={leave}
+        onInteractOutside={({ target }) => !isInBalloon(target) && leave()}
       >
         {writing ? (
           <NoteForm
@@ -193,7 +201,7 @@ function useMenuKeys(on: boolean, content: { current: HTMLElement | null }, onKe
     if (!on) return;
     const pressed = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.repeat) return;
-      if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, [role=alertdialog]")) return;
       const inside = content.current?.contains(document.activeElement);
       if (event.key === "Tab" && !inside) content.current?.querySelector("button")?.focus();
       else if (!latest.current(event.key.toLowerCase())) return;
