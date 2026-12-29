@@ -128,6 +128,7 @@ export function PdfView(props: BookViewProps) {
       pageView={pageView}
       onPageView={changePageView}
       highlights={props.highlights}
+      vocabulary={props.vocabulary}
       notes={props.notes}
       onSelection={props.onSelection}
       onAnnotation={props.onAnnotation}

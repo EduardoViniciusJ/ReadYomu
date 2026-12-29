@@ -5,11 +5,13 @@ import { createGesture } from "../marker/gesture";
 import type { BookSelection, BookViewProps, ShownAnnotation } from "../types";
 import { MAX_PAGES, movedIn, placeOf } from "./highlights";
 import { layersOf, pageIndex, pointIn, sheetOf } from "./sheets";
+import { sentenceOf } from "../vocabulary/sentenceOf";
+import { createWordPainter } from "../vocabulary/wordPainter";
 
 /** The menu of a selection follows the text this long after the scrolling stops. */
 const SETTLED = 200;
 
-type Options = Pick<BookViewProps, "highlights" | "onSelection" | "onAnnotation" | "onHighlightMoved">;
+type Options = Pick<BookViewProps, "highlights" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "vocabulary">;
 
 /** Selecting text in the pages and finding the highlights on screen. */
 export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, options: Options) {
@@ -118,6 +120,14 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
     }
   }, [highlights, textTurn, scroller, report]);
 
+  const [painter] = useState(createWordPainter);
+  const words = options.vocabulary?.words;
+  useEffect(() => {
+    const layers = scroller.current?.querySelectorAll<HTMLElement>(".pdf-text-layer[data-text-ready]") ?? [];
+    painter.paint(Array.from(layers), words ?? []);
+  }, [words, textTurn, scroller, painter]);
+  useEffect(() => () => painter.clear(), [painter]);
+
   return {
     held,
     onTextReady: useCallback(() => setTextTurn((turn) => turn + 1), []),
@@ -136,7 +146,10 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
       const id = highlightAt(target.closest("[data-page]"), event, highlights);
       const shown = id === null ? null : shownHighlight(scroller.current, id);
       if (shown) options.onAnnotation(shown);
-      return shown !== null;
+      if (shown) return true;
+      const word = painter.wordAt(document, event.clientX, event.clientY);
+      if (word) options.vocabulary?.onWord(word.word, word.rect);
+      return word !== null;
     },
     clearSelection: useCallback(() => {
       selecting.current = false;
@@ -183,7 +196,9 @@ function selectionOf(scroller: HTMLElement, range: Range, pages: number[], layer
   if (pages.length > MAX_PAGES) return { place: null, whyNot: "errorInvalidAnchor", text: "", rect };
   const text = readable(range, " ");
   const place = placeOf(layers, range);
-  return text && place ? { place, text: place.quote, lines: readable(range), rect } : null;
+  if (!text || !place) return null;
+  const layer = layers.find((one) => one.contains(range.startContainer));
+  return { place, text: place.quote, lines: readable(range), rect, sentence: () => (layer ? sentenceOf(range, layer, null) : "") };
 }
 
 /** The newest one wins where two meet. */

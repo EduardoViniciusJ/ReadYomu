@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import { Button } from "../../components/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "../../components/ui/popover";
 import type { Messages } from "../../i18n";
@@ -28,11 +28,13 @@ interface TranslationBalloonProps {
   onClose: () => void;
   /** Goes to where the offline package is downloaded. */
   onPackage?: () => void;
+  /** The button that keeps the word. */
+  save?: ReactNode;
   t: Messages;
 }
 
 /** The translation over the page. The keyboard stays in the book. */
-export function TranslationBalloon({ answer, sameLanguage = false, rect, to, backend, saved, asking, onAsking, onStay, onOut, onClose, onPackage, t }: TranslationBalloonProps) {
+export function TranslationBalloon({ answer, sameLanguage = false, rect, to, backend, saved, asking, onAsking, onStay, onOut, onClose, onPackage, save, t }: TranslationBalloonProps) {
   const anchor = useMemo(() => ({ current: { getBoundingClientRect: () => rect } }), [rect]);
   const content = useRef<HTMLDivElement>(null);
   // A click on the book lands in its frame: the window only loses the focus.
@@ -80,6 +82,7 @@ export function TranslationBalloon({ answer, sameLanguage = false, rect, to, bac
           {!sameLanguage && <TranslatorPicker backend={backend} saved={saved} onAsking={onAsking} t={t} />}
           {notice?.action === "retry" && <Button onClick={answer.retry}>{t.updateRetry}</Button>}
           {notice?.action === "package" && onPackage && <Button onClick={onPackage}>{t.balloonDownload}</Button>}
+          {save}
         </div>
       </PopoverContent>
     </Popover>

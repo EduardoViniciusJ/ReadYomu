@@ -23,6 +23,7 @@ import { sampleNotebook } from "./sampleNotebook";
 import { sampleCanvas } from "./sampleCanvas";
 import { sampleChats } from "./sampleChats";
 import { sampleColorNames } from "./sampleColorNames";
+import { sampleVocabulary } from "./sampleVocabulary";
 import { sampleCitation } from "./sampleCitation";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
@@ -231,6 +232,7 @@ export function sampleBackend(count: number): Backend {
     },
     ...sampleAnnotations(),
     ...sampleColorNames(),
+    ...sampleVocabulary((id) => books.find((book) => book.id === id)),
     ...sampleNotebook(),
     getPdfView: async (bookId) => pdfViews.get(bookId) ?? { cropMargins: false, splitPages: false, turn: 0, pageTurns: [], content: null },
     setPdfView: async (bookId, view) => void pdfViews.set(bookId, view),

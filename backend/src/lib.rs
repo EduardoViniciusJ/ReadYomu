@@ -40,6 +40,7 @@ mod speech_language;
 pub mod store;
 pub mod translation;
 pub mod update;
+pub mod vocabulary_export;
 mod voice_genders;
 mod whole_file;
 mod window;
@@ -116,6 +117,12 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::annotations::create_note,
             ipc::annotations::edit_note,
             ipc::annotations::delete_note,
+            ipc::vocabulary::save_word,
+            ipc::vocabulary::list_words,
+            ipc::vocabulary::update_word,
+            ipc::vocabulary::set_word_learned,
+            ipc::vocabulary::delete_word,
+            ipc::vocabulary::export_vocabulary,
             ipc::ai_edits::undo_note_edit,
             ipc::ai_edits::undo_highlight_edit,
             ipc::annotations::export_notes_markdown,

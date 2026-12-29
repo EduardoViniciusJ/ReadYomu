@@ -8,6 +8,8 @@ import { createGesture } from "../marker/gesture";
 import type { BookSelection, BookViewProps, ShownAnnotation } from "../types";
 import { drawHighlight } from "./highlightDrawing";
 import type { Places } from "./places";
+import { sentenceOf } from "../vocabulary/sentenceOf";
+import { createWordPainter } from "../vocabulary/wordPainter";
 
 /** Chapters looked at, nearest first, when the text left its own. */
 const NEIGHBORS = [1, -1, 2, -2];
@@ -18,7 +20,7 @@ export interface NoteMark {
   top: number;
 }
 
-type Listeners = Pick<BookViewProps, "onSelection" | "onAnnotation" | "onHighlightMoved" | "onHighlightLost">;
+type Listeners = Pick<BookViewProps, "onSelection" | "onAnnotation" | "onHighlightMoved" | "onHighlightLost" | "vocabulary">;
 
 interface Page {
   index: number;
@@ -37,6 +39,8 @@ export class EpubAnnotations {
   /** Already looked for, so a text that is not there is not looked for at every page. */
   #lookedFor = new Set<string>();
   #selecting = false;
+  /** Underlines the saved words of the chapter on screen. */
+  readonly #words = createWordPainter();
   /** Says whether the selection is one the marker mode may paint. */
   readonly #gesture = createGesture();
   #closed = false;
@@ -57,6 +61,13 @@ export class EpubAnnotations {
 
   close() {
     this.#closed = true;
+    this.#words.clear();
+  }
+
+  /** The saved words changed, or another chapter came. */
+  paintWords() {
+    const bodies = (this.view.renderer?.getContents() ?? []).flatMap(({ doc }) => doc?.body ?? []);
+    this.#words.paint(bodies, this.listeners().vocabulary?.words ?? []);
   }
 
   /** The saved ones changed. */
@@ -96,7 +107,13 @@ export class EpubAnnotations {
       const [id] = this.#page()?.overlayer.hitTest(event) ?? [];
       const shown = id && this.#shown(id);
       if (shown) return this.listeners().onAnnotation(shown);
-      const { left, scale } = this.#frame(doc);
+      const { left, top, scale } = this.#frame(doc);
+      const word = this.#dismissing ? null : this.#words.wordAt(doc, event.clientX, event.clientY);
+      if (word) {
+        const { rect } = word;
+        const onApp = new DOMRect(left + rect.left * scale, top + rect.top * scale, rect.width * scale, rect.height * scale);
+        return this.listeners().vocabulary?.onWord(word.word, onApp);
+      }
       if (!this.#dismissing) this.onEmptyClick(left + event.clientX * scale);
     });
   }
@@ -169,6 +186,7 @@ export class EpubAnnotations {
       this.#ranges.clear();
       this.#drawn.clear();
       this.#painted = page.doc;
+      this.paintWords();
     }
     const here = this.#highlights.filter((highlight) => this.places.find(startOf(highlight)).index === page.index);
     for (const id of this.#drawn) {
@@ -307,7 +325,8 @@ export class EpubAnnotations {
     // Rust cuts its raw text: the end comes from there, not from the readable text.
     const end = page && span ? this.places.locate({ index: page.index, offset: span.end }) : undefined;
     const marked = this.#gesture.markable() ? { markable: true, unchanged: this.#gesture.unchanged() } : {};
-    return { place: page && this.#placeOf(page.index, doc.body, range), end, text, rect, ...marked };
+    const sentence = () => sentenceOf(range, doc.body, doc.documentElement.lang || null);
+    return { place: page && this.#placeOf(page.index, doc.body, range), end, text, rect, sentence, ...marked };
   }
 
   /** The end of the visible part of a highlight; null when it is in another page. */

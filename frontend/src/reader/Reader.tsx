@@ -78,6 +78,7 @@ import { useMarkerMode } from "./marker/useMarkerMode";
 import { typing, useShortcuts } from "./useShortcuts";
 import { useFullScreen } from "./useWindow";
 import { BOOK_VIEWS } from "./views";
+import { useReaderWords } from "./vocabulary/useReaderWords";
 
 const NO_AI: AiSettings = { last: null, paths: { claude: null, codex: null, opencode: null } };
 
@@ -234,6 +235,7 @@ export function Reader({
   /** Set below: the balloon waits for whatever opens over the book. */
   const translate = useRef<(selection: BookSelection) => void>(() => {});
   const textLanguage = useBookLanguage(backend, book.id, book.language).language;
+  const studied = useReaderWords(backend, book, t);
   const annotationMenu = useAnnotationMenu({
     annotations,
     controls,
@@ -241,6 +243,7 @@ export function Reader({
     onPull: pullPassage,
     onCite: citation.cite,
     onTranslate: (selection) => translate.current(selection),
+    saveWord: studied.save,
     onExplain: chats
       ? () => {
           tellAi.hold();
@@ -316,9 +319,10 @@ export function Reader({
     saved: translation,
     from: textLanguage,
     to: language,
-    blocked: speedReading.open || covered || annotationMenu.menu !== null || footnote !== null || citation.open || links.asking,
+    blocked: speedReading.open || covered || annotationMenu.menu !== null || footnote !== null || citation.open || links.asking || !!studied.card,
     onError: failed,
     onPackage,
+    saveWord: studied.save,
     t,
   });
   translate.current = balloon.translate;
@@ -605,7 +609,15 @@ export function Reader({
                       onExternalLink={links.onExternalLink}
                       highlights={annotations.highlights}
                       notes={annotations.notes}
+                      vocabulary={{
+                        words: studied.words,
+                        onWord: (word, rect) => {
+                          annotationMenu.dismiss();
+                          studied.show(word, rect);
+                        },
+                      }}
                       onSelection={(selection) => {
+                        if (selection) studied.close();
                         if (selection) split.activate(side.id, true);
                         // The selection of the other side ending says nothing of this one's.
                         else if (side.id !== split.activeNow()) return;
@@ -619,6 +631,7 @@ export function Reader({
                         setFootnote(note);
                       }}
                       onMoved={() => {
+                        studied.close();
                         split.activate(side.id);
                         moved(side.id);
                       }}
@@ -637,6 +650,7 @@ export function Reader({
                         bars.pointer(clientX, clientY);
                       }}
                       onPageClick={(kind) => {
+                        studied.close();
                         split.activate(side.id);
                         bars.send({ type: kind === "single" ? "clicked" : "doubleClicked" });
                       }}
@@ -786,6 +800,7 @@ export function Reader({
       <WarmLight warm={comfort.warm} />
       {annotationMenu.menu}
       {balloon.balloon}
+      {studied.card}
       {footnote && <FootnotePopover note={footnote} onClose={closeFootnote} t={t} />}
       {links.dialog}
       {citation.dialog}

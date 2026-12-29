@@ -3,6 +3,7 @@ import type { Point } from "../../canvas/model";
 import type { BookFormat, Highlight, NotePlace } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { placeKey } from "../samePlace";
+import type { SaveWord } from "../vocabulary/useSaveWord";
 import type { BookPlace, BookSelection, BookViewControls, ShownAnnotation } from "../types";
 import { AnnotationMenu, type MenuTarget } from "./AnnotationMenu";
 import type { Annotations } from "./useAnnotations";
@@ -16,6 +17,7 @@ interface Options {
   onExplain?: () => void;
   onCite?: (selection: BookSelection) => void;
   onTranslate?: (selection: BookSelection) => void;
+  saveWord?: SaveWord;
   t: Messages;
 }
 
@@ -33,7 +35,7 @@ const opening = (current: OpenMenu | null, target: MenuTarget): OpenMenu => ({
 });
 
 /** Which annotation menu is open over the book, and what opens it. */
-export function useAnnotationMenu({ annotations, controls, format, onPull, onExplain, onCite, onTranslate, t }: Options) {
+export function useAnnotationMenu({ annotations, controls, format, onPull, onExplain, onCite, onTranslate, saveWord, t }: Options) {
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const show = useCallback((target: MenuTarget) => setOpen((current) => opening(current, target)), []);
 
@@ -96,7 +98,7 @@ export function useAnnotationMenu({ annotations, controls, format, onPull, onExp
   };
 
   const menu = open && (
-    <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} onPull={onPull} onExplain={explain} onCite={onCite} onTranslate={onTranslate} t={t} />
+    <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} onPull={onPull} onExplain={explain} onCite={onCite} onTranslate={onTranslate} saveWord={saveWord} t={t} />
   );
   /** Takes the menu away, unless a note is being written in it. */
   const dismiss = () => setOpen((current) => (current?.writing ? current : null));

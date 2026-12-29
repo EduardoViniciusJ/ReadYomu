@@ -5,7 +5,11 @@ import { sentencesIn } from "../speech/sentences";
 import { primaryLanguage } from "../speech/voices";
 import { markRange } from "../textMatch";
 import type { BookSelection } from "../types";
-import type { PointedText } from "./textAt";
+import type { NotePlace } from "../../contracts";
+import { pointOf } from "../vocabulary/savable";
+import type { SaveWord as Save } from "../vocabulary/useSaveWord";
+import { SaveWord } from "./SaveWord";
+import type { PlacedText } from "./textAt";
 import { TranslationBalloon } from "./TranslationBalloon";
 import { useAnswer } from "./useAnswer";
 import type { TextWatcher } from "./watchText";
@@ -27,6 +31,8 @@ interface Options {
   blocked: boolean;
   onError: (reason: unknown) => void;
   onPackage?: () => void;
+  /** Keeps the word of the balloon to study. */
+  saveWord?: Save;
   t: Messages;
 }
 
@@ -36,10 +42,11 @@ interface Target {
   rect: DOMRect;
   /** In the page; null for a selection, which is already marked. */
   range: Range | null;
+  place: () => NotePlace | null;
 }
 
 /** Which text the balloon translates, and until when it stays. */
-export function useTranslationBalloon({ backend, saved, from, to, blocked, onError, onPackage, t }: Options) {
+export function useTranslationBalloon({ backend, saved, from, to, blocked, onError, onPackage, saveWord, t }: Options) {
   const [target, setTarget] = useState<Target | null>(null);
   /** The notice of the online translators is over the page, and the balloon waits under it. */
   const [asking, setAsking] = useState(false);
@@ -92,21 +99,24 @@ export function useTranslationBalloon({ backend, saved, from, to, blocked, onErr
     close();
     backend.setTranslationHover(!saved.hover).catch(onError);
   };
-  const translate = ({ text, lines = text, rect }: BookSelection) => {
+  const translate = ({ text, lines = text, rect, place }: BookSelection) => {
     stay();
     const sentences = sentencesIn(lines, from);
     const [only = ""] = sentences;
     const word = sentences.length === 1 ? wordAt(only, 0, from) : null;
-    setTarget({ sentences, word: word?.[1] === only.length ? only : null, rect, range: null });
+    setTarget({ sentences, word: word?.[1] === only.length ? only : null, rect, range: null, place: () => place && pointOf(place) });
   };
 
+  const save = target?.word && saveWord && !sameLanguage && !answer.pending && (
+    <SaveWord key={JSON.stringify([target.word, target.sentences])} word={target.word} sentence={target.sentences[0] ?? ""} senses={answer.senses} place={target.place} saveWord={saveWord} t={t} />
+  );
   const balloon: ReactNode = target && !blocked && (
-    <TranslationBalloon answer={answer} sameLanguage={sameLanguage} rect={target.rect} to={to} backend={backend} saved={saved} asking={asking} onAsking={onAsking} onStay={stay} onOut={out} onClose={close} onPackage={onPackage} t={t} />
+    <TranslationBalloon answer={answer} sameLanguage={sameLanguage} rect={target.rect} to={to} backend={backend} saved={saved} asking={asking} onAsking={onAsking} onStay={stay} onOut={out} onClose={close} onPackage={onPackage} save={save || null} t={t} />
   );
   return { balloon, watcher, translate, toggle, close };
 }
 
-const isSame = ({ sentences, word, range }: Target, next: PointedText) =>
+const isSame = ({ sentences, word, range }: Target, next: PlacedText) =>
   range !== null && word === next.word && sentences.join() === next.sentences.join() && range.startContainer === next.range.startContainer && range.startOffset === next.range.startOffset;
 
 /** Underlines what is translated, in the page of the book. */

@@ -52,6 +52,7 @@ const rust = vi.fn((command: string, args: Record<string, unknown>): unknown => 
     case "list_bookmarks":
     case "list_highlights":
     case "list_notes":
+    case "list_words":
       return [];
     case "save_reading_position":
       if (refuseSave) throw { code: "database_error" };

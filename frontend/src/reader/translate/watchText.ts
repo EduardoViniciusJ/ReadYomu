@@ -1,5 +1,5 @@
 import { typing } from "../useShortcuts";
-import { holds, type PointedText } from "./textAt";
+import { holds, type PlacedText } from "./textAt";
 
 /** How long the mouse rests on a text before it is translated. */
 export const REST_MS = 300;
@@ -9,7 +9,7 @@ export interface TextWatcher {
   /** Off, or something else is over the book: nothing is looked for. */
   isOn(): boolean;
   /** The mouse rests on a text. */
-  rest(text: PointedText): void;
+  rest(text: PlacedText): void;
   /** It left the text told last. */
   out(): void;
   /** It came back to it. */
@@ -19,7 +19,7 @@ export interface TextWatcher {
 
 interface Options {
   watcher: () => TextWatcher | undefined;
-  find: (doc: Document, point: { x: number; y: number }, paragraph: boolean) => PointedText | null;
+  find: (doc: Document, point: { x: number; y: number }, paragraph: boolean) => PlacedText | null;
   /** The book tells where a paragraph ends. */
   paragraphs: boolean;
   /** What holds the text, when the page has other things too. */

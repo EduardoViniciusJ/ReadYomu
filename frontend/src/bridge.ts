@@ -6,6 +6,7 @@ import type { AppSnapshot, Backend, ByteRange, ImportProgress, PassageRequest } 
 import { BOOK_EXTENSIONS } from "./library/files";
 import { utcOffsetMinutes } from "./stats/days";
 import { translationBridge } from "./translation/bridge";
+import { vocabularyBridge } from "./vocabulary/bridge";
 
 /** Rust refuses more than this at once. */
 const MAX_PIECE = 4 * 1024 * 1024;
@@ -55,6 +56,7 @@ function rawBytes(bytes: Uint8Array): Uint8Array {
 /** The only place that talks to Rust. */
 export const bridge: Backend = {
   ...translationBridge,
+  ...vocabularyBridge,
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),

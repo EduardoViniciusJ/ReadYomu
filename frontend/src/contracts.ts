@@ -1,6 +1,7 @@
 // Mirrors the types the Rust side sends (crates/domain and backend/src/ipc.rs).
 
 import type { TranslationSettings, TranslationStore } from "./translation/contracts";
+import type { VocabularyStore } from "./vocabulary/contracts";
 
 export type UiLanguage = "pt-BR" | "en";
 export type UiTheme = ShownTheme | "system";
@@ -883,7 +884,7 @@ export interface CitationStore {
   formatCitation(bookId: string, request: CitationRequest): Promise<Citation>;
 }
 
-export interface Backend extends CitationStore, ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks, TranslationStore {
+export interface Backend extends CitationStore, ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks, TranslationStore, VocabularyStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

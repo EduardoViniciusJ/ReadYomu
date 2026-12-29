@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { ArrivedBy, PageRect, PdfPageView, ReadingSettings } from "../../contracts";
+import type { ArrivedBy, NotePlace, PageRect, PdfPageView, ReadingSettings } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { FLASH_MS } from "../highlightNav/flash";
 import type { PdfPages } from "../speech/pdfSpeech";
@@ -24,7 +24,7 @@ import { PdfControls } from "./PdfControls";
 import { photoOf } from "./photo";
 import { PdfPage, type PdfMark } from "./PdfPage";
 import { isBetween, isUpright, isWhole, placeAt, type PieceSpot, placeAbove, PLAIN_VIEW, progressAt, progressOf, seenUntil, spotOf } from "./pieces";
-import { startIn } from "./sheets";
+import { pageIndex, startIn } from "./sheets";
 import { turnOf } from "./turns";
 import { useEdgeTurns } from "./useEdgeTurns";
 import { usePageLabels } from "./usePageLabels";
@@ -43,7 +43,7 @@ const OVERSCAN = 2;
 
 export type PdfSettings = Pick<ReadingSettings, "pdfFit" | "pdfZoom" | "pdfPages" | "pdfFlow" | "pdfTheme" | "pdfKeepImages" | "clickToTurn">;
 
-type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved" | "onLeaving" | "onPageClick" | "toolbar" | "onScrollBar" | "onPicking" | "textWatcher" | "textLanguage">;
+type Annotating = Pick<BookViewProps, "highlights" | "notes" | "vocabulary" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved" | "onLeaving" | "onPageClick" | "toolbar" | "onScrollBar" | "onPicking" | "textWatcher" | "textLanguage">;
 
 export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight" | "locate"> {
   /** The PDF's own table of contents; empty when it has none or it cannot be read. */
@@ -292,7 +292,10 @@ export function PdfScroller(props: PdfScrollerProps) {
     if (!scroller.current) return;
     const watch = watchText({
       watcher: () => pointed.current.textWatcher,
-      find: (page, point) => textAt(page, point, { language: pointed.current.textLanguage ?? null }),
+      find: (page, point) => {
+        const text = textAt(page, point, { language: pointed.current.textLanguage ?? null });
+        return text && { ...text, place: () => placeOf(text.spot) };
+      },
       // A PDF does not tell where a paragraph ends.
       paragraphs: false,
       inside: "[data-text-ready]",
@@ -472,6 +475,16 @@ export function PdfScroller(props: PdfScrollerProps) {
       )}
     </div>
   );
+}
+
+/** Where a range of the text of a page is in the book. */
+function placeOf(range: Range): NotePlace | null {
+  const layer = range.startContainer.parentElement?.closest("[data-text-ready]");
+  const page = layer?.closest("[data-page]");
+  if (!layer || !page) return null;
+  const at = startIn(layer, range);
+  const segment = pageIndex(page);
+  return at && { segment, offset: Math.round(at.y * 1000), anchor: { page: segment, y: at.y, x: at.x } };
 }
 
 /** In the layout, a spot is a "page" and thousandths of it. */

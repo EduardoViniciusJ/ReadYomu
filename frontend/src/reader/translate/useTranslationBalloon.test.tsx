@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppSnapshot } from "../../contracts";
 import { messages } from "../../i18n";
 import type { TranslationRequest } from "../../translation/contracts";
-import type { PointedText } from "./textAt";
+import type { SavedWord } from "../../vocabulary/contracts";
+import type { PlacedText } from "./textAt";
 import { LEAVE_MS, useTranslationBalloon } from "./useTranslationBalloon";
 
 const t = messages("en");
@@ -13,31 +14,33 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function pointed(sentence: string, word: string | null = null): PointedText {
+function pointed(sentence: string, word: string | null = null): PlacedText {
   const element = document.createElement("p");
   element.textContent = sentence;
   const range = document.createRange();
   range.selectNodeContents(element);
-  return { sentences: [sentence], word, range, rect: new DOMRect() };
+  return { sentences: [sentence], word, range, spot: range, rect: new DOMRect(), place: () => ({ segment: 0, offset: 4, anchor: { cfi: "epubcfi(/6/2)" } }) };
 }
 
 async function show({ from = "en" as string | null, hover = true, blocked = false } = {}) {
   const translate = vi.fn(async ({ text, from, to }: TranslationRequest) => ({ text: `<${text}>`, senses: null, from, to, translator: "offline" as const, skipped: [] }));
+  const saveWord = vi.fn(async () => ({ status: "saved" }) as SavedWord);
   const setTranslationHover = vi.fn(async () => ({}) as AppSnapshot);
   const backend = { translate, setTranslationHover, listTranslators: async () => (["offline", "google"] as const).map((id) => ({ id, state: "ready" as const, from: [], to: [], detects: false })), setTranslator: async () => ({}) as AppSnapshot };
   let balloon = null as unknown as ReturnType<typeof useTranslationBalloon>;
   function Host({ blocked }: { blocked: boolean }) {
-    balloon = useTranslationBalloon({ backend, saved: { translator: "offline", onlineNoticeSeen: false, hover }, from, to: "pt-BR", blocked, onError: () => {}, t });
+    balloon = useTranslationBalloon({ backend, saved: { translator: "offline", onlineNoticeSeen: false, hover }, from, to: "pt-BR", blocked, onError: () => {}, saveWord, t });
     return balloon.balloon;
   }
   const view = render(<Host blocked={blocked} />);
   const settle = () => act(async () => {});
   return {
     translate,
+    saveWord,
     setTranslationHover,
     now: () => balloon,
     block: () => view.rerender(<Host blocked />),
-    rest: async (text: PointedText) => {
+    rest: async (text: PlacedText) => {
       act(() => balloon.watcher.rest(text));
       await settle();
     },
@@ -62,6 +65,15 @@ describe("useTranslationBalloon", () => {
     expect(translate).toHaveBeenCalledOnce();
     await rest(pointed("Two roads."));
     expect(shown()).toContain("<Two roads.>");
+  });
+
+  it("keeps a word to study, and only a word", async () => {
+    const { rest, saveWord } = await show();
+    await rest(pointed("One road."));
+    expect(screen.queryByRole("button", { name: t.saveWord })).toBeNull();
+    await rest(pointed("One road.", "road"));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: t.saveWord })));
+    expect(saveWord).toHaveBeenCalledExactlyOnceWith({ word: "road", sentence: "One road.", translation: null, place: { segment: 0, offset: 4, anchor: { cfi: "epubcfi(/6/2)" } } }, false);
   });
 
   it("gives the mouse time to get to the balloon", async () => {

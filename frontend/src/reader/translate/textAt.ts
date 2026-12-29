@@ -1,3 +1,4 @@
+import type { NotePlace } from "../../contracts";
 import { type Sentence, sentenceAt, sentencesOf } from "../speech/sentences";
 import { rangeAt } from "../textMatch";
 import { wordAt } from "./wordAt";
@@ -25,6 +26,14 @@ export interface PointedText {
   range: Range;
   /** Of the word or, without one, of the letter, as the page counts it. */
   rect: DOMRect;
+  /** The word or, without one, the letter. */
+  spot: Range;
+}
+
+/** The same, told by a view that knows where it is in the book. */
+export interface PlacedText extends PointedText {
+  /** To go back to the word; null when the book cannot tell. */
+  place(): NotePlace | null;
 }
 
 interface Options {
@@ -45,14 +54,17 @@ export function textAt(doc: Document, point: Point, { language, paragraph = fals
   if (paragraph) {
     const all = paragraphOf(sentencesOf(root, language), sentence.start);
     const range = rangeAt(root, all[0]?.start ?? sentence.start, all.at(-1)?.end ?? sentence.end);
-    return { sentences: all.map(({ text }) => text), word: null, range, rect: rectAt(letterRange(letter), point) };
+    const spot = letterRange(letter);
+    return { sentences: all.map(({ text }) => text), word: null, range, spot, rect: rectAt(spot, point) };
   }
   const word = wordAt(sentence.text, index, language);
+  const spot = word ? rangeAt(root, sentence.offsetAt(word[0]), sentence.offsetAt(word[1] - 1) + 1) : letterRange(letter);
   return {
     sentences: [sentence.text],
     word: word && sentence.text.slice(...word),
     range: rangeAt(root, sentence.start, sentence.end),
-    rect: rectAt(word ? rangeAt(root, sentence.offsetAt(word[0]), sentence.offsetAt(word[1] - 1) + 1) : letterRange(letter), point),
+    spot,
+    rect: rectAt(spot, point),
   };
 }
 

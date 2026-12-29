@@ -92,6 +92,11 @@ const KEYS = new Map<string, MessageKey>([
   ["package_corrupted", "errorPackageCorrupted"],
   ["package_busy", "errorPackageBusy"],
   ["package_not_found", "errorUnknown"],
+  ["invalid_word", "errorInvalidWord"],
+  ["vocabulary_not_saved", "errorVocabularyNotSaved"],
+  ["word_too_long", "errorWordTooLong"],
+  ["word_sentence_too_long", "errorWordSentenceTooLong"],
+  ["word_translation_too_long", "errorWordTranslationTooLong"],
 ]);
 
 function isCommandError(error: unknown): error is CommandError {

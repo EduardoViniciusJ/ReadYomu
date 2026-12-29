@@ -539,7 +539,7 @@ fn a_version_14_library_gets_the_passages_with_a_backup() {
     drop(store);
 
     let conn = rusqlite::Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(version(&conn), 19);
+    assert_eq!(version(&conn), 20);
     let count = |table: &str| {
         let sql = format!("SELECT count(*) FROM {table}");
         conn.query_row(&sql, [], |row| row.get::<_, u32>(0))
@@ -547,13 +547,14 @@ fn a_version_14_library_gets_the_passages_with_a_backup() {
     };
     assert_eq!((count("canvas_images"), count("reading_passages")), (1, 0));
     // Version 16 brings the edits of the AI (`ai_edits.rs`), and version 17 the names of the
-    // colors (`color_names.rs`).
+    // colors (`color_names.rs`), as version 20 the saved words (`vocabulary.rs`).
     let later = [
         "ai_edits",
         "sqlite_sequence",
         "highlight_color_names",
         "side_places",
         "book_citation",
+        "vocab",
     ];
     let (new, old): (Vec<_>, Vec<_>) = schema(&conn)
         .into_iter()

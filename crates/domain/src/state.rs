@@ -20,6 +20,14 @@ pub enum UiLanguage {
 }
 
 impl UiLanguage {
+    /// The language tag, as on the wire.
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::PtBr => "pt-BR",
+            Self::En => "en",
+        }
+    }
+
     /// Tags are matched exactly: `pt-br` is not `pt-BR`.
     pub fn from_tag(tag: &str) -> Result<Self, DomainError> {
         match tag {

@@ -27,6 +27,7 @@ mod reading;
 mod search_index;
 mod side_places;
 mod texts;
+mod vocabulary;
 
 use std::{
     fs,
@@ -59,6 +60,7 @@ pub use positions::{Position, SavedPosition};
 pub use reading::{BookPace, DayTotal};
 pub use search_index::{Lookup, Places, SearchIndex};
 pub use texts::Texts;
+pub use vocabulary::{NewWord, SaveStatus, Word};
 
 /// Every version of `readyomu.db`, in order. Only add to the end.
 const LIBRARY_MIGRATIONS: &[&str] = &[
@@ -81,6 +83,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v17.sql"),
     include_str!("library_v18.sql"),
     include_str!("library_v19.sql"),
+    include_str!("library_v20.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,

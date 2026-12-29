@@ -21,6 +21,7 @@ pub mod side_place;
 pub mod speech;
 pub mod terminal;
 pub mod translation;
+pub mod vocabulary;
 
 use std::sync::{Mutex, MutexGuard};
 
