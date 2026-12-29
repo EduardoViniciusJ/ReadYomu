@@ -6,6 +6,7 @@ mod book;
 mod book_link;
 mod book_parts;
 mod canvas;
+mod citation;
 mod color;
 mod color_name;
 mod comfort;
@@ -53,6 +54,10 @@ pub use canvas::{
     MAX_CANVAS_NODES, MAX_CANVAS_POINTS, MAX_CANVAS_STROKES, MAX_CARD_UNITS, MAX_STROKE_POINTS,
     StrokeShape, StrokeTool, check_canvas_images, check_canvas_label, check_canvas_size,
     check_drawing_size, check_drawn_at,
+};
+pub use citation::{
+    Author, BookCitation, BookCitationInput, Citation, CitationStyle, Locator,
+    MAX_CITATION_AUTHORS, MAX_CITATION_FIELD_UNITS, MAX_PAGE_LABEL_UNITS, Passage, Styled, cite,
 };
 pub use color::Color;
 pub use color_name::{MAX_COLOR_NAME_UNITS, check_color_name};

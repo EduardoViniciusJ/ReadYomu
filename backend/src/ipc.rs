@@ -6,6 +6,7 @@ pub mod ai_edits;
 pub mod annotations;
 pub mod book_link;
 pub mod canvas;
+pub mod citation;
 pub mod collections;
 pub mod color_names;
 pub mod comfort;

@@ -27,6 +27,7 @@ import { isBetween, isUpright, isWhole, placeAt, type PieceSpot, placeAbove, PLA
 import { startIn } from "./sheets";
 import { turnOf } from "./turns";
 import { useEdgeTurns } from "./useEdgeTurns";
+import { usePageLabels } from "./usePageLabels";
 import { usePdfAnnotations } from "./usePdfAnnotations";
 import { usePdfDocument } from "./usePdfDocument";
 import { usePieces } from "./usePieces";
@@ -105,7 +106,8 @@ export function PdfScroller(props: PdfScrollerProps) {
   const order = useReadingOrder(pieces);
   const scroller = useRef<HTMLDivElement>(null);
   const { viewport, resizing } = useViewport(scroller);
-  const annotations = usePdfAnnotations(scroller, props);
+  const printed = usePageLabels(doc);
+  const annotations = usePdfAnnotations(scroller, { ...props, onSelection: (selection) => props.onSelection(selection && printed(selection)) });
   const { clearSelection, nextHighlight } = annotations;
   const [view, setView] = useState<{ top: number; height: number; place: PdfPosition }>({ top: 0, height: 0, place: initialPosition ?? { page: 0, offset: 0 } });
   const current = spotOf(pieces, view.place).piece;

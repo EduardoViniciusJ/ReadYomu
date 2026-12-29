@@ -1,4 +1,4 @@
-import type { Backend, BookLocator, BookNote, BookSummary, Highlight, HighlightPlace, PassagePlace, PassageRequest, ReadingSettings, SearchHit } from "../contracts";
+import type { Backend, BookLocator, BookNote, BookSummary, Highlight, HighlightPlace, PassagePlace, PassageRequest, PrintedPages, ReadingSettings, SearchHit } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
 import type { Footnote } from "./epub/footnotes";
 import type { SpeechSource } from "./speech/types";
@@ -65,6 +65,8 @@ export interface BookSelection {
   whyNot?: MessageKey;
   /** Empty when it is too long to copy. */
   text: string;
+  /** PDF only: what the file says is printed on its first and last sheets. */
+  printed?: PrintedPages;
   /** Where its end is on the app's screen. */
   rect: DOMRect;
   /** Dragged over or picked with Shift, and already released: the marker mode paints it. */

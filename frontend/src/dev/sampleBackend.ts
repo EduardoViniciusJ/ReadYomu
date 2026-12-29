@@ -22,6 +22,7 @@ import { sampleNotebook } from "./sampleNotebook";
 import { sampleCanvas } from "./sampleCanvas";
 import { sampleChats } from "./sampleChats";
 import { sampleColorNames } from "./sampleColorNames";
+import { sampleCitation } from "./sampleCitation";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
 import { sampleTerminal } from "./sampleTerminal";
@@ -185,6 +186,7 @@ export function sampleBackend(count: number): Backend {
     },
     ...sampleCollections(() => books),
     ...sampleImports(() => books, add),
+    ...sampleCitation((id) => books.find((book) => book.id === id)),
     listBookFiles: () => Promise.reject({ code: "reader_unavailable" }),
     readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
     readBookRange: () => Promise.reject({ code: "reader_unavailable" }),

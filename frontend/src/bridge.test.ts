@@ -18,6 +18,18 @@ describe("bridge", () => {
     expect(command).toHaveBeenCalledWith("get_state", {});
   });
 
+  it("asks for, keeps and formats a citation", async () => {
+    const at = { segment: 1, offset: 2, anchor: "not sent" };
+    await bridge.getCitation("b1", at, null, null);
+    expect(command).toHaveBeenLastCalledWith("get_citation", { bookId: "b1", from: { segment: 1, offset: 2 }, to: null, printed: null });
+    const citation = { authors: [], title: "T", subtitle: "", edition: null, place: "", publisher: "", year: null, firstSheet: null };
+    await bridge.saveCitation("b1", citation);
+    expect(command).toHaveBeenLastCalledWith("save_citation", { bookId: "b1", citation });
+    const request = { citation, style: "apa" as const, quote: "q", locator: { kind: "none" as const } };
+    await bridge.formatCitation("b1", request);
+    expect(command).toHaveBeenLastCalledWith("format_citation", { bookId: "b1", ...request });
+  });
+
   it("sends the chosen language", async () => {
     await bridge.setUiLanguage("en");
     expect(command).toHaveBeenCalledWith("set_ui_language", { language: "en" });

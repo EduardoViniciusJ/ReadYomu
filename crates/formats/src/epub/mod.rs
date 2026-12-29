@@ -1,6 +1,7 @@
 mod archive;
 mod drm;
 mod files;
+mod imprint;
 mod package;
 mod pages;
 mod paths;
@@ -15,6 +16,7 @@ use readyomu_domain::{
 };
 
 pub use files::EpubFiles;
+pub use imprint::Imprint;
 
 use archive::{Archive, MAX_XML_SIZE};
 use package::{Item, Package};

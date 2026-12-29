@@ -49,6 +49,8 @@ export interface PdfDocument {
   page(index: number): Promise<PdfPageHandle>;
   /** Empty when the PDF has none. */
   outline?(): Promise<PdfOutlineItem[]>;
+  /** What is printed on each sheet, when the PDF declares it. */
+  labels?(): Promise<string[] | null>;
 }
 
 export interface OpeningTask {

@@ -68,6 +68,7 @@ import { useReaderLayout } from "./useReaderLayout";
 import { useReaderPanel } from "./useReaderPanel";
 import { useReaderSettings } from "./useReaderSettings";
 import { useReadUntilHere } from "./useReadUntilHere";
+import { useCitation } from "./citation/useCitation";
 import { MarkerBadge } from "./marker/MarkerBadge";
 import { useMarkerMode } from "./marker/useMarkerMode";
 import { typing, useShortcuts } from "./useShortcuts";
@@ -218,11 +219,13 @@ export function Reader({
     onOpen: () => showCanvas("side"),
     onError: failed,
   });
+  const citation = useCitation({ backend, bookId: book.id, format: book.format, onError: failed, onClosed: () => controls.current?.focus(), t });
   const annotationMenu = useAnnotationMenu({
     annotations,
     controls,
     format: book.format,
     onPull: pullPassage,
+    onCite: citation.cite,
     onExplain: chats
       ? () => {
           tellAi.hold();
@@ -478,7 +481,7 @@ export function Reader({
     fullScreen: () => setFullScreen(!fullScreen),
     escape: () => {
       // The browser closes the dialog itself.
-      if (links.asking || speedReading.open) return false;
+      if (links.asking || speedReading.open || citation.open) return false;
       if (panel.open === "settings") panel.toggleSettings();
       else if (panel.open === "search") panel.show(null);
       else if (marker.on && !covered) marker.stop();
@@ -754,6 +757,7 @@ export function Reader({
       {annotationMenu.menu}
       {footnote && <FootnotePopover note={footnote} onClose={closeFootnote} t={t} />}
       {links.dialog}
+      {citation.dialog}
     </div>
   );
 }

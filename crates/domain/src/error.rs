@@ -53,6 +53,10 @@ pub enum DomainError {
     InvalidProgramPath,
     /// A path the terminal line cannot carry.
     UnsupportedPath,
+    /// A field of a reference, a page or a quote out of its limits.
+    InvalidCitation,
+    /// The style asks for something about the book that nobody said.
+    IncompleteCitation,
 }
 
 impl std::fmt::Display for DomainError {
@@ -102,6 +106,8 @@ impl DomainError {
             Self::UnsupportedAiAgent => "unsupported_ai_agent",
             Self::InvalidProgramPath => "invalid_program_path",
             Self::UnsupportedPath => "unsupported_path",
+            Self::InvalidCitation => "invalid_citation",
+            Self::IncompleteCitation => "incomplete_citation",
         }
     }
 }

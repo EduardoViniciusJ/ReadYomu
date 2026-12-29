@@ -389,3 +389,33 @@ describe("a text that changed place", () => {
     expect(screen.queryByText(/não foi encontrado no texto/)).toBeNull();
   });
 });
+
+describe("citing a selection", () => {
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute("open", "");
+    };
+  });
+
+  it("has its button next to the others, and opens the window in place of the menu", async () => {
+    const { select, backend } = await open();
+    const draft = { citation: { authors: [], title: "T", subtitle: "", edition: null, place: "", publisher: "", year: null, firstSheet: null }, saved: false, locator: { kind: "none" as const }, sheet: false };
+    vi.spyOn(backend, "getCitation").mockResolvedValue(draft);
+    await select();
+    const names = within(menu() as HTMLElement).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(names).toEqual(expect.arrayContaining(["Destaque", "Escrever nota", "Copiar", "Copiar citação"]));
+    await press("Copiar citação");
+    expect(screen.getByRole("dialog", { name: "Citação" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Ações do trecho selecionado" })).toBeNull();
+  });
+});
+
+describe("a citation that cannot start", () => {
+  it("says why, and not the general error", async () => {
+    const { select, backend } = await open();
+    vi.spyOn(backend, "getCitation").mockRejectedValue({ code: "invalid_citation" });
+    await select();
+    await press("Copiar citação");
+    expect(screen.getByRole("alert").textContent).toContain(t.errorInvalidCitation);
+  });
+});

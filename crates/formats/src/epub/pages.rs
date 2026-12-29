@@ -33,6 +33,49 @@ struct Target {
 }
 
 pub fn marks(read: &mut ReadEntry) -> Result<Vec<PageMark>, FormatError> {
+    let (mut files, package) = open(read)?;
+    let targets = targets(&mut files, &package)?;
+    let starts = starts_of(&mut files, &targets)?;
+    Ok(targets.iter().map(|target| mark(target, &starts)).collect())
+}
+
+/// Where each element named by `(segment, id)` starts in the text of its chapter, in the
+/// order asked; `None` for one the book does not have.
+pub fn anchors(
+    read: &mut ReadEntry,
+    wanted: &[(u32, &str)],
+) -> Result<Vec<Option<u32>>, FormatError> {
+    let (mut files, package) = open(read)?;
+    let path = |segment: u32| {
+        let id = package.spine.get(usize::try_from(segment).ok()?)?;
+        package.item(id)?.path.clone()
+    };
+    let targets: Vec<Option<Target>> = wanted
+        .iter()
+        .map(|&(segment, id)| {
+            Some(Target {
+                label: String::new(),
+                segment,
+                path: path(segment)?,
+                fragment: Some(id.to_owned()),
+            })
+        })
+        .collect();
+    let starts = starts_of(&mut files, targets.iter().flatten())?;
+    let offset = |target: &Target| {
+        let (_, found) = starts.get(target.path.as_str())?;
+        found.get(target.fragment.as_deref()?)?;
+        Some(mark(target, &starts).at.offset)
+    };
+    Ok(targets
+        .iter()
+        .map(|target| target.as_ref().and_then(offset))
+        .collect())
+}
+
+fn open<'a, 'b>(
+    read: &'a mut ReadEntry<'b>,
+) -> Result<(Files<'a, 'b>, package::Package), FormatError> {
     let mut files = Files {
         read,
         left: MAX_READ_TOTAL,
@@ -41,17 +84,23 @@ pub fn marks(read: &mut ReadEntry) -> Result<Vec<PageMark>, FormatError> {
     let opf_path = package::rootfile(&container.ok_or(FormatError::InvalidBook)?)?;
     let opf = files.xml(&opf_path)?.ok_or(FormatError::InvalidBook)?;
     let package = package::parse(&opf, &opf_path)?;
-    let targets = targets(&mut files, &package)?;
-    let wanted = ids_by_path(&targets);
+    Ok((files, package))
+}
+
+fn starts_of<'a>(
+    files: &mut Files,
+    targets: impl IntoIterator<Item = &'a Target>,
+) -> Result<Starts<'a>, FormatError> {
+    let wanted = ids_by_path(targets);
     let mut starts = HashMap::new();
-    for (path, ids) in &wanted {
+    for (path, ids) in wanted {
         let Some(xhtml) = files.xml(path)? else {
             continue;
         };
-        let (text, found) = body_text_with_starts(&xhtml, ids);
-        starts.insert(path.as_str(), (text, found));
+        let (text, found) = body_text_with_starts(&xhtml, &ids);
+        starts.insert(path, (text, found));
     }
-    Ok(targets.iter().map(|target| mark(target, &starts)).collect())
+    Ok(starts)
 }
 
 /// The pages of the list that land in a chapter, in the order of the list.
@@ -95,10 +144,12 @@ fn targets(files: &mut Files, package: &package::Package) -> Result<Vec<Target>,
     Ok(Vec::new())
 }
 
-fn ids_by_path(targets: &[Target]) -> HashMap<String, HashSet<&str>> {
-    let mut wanted: HashMap<String, HashSet<&str>> = HashMap::new();
+fn ids_by_path<'a>(
+    targets: impl IntoIterator<Item = &'a Target>,
+) -> HashMap<&'a str, HashSet<&'a str>> {
+    let mut wanted: HashMap<&str, HashSet<&str>> = HashMap::new();
     for target in targets {
-        let ids = wanted.entry(target.path.clone()).or_default();
+        let ids = wanted.entry(target.path.as_str()).or_default();
         ids.extend(target.fragment.as_deref());
     }
     wanted

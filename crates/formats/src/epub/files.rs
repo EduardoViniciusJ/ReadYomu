@@ -51,6 +51,16 @@ impl<R: Read + Seek> EpubFiles<R> {
         Ok(Some(bytes))
     }
 
+    /// Publisher and year, from the package document.
+    pub fn imprint(&mut self) -> Result<super::Imprint, FormatError> {
+        super::imprint::read(&mut |name| self.read(name))
+    }
+
+    /// Where the elements named by `(segment, id)` start in the text of their chapters.
+    pub fn anchors(&mut self, wanted: &[(u32, &str)]) -> Result<Vec<Option<u32>>, FormatError> {
+        super::pages::anchors(&mut |name| self.read(name), wanted)
+    }
+
     /// The pages the publisher printed, from the `page-list` of the EPUB 3 `nav` or the
     /// `pageList` of the NCX; empty if the book has none.
     pub fn page_marks(&mut self) -> Result<Vec<PageMark>, FormatError> {
