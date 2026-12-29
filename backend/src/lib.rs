@@ -1,6 +1,7 @@
 //! ReadYomu desktop app (Tauri). Commands, storage and engines live here.
 
 pub mod agents;
+mod ai_edits;
 mod annotations;
 mod base64;
 mod book_files;
@@ -98,6 +99,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::annotations::create_note,
             ipc::annotations::edit_note,
             ipc::annotations::delete_note,
+            ipc::ai_edits::undo_note_edit,
+            ipc::ai_edits::undo_highlight_edit,
             ipc::annotations::export_notes_markdown,
             ipc::annotations::export_notes_folder,
             ipc::notebook::get_notebook,

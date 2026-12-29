@@ -2,6 +2,8 @@
 //! backed up; `content.db` holds the text of the books, which can be rebuilt.
 
 mod ai_chats;
+mod ai_edits;
+mod ai_undo;
 mod bookmarks;
 mod books;
 mod canvas;
@@ -36,6 +38,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use crate::canvas_images as image_files;
 
 pub use ai_chats::{AiChat, MAX_AI_CHATS};
+pub use ai_edits::{AiEdit, Change};
 pub use bookmarks::{Bookmark, NewBookmark};
 pub use books::{Added, Annotations, Book, NewBook};
 pub use canvas::{CanvasChanges, CanvasCount, CanvasEdge, CanvasNode};
@@ -70,6 +73,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v13.sql"),
     include_str!("library_v14.sql"),
     include_str!("library_v15.sql"),
+    include_str!("library_v16.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
@@ -138,7 +142,7 @@ impl Store {
 }
 
 /// `readyomu.db`: books, positions, bookmarks, collections, highlights, notes,
-/// canvases, reading time, passages read, chat tabs and the memory of the AI.
+/// canvases, reading time, passages read, chat tabs, the memory of the AI and its edits.
 #[derive(Debug)]
 pub struct Library(Mutex<Connection>);
 

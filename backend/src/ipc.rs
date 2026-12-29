@@ -2,6 +2,7 @@
 
 pub mod agents;
 pub mod ai_chats;
+pub mod ai_edits;
 pub mod annotations;
 pub mod canvas;
 pub mod collections;

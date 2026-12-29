@@ -220,7 +220,7 @@ fn version_4_library_drops_the_no_spoiler_column_with_a_backup() {
     assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 15);
+    assert_eq!(user_version(&conn), 16);
     assert!(!has_column(&conn, "books", "no_spoiler"));
     let backup = Connection::open(dir.join("backups/readyomu-v4.db")).unwrap();
     let kept: (String, bool) = backup
@@ -236,7 +236,7 @@ fn a_new_library_has_no_no_spoiler_column() {
     let dir = data_dir("new-v5");
     drop(Store::open(&dir).unwrap());
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 15);
+    assert_eq!(user_version(&conn), 16);
     assert!(!has_column(&conn, "books", "no_spoiler"));
 }
 
@@ -268,7 +268,7 @@ fn version_7_library_gets_the_canvas_with_a_backup() {
     assert_eq!(store.library.note("note").unwrap().body, "Minha nota");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 15);
+    assert_eq!(user_version(&conn), 16);
     for table in ["canvas_nodes", "canvas_edges", "canvas_backgrounds"] {
         assert!(has_column(&conn, table, "book_id"), "{table}");
     }
@@ -326,11 +326,11 @@ fn version_9_library_without_board_colors_gets_them_and_keeps_its_cards() {
     );
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 15);
+    assert_eq!(user_version(&conn), 16);
     assert!(dir.join("backups/readyomu-v9.db").is_file());
 }
 
-/// What versions 11 to 15 bring is only added next to what was there: new tables, and
+/// What versions 11 to 16 bring is only added next to what was there: new tables, and
 /// new columns after the ones the cards had.
 #[test]
 fn version_10_changes_nothing_in_a_library_with_board_colors() {
@@ -354,10 +354,10 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
     assert_eq!(store.library.canvas_nodes("book").unwrap().len(), 1);
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 15);
+    assert_eq!(user_version(&conn), 16);
     let mut after = schema(&conn);
-    // The memory of version 14 and the passages read of version 15 have their own tests
-    // (`memory.rs` and `study.rs`).
+    // The memory of version 14, the passages read of version 15 and the edits of the AI
+    // of version 16 have their own tests (`memory.rs`, `study.rs` and `ai_edits.rs`).
     let new = [
         "canvas_strokes",
         "pdf_views",
@@ -365,6 +365,9 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
         "canvas_nodes_by_image",
         "memor",
         "reading_passages",
+        "ai_edits",
+        // Made by SQLite for the ids of `ai_edits`, which are never used again.
+        "sqlite_sequence",
     ];
     after.retain(|(name, _)| !new.iter().any(|new| name.contains(new)));
     for (name, sql) in &mut after {
@@ -406,7 +409,7 @@ fn version_10_library_gets_the_drawings_with_a_backup() {
     assert_eq!(cards[0].body, "Capitu");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 15);
+    assert_eq!(user_version(&conn), 16);
     assert!(has_column(&conn, "canvas_strokes", "book_id"));
     let backup = Connection::open(dir.join("backups/readyomu-v10.db")).unwrap();
     assert_eq!(user_version(&backup), 10);
@@ -446,7 +449,7 @@ fn version_11_library_gets_the_pages_of_the_pdfs_with_a_backup() {
     assert_eq!(store.library.pdf_view("book").unwrap(), None);
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 15);
+    assert_eq!(user_version(&conn), 16);
     let strokes =
         "SELECT COUNT(*) FROM canvas_strokes WHERE id = 'stroke' AND points = '[1,2,3,4]'";
     let kept: u32 = conn.query_row(strokes, [], |row| row.get(0)).unwrap();
@@ -487,7 +490,7 @@ fn version_12_library_gets_the_pictures_with_a_backup() {
     drop(store);
     let new = ["image_id", "segment", "offset", "anchor", "shape"];
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 15);
+    assert_eq!(user_version(&conn), 16);
     assert!(has_column(&conn, "canvas_images", "book_id"));
     for column in new {
         assert!(has_column(&conn, "canvas_nodes", column), "{column}");
@@ -545,9 +548,10 @@ fn version_13_library_gets_the_memory_with_a_backup() {
     drop(store);
 
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 15);
+    assert_eq!(user_version(&conn), 16);
     let mut after = schema(&conn);
-    after.retain(|(name, _)| !name.contains("memor") && !name.contains("reading_passages"));
+    let new = ["memor", "reading_passages", "ai_edits", "sqlite_sequence"];
+    after.retain(|(name, _)| !new.iter().any(|new| name.contains(new)));
     assert_eq!(after, before);
     let strokes = "SELECT COUNT(*) FROM canvas_strokes WHERE id = 'stroke'";
     let kept: u32 = conn.query_row(strokes, [], |row| row.get(0)).unwrap();
@@ -555,6 +559,51 @@ fn version_13_library_gets_the_memory_with_a_backup() {
     let backup = Connection::open(dir.join("backups/readyomu-v13.db")).unwrap();
     assert_eq!(user_version(&backup), 13);
     assert!(!has_column(&backup, "book_memories", "book_id"));
+}
+
+/// Version 16 only adds the edits of the AI: what was there has none.
+#[test]
+fn version_15_library_gets_the_edits_of_the_ai_with_a_backup() {
+    let dir = data_dir("version-15");
+    let path = dir.join("readyomu.db");
+    let conn = version_9_library(&dir);
+    for sql in [
+        include_str!("../src/store/library_v10.sql"),
+        include_str!("../src/store/library_v11.sql"),
+        include_str!("../src/store/library_v12.sql"),
+        include_str!("../src/store/library_v13.sql"),
+        include_str!("../src/store/library_v14.sql"),
+        include_str!("../src/store/library_v15.sql"),
+    ] {
+        conn.execute_batch(sql).unwrap();
+    }
+    conn.execute_batch(
+        "INSERT INTO notes (id, book_id, body, source, created_at, updated_at)
+            VALUES ('kept', 'book', 'Olhos de ressaca', 'ai', 1, 2);",
+    )
+    .unwrap();
+    conn.pragma_update(None, "user_version", 15).unwrap();
+    let before = schema(&conn);
+    drop(conn);
+
+    let store = Store::open(&dir).unwrap();
+    let note = store.library.note("kept").unwrap();
+    assert_eq!(
+        (note.body.as_str(), note.updated_at),
+        ("Olhos de ressaca", 2)
+    );
+    assert!(store.library.last_note_edits("book").unwrap().is_empty());
+    drop(store);
+
+    let conn = Connection::open(&path).unwrap();
+    assert_eq!(user_version(&conn), 16);
+    assert!(has_column(&conn, "ai_edits", "note_id"));
+    let mut after = schema(&conn);
+    after.retain(|(name, _)| !name.contains("ai_edits") && name != "sqlite_sequence");
+    assert_eq!(after, before);
+    let backup = Connection::open(dir.join("backups/readyomu-v15.db")).unwrap();
+    assert_eq!(user_version(&backup), 15);
+    assert!(!has_column(&backup, "ai_edits", "note_id"));
 }
 
 /// Name, type, whether it must be there, default and place in the key, in order.

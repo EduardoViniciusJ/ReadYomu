@@ -270,6 +270,16 @@ export interface HighlightPlace extends BookLocator {
   suffix: string;
 }
 
+/** The last edit of the AI in a highlight or a note: the one that can be undone. */
+export interface AiEdit {
+  id: number;
+  /** The user changed the same thing after: undoing loses that. */
+  changedSince: boolean;
+  /** The note that comes back; null if there was none. Not there if the edit left it as it was. */
+  oldText?: string | null;
+  oldColor?: HighlightColor;
+}
+
 export interface Highlight extends HighlightPlace {
   id: string;
   color: HighlightColor;
@@ -278,6 +288,8 @@ export interface Highlight extends HighlightPlace {
   orphan: boolean;
   /** Who made it. An edit does not change it. */
   source: "user" | "ai";
+  /** While there is an edit of the AI to undo. */
+  aiEdit?: AiEdit;
   /** The entry of the table of contents it is in, if any. */
   chapter: string | null;
   /** Exact in a PDF; estimated by the size of the text in an EPUB or a TXT. Null while the app does not know. */
@@ -303,6 +315,8 @@ export interface BookNote {
   anchor: NoteAnchor | null;
   body: string;
   source: "user" | "ai";
+  /** As in a highlight. */
+  aiEdit?: AiEdit;
   /** As in a highlight; null in a note of the whole book. */
   chapter: string | null;
   page: number | null;
@@ -331,6 +345,13 @@ export interface AnnotationStore {
   createNote(bookId: string, place: NotePlace | null, body: string): Promise<BookNote>;
   editNote(id: string, body: string): Promise<void>;
   deleteNote(id: string): Promise<void>;
+  /**
+   * Undoes the edit of the AI on the screen, and gives the note as it is now. Refused with
+   * `ai_edit_outdated`, changing nothing, when it is no longer the last one there; and with
+   * `ai_edit_changed` when the user changed the same thing after and did not confirm.
+   */
+  undoNoteEdit(id: string, editId: number, confirmed: boolean): Promise<BookNote>;
+  undoHighlightEdit(id: string, editId: number, confirmed: boolean): Promise<Highlight>;
   /**
    * Asks where to save the highlights and notes of the book, in Markdown, and saves them.
    * False when the user gave up. Refused with `not_found` or `notes_not_saved`.

@@ -1,5 +1,5 @@
 use readyomu_domain::{Location, NoteAnchor, NoteSource};
-use rusqlite::{Row, params};
+use rusqlite::{Connection, Row, params};
 
 use super::canvas::keep_note_as_text;
 use super::{Library, StoreError, found, new_id, now, read_json, read_tag, to_json};
@@ -72,8 +72,7 @@ impl Library {
     }
 
     pub fn note(&self, id: &str) -> Result<Note, StoreError> {
-        let sql = "SELECT * FROM notes WHERE id = ?1";
-        Ok(self.conn().query_row(sql, [id], read)?)
+        find(&self.conn(), id)
     }
 
     /// The notes of a book: those of the whole book (NULL sorts first), then in
@@ -86,11 +85,9 @@ impl Library {
         Ok(notes.collect::<Result<_, _>>()?)
     }
 
+    /// For the user. An edit of the AI is `ai_edit_note`, which can be undone.
     pub fn edit_note(&self, id: &str, body: &str) -> Result<(), StoreError> {
-        found(self.conn().execute(
-            "UPDATE notes SET body = ?2, updated_at = ?3 WHERE id = ?1",
-            params![id, body, now()],
-        )?)
+        set_body(&self.conn(), id, body)
     }
 
     /// Its cards on the canvas become text.
@@ -101,6 +98,18 @@ impl Library {
         found(tx.execute("DELETE FROM notes WHERE id = ?1", [id])?)?;
         Ok(tx.commit()?)
     }
+}
+
+pub(super) fn find(conn: &Connection, id: &str) -> Result<Note, StoreError> {
+    let sql = "SELECT * FROM notes WHERE id = ?1";
+    Ok(conn.query_row(sql, [id], read)?)
+}
+
+pub(super) fn set_body(conn: &Connection, id: &str, body: &str) -> Result<(), StoreError> {
+    found(conn.execute(
+        "UPDATE notes SET body = ?2, updated_at = ?3 WHERE id = ?1",
+        params![id, body, now()],
+    )?)
 }
 
 /// `None` without a segment.

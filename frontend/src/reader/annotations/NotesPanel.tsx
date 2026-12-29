@@ -10,7 +10,9 @@ import type { MessageKey, Messages } from "../../i18n";
 import { dragCard } from "../../canvas/dragCard";
 import type { CardSource, Point } from "../../canvas/model";
 import type { BookPlace } from "../types";
+import { UndoAiEdit } from "./AiEdit";
 import { COLORS } from "./colors";
+import type { Annotations } from "./useAnnotations";
 
 /** A highlight or a note, as the panel lists them. */
 type Item = { kind: "highlight"; item: Highlight } | { kind: "note"; item: BookNote };
@@ -22,13 +24,14 @@ interface NotesPanelProps {
   onGoTo: (place: Omit<BookPlace, "quote">) => void;
   /** Resolves to false when the user gave up. */
   onExport: () => Promise<boolean>;
+  onUndoAiEdit: Annotations["undoAiEdit"];
   /** With the board open: puts the entry on it, where it was dropped or in the middle. */
   onAddCard?: (source: CardSource, at?: Point) => void;
   t: Messages;
 }
 
 /** Everything the user marked in the book, in the order of the book. */
-export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddCard, t }: NotesPanelProps) {
+export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onUndoAiEdit, onAddCard, t }: NotesPanelProps) {
   const [color, setColor] = useState<HighlightColor | null>(null);
   const [withNote, setWithNote] = useState(false);
   const [exported, setExported] = useState<MessageKey | null>(null);
@@ -79,7 +82,7 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddC
       {all.length > 0 && shown.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t.noAnnotationsFiltered}</p>}
       <ul className="flex flex-col gap-2">
         {shown.map((entry) => (
-          <li key={`${entry.kind}-${entry.item.id}`} className={onAddCard && "flex items-start gap-1"}>
+          <li key={`${entry.kind}-${entry.item.id}`} className={onAddCard && "flex flex-wrap items-start gap-1"}>
             <Entry entry={entry} format={format} onGoTo={onGoTo} onAddCard={onAddCard} t={t} />
             {onAddCard && (
               <IconButton
@@ -91,6 +94,14 @@ export function NotesPanel({ format, highlights, notes, onGoTo, onExport, onAddC
               >
                 <PlusIcon />
               </IconButton>
+            )}
+            {entry.item.aiEdit && (
+              <UndoAiEdit
+                edit={entry.item.aiEdit}
+                text={textOf(entry)}
+                onUndo={(editId, confirmed) => onUndoAiEdit(entry.kind, entry.item.id, editId, confirmed)}
+                t={t}
+              />
             )}
           </li>
         ))}
@@ -115,6 +126,7 @@ function Entry({ entry, format, onGoTo, onAddCard, t }: { entry: Item } & Pick<N
             {t.madeByAiShort}
           </Badge>
         )}
+        {entry.item.aiEdit && <Badge className="mr-1.5">{t.editedByAi}</Badge>}
         {where(entry.item, format, t)}
       </span>
       {highlight?.orphan && (

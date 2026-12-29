@@ -1,5 +1,5 @@
 // Development only, part of sampleBackend.ts: highlights and notes in memory.
-import type { AnnotationStore, BookNote, Highlight } from "../contracts";
+import type { AiEdit, AnnotationStore, BookNote, Highlight } from "../contracts";
 
 /** `highlights` and `notes` are the saved ones, for every book. */
 export function sampleAnnotations(highlights: Highlight[] = [], notes: BookNote[] = []): AnnotationStore {
@@ -16,6 +16,13 @@ export function sampleAnnotations(highlights: Highlight[] = [], notes: BookNote[
     const at = list.findIndex((item) => item.id === id);
     if (at < 0) throw { code: "not_found" };
     list.splice(at, 1);
+  };
+  /** The edit to undo in one of the list, if it still is the last. */
+  const lastEdit = (list: { id: string; aiEdit?: AiEdit }[], id: string, editId: number, confirmed: boolean): AiEdit => {
+    const edit = list.find((item) => item.id === id)?.aiEdit;
+    if (edit?.id !== editId) throw { code: "ai_edit_outdated" };
+    if (edit.changedSince && !confirmed) throw { code: "ai_edit_changed" };
+    return edit;
   };
   return {
     listHighlights: async () => [...highlights],
@@ -38,6 +45,14 @@ export function sampleAnnotations(highlights: Highlight[] = [], notes: BookNote[
     },
     editNote: async (id, body) => void change(notes, id, { body }),
     deleteNote: async (id) => remove(notes, id),
+    undoNoteEdit: async (id, editId, confirmed) => {
+      const { oldText } = lastEdit(notes, id, editId, confirmed);
+      return change(notes, id, { aiEdit: undefined, ...(oldText && { body: oldText }) });
+    },
+    undoHighlightEdit: async (id, editId, confirmed) => {
+      const { oldText, oldColor } = lastEdit(highlights, id, editId, confirmed);
+      return change(highlights, id, { aiEdit: undefined, ...(oldText !== undefined && { note: oldText }), ...(oldColor && { color: oldColor }) });
+    },
     // The real one asks where to save; here nothing is written.
     exportNotesMarkdown: async () => true,
     exportNotesFolder: async (bookIds) => ({ written: bookIds.length, empty: 0, edited: [], failed: [] }),

@@ -24,7 +24,7 @@ interface CanvasScreenProps {
 export function CanvasScreen({ backend, book, onGoTo, onClose, t }: CanvasScreenProps) {
   const [error, setError] = useState<MessageKey | null>(null);
   const failed = useCallback((reason: unknown) => setError(errorKey(reason)), []);
-  const { highlights, notes } = useAnnotations(backend, book.id, failed);
+  const { highlights, notes, undoAiEdit } = useAnnotations(backend, book.id, failed);
   const state = useCanvas(backend, book.id, true, highlights, notes);
   const board = useRef<BoardHandle>(null);
   const [notesOpen, setNotesOpen] = useState(true);
@@ -77,6 +77,7 @@ export function CanvasScreen({ backend, book, onGoTo, onClose, t }: CanvasScreen
               notes={notes}
               onGoTo={goTo}
               onExport={() => backend.exportNotesMarkdown(book.id)}
+              onUndoAiEdit={undoAiEdit}
               onAddCard={state.canvas ? (source, at) => board.current?.addCard(source, at) : undefined}
               t={t}
             />

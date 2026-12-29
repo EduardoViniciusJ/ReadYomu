@@ -24,6 +24,10 @@ pub enum StoreError {
     UserMemoryOff,
     /// It holds no more pictures.
     CanvasImagesFull,
+    /// The edit to undo is not the last one of the AI there.
+    AiEditOutdated,
+    /// Undoing would lose what the user changed after the AI, and they did not say yes.
+    AiEditChanged,
     Sql(SqlError),
     Io(io::Error),
 }
@@ -44,6 +48,8 @@ impl StoreError {
             Self::UserMemoryPending => "user_memory_pending",
             Self::UserMemoryOff => "user_memory_off",
             Self::CanvasImagesFull => "canvas_images_full",
+            Self::AiEditOutdated => "ai_edit_outdated",
+            Self::AiEditChanged => "ai_edit_changed",
             Self::Sql(_) | Self::Io(_) => "database_error",
         }
     }

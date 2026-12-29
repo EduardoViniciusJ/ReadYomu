@@ -104,6 +104,8 @@ fn main_capability_is_local_and_minimal() {
         "allow-create-note",
         "allow-edit-note",
         "allow-delete-note",
+        "allow-undo-note-edit",
+        "allow-undo-highlight-edit",
         "allow-export-notes-markdown",
         "allow-export-notes-folder",
         "allow-get-notebook",

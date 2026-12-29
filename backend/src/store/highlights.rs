@@ -94,8 +94,7 @@ impl Library {
     }
 
     pub fn highlight(&self, id: &str) -> Result<Highlight, StoreError> {
-        let sql = "SELECT * FROM highlights WHERE id = ?1";
-        Ok(self.conn().query_row(sql, [id], read)?)
+        find(&self.conn(), id)
     }
 
     /// The highlights of a book, in reading order.
@@ -114,21 +113,6 @@ impl Library {
         found(self.conn().execute(
             "UPDATE highlights SET note = ?2, updated_at = ?3 WHERE id = ?1",
             params![id, note, now()],
-        )?)
-    }
-
-    /// Both at once; `None` leaves the color or the note as it is.
-    pub fn edit_highlight(
-        &self,
-        id: &str,
-        color: Option<HighlightColor>,
-        note: Option<&str>,
-    ) -> Result<(), StoreError> {
-        found(self.conn().execute(
-            "UPDATE highlights SET color = coalesce(?2, color), note = coalesce(?3, note),
-                updated_at = ?4
-             WHERE id = ?1",
-            params![id, color.map(HighlightColor::tag), note, now()],
         )?)
     }
 
@@ -166,6 +150,28 @@ impl Library {
         found(tx.execute("DELETE FROM highlights WHERE id = ?1", [id])?)?;
         Ok(tx.commit()?)
     }
+}
+
+pub(super) fn find(conn: &Connection, id: &str) -> Result<Highlight, StoreError> {
+    let sql = "SELECT * FROM highlights WHERE id = ?1";
+    Ok(conn.query_row(sql, [id], read)?)
+}
+
+/// The color, the note or both at once; `None` leaves it as it is, and `Some(None)`
+/// takes the note away.
+pub(super) fn change(
+    conn: &Connection,
+    id: &str,
+    color: Option<HighlightColor>,
+    note: Option<Option<&str>>,
+) -> Result<(), StoreError> {
+    let color = color.map(HighlightColor::tag);
+    found(conn.execute(
+        "UPDATE highlights SET color = coalesce(?2, color),
+            note = CASE WHEN ?3 THEN ?4 ELSE note END, updated_at = ?5
+         WHERE id = ?1",
+        params![id, color, note.is_some(), note.flatten(), now()],
+    )?)
 }
 
 fn insert(

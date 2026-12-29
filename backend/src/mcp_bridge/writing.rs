@@ -48,19 +48,19 @@ pub fn create_note(reading: &Reading, book_id: &str, body: &str) -> Answer<Value
     Ok(json!({ "bookId": book_id, "id": id }))
 }
 
-/// Gives the old text back: it is the only copy left.
+/// Gives the old text back. The user can undo the edit; the AI cannot.
 pub fn edit_note(reading: &Reading, book_id: &str, id: &str, body: &str) -> Answer<Value> {
     check_book(reading, book_id)?;
     let library = &reading.store.library;
     let note = library.note(id).map_err(|error| error.code())?;
     check_owner(&note.book_id, book_id)?;
     check_text(body)?;
-    let edited = library.edit_note(id, body);
-    edited.map_err(|error| error.code())?;
+    let before = library.ai_edit_note(id, body);
+    let before = before.map_err(|error| error.code())?;
     Ok(json!({
         "bookId": book_id,
         "id": id,
-        "bookContent": content(json!({ "previousBody": note.body })),
+        "bookContent": content(json!({ "previousBody": before.body })),
     }))
 }
 
@@ -110,13 +110,13 @@ pub fn edit_highlight(
     }
     let color = color.map(parse_color).transpose()?;
     note.map(check_text).transpose()?;
-    let edited = library.edit_highlight(id, color, note);
-    edited.map_err(|error| error.code())?;
+    let before = library.ai_edit_highlight(id, color, note);
+    let before = before.map_err(|error| error.code())?;
     Ok(json!({
         "bookId": book_id,
         "id": id,
-        "previousColor": highlight.color.tag(),
-        "bookContent": content(json!({ "previousNote": highlight.note })),
+        "previousColor": before.color.tag(),
+        "bookContent": content(json!({ "previousNote": before.note })),
     }))
 }
 
