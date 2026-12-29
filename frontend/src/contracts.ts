@@ -187,6 +187,8 @@ export interface BookSummary {
   importedAt: number;
   /** PDF only. */
   pageCount: number | null;
+  /** The import kept a picture: the cover of the EPUB or the first page of the PDF. */
+  hasCover?: boolean;
 }
 
 /** A file inside a book: for an EPUB, an entry of the ZIP. */
@@ -928,6 +930,8 @@ export interface Backend extends CitationStore, ReadingTime, AnnotationStore, Co
   readBookFile(bookId: string, path: string): Promise<ArrayBuffer>;
   /** Bytes `[begin, end)` of a single-file book (the PDF view reads this way). */
   readBookRange(bookId: string, begin: number, end: number): Promise<ByteRange>;
+  /** PNG, JPEG, WebP or GIF. */
+  readBookCover(bookId: string): Promise<ArrayBuffer>;
   getReadingPosition(bookId: string): Promise<ReadingPosition | null>;
   saveReadingPosition(bookId: string, position: ReadingStep): Promise<void>;
   /** The user says everything up to the saved position was read (no spoilers). */

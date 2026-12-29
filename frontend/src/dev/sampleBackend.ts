@@ -206,6 +206,7 @@ export function sampleBackend(count: number): Backend {
     listBookFiles: () => Promise.reject({ code: "reader_unavailable" }),
     readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
     readBookRange: () => Promise.reject({ code: "reader_unavailable" }),
+    readBookCover: () => Promise.reject({ code: "book_cover_missing" }),
     getReadingPosition: async (bookId) => positions.get(bookId) ?? null,
     saveReadingPosition: async (bookId, { visibleEnd: _end, arrivedBy: _how, ...position }) => {
       positions.set(bookId, position);

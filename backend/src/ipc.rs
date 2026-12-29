@@ -398,6 +398,19 @@ pub fn read_book_range<R: Runtime>(
     Ok(Response::new(bytes))
 }
 
+/// The picture the import kept as the cover: PNG, JPEG, GIF or WebP.
+#[tauri::command(async)]
+pub fn read_book_cover<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+) -> Result<Response, CommandError> {
+    authorize(window.label())?;
+    let library = library_dir(database.dir());
+    let bytes = book_files::read_cover(store(&database)?, &library, &book_id)?;
+    Ok(Response::new(bytes))
+}
+
 /// `None` if the reading never started.
 #[tauri::command(async)]
 pub fn get_reading_position<R: Runtime>(

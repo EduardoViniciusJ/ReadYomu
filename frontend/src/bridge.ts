@@ -98,6 +98,7 @@ export const bridge: Backend = {
   listBookFiles: (bookId) => invoke("list_book_files", { bookId }),
   readBookFile: (bookId, path) => readBytes("read_book_file", { bookId, path }),
   readBookRange: readRange,
+  readBookCover: (bookId) => readBytes("read_book_cover", { bookId }),
   searchBook: (bookId, query, cursor) => invoke("search_book", { bookId, query, cursor }),
   searchLibrary: (query, cursor) => invoke("search_library", { query, cursor }),
   getReadingPosition: (bookId) => invoke("get_reading_position", { bookId }),

@@ -13,7 +13,8 @@ export interface Pictures {
 }
 
 /** The kind of a picture Rust accepted, by its first bytes. */
-export const typeOf = ([first]: Uint8Array) => (first === 0x89 ? "image/png" : first === 0xff ? "image/jpeg" : "image/webp");
+export const typeOf = ([first]: Uint8Array) =>
+  first === 0x89 ? "image/png" : first === 0xff ? "image/jpeg" : first === 0x47 ? "image/gif" : "image/webp";
 
 export function usePictures(store: CanvasStore, bookId: string): Pictures {
   const all = useMemo(() => createPictures(store, bookId), [store, bookId]);
@@ -21,11 +22,14 @@ export function usePictures(store: CanvasStore, bookId: string): Pictures {
   return all;
 }
 
-export function createPictures(store: Pick<CanvasStore, "readCanvasImage">, bookId: string): Pictures & { forget(): void } {
+export const createPictures = (store: Pick<CanvasStore, "readCanvasImage">, bookId: string) =>
+  keepPictures((id) => store.readCanvasImage(bookId, id));
+
+export function keepPictures(readBytes: (id: string) => Promise<ArrayBuffer>): Pictures & { forget(): void } {
   // In the order they were last left.
   const known = new Map<string, { address: Promise<string>; cards: number }>();
   const read = async (id: string) => {
-    const bytes = new Uint8Array(await store.readCanvasImage(bookId, id));
+    const bytes = new Uint8Array(await readBytes(id));
     return new Blob([bytes], { type: typeOf(bytes) });
   };
   const drop = (id: string) => {

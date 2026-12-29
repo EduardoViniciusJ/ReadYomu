@@ -97,6 +97,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::list_book_files,
             ipc::read_book_file,
             ipc::read_book_range,
+            ipc::read_book_cover,
             ipc::get_reading_position,
             ipc::save_reading_position,
             ipc::mark_read_until_here,

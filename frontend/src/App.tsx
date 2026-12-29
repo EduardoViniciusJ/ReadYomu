@@ -3,6 +3,7 @@ import { ClosedBoardNotice } from "./canvas/ClosedBoardNotice";
 import { Commands } from "./commands/Commands";
 import type { Backend, BookSummary, UiTheme } from "./contracts";
 import { DEFAULT_LANGUAGE, messages } from "./i18n";
+import { CoversProvider } from "./library/covers";
 import { Library } from "./library/Library";
 import { BookLinkNotice } from "./links/BookLinkNotice";
 import { useBookLink } from "./links/useBookLink";
@@ -94,7 +95,9 @@ export function App({ backend, startBook }: AppProps) {
       >
         {/* For what draws the book, which keeps its size at any size of the interface. */}
         <UiScaleContext value={snapshot.uiScale}>
-          <ColorNamesProvider backend={backend}>{screen}</ColorNamesProvider>
+          <ColorNamesProvider backend={backend}>
+            <CoversProvider backend={backend}>{screen}</CoversProvider>
+          </ColorNamesProvider>
         </UiScaleContext>
       </MemoryCenter>
     </Commands>

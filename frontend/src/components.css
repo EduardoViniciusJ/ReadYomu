@@ -48,6 +48,17 @@
   .cover[data-tone="7"] { --paper: #3C2939; --ink: #F6EAEE; --art-a: #7B5571; --art-b: #D89D8D; }
   .cover[data-tone="8"] { --paper: #D4DCE2; --ink: #1B2631; --art-a: #8097AC; --art-b: #33506F; }
   .cover[data-tone="9"] { --paper: #D3A548; --ink: #231A09; --art-a: #8C6519; --art-b: #F4E4B8; }
+  /* The cover of the file. */
+  .cover-picture {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+  }
+  .cover-picture[data-wide] {
+    object-fit: contain;
+    object-position: center;
+  }
   .cover-art {
     position: absolute;
     inset: 0;

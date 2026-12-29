@@ -2,16 +2,16 @@
 //! a file inside it; the path on disk is always built here.
 
 use std::{
-    fs::File,
+    fs::{self, File},
     io::{BufReader, Read, Seek, SeekFrom},
     path::Path,
 };
 
-use readyomu_domain::{BookFormat, FormatError};
+use readyomu_domain::{BookFormat, FormatError, ImageKind};
 use readyomu_formats::{EpubFiles, TxtReader};
 use serde::Serialize;
 
-use crate::import::original_path;
+use crate::import::{cover_paths, original_path};
 use crate::library::find;
 use crate::store::{Book, Store};
 
@@ -20,6 +20,7 @@ type Result<T> = std::result::Result<T, &'static str>;
 
 /// Most bytes of a PDF in one answer.
 const MAX_RANGE: u64 = 4 * 1024 * 1024;
+const NO_COVER: &str = "book_cover_missing";
 const WRONG_FORMAT: &str = "wrong_format";
 const INVALID_PATH: &str = "invalid_path";
 const INVALID_RANGE: &str = "invalid_range";
@@ -85,6 +86,18 @@ pub fn read_range(
     let read = file.take(length).read_to_end(&mut answer);
     read.map_err(|_| UNREADABLE)?;
     Ok(answer)
+}
+
+/// The cover the import kept. The interface draws one when this fails.
+pub fn read_cover(store: &Store, library: &Path, id: &str) -> Result<Vec<u8>> {
+    let book = find(store, id)?;
+    if !book.has_cover {
+        return Err(NO_COVER);
+    }
+    let bytes = cover_paths(library, &book.id).find_map(|path| fs::read(path).ok());
+    // The bytes say it is a picture, not the name.
+    let picture = bytes.filter(|bytes| ImageKind::sniff(bytes).is_some());
+    picture.ok_or(NO_COVER)
 }
 
 fn open(library: &Path, book: &Book) -> Result<File> {

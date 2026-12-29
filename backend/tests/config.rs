@@ -90,6 +90,7 @@ fn main_capability_is_local_and_minimal() {
         "allow-list-book-files",
         "allow-read-book-file",
         "allow-read-book-range",
+        "allow-read-book-cover",
         "allow-get-reading-position",
         "allow-save-reading-position",
         "allow-mark-read-until-here",
