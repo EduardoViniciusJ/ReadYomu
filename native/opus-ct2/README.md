@@ -1,9 +1,14 @@
 # opus-ct2
 
 The native half of the offline translator, loaded at runtime by `crates/opus-ct2`.
-It wraps [CTranslate2](https://github.com/OpenNMT/CTranslate2) (MIT) and
+It wraps [CTranslate2](https://github.com/OpenNMT/CTranslate2) (MIT),
+[oneDNN](https://github.com/uxlfoundation/oneDNN) (Apache-2.0) and
 [SentencePiece](https://github.com/google/sentencepiece) (Apache-2.0) behind the C
 interface in `opus_ct2.h`, as a single library with no other files to ship.
+
+oneDNN does the matrix math. It is built without OpenMP, which would need another
+library next to this one, so each translation uses one processor. Both libraries look
+at the processor when they run: without AVX they use older instructions.
 
 ## Build
 
@@ -11,7 +16,7 @@ Needs CMake 3.24+, Git and a C++17 compiler. CMake downloads the pinned sources.
 
 ```
 cmake -S native/opus-ct2 -B native/opus-ct2/build
-cmake --build native/opus-ct2/build --config Release --target opus_ct2 --parallel
+cmake --build native/opus-ct2/build --config Release --target opus_ct2 --parallel 4
 ```
 
 | System | Library |

@@ -7,9 +7,11 @@ import type { MessageKey, Messages } from "../i18n";
 interface ConfirmDialogProps {
   title: string;
   /** What is about to go away. */
-  name: string;
+  name?: string;
   text: string;
   action: string;
+  /** `default` when nothing goes away. */
+  variant?: "destructive" | "default";
   t: Messages;
   /** The dialog stays open and says why if it fails; otherwise, the caller closes it. */
   onConfirm: () => Promise<void>;
@@ -18,8 +20,8 @@ interface ConfirmDialogProps {
   children?: ReactNode;
 }
 
-/** Asks before something that cannot be undone. Radix puts the first focus on Cancel. */
-export function ConfirmDialog({ title, name, text, action, t, onConfirm, onClose, children }: ConfirmDialogProps) {
+/** Asks before something that cannot be undone or needs a yes. Radix puts the first focus on Cancel. */
+export function ConfirmDialog({ title, name, text, action, variant = "destructive", t, onConfirm, onClose, children }: ConfirmDialogProps) {
   // Radix only gives the focus back to its own trigger, and this dialog has none.
   const [opener] = useState(() => document.activeElement);
   const [busy, setBusy] = useState(false);
@@ -46,7 +48,7 @@ export function ConfirmDialog({ title, name, text, action, t, onConfirm, onClose
           className="fixed inset-0 z-50 m-auto flex h-fit w-[calc(100%-2rem)] max-w-md flex-col gap-4 rounded-lg border border-border bg-background p-6 text-foreground animate-born"
         >
           <AlertDialog.Title className="text-lg font-semibold tracking-tight">{title}</AlertDialog.Title>
-          <p className="line-clamp-2 font-medium break-words">{name}</p>
+          {name && <p className="line-clamp-2 font-medium break-words">{name}</p>}
           <AlertDialog.Description className="text-sm">{text}</AlertDialog.Description>
           <fieldset disabled={busy} className="contents">
             {children}
@@ -60,7 +62,7 @@ export function ConfirmDialog({ title, name, text, action, t, onConfirm, onClose
             <AlertDialog.Cancel asChild>
               <Button disabled={busy}>{t.cancel}</Button>
             </AlertDialog.Cancel>
-            <Button variant="destructive" disabled={busy} onClick={() => void confirm()}>
+            <Button variant={variant} disabled={busy} onClick={() => void confirm()}>
               {action}
             </Button>
           </div>

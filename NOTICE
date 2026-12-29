@@ -120,3 +120,31 @@ Shipped together with them:
 - clsx 2.1.1, MIT License, Copyright (c) Luke Edwards
 - tailwind-merge 3.7.3, MIT License, Copyright (c) 2021 Dany Castillo
 - @radix-ui/react-tooltip 1.4.4, MIT License, Copyright (c) 2022 WorkOS
+
+------------------------------------------------------------------------
+Offline translator (native/opus-ct2), a native library loaded by the app. Built
+from the sources below, each pinned by commit in native/opus-ct2/CMakeLists.txt.
+
+- CTranslate2 4.9.2, MIT License, Copyright (c) 2018- SYSTRAN,
+  Copyright (c) 2019- The OpenNMT Authors
+  https://github.com/OpenNMT/CTranslate2
+  With cpu_features (Apache License, Version 2.0, Google LLC), spdlog (MIT
+  License, Gabi Melman) and BS::thread_pool (MIT License, Barak Shoshany).
+- oneDNN 3.11.3, Apache License, Version 2.0, Copyright Intel Corporation and
+  the oneDNN contributors
+  https://github.com/uxlfoundation/oneDNN
+  With Xbyak (BSD 3-Clause License, MITSUNARI Shigeo) and the Instrumentation
+  and Tracing Technology API (BSD 3-Clause License, Intel Corporation).
+  Their texts are in THIRD-PARTY-PROGRAMS, in the oneDNN sources.
+- SentencePiece 0.2.1, Apache License, Version 2.0, Google Inc.
+  https://github.com/google/sentencepiece
+  With protobuf-lite (BSD 3-Clause License, Google Inc.), Abseil (Apache
+  License, Version 2.0, The Abseil Authors), Darts-clone (BSD 2-Clause License,
+  Susumu Yata) and esaxx (MIT License, Daisuke Okanohara).
+
+Model of the offline translator, downloaded by the user from the settings:
+
+- opus-mt-tc-big-en-pt, CC-BY 4.0, OPUS-MT project, Language Technology Research
+  Group at the University of Helsinki
+  https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-pt
+  Changed: converted to the CTranslate2 format with 8-bit weights.

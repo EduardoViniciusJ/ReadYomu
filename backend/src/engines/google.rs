@@ -1,0 +1,67 @@
+use readyomu_domain::TranslatorId;
+use readyomu_translation::{Request, Translation};
+use serde_json::Value;
+
+use super::{
+    Address, OnlineService, Refusal, languages,
+    online::{check_length, send, translation},
+};
+
+const PATH: &str = "/translate_a/single";
+
+/// In bytes. The longest text accepted gets some kilobytes back.
+const MAX_ANSWER: usize = 256 * 1024;
+
+pub struct GoogleTranslator {
+    address: Address,
+}
+
+impl GoogleTranslator {
+    pub fn new(address: Address) -> Self {
+        Self { address }
+    }
+}
+
+impl OnlineService for GoogleTranslator {
+    fn id(&self) -> TranslatorId {
+        TranslatorId::Google
+    }
+
+    fn version(&self) -> &str {
+        "1"
+    }
+
+    fn supports(&self, from: Option<&str>, to: &str) -> bool {
+        languages::supports(from, to)
+    }
+
+    fn ask(&self, request: &Request) -> Result<Translation, Refusal> {
+        check_length(request.text)?;
+        let from = request.from.map_or("auto", code);
+        let query = [
+            ("client", "gtx"),
+            ("sl", from),
+            ("tl", code(request.to)),
+            ("dt", "t"),
+            ("q", request.text),
+        ];
+        let answer = send(self.address.get(PATH, &query), MAX_ANSWER)?;
+        read(&answer.body)
+    }
+}
+
+fn code(tag: &str) -> &str {
+    languages::known(tag).unwrap_or(tag)
+}
+
+/// The answer is a list: first the pieces of the translation, each with its original;
+/// third, the language of the text.
+fn read(body: &[u8]) -> Result<Translation, Refusal> {
+    let answer: Value = serde_json::from_slice(body).map_err(|_| Refusal::Broken)?;
+    let pieces = answer[0].as_array().ok_or(Refusal::Broken)?;
+    let text: String = pieces
+        .iter()
+        .filter_map(|piece| piece[0].as_str())
+        .collect();
+    translation(&text, answer[2].as_str())
+}

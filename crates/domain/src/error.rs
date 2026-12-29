@@ -42,6 +42,13 @@ pub enum DomainError {
     InvalidReadingSettings,
     /// Pages turned or cut in a way the book cannot show.
     InvalidPdfView,
+    /// The text of the book would leave the computer, and the user was not told yet.
+    OnlineNoticeNeeded,
+    /// No text to translate.
+    EmptyTranslationText,
+    TranslationTextTooLong,
+    /// Not the tag of a language.
+    InvalidLanguageTag,
     /// A number out of its limits.
     InvalidValue,
     InvalidDailyGoal,
@@ -99,6 +106,10 @@ impl DomainError {
             Self::CanvasImagesFull => "canvas_images_full",
             Self::InvalidReadingSettings => "invalid_reading_settings",
             Self::InvalidPdfView => "invalid_pdf_view",
+            Self::OnlineNoticeNeeded => "online_notice_needed",
+            Self::EmptyTranslationText => "translation_text_empty",
+            Self::TranslationTextTooLong => "translation_too_long",
+            Self::InvalidLanguageTag => "translation_invalid_language",
             Self::InvalidValue => "invalid_value",
             Self::InvalidDailyGoal => "invalid_daily_goal",
             Self::InvalidSpeechSettings => "invalid_speech_settings",

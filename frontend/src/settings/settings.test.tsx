@@ -35,11 +35,11 @@ const goToSettings = async (section?: string) => {
 };
 
 describe("settings screen", () => {
-  it("opens from the sidebar on General, with the seven sections on the left", async () => {
+  it("opens from the sidebar on General, with the eight sections on the left", async () => {
     open();
     const settings = await goToSettings();
     const nav = within(settings.getByRole("navigation", { name: "Seções das configurações" }));
-    expect(nav.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Geral", "Aparência", "Leitura", "Voz", "IA", "Dados", "Sobre"]);
+    expect(nav.getAllByRole("button").map(({ textContent }) => textContent)).toEqual(["Geral", "Aparência", "Leitura", "Voz", "Tradução", "IA", "Dados", "Sobre"]);
     expect(nav.getByRole("button", { name: "Geral" }).getAttribute("aria-current")).toBe("page");
     expect(settings.getByRole("combobox", { name: "Idioma" })).toBeTruthy();
     expect(settings.getByLabelText("Meta diária")).toBeTruthy();

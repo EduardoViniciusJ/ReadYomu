@@ -81,6 +81,7 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
         "uiScale": 100,
         "terminalFontSize": 13,
         "markerColor": "yellow",
+        "translation": { "translator": "offline", "onlineNoticeSeen": false },
         "speech": { "rate": 100, "voices": {} },
         "comfort": {
             "ruler": { "enabled": false, "height": 40 },

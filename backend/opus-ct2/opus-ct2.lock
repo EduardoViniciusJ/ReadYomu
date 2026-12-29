@@ -1,0 +1,7 @@
+# The offline translation engine, built from native/opus-ct2 and published by the
+# author at huggingface.co/EduardoVinicius/readyomu-offline-translation. The version is
+# the commit. The licenses of what is inside ship in the archive's licenses/ folder.
+# Only Windows has it for now; see fetch.sh.
+# Columns: asset, SHA-256, library path inside the archive.
+version 53a3236cb2bd9703e10dd98dda3e1d08c44fbfb4
+opus-ct2-win-x64.zip 1be56534bc043dc39a9261952083b5b9d41e6af6cd2113ba0152bf11c2068b5f opus_ct2.dll

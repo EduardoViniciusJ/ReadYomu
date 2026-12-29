@@ -29,11 +29,13 @@ function gitBash() {
   return found.status === 0 ? join(found.stdout.trim(), "../../../bin/bash.exe") : "bash";
 }
 
-// Downloads only when the pinned library is not there yet; the Rust build needs it.
+// Download only when the pinned library is not there yet; the Rust build needs them.
 const pdfium = { name: "PDFium", command: gitBash(), args: ["backend/pdfium/fetch.sh"] };
+const engine = { name: "translation engine", command: gitBash(), args: ["backend/opus-ct2/fetch.sh"] };
 
 const rust = [
   pdfium,
+  engine,
   cargo("cargo fmt", "fmt", "--all", "--check"),
   cargo("cargo clippy", "clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"),
   cargo("cargo test", "test", "--workspace", "--locked"),

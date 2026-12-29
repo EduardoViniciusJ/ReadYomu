@@ -22,26 +22,44 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 # Static C runtime: users do not need the Visual C++ redistributable.
 set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreaded)
 
-# CPU only. Ruy runs the matrix math on every system; no OpenMP runtime to ship.
+# CPU only. oneDNN runs the matrix math, picking the instructions of the processor
+# when it runs. In sequence, so there is no OpenMP runtime to ship.
 set(BUILD_SHARED_LIBS OFF)
 set(WITH_MKL OFF)
-set(WITH_RUY ON)
+set(WITH_DNNL ON)
 set(OPENMP_RUNTIME NONE)
 set(BUILD_CLI OFF)
 set(SPM_ENABLE_SHARED OFF)
 set(SPM_ENABLE_TCMALLOC OFF)
 
+set(DNNL_LIBRARY_TYPE STATIC CACHE STRING "")
+set(DNNL_CPU_RUNTIME SEQ CACHE STRING "")
+set(DNNL_BUILD_TESTS OFF CACHE BOOL "")
+set(DNNL_BUILD_EXAMPLES OFF CACHE BOOL "")
+set(ONEDNN_BUILD_GRAPH OFF CACHE BOOL "")
+# Only what CTranslate2 calls; the reorder does not build without the convolution.
+set(DNNL_ENABLE_WORKLOAD INFERENCE CACHE STRING "")
+set(DNNL_ENABLE_PRIMITIVE "MATMUL;REORDER;CONVOLUTION" CACHE STRING "")
+
 # Pinned by commit; tags can move.
 include(FetchContent)
+FetchContent_Declare(onednn
+  GIT_REPOSITORY https://github.com/uxlfoundation/oneDNN.git
+  GIT_TAG 74d04752d9eaefff6a9ff62466c4d20b155e5bca) # v3.11.3
+FetchContent_MakeAvailable(onednn)
+# CTranslate2 looks for an installed oneDNN; these answer with the one built here.
+set(DNNL_INCLUDE_DIR ${onednn_SOURCE_DIR}/include ${onednn_BINARY_DIR}/include)
+set(DNNL_LIBRARY $<TARGET_FILE:dnnl>)
 FetchContent_Declare(ctranslate2
   GIT_REPOSITORY https://github.com/OpenNMT/CTranslate2.git
   GIT_TAG 270f605ba80d3c4dc5a73e6a40351420b3deab25 # v4.9.2
-  GIT_SUBMODULES third_party/cpu_features third_party/ruy third_party/spdlog)
+  GIT_SUBMODULES third_party/cpu_features third_party/spdlog)
 # 0.2.1 is the last version that bundles its own protobuf and Abseil.
 FetchContent_Declare(sentencepiece
   GIT_REPOSITORY https://github.com/google/sentencepiece.git
   GIT_TAG 31646a467d2051eb904e0b45de3a73e91fe1c1e3) # v0.2.1
 FetchContent_MakeAvailable(ctranslate2 sentencepiece)
+add_dependencies(ctranslate2 dnnl)
 # CTranslate2 unsets the global flag, but its code ends up in a shared library.
 set_target_properties(ctranslate2 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # Without this, SentencePiece cannot open a path with accents on Windows.

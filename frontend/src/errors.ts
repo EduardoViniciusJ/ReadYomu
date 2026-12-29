@@ -75,6 +75,23 @@ const KEYS = new Map<string, MessageKey>([
   ["unsupported_path", "errorUnsupportedPath"],
   ["invalid_citation", "errorInvalidCitation"],
   ["incomplete_citation", "citeIncomplete"],
+  ["online_notice_needed", "errorOnlineNotice"],
+  ["translation_text_empty", "errorTranslationEmpty"],
+  ["translation_too_long", "errorTranslationTooLong"],
+  ["translation_invalid_language", "errorTranslationPair"],
+  ["translation_unsupported_pair", "errorTranslationPair"],
+  ["translation_model_missing", "errorTranslationModel"],
+  ["translation_engine_missing", "errorTranslationEngine"],
+  ["translation_failed", "errorTranslationFailed"],
+  ["translation_outdated", "errorTranslationOutdated"],
+  ["translator_failed", "errorTranslatorFailed"],
+  ["translator_blocked", "errorTranslatorBlocked"],
+  ["translator_unavailable", "errorTranslatorUnavailable"],
+  ["package_network", "errorPackageNetwork"],
+  ["package_disk", "errorPackageDisk"],
+  ["package_corrupted", "errorPackageCorrupted"],
+  ["package_busy", "errorPackageBusy"],
+  ["package_not_found", "errorUnknown"],
 ]);
 
 function isCommandError(error: unknown): error is CommandError {

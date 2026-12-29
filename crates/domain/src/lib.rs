@@ -27,6 +27,7 @@ mod speech;
 mod state;
 pub mod stats;
 mod terminal;
+mod translation;
 
 pub use ai::{
     AiAction, AiAgent, AiPaths, AiSettings, CLAUDE_CONFIG_FILE, CLAUDE_GUIDE, CLAUDE_GUIDE_FILE,
@@ -97,6 +98,10 @@ pub use speech::{
 };
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
 pub use terminal::{MAX_TERMINAL_INPUT, TerminalSize, terminal_input};
+pub use translation::{
+    MAX_TRANSLATION_CHARS, TranslationSettings, TranslatorId, check_language_tag,
+    check_translation_text,
+};
 
 /// Bundle identifier. It names the user's data folder, so it must never change.
 pub const APP_IDENTIFIER: &str = "com.readyomu.desktop";

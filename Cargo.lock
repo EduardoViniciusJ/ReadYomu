@@ -2927,13 +2927,18 @@ name = "readyomu"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.4.4",
+ "log",
  "open",
  "portable-pty",
  "readyomu-domain",
  "readyomu-formats",
  "readyomu-mcp",
+ "readyomu-opus-ct2",
  "readyomu-protocol",
+ "readyomu-translation",
+ "reqwest",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",
@@ -2946,6 +2951,13 @@ dependencies = [
  "uuid",
  "winreg 0.56.0",
  "zip",
+]
+
+[[package]]
+name = "readyomu-dictionary"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -2987,6 +2999,7 @@ name = "readyomu-opus-ct2"
 version = "0.1.0"
 dependencies = [
  "libloading",
+ "readyomu-domain",
  "readyomu-translation",
 ]
 
@@ -3002,6 +3015,12 @@ dependencies = [
 [[package]]
 name = "readyomu-translation"
 version = "0.1.0"
+dependencies = [
+ "readyomu-dictionary",
+ "readyomu-domain",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "redox_syscall"

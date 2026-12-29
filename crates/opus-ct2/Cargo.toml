@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+readyomu-domain = { path = "../domain" }
 readyomu-translation = { path = "../translation" }
 libloading = "0.9.1"
 

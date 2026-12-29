@@ -5,7 +5,8 @@ mod restore;
 
 use crate::{
     AiAgent, AiSettings, ComfortSettings, DomainError, HighlightColor, ReadingSettings,
-    SpeechSettings, TerminalFontSize, UiScale, check_program_name, check_program_path,
+    SpeechSettings, TerminalFontSize, TranslationSettings, TranslatorId, UiScale,
+    check_program_name, check_program_path,
 };
 
 /// Languages the interface is available in. The wire format is the language tag.
@@ -81,6 +82,8 @@ pub struct AppSnapshot {
     /// Percent: how large the menus and screens are.
     pub ui_scale: UiScale,
     pub terminal_font_size: TerminalFontSize,
+    /// Who translates, and whether the user knows that the text may leave the computer.
+    pub translation: TranslationSettings,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -99,6 +102,7 @@ pub struct AppState {
     marker_color: HighlightColor,
     ui_scale: UiScale,
     terminal_font_size: TerminalFontSize,
+    translation: TranslationSettings,
 }
 
 impl Default for AppState {
@@ -124,6 +128,7 @@ impl AppState {
             marker_color: HighlightColor::default(),
             ui_scale: UiScale::default(),
             terminal_font_size: TerminalFontSize::default(),
+            translation: TranslationSettings::default(),
         }
     }
 
@@ -182,6 +187,14 @@ impl AppState {
         self
     }
 
+    /// The saved choice; an online one without the notice goes back to offline.
+    pub fn with_translation(self, saved: TranslationSettings) -> Self {
+        Self {
+            translation: saved.checked(),
+            ..self
+        }
+    }
+
     pub fn revision(&self) -> u32 {
         self.revision
     }
@@ -201,6 +214,7 @@ impl AppState {
             marker_color: self.marker_color,
             ui_scale: self.ui_scale,
             terminal_font_size: self.terminal_font_size,
+            translation: self.translation,
         }
     }
 
@@ -258,6 +272,20 @@ impl AppState {
         if size != self.terminal_font_size {
             self.advance()?;
             self.terminal_font_size = size;
+        }
+        Ok(())
+    }
+
+    /// `accepts_online` says that the user read, now, that the text leaves the computer.
+    pub fn choose_translator(
+        &mut self,
+        translator: TranslatorId,
+        accepts_online: bool,
+    ) -> Result<(), DomainError> {
+        let next = self.translation.choosing(translator, accepts_online)?;
+        if next != self.translation {
+            self.advance()?;
+            self.translation = next;
         }
         Ok(())
     }
@@ -576,6 +604,7 @@ mod tests {
                 "uiScale": 100,
                 "terminalFontSize": 13,
                 "markerColor": "yellow",
+                "translation": { "translator": "offline", "onlineNoticeSeen": false },
                 "speech": { "rate": 100, "voices": {} },
                 "comfort": {
                     "ruler": { "enabled": false, "height": 40 },
