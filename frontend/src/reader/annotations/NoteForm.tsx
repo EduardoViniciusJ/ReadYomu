@@ -21,6 +21,7 @@ interface NoteFormProps {
 /** Writes a note, in plain text. If it could not be saved, the text stays here. */
 export function NoteForm({ text, canBeEmpty, onChanged, onSave, onCancel, t }: NoteFormProps) {
   const [draft, setDraft] = useState(text);
+  const [initial] = useState(text);
   const [saving, setSaving] = useState(false);
   const ready = !saving && (canBeEmpty || draft.trim() !== "");
   const save = async () => {
@@ -39,7 +40,7 @@ export function NoteForm({ text, canBeEmpty, onChanged, onSave, onCancel, t }: N
     void save();
   };
   return (
-    <form className="flex w-72 flex-col gap-2" onSubmit={onSubmit}>
+    <form className="flex w-72 flex-col gap-2" onSubmit={onSubmit} data-unsaved={draft !== initial}>
       <Textarea
         autoFocus
         // The user goes on from the end of the text.

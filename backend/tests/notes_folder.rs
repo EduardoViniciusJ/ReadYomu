@@ -9,6 +9,7 @@ use readyomu_domain::{BookFormat, UiLanguage};
 use readyomu_lib::notes_export::export;
 use readyomu_lib::notes_folder::{FolderExport, export_folder};
 use readyomu_lib::store::{Added, NewBook, Store, new_id};
+use sha2::{Digest, Sha256};
 
 const END: &str = "<!-- readyomu:end -->";
 
@@ -173,6 +174,33 @@ fn what_the_user_wrote_outside_the_block_stays() {
     let updated = setup.read("Livro - notas.md");
     assert!(updated.starts_with("---\ntags: [estudo]\n"), "{updated}");
     assert!(updated.contains("segunda"), "{updated}");
+    assert!(updated.ends_with(&format!("{END}\n{mine}")), "{updated}");
+}
+
+/// The hash the app writes for a block, to build the file of an earlier version.
+fn hash(block: &str) -> String {
+    Sha256::digest(block.trim().as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+#[test]
+fn a_file_exported_before_the_links_gets_them_and_keeps_the_rest() {
+    let setup = setup("before-links");
+    let book = setup.book_with_note("Livro", "primeira");
+    let block = "# Livro\n\n---\n\n**Nota:** primeira\n\n*Livro inteiro*\n";
+    let properties = format!("readyomu_id: {book}\nreadyomu_hash: {}", hash(block));
+    let mine = "\nMinhas ideias\n";
+    let old = format!("---\n{properties}\n---\n\n{block}\n{END}\n{mine}");
+    setup.write("Livro - notas.md", &old);
+
+    let done = setup.export(&[&book]);
+
+    assert_eq!((done.written, done.edited.len()), (1, 0));
+    let updated = setup.read("Livro - notas.md");
+    let link = format!("[Abrir no ReadYomu](readyomu://open/{book}/note/");
+    assert!(updated.contains(&link), "{updated}");
     assert!(updated.ends_with(&format!("{END}\n{mine}")), "{updated}");
 }
 

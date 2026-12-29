@@ -4,6 +4,8 @@ import { Commands } from "./commands/Commands";
 import type { Backend, BookSummary, UiTheme } from "./contracts";
 import { DEFAULT_LANGUAGE, messages } from "./i18n";
 import { Library } from "./library/Library";
+import { BookLinkNotice } from "./links/BookLinkNotice";
+import { useBookLink } from "./links/useBookLink";
 import { useLibrarySearch } from "./library/search/useLibrarySearch";
 import { useImports } from "./library/useImports";
 import { MemoryCenter } from "./memory/MemoryCenter";
@@ -45,16 +47,18 @@ export function App({ backend, startBook }: AppProps) {
   // If the state never arrives, the error still needs colors to be readable.
   const theme = useShownTheme(snapshot?.uiTheme ?? (error ? "readyomu" : undefined));
   useDocumentAppearance(language, theme, snapshot?.terminalFontSize);
-
-  if (!snapshot || !theme) return error && <StartError text={t[error]} />;
-
-  const changeTheme = (next: UiTheme) => void run(() => backend.setUiTheme(next));
   const read = (book: BookSummary, at: StartAt | null = null, place?: Omit<BookPlace, "quote">) => {
     setToSettings(false);
     setStartAt(at);
     setStartPlace(place);
     setReading(book);
   };
+  const link = useBookLink(backend, reading?.id ?? null, read);
+  const linkNotice = <BookLinkNotice link={link} t={t} />;
+
+  if (!snapshot || !theme) return error && <StartError text={t[error]} />;
+
+  const changeTheme = (next: UiTheme) => void run(() => backend.setUiTheme(next));
   const closeReader = () => {
     if (!reading) return;
     // Best effort: the AI tools would only see the closed book a bit longer.
@@ -107,11 +111,14 @@ export function App({ backend, startBook }: AppProps) {
           speech={snapshot.speech}
           comfort={snapshot.comfort}
           startPlace={startPlace}
+          linked={link.target}
+          onLinked={link.done}
           onDismissTerminalNotice={() =>
             void run(() => backend.dismissTerminalNotice())
           }
         />
         {restReminder.due && <RestNotice onRested={restReminder.rested} onLater={restReminder.later} t={t} />}
+        {linkNotice}
       </>,
     );
 
@@ -142,6 +149,7 @@ export function App({ backend, startBook }: AppProps) {
         startInSettings={toSettings}
       />
       <UpdateNotice update={update} t={t} />
+      {linkNotice}
     </>,
   );
 }

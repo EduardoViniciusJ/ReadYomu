@@ -186,7 +186,7 @@ describe("the notes panel", () => {
   it("names a color with the pencil and filters by that name", async () => {
     render(
       <ColorNamesProvider backend={sampleColorNames()}>
-        <NotesPanel format="epub" highlights={highlights} notes={notes} onGoTo={vi.fn()} onExport={vi.fn(async () => true)} t={t} />
+        <NotesPanel format="epub" highlights={highlights} notes={notes} onGoTo={vi.fn()} onExport={vi.fn(async () => true)} onUndoAiEdit={vi.fn()} t={t} />
       </ColorNamesProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Dar nome às cores" }));

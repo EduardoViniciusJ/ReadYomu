@@ -2,8 +2,11 @@
 //! Only this module talks to the plugin; the window has no `updater:` permission.
 
 use serde::Serialize;
-use tauri::{AppHandle, Runtime, Url};
+use tauri::{AppHandle, Manager, Runtime, Url};
 use tauri_plugin_updater::{Error, Update, UpdaterExt};
+
+use crate::book_link;
+use crate::ipc::interface::DataDir;
 
 /// What the window shows about a new version.
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -116,6 +119,12 @@ pub(crate) async fn install<R: Runtime>(
         )
         .await
         .map_err(|error| code(&error))?;
-    update.install(bytes).map_err(|error| code(&error))?;
+    // Both on Windows, where the installer reopens the app, and in the restart below.
+    let data_dir = app.state::<DataDir>();
+    let version = app.package_info().version.to_string();
+    book_link::mark_during_update(&data_dir.0, &crate::arguments(), &version, || {
+        update.install(bytes)
+    })
+    .map_err(|error| code(&error))?;
     app.restart()
 }

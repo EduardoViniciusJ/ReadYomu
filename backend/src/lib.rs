@@ -5,6 +5,7 @@ mod ai_edits;
 mod annotations;
 mod base64;
 mod book_files;
+pub mod book_link;
 mod bookmarks;
 mod canvas;
 pub mod canvas_export;
@@ -16,6 +17,7 @@ pub mod indexer;
 mod ipc;
 mod library;
 pub mod library_search;
+pub mod link_scheme;
 mod links;
 mod mcp_bridge;
 mod memory;
@@ -50,6 +52,8 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     // Its own commands stay closed: no `updater:` permission (capabilities/main.json).
     let updater = tauri_plugin_updater::Builder::new().build();
     builder
+        // Here, so a link that arrives before the setup has where to wait.
+        .manage(book_link::PendingLink::default())
         .plugin(updater)
         .invoke_handler(tauri::generate_handler![
             ipc::get_state,
@@ -69,6 +73,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::search_library,
             ipc::list_books,
             ipc::open_book,
+            ipc::book_link::take_book_link,
             ipc::close_book,
             ipc::remove_book,
             ipc::collections::list_collections,
@@ -229,9 +234,20 @@ fn open_database<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) {
     });
 }
 
+/// The arguments of the program; what is not text is no link anyway.
+fn arguments() -> Vec<String> {
+    std::env::args_os()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect()
+}
+
 pub fn run() -> tauri::Result<()> {
     // The first plugin: a second process ends here, before it opens the databases.
-    let single_instance = tauri_plugin_single_instance::init(|app, _, _| window::focus_main(app));
+    // It hands over its arguments, where a link of an exported note comes.
+    let single_instance = tauri_plugin_single_instance::init(|app, args, _| {
+        book_link::receive(app, &args);
+        window::focus_main(app);
+    });
     let plugins = tauri::Builder::default()
         .plugin(single_instance)
         .plugin(tauri_plugin_dialog::init());
@@ -245,7 +261,10 @@ pub fn run() -> tauri::Result<()> {
             }
         })
         .setup(|app| {
+            // The link that started the app, before the window exists to ask for it.
             let data_dir = app.path().app_data_dir()?;
+            book_link::receive_at_start(app.handle(), &data_dir, &arguments());
+            link_scheme::register(app.handle());
             Ok(start(app.handle(), &data_dir)?)
         })
         .build(tauri::generate_context!())?

@@ -9,6 +9,8 @@ export type UndoAnswer = "undone" | "changed" | "failed";
 export interface Annotations {
   highlights: Highlight[];
   notes: BookNote[];
+  /** Both lists were answered, or failed, at least once. */
+  listed: boolean;
   highlight(place: HighlightPlace, color: HighlightColor, note: string | null): Promise<boolean>;
   /** The same, for whoever needs it: null when it was not saved. */
   add(place: HighlightPlace, color: HighlightColor): Promise<Highlight | null>;
@@ -30,6 +32,7 @@ export interface Annotations {
 export function useAnnotations(backend: Backend, bookId: string, onError: (reason: unknown) => void): Annotations {
   const [highlights, setHighlights] = useState<Highlight[]>([]);
   const [notes, setNotes] = useState<BookNote[]>([]);
+  const [listed, setListed] = useState(false);
 
   /** Goes up with each change saved here: a list asked for before it is out of date. */
   const saves = useRef(0);
@@ -50,17 +53,22 @@ export function useAnnotations(backend: Backend, bookId: string, onError: (reaso
           const before = saves.current;
           const listed = await ask();
           // A later request, or this one again, brings the change.
-          if (gone || mine !== turn) return;
-          if (before === saves.current) return show(listed);
+          if (gone || mine !== turn) return false;
+          if (before === saves.current) {
+            show(listed);
+            return true;
+          }
         }
       } catch (reason) {
         if (!gone) onError(reason);
+        return !gone && mine === turn;
       }
     };
     const load = () => {
       turn++;
-      void list(turn, () => backend.listHighlights(bookId), setHighlights);
-      void list(turn, () => backend.listNotes(bookId), setNotes);
+      const highlights = list(turn, () => backend.listHighlights(bookId), setHighlights);
+      const notes = list(turn, () => backend.listNotes(bookId), setNotes);
+      void Promise.all([highlights, notes]).then((done) => done.every(Boolean) && setListed(true));
     };
     reload.current = load;
     load();
@@ -145,10 +153,10 @@ export function useAnnotations(backend: Backend, bookId: string, onError: (reaso
         else await save(backend.undoHighlightEdit(id, editId, confirmed), (highlight) => setHighlights((current) => swap(current, highlight)), failed);
         return answer;
       },
-    } satisfies Omit<Annotations, "highlights" | "notes">;
+    } satisfies Omit<Annotations, "highlights" | "notes" | "listed">;
   }, [backend, bookId, save, onError]);
 
-  return useMemo(() => ({ highlights, notes, ...actions }), [highlights, notes, actions]);
+  return useMemo(() => ({ highlights, notes, listed, ...actions }), [highlights, notes, listed, actions]);
 }
 
 /** A list that came in the meantime may already have the one just added. */

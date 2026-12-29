@@ -3,6 +3,7 @@
 mod ai;
 mod annotation;
 mod book;
+mod book_link;
 mod book_parts;
 mod canvas;
 mod color;
@@ -41,6 +42,7 @@ pub use annotation::{
     same_text,
 };
 pub use book::{BookFormat, BookStatus, Location, sort_key};
+pub use book_link::{BOOK_LINK_SCHEME, BookLink, LinkTarget};
 pub use book_parts::{
     Chapter, PDF_PAGE_END, PDF_PAGES_PER_CHAPTER, chapter_of, chapters, context_line,
     read_fraction, slice_units,
