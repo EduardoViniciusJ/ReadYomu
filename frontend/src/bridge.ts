@@ -61,6 +61,7 @@ export const bridge: Backend = {
   getBookLanguage: (bookId) => invoke("get_book_language", { bookId }),
   getVoiceGenders: () => invoke("get_voice_genders"),
   setComfortSettings: (settings) => invoke("set_comfort_settings", { settings }),
+  setMarkerColor: (color) => invoke("set_marker_color", { color }),
   setUiScale: (scale) => invoke("set_ui_scale", { scale }),
   setTerminalFontSize: (size) => invoke("set_terminal_font_size", { size }),
   restorePreferences: (section) => invoke("restore_preferences", { section }),

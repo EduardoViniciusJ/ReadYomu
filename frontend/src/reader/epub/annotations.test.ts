@@ -226,6 +226,21 @@ describe("EpubAnnotations", () => {
     book.doc().dispatchEvent(new Event("selectionchange"));
     expect(book.listeners.onSelection).toHaveBeenLastCalledWith(null);
   });
+
+  it("says which selections the marker may paint: dragged, not clicked", async () => {
+    const book = open([ONE, TWO]);
+    const press = async (from: number, to: number) => {
+      // Leaves the text selected; the press that counts comes next.
+      await book.select("O mar");
+      book.listeners.onSelection.mockClear();
+      book.doc().dispatchEvent(new MouseEvent("pointerdown", { clientX: from }));
+      book.doc().dispatchEvent(new MouseEvent("pointerup", { clientX: to }));
+      await vi.waitFor(() => expect(book.listeners.onSelection).toHaveBeenCalled());
+      return book.listeners.onSelection.mock.calls.at(-1)?.[0];
+    };
+    expect((await press(10, 90)).markable).toBe(true);
+    expect((await press(10, 10)).markable).toBeUndefined();
+  });
 });
 
 describe("EpubAnnotations in a TXT", () => {

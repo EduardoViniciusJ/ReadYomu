@@ -1,4 +1,4 @@
-import { CheckIcon, GaugeIcon, MaximizeIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
+import { CheckIcon, GaugeIcon, HighlighterIcon, MaximizeIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
 import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
 import type {
   AiSettings,
@@ -67,6 +67,8 @@ import { useReaderLayout } from "./useReaderLayout";
 import { useReaderPanel } from "./useReaderPanel";
 import { useReaderSettings } from "./useReaderSettings";
 import { useReadUntilHere } from "./useReadUntilHere";
+import { MarkerBadge } from "./marker/MarkerBadge";
+import { useMarkerMode } from "./marker/useMarkerMode";
 import { useShortcuts } from "./useShortcuts";
 import { useFullScreen } from "./useWindow";
 import { BOOK_VIEWS } from "./views";
@@ -245,6 +247,7 @@ export function Reader({
     onMark: () => history.leaving(),
   });
   const speedReading = useSpeedReading({ controls, annotations, settings, onSettings: changeSettings, error: shownError, t });
+  const marker = useMarkerMode({ annotations, controls, writing: annotationMenu.writing, dismiss: annotationMenu.dismiss, blocked: speedReading.open || covered || annotationMenu.menu !== null });
   /** The user went to another place: the voice, speed reading and the jumps start from there. */
   const moved = () => {
     readAloud.moved();
@@ -416,6 +419,7 @@ export function Reader({
     goTo: inBook(() => setGoToOpen(location !== null && !links.asking)),
     bookmark: inBook(toggleBookmark),
     note: inBook(addNote),
+    marker: inBook(marker.toggle),
     nextHighlight: inBook(annotationMenu.showNext),
     prevBookHighlight: inBook(() => nav.jump(-1)),
     nextBookHighlight: inBook(() => nav.jump(1)),
@@ -425,6 +429,7 @@ export function Reader({
       if (links.asking || speedReading.open) return false;
       if (panel.open === "settings") panel.toggleSettings();
       else if (panel.open === "search") panel.show(null);
+      else if (marker.on && !covered) marker.stop();
       else if (readAloud.open) readAloud.close();
       else if (startMarked) {
         controls.current?.clearMark();
@@ -455,6 +460,7 @@ export function Reader({
     },
     ...(book.format === "pdf" ? [] : [{ name: t.speedReading, Icon: GaugeIcon, onChoose: startSpeedReading }]),
     { name: t.noteHere, Icon: StickyNoteIcon, keys: "Ctrl+M", onChoose: noteHere },
+    { name: t.toolMarker, Icon: HighlighterIcon, keys: "M", on: marker.on, onChoose: marker.toggle },
     { name: t.bookCanvas, Icon: ShapesIcon, on: layout.board !== null, onChoose: () => showCanvas(layout.board === null ? "side" : null) },
     { name: readUntilHere.isMarked ? t.readUntilHereDone : t.readUntilHere, Icon: CheckIcon, disabled: !location || readUntilHere.isMarked, keepOpen: true, onChoose: () => void readUntilHere.mark() },
     { name: t.fullScreen, Icon: MaximizeIcon, keys: "F11", on: fullScreen, onChoose: () => setFullScreen(!fullScreen) },
@@ -516,8 +522,10 @@ export function Reader({
                       highlights={annotations.highlights}
                       notes={annotations.notes}
                       onSelection={(selection) => {
-                        annotationMenu.onSelection(selection);
-                        tellAi(selection);
+                        // Painted by the marker, it opens no menu and is not what the AI reads.
+                        const painted = marker.take(selection);
+                        if (!painted) annotationMenu.onSelection(selection);
+                        tellAi(painted ? null : selection);
                       }}
                       onFootnote={setFootnote}
                       onMoved={moved}
@@ -537,6 +545,7 @@ export function Reader({
                     />
                   )}
                 </ReadingRuler>
+                {marker.on && <MarkerBadge format={book.format} settings={settings} onExit={marker.stop} focusBook={() => controls.current?.focus()} t={t} />}
                 {opened && <BookmarkCorner marked={marked.length > 0} onToggle={toggleBookmark} settings={settings} isPdf={book.format === "pdf"} t={t} />}
               </div>
               {/* The voice bar covers no text either. */}

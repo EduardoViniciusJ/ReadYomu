@@ -164,7 +164,7 @@ function Line() {
 }
 
 /** The five colors. The keys 1 to 5 paint too: they are in the name, so the color is not the only sign. */
-function Swatches({ chosen, onPaint, t }: { chosen: HighlightColor | null; onPaint: (color: HighlightColor) => void; t: Messages }) {
+export function Swatches({ chosen, onPaint, t }: { chosen: HighlightColor | null; onPaint: (color: HighlightColor) => void; t: Messages }) {
   const { nameOf } = useColorNames(t);
   return (
     <div role="group" aria-label={t.highlightColor} className="flex items-center gap-1.5 px-1">

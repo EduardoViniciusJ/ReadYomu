@@ -58,7 +58,7 @@ describe.each(FORMATS)("the tools of the reader for a %s", (format) => {
     expect(button(t.bookmark)).toBeTruthy();
     await openTools();
     const tools = [...screen.getByRole("menu").children].map((each) => each.querySelector("span.min-w-0")?.firstChild?.textContent ?? each.firstChild?.nextSibling?.textContent);
-    expect(tools).toEqual([t.readAloud, ...(format === "pdf" ? [] : [t.speedReading]), t.noteHere, t.bookCanvas, t.readUntilHere, t.fullScreen]);
+    expect(tools).toEqual([t.readAloud, ...(format === "pdf" ? [] : [t.speedReading]), t.noteHere, t.toolMarker, t.bookCanvas, t.readUntilHere, t.fullScreen]);
   });
 
   it("have the keys they announce", async () => {

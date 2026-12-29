@@ -10,6 +10,7 @@ pub mod collections;
 pub mod color_names;
 pub mod comfort;
 pub mod interface;
+pub mod marker;
 pub mod memory;
 pub mod notebook;
 pub mod pdf_view;
@@ -95,6 +96,7 @@ impl Controller {
                     .with_check_updates(saved.check_updates)
                     .with_speech(saved.speech.clone())
                     .with_comfort(saved.comfort)
+                    .with_marker_color(saved.marker_color)
                     .with_ui_scale(saved.ui_scale)
                     .with_terminal_font_size(saved.terminal_font_size)
                     .with_ai(saved.ai.clone(), cfg!(windows)),
