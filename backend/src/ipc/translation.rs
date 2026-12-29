@@ -146,3 +146,17 @@ pub fn set_translator<R: Runtime>(
         |snapshot| emit_state(&window, snapshot),
     )
 }
+
+/// Turns the balloon that opens where the mouse rests on or off.
+#[tauri::command(async)]
+pub fn set_translation_hover<R: Runtime>(
+    window: WebviewWindow<R>,
+    controller: State<'_, Controller>,
+    on: bool,
+) -> Result<AppSnapshot, CommandError> {
+    authorize(window.label())?;
+    controller.update(
+        |state| state.set_translation_hover(on),
+        |snapshot| emit_state(&window, snapshot),
+    )
+}

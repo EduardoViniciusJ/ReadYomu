@@ -138,6 +138,8 @@ export function PdfView(props: BookViewProps) {
       toolbar={props.toolbar}
       onScrollBar={props.onScrollBar}
       onPicking={props.onPicking}
+      textWatcher={props.textWatcher}
+      textLanguage={props.textLanguage}
       t={t}
     />
   );

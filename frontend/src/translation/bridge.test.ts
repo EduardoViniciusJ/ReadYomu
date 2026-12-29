@@ -18,6 +18,7 @@ it("asks with the names the commands have", async () => {
   await bridge.translate(request);
   await bridge.listTranslators();
   await bridge.setTranslator("google", true);
+  await bridge.setTranslationHover(false);
   await bridge.listOfflinePackages();
   await bridge.downloadOfflinePackage("en-pt");
   await bridge.cancelOfflineDownload();
@@ -26,6 +27,7 @@ it("asks with the names the commands have", async () => {
     ["translate", request],
     ["list_translators", {}],
     ["set_translator", { translator: "google", acceptOnline: true }],
+    ["set_translation_hover", { on: false }],
     ["list_offline_packages", {}],
     ["download_offline_package", { id: "en-pt" }],
     ["cancel_offline_download", {}],

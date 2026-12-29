@@ -79,7 +79,7 @@ fn nothing_goes_online_before_the_notice_is_accepted() {
     let state = app
         .invoke("set_translator", choose("google", true))
         .unwrap();
-    let chosen = json!({ "translator": "google", "onlineNoticeSeen": true });
+    let chosen = json!({ "translator": "google", "onlineNoticeSeen": true, "hover": true });
     assert_eq!(state["translation"], chosen);
     assert_eq!(
         app.invoke("translate", hi()).unwrap()["translator"],
@@ -100,7 +100,7 @@ fn the_choice_survives_a_restart() {
         .unwrap();
     let again = fakes.app(&dir);
     let state = again.invoke("get_state", json!({})).unwrap();
-    let chosen = json!({ "translator": "bing", "onlineNoticeSeen": true });
+    let chosen = json!({ "translator": "bing", "onlineNoticeSeen": true, "hover": true });
     assert_eq!(state["translation"], chosen);
     assert_eq!(
         again.invoke("translate", hi()).unwrap()["translator"],

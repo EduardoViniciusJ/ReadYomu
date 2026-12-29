@@ -183,7 +183,7 @@ function selectionOf(scroller: HTMLElement, range: Range, pages: number[], layer
   if (pages.length > MAX_PAGES) return { place: null, whyNot: "errorInvalidAnchor", text: "", rect };
   const text = readable(range, " ");
   const place = placeOf(layers, range);
-  return text && place ? { place, text: place.quote, rect } : null;
+  return text && place ? { place, text: place.quote, lines: readable(range), rect } : null;
 }
 
 /** The newest one wins where two meet. */

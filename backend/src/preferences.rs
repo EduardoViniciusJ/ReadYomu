@@ -191,6 +191,7 @@ mod tests {
             translation: TranslationSettings {
                 translator: TranslatorId::Google,
                 online_notice_seen: true,
+                hover: false,
             },
         }
     }
@@ -229,7 +230,7 @@ mod tests {
                 "ui_scale": 125,
                 "terminal_font_size": 18,
                 "marker_color": "yellow",
-                "translation": { "translator": "google", "onlineNoticeSeen": true },
+                "translation": { "translator": "google", "onlineNoticeSeen": true, "hover": false },
                 "speech": { "rate": 150, "voices": { "en": "A voice" } },
                 "comfort": {
                     "ruler": { "enabled": true, "height": 48 },
@@ -388,7 +389,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ui_scale": 125, "terminal_font_size": 18, "translation": { "translator": "google", "onlineNoticeSeen": true }, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } }, "comfort": { "ruler": { "enabled": true, "height": 48 }, "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 }, "rest": { "enabled": true, "minutes": 45 } } }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ui_scale": 125, "terminal_font_size": 18, "translation": { "translator": "google", "onlineNoticeSeen": true, "hover": false }, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } }, "comfort": { "ruler": { "enabled": true, "height": 48 }, "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 }, "rest": { "enabled": true, "minutes": 45 } } }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(

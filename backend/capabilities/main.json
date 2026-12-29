@@ -105,6 +105,7 @@
     "allow-translate",
     "allow-list-translators",
     "allow-set-translator",
+    "allow-set-translation-hover",
     "allow-list-offline-packages",
     "allow-download-offline-package",
     "allow-cancel-offline-download",

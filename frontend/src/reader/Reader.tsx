@@ -1,4 +1,4 @@
-import { CheckIcon, Columns2Icon, GaugeIcon, HighlighterIcon, MaximizeIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
+import { CheckIcon, Columns2Icon, GaugeIcon, HighlighterIcon, LanguagesIcon, MaximizeIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
 import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
 import type {
   AiSettings,
@@ -40,6 +40,7 @@ import { ReaderNotices } from "./ReaderNotices";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./settings/SettingsPanel";
 import { type SpeechEngine, systemSpeech } from "./speech/types";
+import { useBookLanguage } from "./speech/useBookLanguage";
 import { useReaderSpeech } from "./speech/useReaderSpeech";
 import { useSpeedReading } from "./speed/useSpeedReading";
 import { BookSides, SideToolbars } from "./split/BookSides";
@@ -49,11 +50,14 @@ import { SidePanel } from "./SidePanel";
 import { useAiPanelEntry, useAiSelection } from "./aiReading";
 import { usePassageRequests } from "./annotations/usePassageRequests";
 import { TerminalPanel, useChats } from "./terminal/TerminalPanel";
+import type { TranslationSettings } from "../translation/contracts";
+import { useTranslationBalloon } from "./translate/useTranslationBalloon";
 import type { ReaderTool } from "./ToolsMenu";
 import { TopBar } from "./TopBar";
 import type {
   BookLocation,
   BookPlace,
+  BookSelection,
   BookViewControls,
   BookViewProps,
   StartAt,
@@ -105,11 +109,16 @@ interface ReaderProps {
   /** A highlight or note a link asks to show, in this book. */
   linked?: BookLinkTarget | null;
   onLinked?: () => void;
+  /** Who translates and whether the balloon opens by itself, as saved. */
+  translation?: TranslationSettings;
+  /** Goes to where the package of the offline translator is downloaded. */
+  onPackage?: () => void;
   /** The second side of the split screen is in use, or no longer: that is not reading. */
   onLookUp?: (isLookingUp: boolean) => void;
 }
 
 const NO_SPEECH: SpeechSettings = { rate: 100, voices: {} };
+const NO_TRANSLATION: TranslationSettings = { translator: "offline", onlineNoticeSeen: false, hover: false };
 const SYSTEM_SPEECH = systemSpeech();
 
 /** The reader frame: the same bar, panel and keys for every format; the view comes from BOOK_VIEWS. */
@@ -132,6 +141,8 @@ export function Reader({
   linked = null,
   onLinked = () => {},
   onLookUp,
+  translation = NO_TRANSLATION,
+  onPackage,
 }: ReaderProps) {
   const controls = useRef<BookViewControls | null>(null);
   const panel = useReaderPanel(controls);
@@ -220,12 +231,16 @@ export function Reader({
     onError: failed,
   });
   const citation = useCitation({ backend, bookId: book.id, format: book.format, onError: failed, onClosed: () => controls.current?.focus(), t });
+  /** Set below: the balloon waits for whatever opens over the book. */
+  const translate = useRef<(selection: BookSelection) => void>(() => {});
+  const textLanguage = useBookLanguage(backend, book.id, book.language).language;
   const annotationMenu = useAnnotationMenu({
     annotations,
     controls,
     format: book.format,
     onPull: pullPassage,
     onCite: citation.cite,
+    onTranslate: (selection) => translate.current(selection),
     onExplain: chats
       ? () => {
           tellAi.hold();
@@ -296,6 +311,17 @@ export function Reader({
     onMark: () => history.leaving(),
   });
   const speedReading = useSpeedReading({ controls, annotations, settings, onSettings: changeSettings, error: shownError, t });
+  const balloon = useTranslationBalloon({
+    backend,
+    saved: translation,
+    from: textLanguage,
+    to: language,
+    blocked: speedReading.open || covered || annotationMenu.menu !== null || footnote !== null || citation.open || links.asking,
+    onError: failed,
+    onPackage,
+    t,
+  });
+  translate.current = balloon.translate;
   const marker = useMarkerMode({ annotations, controls, writing: annotationMenu.writing, dismiss: annotationMenu.dismiss, blocked: speedReading.open || covered || annotationMenu.menu !== null });
   /** The user went to another place: the voice, speed reading and the jumps start from there. */
   const moved = (side = split.activeNow()) => {
@@ -469,6 +495,7 @@ export function Reader({
     bookmark: inBook(toggleBookmark),
     note: inBook(addNote),
     marker: inBook(marker.toggle),
+    translate: inBook(balloon.toggle),
     nextHighlight: inBook(annotationMenu.showNext),
     prevBookHighlight: inBook(() => nav.jump(-1)),
     nextBookHighlight: inBook(() => nav.jump(1)),
@@ -516,6 +543,7 @@ export function Reader({
     ...(book.format === "pdf" ? [] : [{ name: t.speedReading, Icon: GaugeIcon, onChoose: startSpeedReading }]),
     { name: t.noteHere, Icon: StickyNoteIcon, keys: "Ctrl+M", onChoose: noteHere },
     { name: t.toolMarker, Icon: HighlighterIcon, keys: "M", on: marker.on, onChoose: marker.toggle },
+    { name: t.translateHover, Icon: LanguagesIcon, keys: "T", on: translation.hover, onChoose: balloon.toggle },
     { name: t.splitScreen, Icon: Columns2Icon, on: split.open, onChoose: split.open ? closeSplit : openSplit },
     { name: t.bookCanvas, Icon: ShapesIcon, on: layout.board !== null, onChoose: () => showCanvas(layout.board === null ? "side" : null) },
     { name: readUntilHere.isMarked ? t.readUntilHereDone : t.readUntilHere, Icon: CheckIcon, disabled: !split.first.location || readUntilHere.isMarked, keepOpen: true, onChoose: () => void readUntilHere.mark() },
@@ -612,6 +640,8 @@ export function Reader({
                         split.activate(side.id);
                         bars.send({ type: kind === "single" ? "clicked" : "doubleClicked" });
                       }}
+                      textWatcher={balloon.watcher}
+                      textLanguage={textLanguage}
                       underBars={!fixedBars}
                       toolbar={side.toolbar}
                       onScrollBar={onScrollBar}
@@ -755,6 +785,7 @@ export function Reader({
       {speedReading.screen}
       <WarmLight warm={comfort.warm} />
       {annotationMenu.menu}
+      {balloon.balloon}
       {footnote && <FootnotePopover note={footnote} onClose={closeFootnote} t={t} />}
       {links.dialog}
       {citation.dialog}

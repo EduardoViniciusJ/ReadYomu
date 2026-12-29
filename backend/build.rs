@@ -102,6 +102,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "translate",
             "list_translators",
             "set_translator",
+            "set_translation_hover",
             "list_offline_packages",
             "download_offline_package",
             "cancel_offline_download",

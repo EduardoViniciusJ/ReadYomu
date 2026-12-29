@@ -33,6 +33,8 @@ import { protectPage } from "./protect";
 import { textOfRange } from "./rangeText";
 import { topOfScreen } from "./topOfScreen";
 import { followPointer } from "../comfort/followPointer";
+import { textAt } from "../translate/textAt";
+import { watchText } from "../translate/watchText";
 
 const SAVE_DELAY_MS = 1000;
 /** A chapter foliate cannot lay out (pure SVG, T10) would otherwise hang forever. */
@@ -107,6 +109,14 @@ export function EpubView(props: BookViewProps) {
         }),
       SAVE_DELAY_MS,
     );
+    const watch = watchText({
+      watcher: () => latest.current.textWatcher,
+      find: (doc, point, paragraph) => {
+        const text = textAt(doc, point, { language: latest.current.textLanguage ?? null, paragraph });
+        return text && { ...text, rect: frameRect(doc, text.rect) };
+      },
+      paragraphs: true,
+    });
     let closed = false;
     let places: Places | null = null;
     let imageOf: OpenBook["image"];
@@ -215,6 +225,7 @@ export function EpubView(props: BookViewProps) {
       onNewLines(doc, () => recolorLines.current());
       // The pages of a fixed layout are pictures: there is no text to show.
       if (view.book.rendition?.layout !== "pre-paginated") {
+        watch.add(doc);
         hoveredLink(doc, hover, (link) => {
           const written = link.getAttribute("href") ?? "";
           const href = view.book.sections[index]?.resolveHref?.(written) ?? written;
@@ -266,6 +277,7 @@ export function EpubView(props: BookViewProps) {
     view.addEventListener("relocate", (event) => {
       const { fraction, cfi, tocItem, pageItem, range } = (event as CustomEvent<FoliateRelocate>).detail;
       hover.close();
+      watch.moved();
       if (!places) return;
       const { visibleEnd, ...start } = onScreen(view, places, range ?? null);
       visible = range ?? null;
@@ -329,6 +341,7 @@ export function EpubView(props: BookViewProps) {
 
     return () => {
       closed = true;
+      watch.stop();
       resized?.disconnect();
       opened.current = null;
       annotations.current?.close();
@@ -403,10 +416,13 @@ function chapterEnd(view: FoliateView, starts: number[]): number | null {
 
 /** Where something in the book's frame is on the app's screen. */
 function onApp(element: Element): DOMRect {
-  const frame = element.ownerDocument.defaultView?.frameElement as HTMLElement | null | undefined;
+  return frameRect(element.ownerDocument, element.getBoundingClientRect());
+}
+
+function frameRect(doc: Document, rect: DOMRect): DOMRect {
+  const frame = doc.defaultView?.frameElement as HTMLElement | null | undefined;
   const { left, top, width } = frame?.getBoundingClientRect() ?? new DOMRect();
   const scale = (frame && width / frame.offsetWidth) || 1;
-  const rect = element.getBoundingClientRect();
   return new DOMRect(left + rect.left * scale, top + rect.top * scale, rect.width * scale, rect.height * scale);
 }
 

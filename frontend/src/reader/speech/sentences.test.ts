@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_SENTENCE_UNITS, sentencesOf } from "./sentences";
+import { MAX_SENTENCE_UNITS, sentenceAt, sentencesIn, sentencesOf } from "./sentences";
 
 function page(html: string): HTMLElement {
   return new DOMParser().parseFromString(`<body>${html}</body>`, "text/html").body;
@@ -87,5 +87,72 @@ describe("sentencesOf", () => {
   it("does not fail on a language tag the system refuses", () => {
     expect(said("<p>One. Two.</p>", "not a tag!!")).toEqual(["One.", "Two."]);
     expect(said("<p>One. Two.</p>", null)).toEqual(["One.", "Two."]);
+  });
+
+  it("does not end a sentence at a title or at the initials of a name", () => {
+    expect(said("<p>Mr. Smith left. He was tired.</p>")).toEqual(["Mr. Smith left.", "He was tired."]);
+    expect(said("<p>Then J. R. Smith left.</p>")).toEqual(["Then J. R. Smith left."]);
+    expect(said("<p>The (Dr. Jones) house. It was old.</p>")).toEqual(["The (Dr. Jones) house.", "It was old."]);
+    expect(said("<p>O Sr. Silva saiu. A Dra. Ana ficou.</p>", "pt")).toEqual(["O Sr. Silva saiu.", "A Dra. Ana ficou."]);
+  });
+
+  it("ends a sentence at a place's initials and at a letter that names a thing", () => {
+    expect(said("<p>He moved to the U.S. The war had ended.</p>")).toEqual(["He moved to the U.S.", "The war had ended."]);
+    expect(said("<p>They chose plan B. Nobody objected.</p>")).toEqual(["They chose plan B.", "Nobody objected."]);
+    expect(said("<p>He read J.R.R. Tolkien. She wrote to J. Smith.</p>")).toEqual(["He read J.R.R. Tolkien.", "She wrote to J. Smith."]);
+  });
+
+  it("does not slow down with a book made of initials", () => {
+    const started = performance.now();
+    expect(said(`<p>${"A. ".repeat(60_000)}</p>`).length).toBeGreaterThan(100);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+
+  it("does not end a sentence between an abbreviation and its number", () => {
+    expect(said("<p>See Fig. 5. It is red.</p>")).toEqual(["See Fig. 5.", "It is red."]);
+    expect(said("<p>No. He left.</p>")).toEqual(["No.", "He left."]);
+  });
+
+  it("still ends a sentence at a word that only looks like an abbreviation", () => {
+    expect(said("<p>So did I. She left.</p>")).toEqual(["So did I.", "She left."]);
+    expect(said("<p>He saw the alms. Then he left.</p>")).toEqual(["He saw the alms.", "Then he left."]);
+  });
+});
+
+describe("sentenceAt", () => {
+  const at = (html: string, word: string, language: string | null = "en") => {
+    const body = page(html);
+    const texts = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    let node = texts.nextNode();
+    while (node && !node.nodeValue?.includes(word)) node = texts.nextNode();
+    const found = node && sentenceAt(node, node.nodeValue?.indexOf(word) ?? 0, language);
+    return found && { text: found.sentence.text, from: found.sentence.text.slice(found.index), root: found.root.nodeName };
+  };
+
+  it("finds the sentence of a place and the place in it, reading only its block", () => {
+    const html = "<p>Not this.</p><p>One  road. Two <i>long</i>  roads.</p><p>Nor this.</p>";
+    expect(at(html, "road.")).toEqual({ text: "One road.", from: "road.", root: "P" });
+    expect(at(html, "long")).toEqual({ text: "Two long roads.", from: "long roads.", root: "P" });
+    expect(at(html, "roads")).toEqual({ text: "Two long roads.", from: "roads.", root: "P" });
+  });
+
+  it("finds it in a word cut at the end of a line", () => {
+    expect(at("<div><span>For exam-</span><br><span>ple, this.</span></div>", "ple")).toMatchObject({ text: "For example, this.", from: "ple, this." });
+  });
+
+  it("finds none where nothing can be said", () => {
+    expect(at("<p>* * *</p>", "*")).toBeNull();
+  });
+});
+
+describe("sentencesIn", () => {
+  it("cuts a plain text", () => {
+    expect(sentencesIn("Mr. Smith\n left. He  ran", "en")).toEqual(["Mr. Smith left.", "He ran"]);
+    expect(sentencesIn(" \n", "en")).toEqual([]);
+  });
+
+  it("puts words back together as in a page", () => {
+    expect(sentencesIn("One exam-\nple of a light\u00ADhouse.", "en")).toEqual(["One example of a lighthouse."]);
+    expect(sentencesIn("The pre- and post-war years.", "en")).toEqual(["The pre- and post-war years."]);
   });
 });

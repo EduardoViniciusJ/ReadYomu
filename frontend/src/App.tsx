@@ -33,8 +33,8 @@ interface AppProps {
 export function App({ backend, startBook }: AppProps) {
   const { snapshot, error, run } = useAppState(backend);
   const [reading, setReading] = useState<BookSummary | null>(startBook ?? null);
-  // The command palette left the reader to show the Settings screen.
-  const [toSettings, setToSettings] = useState(false);
+  // Someone left the reader to show this section of the Settings screen; empty is the first one.
+  const [toSettings, setToSettings] = useState<string | null>(null);
   const [startAt, setStartAt] = useState<StartAt | null>(null);
   const search = useLibrarySearch(backend);
   const [startPlace, setStartPlace] = useState<Omit<BookPlace, "quote">>();
@@ -54,7 +54,7 @@ export function App({ backend, startBook }: AppProps) {
     if (markerColor) bindColor(markerColor, (color) => run(() => backend.setMarkerColor(color)));
   }, [markerColor, backend, run]);
   const read = (book: BookSummary, at: StartAt | null = null, place?: Omit<BookPlace, "quote">) => {
-    setToSettings(false);
+    setToSettings(null);
     setStartAt(at);
     setStartPlace(place);
     setReading(book);
@@ -81,7 +81,7 @@ export function App({ backend, startBook }: AppProps) {
       reading={reading?.id ?? null}
       onRead={read}
       onSettings={() => {
-        setToSettings(true);
+        setToSettings("");
         closeReader();
       }}
     >
@@ -117,6 +117,11 @@ export function App({ backend, startBook }: AppProps) {
           ai={snapshot.ai}
           speech={snapshot.speech}
           comfort={snapshot.comfort}
+          translation={snapshot.translation}
+          onPackage={() => {
+            setToSettings("translation");
+            closeReader();
+          }}
           startPlace={startPlace}
           linked={link.target}
           onLinked={link.done}
@@ -149,11 +154,12 @@ export function App({ backend, startBook }: AppProps) {
             error={error}
             t={t}
             menu={menu}
+            startIn={toSettings || undefined}
           />
         )}
         search={search}
         onRead={read}
-        startInSettings={toSettings}
+        startInSettings={toSettings !== null}
       />
       <UpdateNotice update={update} t={t} />
       {linkNotice}

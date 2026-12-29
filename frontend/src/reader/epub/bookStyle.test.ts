@@ -80,3 +80,7 @@ describe("epubPlaces", () => {
     expect(places.find({ segment: 1, offset: 7 })).toEqual({ index: 0, offset: 0 });
   });
 });
+
+it("underlines the sentence in the balloon with the translation", () => {
+  expect(bookStyle(DEFAULT_READING_SETTINGS)).toMatch(/::highlight\(translated\) \{ text-decoration: underline/);
+});

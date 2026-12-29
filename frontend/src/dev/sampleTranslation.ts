@@ -36,8 +36,9 @@ export function sampleTranslation({ saved, save }: State): TranslationStore {
     setTranslator: async (translator, acceptOnline) => {
       const seen = saved().onlineNoticeSeen;
       if (translator !== "offline" && !seen && !acceptOnline) throw { code: "online_notice_needed" };
-      return save({ translator, onlineNoticeSeen: seen || translator !== "offline" });
+      return save({ ...saved(), translator, onlineNoticeSeen: seen || translator !== "offline" });
     },
+    setTranslationHover: async (hover) => save({ ...saved(), hover }),
     listOfflinePackages: async () => [{ id: "en-pt", size: TOTAL, available: true, installed, progress }],
     downloadOfflinePackage: async () => {
       if (progress) throw { code: "package_busy" };
