@@ -10,6 +10,7 @@ import { UiScaleContext } from "../uiScale";
 import type { BookViewProps } from "../types";
 import { NO_COMFORT } from "./defaults";
 import { followPointer } from "./followPointer";
+import { RestNotice } from "./RestNotice";
 
 afterEach(() => {
   cleanup();
@@ -172,6 +173,11 @@ describe("reminder to rest", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ok, vou descansar" }));
     await reading(4);
     expect(notice()).toBeNull();
+  });
+
+  it("is as flat as the rest of the app", () => {
+    render(<RestNotice onRested={() => {}} onLater={() => {}} t={messages("pt-BR")} />);
+    expect(screen.getByRole("status").className).not.toMatch(/\bshadow/);
   });
 
   it("does not count with the library open", async () => {

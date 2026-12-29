@@ -116,9 +116,14 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
     if (text !== undefined) search.setQuery(text);
     setFilters((current) => ({ ...current, ...change }));
   };
+  /** In a narrow window the menu closes once the place is chosen. */
+  const choosePage = (next: Page) => {
+    setPage(next);
+    setMenuOpen(false);
+  };
   /** A shelf leaves the collection, and a collection has the books of every shelf. */
   const showBooks = (status: Query["status"], collection: string | null = null) => {
-    setPage("books");
+    choosePage("books");
     setCollectionId(collection);
     changeQuery({ status });
   };
@@ -197,7 +202,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
         shelf={page === "books" && !collection ? query.status : null}
         onShelf={(shelf) => showBooks(shelf)}
         page={page}
-        onPage={setPage}
+        onPage={choosePage}
         collections={
           <CollectionList
             collections={collections}

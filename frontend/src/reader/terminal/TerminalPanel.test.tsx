@@ -167,6 +167,14 @@ const term = () => {
 };
 
 describe("terminal in the AI tab", () => {
+  it("lets the long name of the shell button break in a narrow panel", async () => {
+    show();
+    await openAiTab();
+    const button = screen.getByRole("button", { name: "Abrir só o terminal" });
+    expect(button.classList.contains("whitespace-normal")).toBe(true);
+    expect(button.classList.contains("whitespace-nowrap")).toBe(false);
+  });
+
   it("starts no shell by itself; the one the user asks for is of the book, in the size of the panel", async () => {
     const { calls } = show();
     await openAiTab();

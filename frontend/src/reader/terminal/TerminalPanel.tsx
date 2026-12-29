@@ -65,7 +65,7 @@ export function TerminalPanel({ chats, backend, bookId, ai, noticeSeen, onDismis
       ) : (
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
           <ConnectAi backend={backend} bookId={bookId} ai={ai} ready={canStart} onStart={(agent, action, command) => chats?.start(agent, action, command)} t={t} />
-          <Button variant="ghost" className="self-start" disabled={!canStart} onClick={() => chats?.startShell()}>
+          <Button variant="ghost" className="h-auto max-w-full self-start py-1.5 text-left whitespace-normal" disabled={!canStart} onClick={() => chats?.startShell()}>
             <SquareTerminalIcon />
             {t.onlyTerminal}
           </Button>

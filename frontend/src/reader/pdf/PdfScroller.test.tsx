@@ -438,6 +438,13 @@ describe("with the bars over the pages", () => {
     expect(onPageClick).toHaveBeenCalledTimes(2);
   });
 
+  it("lets its line of tools grow when the buttons do not fit", async () => {
+    await show();
+    const line = screen.getByRole("toolbar").parentElement!;
+    expect(line.classList.contains("flex-wrap")).toBe(true);
+    expect(line.classList.contains("h-10")).toBe(false);
+  });
+
   it("puts its tools where the reader says, and their keys still work", async () => {
     const toolbar = document.createElement("div");
     document.body.append(toolbar);

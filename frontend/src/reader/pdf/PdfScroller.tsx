@@ -417,7 +417,7 @@ export function PdfScroller(props: PdfScrollerProps) {
   }
 
   const tools = doc && (
-    <div className="flex h-10 shrink-0 items-center justify-center gap-2 border-b border-border px-2">
+    <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-center gap-2 border-b border-border px-2 py-1">
       <PdfControls fit={fit} scale={seenScale} onFit={(pdfFit) => onSettings({ pdfFit })} onZoom={(direction) => navigation.current?.zoom(direction)} onReset={() => onSettings({ pdfFit: "zoom", pdfZoom: 100 })} t={t} />
       <PagesMenu view={pageView} onView={onPageView} page={view.place.page} noMargins={noMargins} picking={picking} onPicking={setPicking} t={t} />
     </div>
