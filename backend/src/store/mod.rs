@@ -24,6 +24,7 @@ mod pdf_views;
 mod positions;
 mod reading;
 mod search_index;
+mod side_places;
 mod texts;
 
 use std::{
@@ -77,6 +78,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v15.sql"),
     include_str!("library_v16.sql"),
     include_str!("library_v17.sql"),
+    include_str!("library_v18.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,

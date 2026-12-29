@@ -275,6 +275,18 @@ describe("bridge", () => {
     expect(command).toHaveBeenLastCalledWith("set_pdf_view", { bookId: "b1", view });
   });
 
+  it("keeps and shows the second side of the split screen", async () => {
+    const step = { cfi: "", progress: 0.4, segment: 1, offset: 300, x: 750, visibleEnd: { segment: 1, offset: 900 }, arrivedBy: "jump" as const };
+    command.mockReturnValueOnce(null);
+    expect(await bridge.getSidePlace("b1")).toBeNull();
+    expect(command).toHaveBeenLastCalledWith("get_side_place", { bookId: "b1" });
+    await bridge.setSidePlace("b1", step);
+    expect(command).toHaveBeenLastCalledWith("set_side_place", { bookId: "b1", position: step });
+    const [start, end] = [{ segment: 1, offset: 0 }, { segment: 2, offset: 5 }];
+    await bridge.showSide("b1", start, end);
+    expect(command).toHaveBeenLastCalledWith("show_side", { bookId: "b1", start, end });
+  });
+
   it("tells the book whose notes the AI changed", async () => {
     const listener = vi.fn();
     await bridge.subscribeAnnotations(listener);

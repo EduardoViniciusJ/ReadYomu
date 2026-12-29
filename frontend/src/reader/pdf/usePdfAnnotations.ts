@@ -140,8 +140,11 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
     },
     clearSelection: useCallback(() => {
       selecting.current = false;
-      document.getSelection()?.removeAllRanges();
-    }, []),
+      const selection = document.getSelection();
+      // The page of the app has one selection: it may be of the other side, or the cursor of a note.
+      const isHere = [selection?.anchorNode, selection?.focusNode].some((node) => node && scroller.current?.contains(node));
+      if (isHere) selection?.removeAllRanges();
+    }, [scroller]),
     nextHighlight: useCallback(
       (id: string | null): ShownAnnotation | null => {
         const shown = latest.current.highlights.flatMap((highlight) => shownHighlight(scroller.current, highlight.id) ?? []);

@@ -152,6 +152,7 @@ export function sampleBackend(count: number): Backend {
   const positions = new Map<string, ReadingPosition>();
   const bookmarks = new Map<string, Bookmark[]>();
   const pdfViews = new Map<string, PdfPageView>();
+  const sidePlaces = new Map<string, ReadingPosition>();
   return {
     getState: async () => state,
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
@@ -226,6 +227,9 @@ export function sampleBackend(count: number): Backend {
     ...sampleNotebook(),
     getPdfView: async (bookId) => pdfViews.get(bookId) ?? { cropMargins: false, splitPages: false, turn: 0, pageTurns: [], content: null },
     setPdfView: async (bookId, view) => void pdfViews.set(bookId, view),
+    getSidePlace: async (bookId) => sidePlaces.get(bookId) ?? null,
+    setSidePlace: async (bookId, { visibleEnd: _end, arrivedBy: _how, ...place }) => void sidePlaces.set(bookId, place),
+    showSide: async () => {},
     ...sampleMemory(),
     ...sampleCanvas(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),

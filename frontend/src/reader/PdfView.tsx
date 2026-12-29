@@ -153,13 +153,13 @@ interface Chapter {
 /** How far into the book a place is, from 0 to 1, as the pages are shown now. */
 type StartOf = (place: PdfPosition) => number | null;
 
-/** `href` is "page:offset"; the page is the real one. */
+/** `href` is "page:offset", and ":x" when the PDF tells how far across; the page is the real one. */
 function tocOf(items: PdfOutlineItem[], startOf: StartOf): TocItem[] {
   return items.map(({ label, place, items: subitems }) => {
     const start = place && startOf(place);
     return {
       label,
-      href: place ? `${place.page}:${place.offset}` : "",
+      href: place ? [place.page, place.offset, place.x ?? []].flat().join(":") : "",
       page: place ? String(place.page + 1) : null,
       subitems: subitems.length > 0 ? tocOf(subitems, startOf) : undefined,
       ...(start !== null && { start }),
@@ -168,8 +168,9 @@ function tocOf(items: PdfOutlineItem[], startOf: StartOf): TocItem[] {
 }
 
 function placeOf(href: string): PdfPosition | null {
-  const [page, offset] = href.split(":").map(Number);
-  return Number.isInteger(page) && Number.isInteger(offset) ? { page: page as number, offset: offset as number } : null;
+  const [page, offset, x] = href.split(":").map(Number);
+  if (!Number.isInteger(page) || !Number.isInteger(offset)) return null;
+  return { page: page as number, offset: offset as number, ...(Number.isInteger(x) && { x, isTarget: true }) };
 }
 
 function chaptersOf(toc: TocItem[]): Chapter[] {

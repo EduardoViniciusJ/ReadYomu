@@ -25,7 +25,9 @@ export function protectPage(doc: Document) {
   const passButton = (event: MouseEvent) => {
     if (event.button < 3) return;
     event.preventDefault();
-    document.body.dispatchEvent(new MouseEvent(event.type, { button: event.button, bubbles: true, cancelable: true }));
+    // From the frame itself, so that the app knows which side of the split screen it is.
+    const from = doc.defaultView?.frameElement ?? document.body;
+    from.dispatchEvent(new MouseEvent(event.type, { button: event.button, bubbles: true, composed: true, cancelable: true }));
   };
   doc.addEventListener("mousedown", passButton);
   doc.addEventListener("mouseup", passButton);

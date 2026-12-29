@@ -16,6 +16,8 @@ export interface PdfPosition {
   offset: number;
   /** How far across, from 0 to 1000, when the page is split or turned; it tells the halves apart. */
   x?: number;
+  /** Where a link points: `x` only tells the half, and the top is the top in any turn. */
+  isTarget?: boolean;
 }
 
 /** What is on screen, and whether the user scrolled there or asked to go there. */

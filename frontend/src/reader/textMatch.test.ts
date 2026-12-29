@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { offsetOf, rangeAt, rangeNear, rangeOfOccurrence } from "./textMatch";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { addMark, offsetOf, rangeAt, rangeNear, rangeOfOccurrence } from "./textMatch";
 
 const body = (html: string) => new DOMParser().parseFromString(`<body>${html}</body>`, "text/html").body;
 
@@ -50,5 +50,24 @@ describe("offsetOf and rangeAt", () => {
     expect(rangeAt(page, 99, 120).toString()).toBe("");
     expect(offsetOf(page, page.ownerDocument.documentElement, 0)).toBe(0);
     expect(offsetOf(page, page, page.childNodes.length)).toBe(3);
+  });
+});
+
+describe("addMark", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("takes away only its own range, as with the same book on both sides", () => {
+    const highlights = new Map<string, { ranges: Range[] }>();
+    vi.stubGlobal("CSS", { highlights });
+    vi.stubGlobal("Highlight", class { ranges: Range[]; constructor(...ranges: Range[]) { this.ranges = ranges; } });
+    document.body.innerHTML = "<p>left</p><p>right</p>";
+    const [left, right] = Array.from(document.querySelectorAll("p"), (p) => rangeAt(p, 0, 2)) as [Range, Range];
+    const takeLeft = addMark(left);
+    const takeRight = addMark(right);
+    expect(highlights.get("search")?.ranges).toEqual([left, right]);
+    takeLeft();
+    expect(highlights.get("search")?.ranges).toEqual([right]);
+    takeRight();
+    expect(highlights.has("search")).toBe(false);
   });
 });

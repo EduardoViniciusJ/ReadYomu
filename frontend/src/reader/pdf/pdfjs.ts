@@ -13,6 +13,7 @@ import {
 } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { BundledData, DECODERS_URL } from "./bundledData";
+import { placeInPage } from "./destination";
 import type { ByteRange, PageRect } from "../../contracts";
 import type { DrawTask, OpenPdf, PdfDocument, PdfLink, PdfOutlineItem, PdfPageHandle, ReadBytes } from "./engine";
 import type { PdfPosition } from "./layout";
@@ -155,15 +156,13 @@ async function linksOf(document: PDFDocumentProxy, page: PDFPageProxy): Promise<
 /** A destination is `[page, { name: "XYZ" }, left, top, zoom]`, or the name of one. Null if the PDF has it wrong. */
 async function placeOf(document: PDFDocumentProxy, dest: LinkAnnotation["dest"]): Promise<PdfPosition | null> {
   try {
-    const [target, kind, ...place] = (typeof dest === "string" ? await document.getDestination(dest) : dest) ?? [];
+    const [target, kind, ...numbers] = (typeof dest === "string" ? await document.getDestination(dest) : dest) ?? [];
     const index = typeof target === "number" ? target : await document.getPageIndex(target as Parameters<typeof document.getPageIndex>[0]);
     if (index < 0 || index >= document.numPages) return null;
     const name = (kind as { name?: string } | undefined)?.name ?? "";
-    const top = name === "XYZ" ? place[1] : name === "FitH" || name === "FitBH" ? place[0] : null;
-    if (typeof top !== "number") return { page: index, offset: 0 };
+    if (!numbers.some((number) => typeof number === "number")) return { page: index, offset: 0 };
     const viewport = (await document.getPage(index + 1)).getViewport({ scale: 1 });
-    const y = (viewport.convertToViewportPoint(0, top) as number[])[1] ?? 0;
-    return { page: index, offset: Math.round(Math.min(Math.max(y / viewport.height, 0), 1) * 1000) };
+    return { page: index, ...placeInPage(name, numbers, viewport) };
   } catch {
     return null;
   }

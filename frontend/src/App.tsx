@@ -40,7 +40,8 @@ export function App({ backend, startBook }: AppProps) {
   const [startPlace, setStartPlace] = useState<Omit<BookPlace, "quote">>();
   // Here, not in the library, so the progress goes on while a book is open.
   const imports = useImports(backend);
-  useReadingTime(backend, reading?.id ?? null);
+  const [isLookingUp, setLookingUp] = useState(false);
+  useReadingTime(backend, isLookingUp ? null : (reading?.id ?? null));
   const restReminder = useRestReminder(snapshot?.comfort.rest ?? NO_COMFORT.rest, reading !== null);
   const update = useUpdate(backend, snapshot?.checkUpdates);
   const language = snapshot?.uiLanguage ?? DEFAULT_LANGUAGE;
@@ -110,6 +111,7 @@ export function App({ backend, startBook }: AppProps) {
           t={t}
           settings={snapshot.readingSettings}
           startAt={startAt}
+          onLookUp={setLookingUp}
           onClose={closeReader}
           terminalNoticeSeen={snapshot.terminalNoticeSeen}
           ai={snapshot.ai}

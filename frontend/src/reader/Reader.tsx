@@ -1,4 +1,4 @@
-import { CheckIcon, GaugeIcon, HighlighterIcon, MaximizeIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
+import { CheckIcon, Columns2Icon, GaugeIcon, HighlighterIcon, MaximizeIcon, ShapesIcon, StickyNoteIcon, Volume2Icon } from "lucide-react";
 import { type ComponentType, useCallback, useEffect, useRef, useState } from "react";
 import type {
   AiSettings,
@@ -39,10 +39,12 @@ import { ReaderFooter } from "./ReaderFooter";
 import { ReaderNotices } from "./ReaderNotices";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPanel } from "./settings/SettingsPanel";
-import { pausingOnMove } from "./speech/pausingOnMove";
 import { type SpeechEngine, systemSpeech } from "./speech/types";
 import { useReaderSpeech } from "./speech/useReaderSpeech";
 import { useSpeedReading } from "./speed/useSpeedReading";
+import { BookSides, SideToolbars } from "./split/BookSides";
+import type { SideId } from "./split/useBookSide";
+import { useSplit } from "./split/useSplit";
 import { SidePanel } from "./SidePanel";
 import { useAiPanelEntry, useAiSelection } from "./aiReading";
 import { usePassageRequests } from "./annotations/usePassageRequests";
@@ -56,20 +58,19 @@ import type {
   BookViewProps,
   StartAt,
   ShownFootnote,
-  TocItem,
 } from "./types";
 import { bookmarksOn, useBookmarks } from "./useBookmarks";
 import { useChapterTime } from "./useChapterTime";
 import { useCtrlWheel, resized } from "./useCtrlWheel";
 import { useExternalLinks } from "./useExternalLinks";
-import { HistoryButtons, useMouseHistory, usePlaceHistory } from "./usePlaceHistory";
+import { HistoryButtons, useMouseHistory } from "./usePlaceHistory";
 import { useReaderLayout } from "./useReaderLayout";
 import { useReaderPanel } from "./useReaderPanel";
 import { useReaderSettings } from "./useReaderSettings";
 import { useReadUntilHere } from "./useReadUntilHere";
 import { MarkerBadge } from "./marker/MarkerBadge";
 import { useMarkerMode } from "./marker/useMarkerMode";
-import { useShortcuts } from "./useShortcuts";
+import { typing, useShortcuts } from "./useShortcuts";
 import { useFullScreen } from "./useWindow";
 import { BOOK_VIEWS } from "./views";
 
@@ -103,6 +104,8 @@ interface ReaderProps {
   /** A highlight or note a link asks to show, in this book. */
   linked?: BookLinkTarget | null;
   onLinked?: () => void;
+  /** The second side of the split screen is in use, or no longer: that is not reading. */
+  onLookUp?: (isLookingUp: boolean) => void;
 }
 
 const NO_SPEECH: SpeechSettings = { rate: 100, voices: {} };
@@ -127,10 +130,8 @@ export function Reader({
   startPlace,
   linked = null,
   onLinked = () => {},
+  onLookUp,
 }: ReaderProps) {
-  const [toc, setToc] = useState<TocItem[] | null>(null);
-  const [location, setLocation] = useState<BookLocation | null>(null);
-  const [error, setError] = useState<MessageKey | null>(null);
   const controls = useRef<BookViewControls | null>(null);
   const panel = useReaderPanel(controls);
   // Here, not in the panel: hiding the panel keeps the shell; closing the book ends it.
@@ -144,6 +145,41 @@ export function Reader({
   const { covered, uncover } = layout;
   // The panel is taken out of the row and starts below the top bar.
   const panelBelowBar = layout.panelOver || layout.barAcross;
+  const start = useRef(startPlace);
+  const split = useSplit({
+    backend,
+    book,
+    space: layout.space,
+    controls,
+    onMoved: useCallback((id: SideId) => userMoved.current(id), []),
+    onOpened: (id, view) => {
+      if (id === "second") {
+        if (split.activeNow() === "second" && !typing(document.activeElement)) view.focus();
+        return;
+      }
+      if (start.current) view.goToPlace(start.current);
+      start.current = undefined;
+      // The second click of a double click that opened the book selects text here.
+      document.getSelection()?.removeAllRanges();
+    },
+    onSwitch: () => {
+      annotationMenu.dismiss();
+      setFootnote(null);
+      tellAi(null);
+      speedReading.moved();
+    },
+    onFailed: () => setErrorRead(null),
+  });
+  /** Of the side in use; the contents are the same in both. */
+  const { location, history } = split.active;
+  const isLookingUp = split.active.id === "second";
+  useEffect(() => {
+    if (!isLookingUp) return;
+    onLookUp?.(true);
+    return () => onLookUp?.(false);
+  }, [isLookingUp, onLookUp]);
+  const { error } = split;
+  const { toc } = split.first;
   // The last action that failed; the book stays open.
   const [actionError, setActionError] = useState<MessageKey | null>(null);
   // An error stays over the page until it is read; failing again shows it again.
@@ -155,10 +191,6 @@ export function Reader({
     },
     [],
   );
-  const viewFailed = useCallback((key: MessageKey) => {
-    setError(key);
-    setErrorRead(null);
-  }, []);
   const { bookmarks, add, remove } = useBookmarks(backend, book.id, failed);
   const notebook = useNotebook(backend, book.id, failed);
   const tellAi = useAiSelection(backend, book.id, book.format);
@@ -170,9 +202,9 @@ export function Reader({
     setFootnote(null);
     controls.current?.focus();
   }, []);
-  const { chapterSeconds, bookSeconds } = useChapterTime(backend, book.id, location);
+  const { chapterSeconds, bookSeconds } = useChapterTime(backend, book.id, location, split.first.location);
   // A failure is already told by the view.
-  usePassageRequests(backend, book.id, controls);
+  usePassageRequests(backend, book.id, split.first.controls);
   useAiPanelEntry(() => void controls.current?.savePosition().catch(() => {}));
   const page = useRef<HTMLElement>(null);
   const View = views[book.format];
@@ -208,22 +240,31 @@ export function Reader({
   const shownError = lastError === errorRead ? null : lastError;
   useEffect(() => setErrorRead((read) => (read === lastError ? read : null)), [lastError]);
   const [lost, setLost] = useState(false);
+  /** Being saved: both sides may find the same thing. */
+  const finding = useRef(new Set<string>());
+  const findOnce = useCallback((id: string, save: () => Promise<unknown>) => {
+    if (finding.current.has(id)) return;
+    finding.current.add(id);
+    void save().finally(() => finding.current.delete(id));
+  }, []);
   const onHighlightMoved = useCallback(
-    (id: string, place: HighlightPlace) => void moveHighlight(id, place),
-    [moveHighlight],
+    (id: string, place: HighlightPlace) => findOnce(id, () => moveHighlight(id, place)),
+    [moveHighlight, findOnce],
   );
   const onHighlightLost = useCallback(
     (id: string) => {
       setLost(true);
-      void loseHighlight(id);
+      findOnce(id, () => loseHighlight(id));
     },
-    [loseHighlight],
+    [loseHighlight, findOnce],
   );
   const addNote = () => {
     setActionError(null);
     annotationMenu.writeHere(page.current);
   };
 
+  /** The side being read aloud: moving in the other one does not stop the voice. */
+  const voiceSide = useRef<SideId>("first");
   const readAloud = useReaderSpeech({
     backend,
     engine,
@@ -231,7 +272,10 @@ export function Reader({
     bookId: book.id,
     bookLanguage: book.language,
     language,
-    source: () => controls.current?.speech,
+    source: () => {
+      voiceSide.current = split.activeNow();
+      return controls.current?.speech;
+    },
     onError: failed,
     t,
   });
@@ -251,35 +295,16 @@ export function Reader({
   const speedReading = useSpeedReading({ controls, annotations, settings, onSettings: changeSettings, error: shownError, t });
   const marker = useMarkerMode({ annotations, controls, writing: annotationMenu.writing, dismiss: annotationMenu.dismiss, blocked: speedReading.open || covered || annotationMenu.menu !== null });
   /** The user went to another place: the voice, speed reading and the jumps start from there. */
-  const moved = () => {
-    readAloud.moved();
+  const moved = (side = split.activeNow()) => {
+    if (side === voiceSide.current) readAloud.moved();
     speedReading.moved();
     // Whoever moved on does not want to be taken back by a link still loading.
-    passage.giveUp();
+    if (side === "first") passage.giveUp();
     nav.forget();
     bars.turned();
   };
   const userMoved = useRef(moved);
   userMoved.current = moved;
-
-  const history = usePlaceHistory();
-  const { remember, arrived } = history;
-  const onLocation = useCallback(
-    (next: BookLocation) => {
-      setLocation(next);
-      arrived();
-    },
-    [arrived],
-  );
-  const start = useRef(startPlace);
-  const onReady = useCallback((items: TocItem[], next: BookViewControls) => {
-    controls.current = remember(pausingOnMove(next, () => userMoved.current()));
-    if (start.current) controls.current.goToPlace(start.current);
-    start.current = undefined;
-    setToc(items);
-    // The second click of a double click that opened the book selects text here.
-    document.getSelection()?.removeAllRanges();
-  }, [remember]);
 
   // After the view reported where the user stopped: this is a jump, not reading.
   const pending = useRef(startAt);
@@ -293,15 +318,13 @@ export function Reader({
     setStartMarked(true);
   }, [opened]);
 
-  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
-  const [picking, setPicking] = useState(false);
   /** The bars have their own space; without them, only the book is on the screen. */
-  const fixedBars = settings.barsAlwaysVisible || panel.open !== null || layout.board !== null;
+  const fixedBars = settings.barsAlwaysVisible || panel.open !== null || layout.board !== null || split.open;
   const bars = useReaderBars({
     fixed: fixedBars,
     notice: !opened || shownError !== null || lost || speedReading.open,
     voice: readAloud.waits,
-    aside: picking,
+    aside: split.picking,
     focusBook: () => controls.current?.focus(),
   });
   // A click on the book closes them, and is not one for the bars.
@@ -311,7 +334,19 @@ export function Reader({
   }, [overBook, bars]);
   const onScrollBar = useCallback((height: number) => bars.area.current?.style.setProperty("--scroll-bar", `${height}px`), [bars]);
 
+  const closeSplit = () => {
+    // The voice cannot go on in a side that is gone.
+    if (voiceSide.current === "second") readAloud.moved();
+    speedReading.moved();
+    split.close();
+  };
+  /** One of them at a time beside the book. */
+  const openSplit = () => {
+    layout.setBoard(null);
+    split.show();
+  };
   const showCanvas = (next: typeof layout.board) => {
+    if (next !== null) closeSplit();
     layout.setBoard(next);
     if (next !== null && layout.board === null && layout.isTight) panel.show(null);
   };
@@ -336,8 +371,15 @@ export function Reader({
     highlights: annotations.highlights,
     notes: annotations.notes,
     listed: annotations.listed,
-    onHighlight: nav.goToHighlight,
-    onPlace: goToPassage,
+    // A link is about the reading, not about what is being looked up.
+    onHighlight: (highlight) => {
+      split.activate("first");
+      nav.goToHighlight(highlight);
+    },
+    onPlace: (place) => {
+      split.activate("first");
+      goToPassage(place);
+    },
     onDone: onLinked,
   });
   const showHit = (hit: SearchHit, occurrence: number) => {
@@ -345,7 +387,8 @@ export function Reader({
     controls.current?.show(hit, occurrence);
   };
 
-  const marked = location ? bookmarksOn(bookmarks, location.visible) : [];
+  const marksOn = (at: BookLocation | null) => (at ? bookmarksOn(bookmarks, at.visible) : []);
+  const marked = marksOn(location);
   const toggleBookmark = () => {
     setActionError(null);
     const place = controls.current?.place();
@@ -355,7 +398,8 @@ export function Reader({
   const markReadUntilHere = async () => {
     setActionError(null);
     try {
-      await controls.current?.savePosition();
+      // Only the first side is the reading.
+      await split.first.controls.current?.savePosition();
       await backend.markReadUntilHere(book.id);
       return true;
     } catch (reason) {
@@ -363,7 +407,7 @@ export function Reader({
       return false;
     }
   };
-  const readUntilHere = useReadUntilHere(location?.progress ?? null, markReadUntilHere);
+  const readUntilHere = useReadUntilHere(split.first.location?.progress ?? null, markReadUntilHere);
 
   useCtrlWheel((direction) => {
     // A PDF zooms from the size on screen, which only its view knows.
@@ -425,6 +469,12 @@ export function Reader({
     nextHighlight: inBook(annotationMenu.showNext),
     prevBookHighlight: inBook(() => nav.jump(-1)),
     nextBookHighlight: inBook(() => nav.jump(1)),
+    switchSide: () => {
+      // An open menu or dialog keeps the keyboard.
+      if (!split.open || speedReading.open || document.querySelector("[role=menu], dialog[open]")) return false;
+      split.toggle();
+      return true;
+    },
     fullScreen: () => setFullScreen(!fullScreen),
     escape: () => {
       // The browser closes the dialog itself.
@@ -463,8 +513,9 @@ export function Reader({
     ...(book.format === "pdf" ? [] : [{ name: t.speedReading, Icon: GaugeIcon, onChoose: startSpeedReading }]),
     { name: t.noteHere, Icon: StickyNoteIcon, keys: "Ctrl+M", onChoose: noteHere },
     { name: t.toolMarker, Icon: HighlighterIcon, keys: "M", on: marker.on, onChoose: marker.toggle },
+    { name: t.splitScreen, Icon: Columns2Icon, on: split.open, onChoose: split.open ? closeSplit : openSplit },
     { name: t.bookCanvas, Icon: ShapesIcon, on: layout.board !== null, onChoose: () => showCanvas(layout.board === null ? "side" : null) },
-    { name: readUntilHere.isMarked ? t.readUntilHereDone : t.readUntilHere, Icon: CheckIcon, disabled: !location || readUntilHere.isMarked, keepOpen: true, onChoose: () => void readUntilHere.mark() },
+    { name: readUntilHere.isMarked ? t.readUntilHereDone : t.readUntilHere, Icon: CheckIcon, disabled: !split.first.location || readUntilHere.isMarked, keepOpen: true, onChoose: () => void readUntilHere.mark() },
     { name: t.fullScreen, Icon: MaximizeIcon, keys: "F11", on: fullScreen, onChoose: () => setFullScreen(!fullScreen) },
   ];
 
@@ -503,53 +554,71 @@ export function Reader({
               onWheel={(event) => !event.ctrlKey && moved()}
             >
               <div data-bar="tools" className="shrink-0">
-                <div ref={setToolbar} />
+                <SideToolbars split={split} />
                 <ReaderNotices error={shownError} onErrorRead={opened ? () => setErrorRead(shownError) : null} lost={lost} onLostRead={() => setLost(false)} t={t} />
               </div>
               {!opened && !error && <p className="absolute inset-x-0 top-18 text-center text-sm text-muted-foreground">{t.openingBook}</p>}
-              <div className="relative flex min-h-0 flex-1 flex-col">
-                <ReadingRuler ruler={comfort.ruler}>
+              <BookSides split={split} onClose={closeSplit} t={t} draw={(side) => <>
+                <ReadingRuler ruler={side === split.active ? comfort.ruler : NO_COMFORT.ruler}>
                   {(onPointer) => (
                     <View
-                      backend={backend}
+                      backend={side.backend}
                       book={book}
                       t={t}
                       settings={settings}
                       onSettings={changeSettings}
-                      onReady={onReady}
-                      onToc={setToc}
-                      onLocation={onLocation}
-                      onError={viewFailed}
+                      onReady={side.onReady}
+                      onToc={side.onToc}
+                      onLocation={side.onLocation}
+                      onError={side.onError}
                       onExternalLink={links.onExternalLink}
                       highlights={annotations.highlights}
                       notes={annotations.notes}
                       onSelection={(selection) => {
+                        if (selection) split.activate(side.id, true);
+                        // The selection of the other side ending says nothing of this one's.
+                        else if (side.id !== split.activeNow()) return;
                         // Painted by the marker, it opens no menu and is not what the AI reads.
                         const painted = marker.take(selection);
                         if (!painted) annotationMenu.onSelection(selection);
                         tellAi(painted ? null : selection);
                       }}
-                      onFootnote={setFootnote}
-                      onMoved={moved}
-                      onLeaving={history.leaving}
-                      onAnnotation={annotationMenu.onAnnotation}
+                      onFootnote={(note) => {
+                        split.activate(side.id);
+                        setFootnote(note);
+                      }}
+                      onMoved={() => {
+                        split.activate(side.id);
+                        moved(side.id);
+                      }}
+                      onLeaving={() => {
+                        split.activate(side.id);
+                        side.history.leaving();
+                      }}
+                      onAnnotation={(annotation) => {
+                        split.activate(side.id);
+                        annotationMenu.onAnnotation(annotation);
+                      }}
                       onHighlightMoved={onHighlightMoved}
                       onHighlightLost={onHighlightLost}
                       onPointer={(clientY, clientX = 0) => {
                         onPointer(clientY);
                         bars.pointer(clientX, clientY);
                       }}
-                      onPageClick={(kind) => bars.send({ type: kind === "single" ? "clicked" : "doubleClicked" })}
+                      onPageClick={(kind) => {
+                        split.activate(side.id);
+                        bars.send({ type: kind === "single" ? "clicked" : "doubleClicked" });
+                      }}
                       underBars={!fixedBars}
-                      toolbar={toolbar}
+                      toolbar={side.toolbar}
                       onScrollBar={onScrollBar}
-                      onPicking={setPicking}
+                      onPicking={side.onPicking}
                     />
                   )}
                 </ReadingRuler>
-                {marker.on && <MarkerBadge format={book.format} settings={settings} onExit={marker.stop} focusBook={() => controls.current?.focus()} t={t} />}
-                {opened && <BookmarkCorner marked={marked.length > 0} onToggle={toggleBookmark} settings={settings} isPdf={book.format === "pdf"} t={t} />}
-              </div>
+                {marker.on && side === split.active && <MarkerBadge format={book.format} settings={settings} onExit={marker.stop} focusBook={() => controls.current?.focus()} t={t} />}
+                {side.toc && <BookmarkCorner marked={marksOn(side.location).length > 0} onToggle={toggleBookmark} settings={settings} isPdf={book.format === "pdf"} t={t} />}
+              </>} />
               {/* The voice bar covers no text either. */}
               {readAloud.open && !fixedBars && <div aria-hidden="true" className="h-12 shrink-0" />}
               <div data-bar="bottom" className="shrink-0">

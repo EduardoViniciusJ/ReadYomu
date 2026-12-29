@@ -15,6 +15,8 @@ export interface Shortcuts {
   nextHighlight(): void;
   prevBookHighlight(): void;
   nextBookHighlight(): void;
+  /** Goes to the other side of the split screen; false when there is only one. */
+  switchSide(): boolean;
   fullScreen(): void;
   /** Closes one thing; false when there is nothing to close. */
   escape(): boolean;
@@ -50,8 +52,8 @@ function actionOf(event: KeyboardEvent, shortcuts: Shortcuts): (() => boolean | 
   });
   if (!name) return null;
   const withArrows = event.key.startsWith("Arrow");
-  // Keys with no Ctrl are also typed.
-  const typed = name === "marker" || name === "prevBookHighlight" || name === "nextBookHighlight";
+  // Keys with no Ctrl are also typed; F6 would take the focus away from the text.
+  const typed = name === "marker" || name === "switchSide" || name === "prevBookHighlight" || name === "nextBookHighlight";
   return (withArrows && usesArrows(event.target)) || (typed && typing(event.target)) ? null : shortcuts[name];
 }
 

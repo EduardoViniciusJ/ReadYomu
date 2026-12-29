@@ -142,6 +142,19 @@ describe("selecting in a PDF", () => {
     expect(place.quote).toContain("página 4 um coração");
   });
 
+  it("clears only a selection of its own, never the cursor of a note being written", async () => {
+    const { navigation } = await open();
+    const note = document.body.appendChild(document.createElement("p"));
+    note.textContent = "a note";
+    document.getSelection()?.collapse(note.firstChild, 2);
+    act(() => navigation().clearSelection());
+    expect(document.getSelection()?.anchorNode).toBe(note.firstChild);
+    note.remove();
+    act(() => selectFrom(0, "coração", 0, "aberto"));
+    act(() => navigation().clearSelection());
+    expect(document.getSelection()?.rangeCount).toBe(0);
+  });
+
   it("says that more than 20 pages are too many", async () => {
     const { onSelection, navigation } = await open();
     act(() => selectFrom(0, "coração", 0, "aberto"));

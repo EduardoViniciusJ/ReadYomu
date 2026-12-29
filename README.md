@@ -11,6 +11,7 @@ A desktop study reader: import your books (PDF, EPUB, TXT), translate by hoverin
 - Highlights and notes, exported to Markdown.
 - A marker mode (`M`): whatever you select is highlighted at once, in the last color used.
 - A console with a real terminal and a local MCP server: the user's AI agent sees the book, the page and the notes.
+- Split screen: the same book in two sides, each with its own place. Only the first one counts as reading.
 - A canvas for each book: cards linked to the passage they came from, pages of the book, pictures, shapes and freehand drawing. It exports to PNG and SVG.
 - Reading statistics with a grid of reading days.
 - Local-first: books and notes never leave your computer.
