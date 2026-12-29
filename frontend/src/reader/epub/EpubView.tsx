@@ -25,7 +25,8 @@ import { edgeTurns } from "./edgeTurns";
 import { footnoteOf } from "./footnotes";
 import { hoveredLink } from "./hoveredLink";
 import { type LinkPreview, previewOf } from "./preview";
-import { clearLines, paintLines } from "./linePaint";
+import { paintLines } from "./lines";
+import { onNewLines } from "./lines/lineCount";
 import { pageColors } from "./pageColors";
 import type { Places } from "./places";
 import { protectPage } from "./protect";
@@ -56,6 +57,10 @@ export function EpubView(props: BookViewProps) {
   const laidOut = useRef("");
   /** Redoes the colors of the lines for what is on screen. */
   const recolorLines = useRef(() => {});
+  /** The text took another shape: the lines on screen are others. */
+  const newLines = useCallback((view: FoliateView) => {
+    for (const { doc } of view.renderer?.getContents() ?? []) onNewLines(doc, () => recolorLines.current());
+  }, []);
   const layOut = useCallback((view: FoliateView) => {
     const { settings: current, underBars = false } = latest.current;
     const scrolled = current.textFlow === "scroll";
@@ -71,7 +76,8 @@ export function EpubView(props: BookViewProps) {
     laidOut.current = key;
     applyLayout(view, layout, scrolled ? 0 : above);
     view.renderer?.setAttribute("flow", scrolled ? "scrolled" : "paginated");
-  }, []);
+    newLines(view);
+  }, [newLines]);
   const updateMarks = useCallback(() => {
     const top = host.current?.getBoundingClientRect().top ?? 0;
     setNoteMarks((annotations.current?.noteMarks() ?? []).map((mark) => ({ ...mark, top: mark.top - top })));
@@ -152,9 +158,7 @@ export function EpubView(props: BookViewProps) {
     };
     const turnAtEdge = edgeTurns(() => view.renderer, (direction) => guard(direction === 1 ? view.next() : view.prev()));
     recolorLines.current = () => {
-      if (!visible) return;
-      if (latest.current.settings.lineColors) paintLines(visible);
-      else clearLines(visible.startContainer.ownerDocument as Document);
+      if (visible) paintLines(visible, latest.current.settings.lineMode, annotations.current?.highlightRanges());
     };
     const speech = epubSpeech({ view, language: book.language, visible: () => visible });
     const controls: BookViewControls = {
@@ -208,6 +212,7 @@ export function EpubView(props: BookViewProps) {
     view.addEventListener("load", (event) => {
       const { doc, index } = (event as CustomEvent<{ doc: Document; index: number }>).detail;
       protectPage(doc);
+      onNewLines(doc, () => recolorLines.current());
       // The pages of a fixed layout are pictures: there is no text to show.
       if (view.book.rendition?.layout !== "pre-paginated") {
         hoveredLink(doc, hover, (link) => {
@@ -339,12 +344,13 @@ export function EpubView(props: BookViewProps) {
     if (!opened.current) return;
     layOut(opened.current);
     opened.current.renderer?.setStyles?.(bookStyle(settings, underBars));
-    recolorLines.current();
-  }, [settings, underBars, layOut]);
+    newLines(opened.current);
+  }, [settings, underBars, layOut, newLines]);
 
   useEffect(() => {
     annotations.current?.update(highlights, notes);
     updateMarks();
+    recolorLines.current();
   }, [highlights, notes, updateMarks]);
 
   // React sets the colors through the CSSOM, which the CSP (no inline style) allows.

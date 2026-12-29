@@ -111,7 +111,9 @@ fn snapshot(revision: u32, language: &str, theme: &str) -> Value {
             "pdfKeepImages": true,
             "pdfZoom": 100,
             "speedReadingWpm": 250,
-            "lineColors": false,
+            "lineMode": "off",
+            "lineGradient": "blue",
+            "lineTrio": ["#1d4ed8", "#9a3412", "#15803d"],
             "barsAlwaysVisible": false
         }
     })

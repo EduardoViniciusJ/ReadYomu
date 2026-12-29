@@ -130,6 +130,24 @@ export function guideColor(page: PageColors): string {
   return reds.find((red) => contrast(red, page.background) >= MIN_CONTRAST) ?? page.text;
 }
 
+/** Between two colors: 0 is the first, 1 the second. */
+export function mix(from: string, to: string, part: number): string {
+  const [start, end] = [channels(from), channels(to)];
+  return `#${start.map((value, index) => Math.round(value * (1 - part) + (end[index] ?? 0) * part).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** How much closer to the color of the text each try is. */
+const TONE_STEP = 0.05;
+
+/** The color itself or, where it reads badly on the page, the closest tone to it that reads well. */
+export function readableTone(color: string, { text, background }: PageColors): string {
+  for (let part = 0; part < 1; part += TONE_STEP) {
+    const tone = part === 0 ? color : mix(color, text, part);
+    if (contrast(tone, background) >= MIN_CONTRAST) return tone;
+  }
+  return text;
+}
+
 /** WCAG contrast ratio, from 1 to 21. */
 export function contrast(first: string, second: string): number {
   const [lighter, darker] = [luminance(first), luminance(second)].sort((a, b) => b - a) as [number, number];

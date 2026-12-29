@@ -294,13 +294,15 @@ describe("reading settings", () => {
     expect(settings()).toMatchObject({ pageTheme: "dark", customColor: "#aa3355" });
   });
 
-  it("turns the gradient of the lines on, which starts off", () => {
+  it("chooses the colors of the lines, which start off", () => {
     const { settings } = show();
     fireEvent.click(button("Ajustes de leitura"));
     tab("Tema");
-    expect(settings().lineColors).toBe(false);
-    fireEvent.click(screen.getByRole("switch", { name: "Gradiente nas linhas" }));
-    expect(settings().lineColors).toBe(true);
+    expect(settings().lineMode).toBe("off");
+    fireEvent.click(screen.getByRole("radio", { name: "Gradiente" }));
+    expect(settings().lineMode).toBe("gradient");
+    fireEvent.click(screen.getByRole("radio", { name: "3 cores" }));
+    expect(settings()).toMatchObject({ lineMode: "three", lineTrio: ["#1d4ed8", "#9a3412", "#15803d"] });
   });
 
   it("closes with its button and with Escape, giving back the panel that was open", () => {

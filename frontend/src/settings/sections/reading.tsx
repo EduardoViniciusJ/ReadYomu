@@ -60,6 +60,7 @@ function useGroups({ backend, snapshot, save, t }: SectionProps): SettingsGroup[
       words: [
         "epubAndTxt", "turning", "howToTurn", "flowPages", "flowScroll", "font", "fontFamily", "fontSize", "fontWeight", "lineSpacing", "paragraphs",
         "tabLayout", "pageMargin", "columnWidth", "columns", "pageTheme", "lineColors",
+        "lineGradient", "lineThree", "gradientColors", "trioColors",
       ],
       content: (
         <Block title={t.epubAndTxt}>

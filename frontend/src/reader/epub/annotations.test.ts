@@ -145,6 +145,18 @@ describe("EpubAnnotations", () => {
     expect(book.overlayer.remove).toHaveBeenCalledExactlyOnceWith("h1");
   });
 
+  it("says where the highlights of the chapter on screen are, and not the others", async () => {
+    const book = open([ONE, TWO]);
+    const { place } = await book.select("O mar");
+    book.annotations.update([saved(place)], []);
+    expect(book.annotations.highlightRanges().map(String)).toEqual(["O mar"]);
+    book.go(1);
+    expect(book.annotations.highlightRanges()).toEqual([]);
+    book.go(0);
+    book.annotations.update([], []);
+    expect(book.annotations.highlightRanges()).toEqual([]);
+  });
+
   it("finds the text in another place of the chapter, once", async () => {
     const { place } = await open([ONE, TWO]).select("O mar não respondeu");
     const changed = open([ONE.replace("<h1>", "<p>Um parágrafo novo.</p><h1>"), TWO]);

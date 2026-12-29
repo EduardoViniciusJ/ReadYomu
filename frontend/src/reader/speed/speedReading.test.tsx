@@ -3,12 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, BookSummary, Highlight, ReadingSettings } from "../../contracts";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../../dev/sampleBackend";
 import { messages } from "../../i18n";
+import { MemoryCenter } from "../../memory/MemoryCenter";
 import { Reader } from "../Reader";
 import type { BookViewControls, BookViewProps } from "../types";
 import { fakeSentence, fakeSource } from "./fakeSpeed";
 import { chooseTool, openTools } from "../testTools";
 
-beforeEach(() => void vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  // jsdom has <dialog>, but not showModal().
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -27,9 +37,11 @@ interface Options {
   sentences?: ReturnType<typeof fakeSentence>[];
   format?: BookSummary["format"];
   highlights?: Highlight[];
+  /** The AI saved something for the first time, and a notice says so over the reader. */
+  noticeDue?: boolean;
 }
 
-async function show({ sentences = [fakeSentence("One two three."), fakeSentence("Four five.")], format = "epub", highlights = [] }: Options = {}) {
+async function show({ sentences = [fakeSentence("One two three."), fakeSentence("Four five.")], format = "epub", highlights = [], noticeDue = false }: Options = {}) {
   const speed = fakeSource(sentences);
   const controls = { goLeft: vi.fn(), goRight: vi.fn(), goTo: vi.fn(), goToPage: vi.fn(() => true), goToPlace: vi.fn(), place: () => null, savePosition: async () => {}, show: vi.fn(), clearMark: vi.fn(), clearSelection: vi.fn(), focus: vi.fn(), nextHighlight: () => null, speed: speed.source } as BookViewControls;
   let props: BookViewProps | null = null;
@@ -38,11 +50,16 @@ async function show({ sentences = [fakeSentence("One two three."), fakeSentence(
     return null;
   };
   const backend: Backend = { ...sampleBackend(0), listHighlights: async () => highlights };
+  vi.spyOn(backend, "getMemory").mockResolvedValue({ book: [], user: [], pending: [], userOn: true, noticeDue });
   const create = vi.spyOn(backend, "createHighlight").mockImplementation(async (_book, place, color, note) => highlight({ ...place, id: "new", color, note }));
   const setColor = vi.spyOn(backend, "setHighlightColor").mockResolvedValue(undefined as never);
   const saveSettings = vi.spyOn(backend, "setReadingSettings");
   const onClose = vi.fn();
-  render(<Reader backend={backend} book={{ ...book, format }} language="en" t={t} settings={FAST} onClose={onClose} views={{ epub: View, txt: View, pdf: View }} engine={null} />);
+  render(
+    <MemoryCenter backend={backend} bookId={book.id} t={t}>
+      <Reader backend={backend} book={{ ...book, format }} language="en" t={t} settings={FAST} onClose={onClose} views={{ epub: View, txt: View, pdf: View }} engine={null} />
+    </MemoryCenter>,
+  );
   await act(async () => props!.onReady([], controls));
   return { ...speed, sentences, controls, create, setColor, saveSettings, onClose, moveByHand: () => act(() => props!.onMoved?.()) };
 }
@@ -154,6 +171,26 @@ describe("speed reading", () => {
     act(() => void window.dispatchEvent(new Event("blur")));
     await after(5_000);
     expect(word()).toBe("One");
+  });
+
+  it("pauses when a window of the app opens over it, as the memory does from its notice", async () => {
+    await show({ noticeDue: true });
+    await start();
+    await press(" ");
+    await after(250);
+    const seen = word();
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: t.memorySee })));
+    expect(screen.getByRole("dialog", { name: t.memory })).toBeTruthy();
+    await after(5_000);
+    expect(word()).toBe(seen);
+  });
+
+  it("goes on while the notice of the memory only waits in the corner", async () => {
+    await show({ noticeDue: true });
+    await start();
+    await press(" ");
+    await after(5_000);
+    expect(word()).not.toBe("One");
   });
 
   it("keeps the keys and the buttons of the reader from acting under it", async () => {

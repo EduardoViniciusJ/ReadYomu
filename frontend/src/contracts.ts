@@ -17,6 +17,11 @@ export type PdfTheme = "light" | "dark";
 /** `auto`: two when the window is wide enough. */
 export type Columns = "one" | "two" | "auto";
 
+/** `gradient`: each line goes from one color to another, and the next one starts where it ended. `three`: each whole line in one of three colors, in turns. */
+export type LineMode = "off" | "gradient" | "three";
+export type LineGradient = "blue" | "green" | "purple" | "earth" | "teal";
+export type LineTrio = readonly [string, string, string];
+
 /** Rust refuses values out of these limits with `invalid_reading_settings`. What starts with `pdf` is for PDFs; the clicks and the side panel, for every book; the rest, for EPUB and TXT. */
 export interface ReadingSettings {
   font: ReadingFont;
@@ -52,8 +57,12 @@ export interface ReadingSettings {
   pdfZoom: number;
   /** Words per minute when reading one word at a time, 100 to 600, without counting the pauses. */
   speedReadingWpm: number;
-  /** Each line goes from one color to another, and the next one starts where it ended. */
-  lineColors: boolean;
+  // The colors of the lines. Missing in settings saved before they existed: Rust fills them in.
+  lineMode: LineMode;
+  /** Kept while another mode is chosen. */
+  lineGradient: LineGradient;
+  /** `#rrggbb`, in the order they take turns; kept while another mode is chosen. */
+  lineTrio: LineTrio;
   /** The bars of the reader take their own space instead of coming and going over the book. */
   barsAlwaysVisible: boolean;
 }

@@ -6,7 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{BookFormat, Color, DomainError, Location};
 
+mod lines;
 mod restore;
+
+pub use lines::{LineGradient, LineMode};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -164,9 +167,16 @@ pub struct ReadingSettingsInput {
     /// Missing in settings saved before it existed.
     #[serde(default)]
     pub speed_reading_wpm: Option<i64>,
-    /// Missing in settings saved before it existed.
+    /// Only read, never saved: the gradient before there were other modes.
     #[serde(default)]
     pub line_colors: Option<bool>,
+    // The next three are missing in settings saved before they existed.
+    #[serde(default)]
+    pub line_mode: Option<String>,
+    #[serde(default)]
+    pub line_gradient: Option<String>,
+    #[serde(default)]
+    pub line_trio: Option<Vec<String>>,
     /// Missing in settings saved before it existed.
     #[serde(default)]
     pub bars_always_visible: Option<bool>,
@@ -208,8 +218,11 @@ pub struct ReadingSettings {
     pdf_zoom: u16,
     /// Words per minute, one at a time, without counting the pauses.
     speed_reading_wpm: u16,
-    /// Each line goes from one color to another, and the next one starts where it ended.
-    line_colors: bool,
+    line_mode: LineMode,
+    /// Kept while another mode is chosen.
+    line_gradient: LineGradient,
+    /// In the order they take turns. Kept while another mode is chosen.
+    line_trio: [Color; 3],
     /// The bars of the reader stay instead of coming and going over the book.
     bars_always_visible: bool,
 }
@@ -236,7 +249,9 @@ impl Default for ReadingSettings {
             pdf_keep_images: true,
             pdf_zoom: 100,
             speed_reading_wpm: 250,
-            line_colors: false,
+            line_mode: LineMode::Off,
+            line_gradient: LineGradient::Blue,
+            line_trio: lines::DEFAULT_TRIO,
             bars_always_visible: false,
         }
     }
@@ -285,7 +300,9 @@ impl TryFrom<ReadingSettingsInput> for ReadingSettings {
                 Some(speed) => within(speed, 100, 600)?,
                 None => default.speed_reading_wpm,
             },
-            line_colors: input.line_colors.unwrap_or(default.line_colors),
+            line_mode: lines::mode_from(input.line_mode, input.line_colors)?,
+            line_gradient: choice(input.line_gradient, default.line_gradient)?,
+            line_trio: lines::trio_from(input.line_trio)?,
             bars_always_visible: input
                 .bars_always_visible
                 .unwrap_or(default.bars_always_visible),

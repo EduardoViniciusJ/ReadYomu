@@ -26,7 +26,9 @@ fn settings() -> Value {
         "pdfKeepImages": false,
         "pdfZoom": 125,
         "speedReadingWpm": 325,
-        "lineColors": true,
+        "lineMode": "three",
+        "lineGradient": "teal",
+        "lineTrio": ["#aa0000", "#00aa00", "#0000aa"],
         "barsAlwaysVisible": true
     })
 }
@@ -75,6 +77,10 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
         ("pdfTheme", json!("sepia")),
         ("speedReadingWpm", json!(99)),
         ("speedReadingWpm", json!(601)),
+        ("lineMode", json!("rainbow")),
+        ("lineGradient", json!("red")),
+        ("lineTrio", json!(["#aa0000", "#00aa00"])),
+        ("lineTrio", json!(["#aa0000", "#00aa00", "blue"])),
     ] {
         let mut bad = settings();
         bad[field] = value;
@@ -89,7 +95,8 @@ fn bad_reading_settings_are_refused_and_change_nothing() {
     for (field, value) in [
         ("clickToTurn", json!("yes")),
         ("pdfKeepImages", json!(1)),
-        ("lineColors", json!("yes")),
+        ("lineMode", json!(true)),
+        ("lineTrio", json!("#aa0000")),
         ("barsAlwaysVisible", json!(1)),
         ("barsAlwaysVisible", json!("always")),
     ] {
