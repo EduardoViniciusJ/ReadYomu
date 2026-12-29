@@ -147,18 +147,19 @@ export function placeAt(pieces: Piece[], { piece: index, down }: PieceSpot): Pdf
 }
 
 /** The spot that shows a place, or the nearest one. */
-export function spotOf(pieces: Piece[], { page, offset, x }: PdfPosition): PieceSpot {
+export function spotOf(pieces: Piece[], { page, offset, x, isTarget }: PdfPosition): PieceSpot {
   const index = firstOf(pieces, page);
   const piece = pieces[index];
   if (!piece) return { piece: Math.max(pieces.length - 1, 0), down: 0 };
   // Without `x` the place is of the upright page: its top is the top in any turn, and
   // sideways its height does not tell how far down the screen it is.
-  if (x === undefined && (offset <= 0 || isSideways(piece.turn))) return { piece: index, down: 0 };
+  const isTop = (x === undefined || isTarget) && (offset <= 0 || isSideways(piece.turn));
+  if (x === undefined && isTop) return { piece: index, down: 0 };
   const point = { x: (x ?? 0) / 1000, y: offset / 1000 };
   const at = turnPoint(piece.turn, point);
   const isSecond = piece.half !== null && x !== undefined && at.x > 0.5;
   const found = isSecond ? index + 1 : index;
-  return { piece: found, down: clamp(toPiece(pieces[found] ?? piece, point).y) };
+  return { piece: found, down: isTop ? 0 : clamp(toPiece(pieces[found] ?? piece, point).y) };
 }
 
 /** The first piece of a page; past the last page, none. The pieces are in the order of the pages. */

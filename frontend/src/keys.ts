@@ -48,6 +48,7 @@ export const READER_KEYS = {
   nextHighlight: { label: "keyNextHighlight", keys: ["h"], ctrl: true, shown: "Ctrl + H" },
   prevBookHighlight: { label: "keyPrevBookHighlight", keys: ["["], shown: "[" },
   nextBookHighlight: { label: "keyNextBookHighlight", keys: ["]"], shown: "]" },
+  switchSide: { label: "keySwitchSide", keys: ["f6"], shown: "F6" },
   fullScreen: { label: "keyFullScreen", keys: ["f11"], shown: "F11" },
   escape: { label: "keyEscape", keys: ["escape"], shown: "Esc" },
 } satisfies Record<string, Shortcut>;

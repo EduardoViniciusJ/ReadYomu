@@ -70,3 +70,21 @@ export function markRange(range: Range, name: string = MARK) {
 export function clearMark(doc: Document) {
   doc.defaultView?.CSS?.highlights?.delete(MARK);
 }
+
+/** What is marked in the page of the app, which has the text of every PDF open. */
+const marked = new Set<Range>();
+
+/** Marks the range next to those already marked, as in the split screen. Returns how to take only it away. */
+export function addMark(range: Range): () => void {
+  const view = range.startContainer.ownerDocument?.defaultView as (Window & typeof globalThis) | null;
+  const paint = () => {
+    if (marked.size === 0) view?.CSS?.highlights?.delete(MARK);
+    else if (view?.CSS?.highlights) view.CSS.highlights.set(MARK, new view.Highlight(...marked));
+  };
+  marked.add(range);
+  paint();
+  return () => {
+    marked.delete(range);
+    paint();
+  };
+}

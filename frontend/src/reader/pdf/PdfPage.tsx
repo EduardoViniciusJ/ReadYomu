@@ -3,7 +3,7 @@ import type { BookNote, Highlight, PageRect } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { ShownAnnotation } from "../types";
 import type { DrawTask, PdfDocument, PdfLink, PdfPageHandle } from "./engine";
-import { clearMark, markRange, rangeOfOccurrence } from "../textMatch";
+import { addMark, rangeOfOccurrence } from "../textMatch";
 import type { PageSize } from "./layout";
 import { AreaPicker } from "./AreaPicker";
 import { copyImages, free } from "./darkImages";
@@ -149,11 +149,11 @@ export function PdfPage(props: PdfPageProps) {
     const range = rangeOfOccurrence(element, mark.match, mark.occurrence);
     if (!range) return;
     if (!isShownIn(element, range)) return onElsewhere(index, element, range);
-    markRange(range);
+    const takeAway = addMark(range);
     // Zooming marks again, but must not pull the user back.
     if (shown.current !== mark) onMarked(range);
     shown.current = mark;
-    return () => clearMark(element.ownerDocument);
+    return takeAway;
   }, [mark, textReady, onMarked, onElsewhere, index]);
 
   /** The other half of the page has the same highlight, out of sight. */

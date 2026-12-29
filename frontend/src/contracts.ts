@@ -422,6 +422,16 @@ export interface PdfViewStore {
   setPdfView(bookId: string, view: PdfPageView): Promise<void>;
 }
 
+/** The second side of the split screen: only for looking things up, it never counts as reading. */
+export interface SidePlaceStore {
+  /** Null for a book that was never split. */
+  getSidePlace(bookId: string): Promise<ReadingPosition | null>;
+  /** Only keeps the place. */
+  setSidePlace(bookId: string, position: ReadingStep): Promise<void>;
+  /** Tells the AI tools what the side in use shows. */
+  showSide(bookId: string, start: BookLocator, end: BookLocator): Promise<void>;
+}
+
 /** One thing the AI remembers. The text came from the AI: show it only as text. */
 export interface MemoryItem {
   id: string;
@@ -799,7 +809,7 @@ export interface CanvasStore {
   exportCanvas(bookId: string, bytes: Uint8Array): Promise<boolean>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks {
+export interface Backend extends ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

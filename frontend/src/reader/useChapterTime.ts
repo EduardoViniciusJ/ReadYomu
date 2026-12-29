@@ -14,14 +14,18 @@ export function chapterSeconds(bookSeconds: number | null, location: BookLocatio
   return Math.round(bookSeconds * (end - location.progress));
 }
 
-/** The time left in the chapter on screen and, for the table of contents, to read the whole book. The pace is Rust's, asked again at each chapter. */
-export function useChapterTime(backend: Pick<ReadingTime, "getReadingStats">, bookId: string, location: BookLocation | null): { chapterSeconds: number | null; bookSeconds: number | null } {
+/**
+ * The time left in the chapter on screen and, for the table of contents, to read the whole book.
+ * The pace is Rust's, asked again at each chapter; it is about `reading`, where the reading is,
+ * which in the split screen may not be what is on screen.
+ */
+export function useChapterTime(backend: Pick<ReadingTime, "getReadingStats">, bookId: string, location: BookLocation | null, reading = location): { chapterSeconds: number | null; bookSeconds: number | null } {
   const [bookSeconds, setBookSeconds] = useState<number | null>(null);
-  const latest = useRef(location);
-  latest.current = location;
+  const latest = useRef(reading);
+  latest.current = reading;
   // foliate may tell the first place before it has a size: its progress is not a number then.
-  const hasChapters = location?.chapterEnd != null && Number.isFinite(location.progress);
-  const chapter = location?.tocHref;
+  const hasChapters = reading?.chapterEnd != null && Number.isFinite(reading.progress);
+  const chapter = reading?.tocHref;
   useEffect(() => {
     if (!hasChapters) return;
     let gone = false;

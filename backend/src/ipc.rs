@@ -15,6 +15,7 @@ pub mod memory;
 pub mod notebook;
 pub mod pdf_view;
 pub mod reader;
+pub mod side_place;
 pub mod speech;
 pub mod terminal;
 

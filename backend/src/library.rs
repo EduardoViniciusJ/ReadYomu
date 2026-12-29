@@ -63,6 +63,17 @@ pub struct ReadingPosition {
     x: Option<u32>,
 }
 
+impl From<Position> for ReadingPosition {
+    fn from(position: Position) -> Self {
+        Self {
+            cfi: position.cfi.unwrap_or_default(),
+            progress: position.progress,
+            location: position.location,
+            x: position.x,
+        }
+    }
+}
+
 /// A `Location` not checked: signed, so that a negative number gets a stable code.
 #[derive(Debug, Deserialize)]
 pub struct LocationInput {
@@ -146,12 +157,7 @@ pub fn remove(store: &Store, library: &Path, id: &str, keep_notes: bool) -> Resu
 pub fn position(store: &Store, id: &str) -> Result<Option<ReadingPosition>> {
     find(store, id)?;
     let saved = store.library.position(id).map_err(code)?;
-    Ok(saved.map(|saved| ReadingPosition {
-        cfi: saved.position.cfi.unwrap_or_default(),
-        progress: saved.position.progress,
-        location: saved.position.location,
-        x: saved.position.x,
-    }))
+    Ok(saved.map(|saved| saved.position.into()))
 }
 
 /// Returns what the reader shows now, for the AI tools.
@@ -180,7 +186,7 @@ pub fn mark_read_until_here(store: &Store, id: &str) -> Result<()> {
 }
 
 /// `None` if a value is out of its limits. The store checks the progress.
-fn checked(step: ReadingStep, format: BookFormat) -> Option<(Position, Visible)> {
+pub fn checked(step: ReadingStep, format: BookFormat) -> Option<(Position, Visible)> {
     let start = location(&step.start, format)?;
     let end = location(&step.visible_end, format)?;
     let arrival = Arrival::from_tag(&step.arrived_by)?;

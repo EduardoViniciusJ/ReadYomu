@@ -31,6 +31,7 @@ mod preferences;
 pub mod pty;
 mod reading;
 mod search;
+mod side_place;
 mod speech_language;
 pub mod store;
 pub mod update;
@@ -115,6 +116,9 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::notebook::set_notebook,
             ipc::pdf_view::get_pdf_view,
             ipc::pdf_view::set_pdf_view,
+            ipc::side_place::get_side_place,
+            ipc::side_place::set_side_place,
+            ipc::side_place::show_side,
             ipc::canvas::list_canvases,
             ipc::canvas::get_canvas,
             ipc::canvas::save_canvas,

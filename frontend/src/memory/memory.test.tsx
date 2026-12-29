@@ -280,7 +280,7 @@ describe("the memory", () => {
   describe("over the reader", () => {
     const keys = {
       ...{ left: vi.fn(), right: vi.fn(), back: vi.fn(), forward: vi.fn(), search: vi.fn(), goTo: vi.fn(), bookmark: vi.fn(), note: vi.fn(), marker: vi.fn() },
-      ...{ nextHighlight: vi.fn(), prevBookHighlight: vi.fn(), nextBookHighlight: vi.fn(), fullScreen: vi.fn(), escape: vi.fn(() => true) },
+      ...{ nextHighlight: vi.fn(), prevBookHighlight: vi.fn(), nextBookHighlight: vi.fn(), switchSide: vi.fn(() => true), fullScreen: vi.fn(), escape: vi.fn(() => true) },
     };
     const pressed = () => Object.entries(keys).flatMap(([name, key]) => (key.mock.calls.length > 0 ? [name] : []));
     function Reader() {

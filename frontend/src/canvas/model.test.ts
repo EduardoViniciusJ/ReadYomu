@@ -107,6 +107,9 @@ describe("places", () => {
     expect(boardWidth(null, 1_200)).toBe(600);
     expect(boardWidth(5_000, 1_200)).toBe(800);
     expect(boardWidth(10, 1_200)).toBe(320);
+    // The second side of the book keeps as much as the first.
+    expect(boardWidth(10, 1_200, 400)).toBe(400);
+    expect(boardWidthAfterKey("Home", 600, 1_200, 400)).toBe(400);
     expect(boardWidthAfterKey("ArrowLeft", 600, 1_200)).toBe(620);
     expect(boardWidthAfterKey("a", 600, 1_200)).toBeNull();
   });

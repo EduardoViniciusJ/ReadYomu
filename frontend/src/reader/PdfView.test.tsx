@@ -221,6 +221,25 @@ describe("PdfView", () => {
     await waitFor(() => expect(onLocation).toHaveBeenLastCalledWith(expect.objectContaining({ progress: 0.3875, chapter: "Left", chapterEnd: 0.5 })));
   });
 
+  it("goes to the right page of a split sheet from the contents", async () => {
+    const outline = [
+      { label: "Left", place: { page: 1, offset: 100, x: 100 }, items: [] },
+      { label: "Right", place: { page: 1, offset: 100, x: 700 }, items: [] },
+    ];
+    const opened = openPdf.current?.(async () => ({ size: 0, bytes: new Uint8Array() }), () => {});
+    const document = await opened?.promise;
+    const page = async (index: number) => ({ ...(await document!.page(index)), size: { width: 1200, height: 800 } });
+    openPdf.current = () => ({ promise: Promise.resolve({ ...document!, page, outline: async () => outline }), destroy: async () => {} });
+    const backend = sampleBackend(0);
+    await backend.setPdfView("b1", { cropMargins: false, splitPages: true, turn: 0, pageTurns: [], content: null });
+    const { onReady, onToc, onLocation } = show(backend);
+    await waitFor(() => expect(onToc.mock.lastCall?.[0]).toHaveLength(2));
+    const [, right] = onToc.mock.lastCall?.[0] ?? [];
+    onReady.mock.calls[0]?.[1].goTo(right.href);
+    await waitFor(() => expect(onLocation.mock.lastCall?.[0]).toMatchObject({ chapter: "Right", tocHref: right.href }));
+    expect(onLocation.mock.lastCall?.[0].visible.start.x).toBe(750);
+  });
+
   // At the very top of the screen, a rounded pixel made the view scroll it down a third,
   // and the footer showed the pages before the highlight's.
   it("lands a little above a highlight jumped to, never before its page", async () => {
