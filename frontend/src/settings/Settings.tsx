@@ -9,11 +9,12 @@ import { APPEARANCE } from "./sections/appearance";
 import { DATA } from "./sections/data";
 import { GENERAL } from "./sections/general";
 import { READING } from "./sections/reading";
+import { TRANSLATION } from "./sections/translation";
 import { VOICE } from "./sections/voice";
 import type { Section, SectionProps } from "./types";
 import { useRestore } from "./useRestore";
 
-const SECTIONS: Section[] = [GENERAL, APPEARANCE, READING, VOICE, AI, DATA, ABOUT];
+const SECTIONS: Section[] = [GENERAL, APPEARANCE, READING, VOICE, TRANSLATION, AI, DATA, ABOUT];
 
 const NAV_ITEM =
   "flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm transition-colors " +

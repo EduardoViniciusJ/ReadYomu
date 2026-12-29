@@ -14,11 +14,13 @@ pub mod interface;
 pub mod marker;
 pub mod memory;
 pub mod notebook;
+pub mod offline_packages;
 pub mod pdf_view;
 pub mod reader;
 pub mod side_place;
 pub mod speech;
 pub mod terminal;
+pub mod translation;
 
 use std::sync::{Mutex, MutexGuard};
 
@@ -101,6 +103,7 @@ impl Controller {
                     .with_marker_color(saved.marker_color)
                     .with_ui_scale(saved.ui_scale)
                     .with_terminal_font_size(saved.terminal_font_size)
+                    .with_translation(saved.translation)
                     .with_ai(saved.ai.clone(), cfg!(windows)),
             ),
             preferences,

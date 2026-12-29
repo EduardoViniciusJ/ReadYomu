@@ -18,6 +18,7 @@ import type {
 import { NO_COMFORT } from "../reader/comfort/defaults";
 import { sampleAnnotations } from "./sampleAnnotations";
 import { sampleMemory } from "./sampleMemory";
+import { sampleTranslation } from "./sampleTranslation";
 import { sampleNotebook } from "./sampleNotebook";
 import { sampleCanvas } from "./sampleCanvas";
 import { sampleChats } from "./sampleChats";
@@ -116,6 +117,7 @@ function restored(section: PreferencesSection, state: AppSnapshot): Partial<AppS
   if (section === "general") return { uiLanguage: "pt-BR", checkUpdates: true, dailyGoalMinutes: null };
   if (section === "appearance") return { uiTheme: "readyomu", uiScale: 100 };
   if (section === "voice") return { speech: { rate: 100, voices: {} } };
+  if (section === "translation") return { translation: { ...state.translation, translator: "offline" } };
   if (section === "ai") return { terminalFontSize: 13 };
   const { sidePanelWidth, speedReadingWpm } = state.readingSettings;
   return { readingSettings: { ...DEFAULT_READING_SETTINGS, sidePanelWidth, speedReadingWpm }, comfort: NO_COMFORT };
@@ -136,6 +138,7 @@ export function sampleBackend(count: number): Backend {
     checkUpdates: true,
     uiScale: 100,
     terminalFontSize: 13,
+    translation: { translator: "offline", onlineNoticeSeen: false },
     ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
   };
   const change = (next: Partial<AppSnapshot>) => {
@@ -235,6 +238,7 @@ export function sampleBackend(count: number): Backend {
     setSidePlace: async (bookId, { visibleEnd: _end, arrivedBy: _how, ...place }) => void sidePlaces.set(bookId, place),
     showSide: async () => {},
     ...sampleMemory(),
+    ...sampleTranslation({ saved: () => state.translation, save: (translation) => change({ translation }) }),
     ...sampleCanvas(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),

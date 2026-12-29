@@ -15,6 +15,8 @@ tauri-build = { version = "=2.8.0", features = [] }
 tauri = { version = "=2.13.0", default-features = false, features = ["wry", "compression"] }
 readyomu-domain = { path = "../crates/domain" }
 readyomu-formats = { path = "../crates/formats" }
+readyomu-opus-ct2 = { path = "../crates/opus-ct2" }
+readyomu-translation = { path = "../crates/translation" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "=0.44.0", default-features = false, features = ["bundled"] }
@@ -36,6 +38,10 @@ uuid = { version = "1", default-features = false, features = ["std", "v7"] }
 # on the runtime Tauri already runs. No network port.
 readyomu-protocol = { path = "../crates/protocol" }
 tokio = { version = "1", default-features = false, features = ["io-util", "net", "rt", "sync", "time"] }
+# Downloads the offline package and calls the online translators (net.rs). Same
+# versions and TLS the updater already brings.
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # The token of each run (same version uuid already brings).
 getrandom = "=0.4.4"
 
@@ -45,6 +51,8 @@ winreg = "=0.56.0"
 
 [dev-dependencies]
 tauri = { version = "=2.13.0", default-features = false, features = ["test"] }
+# Listens to what the libraries log while a text is translated.
+log = { version = "0.4", features = ["std"] }
 # Builds the EPUBs of the import tests.
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # The sidecar's client and MCP server, to test the channel from end to end.

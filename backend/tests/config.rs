@@ -151,6 +151,13 @@ fn main_capability_is_local_and_minimal() {
         "allow-delete-memory",
         "allow-set-user-memory-enabled",
         "allow-dismiss-memory-notice",
+        "allow-translate",
+        "allow-list-translators",
+        "allow-set-translator",
+        "allow-list-offline-packages",
+        "allow-download-offline-package",
+        "allow-cancel-offline-download",
+        "allow-remove-offline-package",
         "dialog:allow-open"
     ]);
     assert_eq!(cap["permissions"], granted);

@@ -3,12 +3,15 @@
 #![allow(dead_code)]
 
 pub mod bridge;
+pub mod http_server;
+pub mod translators;
 
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
+use readyomu_lib::translation::Translation;
 use serde_json::Value;
 use tauri::{
     App, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
@@ -76,6 +79,16 @@ impl TestApp {
     ) -> Result<Value, Value> {
         invoke_on(url, window, cmd, body)
     }
+}
+
+/// An app that starts with this translation in the place of the real one.
+pub fn app_with(data_dir: &Path, translation: Translation) -> TestApp {
+    let app = readyomu_lib::builder(mock_builder())
+        .build(tauri::generate_context!())
+        .expect("app builds");
+    app.manage(translation);
+    readyomu_lib::start(app.handle(), data_dir).expect("app starts");
+    TestApp(app)
 }
 
 /// Without the app, which stays in its thread: a window goes to others.

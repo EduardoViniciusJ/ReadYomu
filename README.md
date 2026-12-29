@@ -32,7 +32,7 @@ A desktop study reader: import your books (PDF, EPUB, TXT), translate by hoverin
 - Rust 1.98.1 (installed by `rustup` from `rust-toolchain.toml`).
 - Node.js 24 (version in `.nvmrc`).
 - The Tauri 2 dependencies for your system: see https://v2.tauri.app/start/prerequisites/.
-- CMake and a C++ compiler, to build the native translation engine (from T06 on).
+- Optional: CMake and a C++ compiler, only to rebuild the native translation engine (`native/opus-ct2`).
 - `cargo-deny` (`cargo install cargo-deny --locked`), for the license and vulnerability check.
 - Optional: `uv`, for the `rust-review` security review.
 
@@ -40,6 +40,7 @@ A desktop study reader: import your books (PDF, EPUB, TXT), translate by hoverin
 ```bash
 npm --prefix frontend install
 bash backend/pdfium/fetch.sh                           # downloads PDFium; run before the first build (on Windows, from Git Bash)
+bash backend/opus-ct2/fetch.sh                         # downloads the offline translation engine (Windows only for now), also before the first build
 npm --prefix frontend run tauri dev                    # development
 npm --prefix frontend run tauri -- build --no-bundle   # production executable, without installer
 ```
@@ -57,7 +58,7 @@ One command runs everything on Windows and stops at the first error:
 ```bash
 npm --prefix frontend run check
 ```
-It downloads PDFium if missing, runs the Rust and front-end steps in parallel (formatting, lint, tests, licenses, `npm ci`, types, tests, `npm audit` including dev dependencies) and ends with the app build without installer. `npm ci` deletes and reinstalls `frontend/node_modules`, so close the development app first.
+It downloads PDFium and the translation engine if missing, runs the Rust and front-end steps in parallel (formatting, lint, tests, licenses, `npm ci`, types, tests, `npm audit` including dev dependencies) and ends with the app build without installer. `npm ci` deletes and reinstalls `frontend/node_modules`, so close the development app first.
 
 The GitHub CI (`.github/workflows/ci.yml`) only runs when started by hand.
 

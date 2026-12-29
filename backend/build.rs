@@ -1,4 +1,6 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Tauri only watches it where it was already there in the build before.
+    println!("cargo:rerun-if-changed=tauri.windows.conf.json");
     // Custom commands must take part in ACL checks, just like core commands.
     // Every new command goes in this list and in a capability.
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
@@ -97,6 +99,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "delete_memory",
             "set_user_memory_enabled",
             "dismiss_memory_notice",
+            "translate",
+            "list_translators",
+            "set_translator",
+            "list_offline_packages",
+            "download_offline_package",
+            "cancel_offline_download",
+            "remove_offline_package",
         ]),
     ))?;
     Ok(())

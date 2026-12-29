@@ -72,6 +72,7 @@ pub enum PreferencesSection {
     Appearance,
     Reading,
     Voice,
+    Translation,
     Ai,
 }
 
@@ -83,6 +84,7 @@ impl PreferencesSection {
             "appearance" => Ok(Self::Appearance),
             "reading" => Ok(Self::Reading),
             "voice" => Ok(Self::Voice),
+            "translation" => Ok(Self::Translation),
             "ai" => Ok(Self::Ai),
             _ => Err(DomainError::UnknownSettingsSection),
         }

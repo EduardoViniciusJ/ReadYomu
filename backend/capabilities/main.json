@@ -102,6 +102,13 @@
     "allow-delete-memory",
     "allow-set-user-memory-enabled",
     "allow-dismiss-memory-notice",
+    "allow-translate",
+    "allow-list-translators",
+    "allow-set-translator",
+    "allow-list-offline-packages",
+    "allow-download-offline-package",
+    "allow-cancel-offline-download",
+    "allow-remove-offline-package",
     "dialog:allow-open"
   ]
 }

@@ -33,6 +33,7 @@ impl AppState {
                 self.comfort = fresh.comfort;
             }
             PreferencesSection::Voice => self.speech = fresh.speech,
+            PreferencesSection::Translation => self.translation = self.translation.restored(),
             PreferencesSection::Ai => self.terminal_font_size = fresh.terminal_font_size,
         }
     }

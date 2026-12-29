@@ -11,6 +11,8 @@ export function undoSteps(backend: Backend, section: PreferencesSection, before:
     appearance: [() => backend.setUiTheme(before.uiTheme), () => backend.setUiScale(before.uiScale)],
     reading: [() => backend.setReadingSettings(before.readingSettings), () => backend.setComfortSettings(before.comfort)],
     voice: [() => backend.setSpeechSettings(before.speech)],
+    // The notice stays accepted, so nothing asks for it again.
+    translation: [() => backend.setTranslator(before.translation.translator, false)],
     ai: [() => backend.setTerminalFontSize(before.terminalFontSize)],
   };
   return steps[section];

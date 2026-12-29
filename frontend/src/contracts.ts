@@ -1,5 +1,7 @@
 // Mirrors the types the Rust side sends (crates/domain and backend/src/ipc.rs).
 
+import type { TranslationSettings, TranslationStore } from "./translation/contracts";
+
 export type UiLanguage = "pt-BR" | "en";
 export type UiTheme = ShownTheme | "system";
 /** The ones with colors in styles.css; `system` is always one of them. */
@@ -90,10 +92,12 @@ export interface AppSnapshot {
   uiScale: number;
   /** Letter of the terminal, in pixels, 10 to 20. */
   terminalFontSize: number;
+  /** Who translates. */
+  translation: TranslationSettings;
 }
 
 /** A part of the settings screen that can go back to its defaults. */
-export type PreferencesSection = "general" | "appearance" | "reading" | "voice" | "ai";
+export type PreferencesSection = "general" | "appearance" | "reading" | "voice" | "translation" | "ai";
 
 export type WarmMode = "off" | "on" | "schedule";
 
@@ -879,7 +883,7 @@ export interface CitationStore {
   formatCitation(bookId: string, request: CitationRequest): Promise<Citation>;
 }
 
-export interface Backend extends CitationStore, ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks {
+export interface Backend extends CitationStore, ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks, TranslationStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

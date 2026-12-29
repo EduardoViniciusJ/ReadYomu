@@ -47,6 +47,11 @@ jobs:
         shell: bash
         run: bash backend/pdfium/fetch.sh
 
+      # The same, in backend/opus-ct2/opus-ct2.lock. Only Windows has it for now.
+      - name: Offline translation engine
+        shell: bash
+        run: bash backend/opus-ct2/fetch.sh
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc

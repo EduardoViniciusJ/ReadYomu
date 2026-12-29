@@ -8,7 +8,7 @@ use std::{
 
 use readyomu_domain::{
     AiSettings, AppSnapshot, ComfortSettings, HighlightColor, ReadingSettings, SpeechSettings,
-    TerminalFontSize, UiLanguage, UiScale, UiTheme,
+    TerminalFontSize, TranslationSettings, UiLanguage, UiScale, UiTheme,
 };
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +39,8 @@ pub struct Preferences {
     /// Percent: how large the menus and screens are.
     pub ui_scale: UiScale,
     pub terminal_font_size: TerminalFontSize,
+    /// Who translates, and whether the notice about it was accepted.
+    pub translation: TranslationSettings,
 }
 
 impl Default for Preferences {
@@ -56,6 +58,7 @@ impl Default for Preferences {
             marker_color: HighlightColor::default(),
             ui_scale: UiScale::default(),
             terminal_font_size: TerminalFontSize::default(),
+            translation: TranslationSettings::default(),
         }
     }
 }
@@ -75,6 +78,7 @@ impl From<&AppSnapshot> for Preferences {
             marker_color: snapshot.marker_color,
             ui_scale: snapshot.ui_scale,
             terminal_font_size: snapshot.terminal_font_size,
+            translation: snapshot.translation,
         }
     }
 }
@@ -120,7 +124,9 @@ impl PreferencesFile {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use readyomu_domain::{AiAgent, AiPaths, MAX_PROGRAM_PATH, MAX_SPEECH_VOICES, MAX_VOICE_BYTES};
+    use readyomu_domain::{
+        AiAgent, AiPaths, MAX_PROGRAM_PATH, MAX_SPEECH_VOICES, MAX_VOICE_BYTES, TranslatorId,
+    };
 
     fn speech(rate: i64, voices: &[(&str, &str)]) -> SpeechSettings {
         let voices: std::collections::BTreeMap<_, _> = voices.iter().copied().collect();
@@ -182,6 +188,10 @@ mod tests {
             terminal_font_size: letter(18),
             comfort: comfort(),
             marker_color: HighlightColor::Yellow,
+            translation: TranslationSettings {
+                translator: TranslatorId::Google,
+                online_notice_seen: true,
+            },
         }
     }
 
@@ -219,6 +229,7 @@ mod tests {
                 "ui_scale": 125,
                 "terminal_font_size": 18,
                 "marker_color": "yellow",
+                "translation": { "translator": "google", "onlineNoticeSeen": true },
                 "speech": { "rate": 150, "voices": { "en": "A voice" } },
                 "comfort": {
                     "ruler": { "enabled": true, "height": 48 },
@@ -377,7 +388,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ui_scale": 125, "terminal_font_size": 18, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } }, "comfort": { "ruler": { "enabled": true, "height": 48 }, "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 }, "rest": { "enabled": true, "minutes": 45 } } }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ui_scale": 125, "terminal_font_size": 18, "translation": { "translator": "google", "onlineNoticeSeen": true }, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } }, "comfort": { "ruler": { "enabled": true, "height": 48 }, "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 }, "rest": { "enabled": true, "minutes": 45 } } }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(

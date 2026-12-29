@@ -4,7 +4,6 @@ use std::{
     ffi::{CStr, CString, c_char},
     path::Path,
     ptr,
-    thread::available_parallelism,
 };
 
 use libloading::Library;
@@ -12,8 +11,8 @@ use readyomu_translation::TranslationError;
 
 const OK: i32 = 0;
 
-/// More threads than this gave no gain when measured.
-const MAX_THREADS: usize = 8;
+/// The matrix math runs in sequence: more threads gave no gain when measured.
+const THREADS: i32 = 1;
 
 #[repr(C)]
 struct Handle {
@@ -52,7 +51,7 @@ impl Model {
         let model_dir = c_string(model_dir.to_str().ok_or(TranslationError::EngineFailed)?)?;
         let mut handle = ptr::null_mut();
         // SAFETY: `model_dir` is NUL-terminated and, like `handle`, outlives the call.
-        let status = unsafe { (functions.create)(model_dir.as_ptr(), threads(), &mut handle) };
+        let status = unsafe { (functions.create)(model_dir.as_ptr(), THREADS, &mut handle) };
         if status != OK || handle.is_null() {
             return Err(TranslationError::EngineFailed);
         }
@@ -122,12 +121,6 @@ unsafe fn symbol<T: Copy>(library: &'static Library, name: &str) -> Result<T, Tr
     unsafe { library.get::<T>(name) }
         .map(|symbol| *symbol)
         .map_err(|_| TranslationError::EngineFailed)
-}
-
-/// Half of the processors, so the rest of the app stays responsive.
-fn threads() -> i32 {
-    let processors = available_parallelism().map_or(1, usize::from);
-    (processors / 2).clamp(1, MAX_THREADS) as i32
 }
 
 /// Fails if the text has a NUL, which would cut it short.

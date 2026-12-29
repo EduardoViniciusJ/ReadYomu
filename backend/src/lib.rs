@@ -10,9 +10,11 @@ mod bookmarks;
 mod canvas;
 pub mod canvas_export;
 mod canvas_images;
+pub mod catalog;
 mod citation;
 mod collections;
 mod current_book;
+pub mod engines;
 pub mod import;
 pub mod indexer;
 mod ipc;
@@ -22,6 +24,7 @@ pub mod link_scheme;
 mod links;
 mod mcp_bridge;
 mod memory;
+pub mod net;
 mod notebook;
 mod notes_document;
 pub mod notes_export;
@@ -35,6 +38,7 @@ mod search;
 mod side_place;
 mod speech_language;
 pub mod store;
+pub mod translation;
 pub mod update;
 mod voice_genders;
 mod whole_file;
@@ -151,7 +155,14 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::memory::approve_user_memory,
             ipc::memory::delete_memory,
             ipc::memory::set_user_memory_enabled,
-            ipc::memory::dismiss_memory_notice
+            ipc::memory::dismiss_memory_notice,
+            ipc::translation::translate,
+            ipc::translation::list_translators,
+            ipc::translation::set_translator,
+            ipc::offline_packages::list_offline_packages,
+            ipc::offline_packages::download_offline_package,
+            ipc::offline_packages::cancel_offline_download,
+            ipc::offline_packages::remove_offline_package
         ])
 }
 
@@ -173,6 +184,10 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(agents::ProgramSearch::from_env());
     app.manage(agents::ClaudeHome::of_terminal());
     app.manage(ipc::agents::ChatStarts::default());
+    // The tests bring their own.
+    if app.try_state::<translation::Translation>().is_none() {
+        app.manage(translation::Translation::start(app, data_dir));
+    }
     window::open_main(app, saved.ui_theme, saved.ui_scale)
 }
 

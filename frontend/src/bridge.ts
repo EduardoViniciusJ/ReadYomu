@@ -5,6 +5,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type { AppSnapshot, Backend, ByteRange, ImportProgress, PassageRequest } from "./contracts";
 import { BOOK_EXTENSIONS } from "./library/files";
 import { utcOffsetMinutes } from "./stats/days";
+import { translationBridge } from "./translation/bridge";
 
 /** Rust refuses more than this at once. */
 const MAX_PIECE = 4 * 1024 * 1024;
@@ -53,6 +54,7 @@ function rawBytes(bytes: Uint8Array): Uint8Array {
 
 /** The only place that talks to Rust. */
 export const bridge: Backend = {
+  ...translationBridge,
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
