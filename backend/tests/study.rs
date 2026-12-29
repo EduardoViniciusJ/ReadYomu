@@ -539,7 +539,7 @@ fn a_version_14_library_gets_the_passages_with_a_backup() {
     drop(store);
 
     let conn = rusqlite::Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(version(&conn), 18);
+    assert_eq!(version(&conn), 19);
     let count = |table: &str| {
         let sql = format!("SELECT count(*) FROM {table}");
         conn.query_row(&sql, [], |row| row.get::<_, u32>(0))
@@ -553,6 +553,7 @@ fn a_version_14_library_gets_the_passages_with_a_backup() {
         "sqlite_sequence",
         "highlight_color_names",
         "side_places",
+        "book_citation",
     ];
     let (new, old): (Vec<_>, Vec<_>) = schema(&conn)
         .into_iter()

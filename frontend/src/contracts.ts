@@ -809,7 +809,68 @@ export interface CanvasStore {
   exportCanvas(bookId: string, bytes: Uint8Array): Promise<boolean>;
 }
 
-export interface Backend extends ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks {
+export type CitationStyle = "abnt" | "apa";
+
+export interface CitationAuthor {
+  family: string;
+  given: string;
+}
+
+/** What a reference needs of a book; an empty text or null is not known. */
+export interface BookCitation {
+  authors: CitationAuthor[];
+  title: string;
+  subtitle: string;
+  edition: number | null;
+  place: string;
+  publisher: string;
+  year: number | null;
+  /** PDF only: the sheet of the file that is page 1 of the book. */
+  firstSheet: number | null;
+}
+
+/** Where the passage is, as the book itself names it. */
+export type Locator = { kind: "none" } | { kind: "pages"; first: string; last: string | null } | { kind: "chapter"; title: string };
+
+export interface CitationDraft {
+  citation: BookCitation;
+  saved: boolean;
+  locator: Locator;
+  /** The pages are sheets of the file: the PDF does not say what is printed on them. */
+  sheet: boolean;
+}
+
+/** The same text for a rich editor and for a plain one. */
+export interface Styled {
+  html: string;
+  text: string;
+}
+
+export interface Citation {
+  quotation: Styled;
+  reference: Styled;
+}
+
+export interface CitationRequest {
+  citation: BookCitation;
+  style: CitationStyle;
+  quote: string;
+  locator: Locator;
+}
+
+/** The pages a PDF prints on the first and last sheets of a passage. */
+export interface PrintedPages {
+  first: string;
+  last: string;
+}
+
+export interface CitationStore {
+  getCitation(bookId: string, from: BookLocator, to: BookLocator | null, printed: PrintedPages | null): Promise<CitationDraft>;
+  saveCitation(bookId: string, citation: BookCitation): Promise<void>;
+  formatCitation(bookId: string, request: CitationRequest): Promise<Citation>;
+}
+
+export interface Backend extends CitationStore, ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

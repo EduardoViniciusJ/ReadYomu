@@ -14,6 +14,7 @@ interface Options {
   /** Puts a passage on the canvas, at a point of the window or in the middle. */
   onPull?: (highlight: Highlight, at?: Point) => void;
   onExplain?: () => void;
+  onCite?: (selection: BookSelection) => void;
   t: Messages;
 }
 
@@ -31,7 +32,7 @@ const opening = (current: OpenMenu | null, target: MenuTarget): OpenMenu => ({
 });
 
 /** Which annotation menu is open over the book, and what opens it. */
-export function useAnnotationMenu({ annotations, controls, format, onPull, onExplain, t }: Options) {
+export function useAnnotationMenu({ annotations, controls, format, onPull, onExplain, onCite, t }: Options) {
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const show = useCallback((target: MenuTarget) => setOpen((current) => opening(current, target)), []);
 
@@ -94,7 +95,7 @@ export function useAnnotationMenu({ annotations, controls, format, onPull, onExp
   };
 
   const menu = open && (
-    <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} onPull={onPull} onExplain={explain} t={t} />
+    <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} onPull={onPull} onExplain={explain} onCite={onCite} t={t} />
   );
   /** Takes the menu away, unless a note is being written in it. */
   const dismiss = () => setOpen((current) => (current?.writing ? current : null));

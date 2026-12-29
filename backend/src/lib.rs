@@ -10,6 +10,7 @@ mod bookmarks;
 mod canvas;
 pub mod canvas_export;
 mod canvas_images;
+mod citation;
 mod collections;
 mod current_book;
 pub mod import;
@@ -66,6 +67,9 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::speech::get_book_language,
             ipc::speech::get_voice_genders,
             ipc::comfort::set_comfort_settings,
+            ipc::citation::get_citation,
+            ipc::citation::save_citation,
+            ipc::citation::format_citation,
             ipc::interface::set_ui_scale,
             ipc::interface::set_terminal_font_size,
             ipc::interface::restore_preferences,

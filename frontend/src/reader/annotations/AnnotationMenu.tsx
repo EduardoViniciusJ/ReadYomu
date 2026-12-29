@@ -4,6 +4,7 @@ import type { Point } from "../../canvas/model";
 import type { Highlight, HighlightColor, NotePlace } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { BookSelection, ShownAnnotation } from "../types";
+import { CiteButton } from "../citation/CiteButton";
 import { ExplainButton } from "../explain/ExplainButton";
 import { COLORS, lastColor, rememberColor } from "./colors";
 import { HighlightMenu, NoteMenu, SelectionMenu } from "./menus";
@@ -26,11 +27,13 @@ interface AnnotationMenuProps {
   onPull?: (highlight: Highlight, at?: Point) => void;
   /** Asks the AI to explain the selected text. */
   onExplain?: () => void;
+  /** Opens the window that cites the selected text. */
+  onCite?: (selection: BookSelection) => void;
   t: Messages;
 }
 
 /** The menu over the book. Give it a `key` per target, so each one starts fresh. */
-export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull, onExplain, t }: AnnotationMenuProps) {
+export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull, onExplain, onCite, t }: AnnotationMenuProps) {
   const anchor = useRef({ getBoundingClientRect: () => target.rect });
   const content = useRef<HTMLDivElement>(null);
   const [writing, setWriting] = useState(target.kind === "here");
@@ -72,6 +75,16 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
     onExplain?.();
   };
   const explain = onExplain && <ExplainButton onClick={ask} t={t} />;
+
+  const cite = onCite && target.kind === "selection" && (
+    <CiteButton
+      onClick={() => {
+        onClose(false);
+        onCite(target.selection);
+      }}
+      t={t}
+    />
+  );
 
   const paints = place !== null || highlight !== undefined;
   useMenuKeys(!writing, content, (key) => {
@@ -135,7 +148,7 @@ export function AnnotationMenu({ target, annotations, onClose, onWriting, onPull
             t={t}
           />
         ) : target.kind === "selection" ? (
-          <SelectionMenu selection={target.selection} onPaint={paint} onWrite={write} onPull={onPull && ((at) => void pull(at))} onDone={() => onClose(true)} extra={explain} t={t} />
+          <SelectionMenu selection={target.selection} onPaint={paint} onWrite={write} onPull={onPull && ((at) => void pull(at))} onDone={() => onClose(true)} extra={<>{cite}{explain}</>} t={t} />
         ) : highlight ? (
           <HighlightMenu
             highlight={highlight}

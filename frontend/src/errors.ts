@@ -73,6 +73,8 @@ const KEYS = new Map<string, MessageKey>([
   ["user_memory_full", "errorUserMemoryFull"],
   ["invalid_program_path", "errorInvalidProgramPath"],
   ["unsupported_path", "errorUnsupportedPath"],
+  ["invalid_citation", "errorInvalidCitation"],
+  ["incomplete_citation", "citeIncomplete"],
 ]);
 
 function isCommandError(error: unknown): error is CommandError {

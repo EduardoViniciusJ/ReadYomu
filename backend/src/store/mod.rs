@@ -9,6 +9,7 @@ mod books;
 mod canvas;
 mod canvas_images;
 mod canvas_strokes;
+mod citation;
 mod collections;
 mod color_names;
 mod content;
@@ -79,6 +80,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v16.sql"),
     include_str!("library_v17.sql"),
     include_str!("library_v18.sql"),
+    include_str!("library_v19.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,

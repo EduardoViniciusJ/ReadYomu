@@ -86,6 +86,7 @@ function wrapDocument(document: PDFDocumentProxy): PdfDocument {
   return {
     pageCount: document.numPages,
     page: async (index) => wrapPage(document, await document.getPage(index + 1)),
+    labels: () => document.getPageLabels(),
     outline: async () => outlineOf(document, (await document.getOutline()) ?? [], { left: MAX_OUTLINE_ITEMS }),
   };
 }
