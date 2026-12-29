@@ -45,9 +45,15 @@ describe("textAt", () => {
     expect(under("<p>* * *</p>", "*")).toBeNull();
   });
 
-  it("gives only the sentence where words have no blanks between them", () => {
-    expect(under("<p>道は長い。誰も来ない。</p>", "長", "ja")).toEqual({ sentences: ["道は長い。"], word: null, marked: "道は長い。" });
-    expect(under("<p>路很长。没有人来。</p>", "长", null)).toMatchObject({ sentences: ["路很长。"], word: null });
+  it("finds a word of Chinese and Japanese, which have no blanks between them", () => {
+    expect(under("<p>道は長い。誰も来ない。</p>", "道", "ja")).toEqual({ sentences: ["道は長い。"], word: "道", marked: "道は長い。" });
+    expect(under("<p>わたしは学生です。</p>", "学", "ja")?.word).toBe("学生");
+    expect(under("<p>我们喜欢读书。</p>", "欢", "zh")?.word).toBe("喜欢");
+    expect(under("<p>我们喜欢读书。</p>", "欢", null)?.word).toBe("喜欢");
+  });
+
+  it("gives only the sentence where the system cannot tell the words apart", () => {
+    expect(under("<p>ถนนสายนี้ยาว</p>", "ถ", "th")).toMatchObject({ word: null });
   });
 
   it("finds the whole paragraph, a sentence at a time", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookSelection } from "../types";
-import { selectedText, translatesItself } from "./selected";
+import { isSameLanguage, selectedText, translatesItself } from "./selected";
 
 const selection = (text: string, more: Partial<BookSelection> = {}): BookSelection => ({ place: null, text, rect: new DOMRect(), ...more });
 
@@ -15,6 +15,16 @@ describe("selectedText", () => {
     expect(selectedText(selection("Mr. Smith left. He ran."), "en")).toEqual({ sentences: ["Mr. Smith left.", "He ran."], word: null });
     expect(selectedText(selection("look up", { sentence: () => "I look up." }), "en")).toEqual({ sentences: ["look up"], word: null });
     expect(selectedText(selection("a high- way", { lines: "a high-\nway" }), "en").sentences).toEqual(["a highway"]);
+  });
+});
+
+describe("isSameLanguage", () => {
+  it("tells the two writings of Chinese apart", () => {
+    expect(isSameLanguage("zh", "zh-TW")).toBe(false);
+    expect(isSameLanguage("zh-TW", "zh-CN")).toBe(false);
+    expect(isSameLanguage("zh", "zh-CN")).toBe(true);
+    expect(isSameLanguage("zh-Hant", "zh-TW")).toBe(true);
+    expect(isSameLanguage("pt", "pt-BR")).toBe(true);
   });
 });
 

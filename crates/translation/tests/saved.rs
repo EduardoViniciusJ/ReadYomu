@@ -29,6 +29,7 @@ fn a_translation_can_be_saved_and_read_back() {
             chosen: Some(Chosen { entry: 0, sense: 1 }),
         }),
         detected: Some("en".to_owned()),
+        pronunciation: Some("fu".to_owned()),
     };
     let saved = serde_json::to_string(&translation).unwrap();
     let read: Translation = serde_json::from_str(&saved).unwrap();

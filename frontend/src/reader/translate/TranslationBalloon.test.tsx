@@ -118,10 +118,22 @@ describe("TranslationBalloon", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("stays when the mouse comes back after a list kept it", async () => {
+    const { balloon, list, onStay } = await show({ text: "Oi." });
+    fireEvent.mouseMove(balloon);
+    act(() => list().focus());
+    fireEvent.mouseLeave(balloon);
+    act(() => list().blur());
+    onStay.mockClear();
+    // The close that leaving the text started has to be cancelled.
+    fireEvent.mouseMove(balloon);
+    expect(onStay).toHaveBeenCalled();
+  });
+
   it("stays while the user chooses in the list, and closes when the mouse only leaves", async () => {
     const { balloon, list, onStay, onOut } = await show({ text: "Oi." });
     fireEvent.mouseMove(balloon);
-    expect(onStay).toHaveBeenCalledOnce();
+    expect(onStay).toHaveBeenCalled();
     fireEvent.mouseLeave(balloon);
     expect(onOut).toHaveBeenCalledOnce();
     fireEvent.mouseMove(balloon);

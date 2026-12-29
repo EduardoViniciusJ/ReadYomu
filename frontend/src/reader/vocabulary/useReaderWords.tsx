@@ -10,7 +10,8 @@ import { WordCard } from "./WordCard";
 const NOT_MARKED = ["ja", "zh"];
 
 /** The saved words of the open book: what to underline, the card of one, and saving. */
-export function useReaderWords(backend: Backend, book: BookSummary, t: Messages) {
+/** `read`: the language the reader has for the book, which the user may correct. */
+export function useReaderWords(backend: Backend, book: BookSummary, t: Messages, read?: string | null) {
   const [all, setAll] = useState<VocabWord[]>([]);
   const [language, setLanguage] = useState<string | null>(null);
   const [turn, setTurn] = useState(0);
@@ -31,7 +32,7 @@ export function useReaderWords(backend: Backend, book: BookSummary, t: Messages)
     return () => {
       gone = true;
     };
-  }, [backend, book.id, turn]);
+  }, [backend, book.id, turn, read]);
 
   const studied = useMemo(() => {
     if (language && NOT_MARKED.includes(language)) return [];

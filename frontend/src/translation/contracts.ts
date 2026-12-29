@@ -10,6 +10,8 @@ export interface TranslationSettings {
   onlineNoticeSeen: boolean;
   /** The balloon opens where the mouse rests; on until the user turns it off. */
   hover: boolean;
+  /** The language to translate to; without one, the one of the menus. */
+  target?: string | null;
 }
 
 /** What was cut out of the book: always a single word or a single sentence. */
@@ -54,6 +56,8 @@ export interface Translated {
   translator: TranslatorId;
   /** Who was tried before and failed, in order. */
   skipped: { translator: TranslatorId; code: string }[];
+  /** How a word of another writing is read, in latin letters. */
+  pronunciation?: string;
 }
 
 export interface TranslatorInfo {
@@ -134,6 +138,8 @@ export interface TranslationStore {
   /** `acceptOnline`: the user has just accepted the notice. Without it, the first online choice is refused with `online_notice_needed`. */
   setTranslator(translator: TranslatorId, acceptOnline: boolean): Promise<AppSnapshot>;
   setTranslationHover(on: boolean): Promise<AppSnapshot>;
+  /** `null` follows the language of the menus. */
+  setTranslationTarget(target: string | null): Promise<AppSnapshot>;
   listOfflinePackages(): Promise<OfflinePackageInfo[]>;
   /** Resolves when it starts. The rest comes through `subscribeOfflineDownload`. */
   downloadOfflinePackage(id: string): Promise<void>;

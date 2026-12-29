@@ -3,8 +3,9 @@ import type { Backend, SpeechSettings, UiLanguage } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { ReadAloudBar } from "./ReadAloudBar";
 import type { SpeechEngine, SpeechSource } from "./types";
-import { useBookLanguage, useVoiceGenders } from "./useBookLanguage";
+import { type useBookLanguage, useVoiceGenders } from "./useBookLanguage";
 import { useReadAloud } from "./useReadAloud";
+import { useSayOnce } from "./useSayOnce";
 import { useSpeechSettings, withVoice } from "./useSpeechSettings";
 import { chosenVoice, primaryLanguage, useVoices, voicesFor } from "./voices";
 
@@ -12,7 +13,8 @@ interface Options {
   backend: Backend;
   engine: SpeechEngine | null;
   saved: SpeechSettings;
-  bookId: string;
+  /** The language of the book, with the correction of the user. */
+  book: ReturnType<typeof useBookLanguage>;
   /** The book's, as its file says. */
   bookLanguage: string | null;
   language: UiLanguage;
@@ -22,13 +24,10 @@ interface Options {
 }
 
 /** Everything about reading aloud that the reader frame needs: the button, the bar and when to pause. */
-export function useReaderSpeech({ backend, engine, saved, bookId, bookLanguage, language, source, onError, t }: Options) {
+export function useReaderSpeech({ backend, engine, saved, book, bookLanguage, language, source, onError, t }: Options) {
   const [open, setOpen] = useState(false);
   const [settings, change] = useSpeechSettings(backend, saved, onError);
-  const book = useBookLanguage(backend, bookId, bookLanguage);
-  /** What the user said the book is in, while it is open. */
-  const [corrected, setCorrected] = useState<string | null>(null);
-  const spoken = corrected ?? book.language;
+  const spoken = book.language;
   const installed = useVoices(engine);
   const voices = voicesFor(installed, spoken);
   const key = spoken ?? "und";
@@ -36,6 +35,9 @@ export function useReaderSpeech({ backend, engine, saved, bookId, bookLanguage, 
   const genders = useVoiceGenders(backend);
   const reading = useReadAloud(engine, source, { voice, rate: settings.rate });
   const missing = voices.length > 0 ? null : missingVoice(t, language, spoken);
+  const words = useSayOnce(engine, installed, settings, bookLanguage, reading.hold);
+  /** How to say a text in a language, and why it cannot be said. */
+  const speak = { ...words, missing: (tag: string | null) => missingVoice(t, language, primaryLanguage(tag)) };
 
   // Asked to play before the language was known: starts when it is.
   const [waiting, setWaiting] = useState(false);
@@ -72,14 +74,14 @@ export function useReaderSpeech({ backend, engine, saved, bookId, bookLanguage, 
       onStop={reading.stop}
       onRate={(rate) => change({ ...settings, rate })}
       onVoice={(name) => change(withVoice(settings, key, name))}
-      onLanguage={setCorrected}
+      onLanguage={book.choose}
       onClose={close}
       t={t}
     />
   );
   /** Open and not reading: it waits for the user, or has something to say. */
   const waits = open && (reading.status !== "playing" || missing !== null || reading.problem !== null);
-  return { open, waits, missing, toggle, close, bar, moved: reading.moved };
+  return { open, waits, missing, toggle, close, bar, moved: reading.moved, speak };
 }
 
 /** How to get a voice for the book, in the words of the interface. */

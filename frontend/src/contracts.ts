@@ -895,6 +895,8 @@ export interface Backend extends CitationStore, ReadingTime, AnnotationStore, Co
   setSpeechSettings(settings: SpeechSettings): Promise<AppSnapshot>;
   /** The primary tag (`en`, `pt`) of a book's language, from its text or its file; null when unknown. */
   getBookLanguage(bookId: string): Promise<string | null>;
+  /** Keeps the language the user says the book is in; `null` goes back to the one of its text. Answers the one in use. */
+  setBookLanguage(bookId: string, language: string | null): Promise<string | null>;
   /** The voices whose gender the system knows, by name. */
   getVoiceGenders(): Promise<Record<string, VoiceGender>>;
   setComfortSettings(settings: ComfortSettings): Promise<AppSnapshot>;

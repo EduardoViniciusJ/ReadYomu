@@ -8,6 +8,7 @@ export const translationBridge: TranslationStore = {
   listTranslators: () => invoke("list_translators"),
   setTranslator: (translator, acceptOnline) => invoke("set_translator", { translator, acceptOnline }),
   setTranslationHover: (on) => invoke("set_translation_hover", { on }),
+  setTranslationTarget: (target) => invoke("set_translation_target", { target }),
   listOfflinePackages: () => invoke("list_offline_packages"),
   downloadOfflinePackage: (id) => invoke("download_offline_package", { id }),
   cancelOfflineDownload: () => invoke("cancel_offline_download"),

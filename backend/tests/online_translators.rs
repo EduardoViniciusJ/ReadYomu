@@ -272,6 +272,7 @@ fn plain(text: &str, detected: &str) -> Result<Translation, Refusal> {
         text: text.to_owned(),
         senses: None,
         detected: Some(detected.to_owned()),
+        pronunciation: None,
     })
 }
 
@@ -352,6 +353,33 @@ fn the_real_senses_of_google_are_read() {
         (bank.text.as_str(), bank.hint.as_deref()),
         ("casa bancária", None)
     );
+}
+
+#[test]
+fn a_word_of_another_writing_comes_with_how_it_is_read() {
+    let (server, google, _) = setup();
+    let answer = |translated: &str, original: &str, read: &str| {
+        Reply::ok(format!(
+            r#"[[["{translated}","{original}",null,null,2],[null,null,null,"{read}"]],null,"ja"]"#
+        ))
+    };
+    server.serve(GOOGLE, answer("school", "学校", "Gakkō"));
+    let school = google.ask(&word("学校")).unwrap();
+    assert!(last(&server).query.contains("dt=rm"));
+    assert_eq!(school.pronunciation.as_deref(), Some("Gakkō"));
+    assert_eq!(school.text, "school");
+
+    // In latin letters the word already says how it is read.
+    for original in ["water", "Straße", "tiếng"] {
+        server.serve(GOOGLE, answer("água", original, "ˈwôdər"));
+        let read = google.ask(&word(original)).unwrap();
+        assert_eq!(read.pronunciation, None, "{original}");
+    }
+
+    server.serve(GOOGLE, answer("A school.", "学校。", "Gakkō."));
+    let read = google.ask(&sentence("学校。", Some("ja"), "en")).unwrap();
+    assert!(!last(&server).query.contains("dt=rm"));
+    assert_eq!(read.pronunciation, None);
 }
 
 #[test]

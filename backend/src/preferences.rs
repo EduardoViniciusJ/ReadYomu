@@ -82,7 +82,7 @@ impl From<&AppSnapshot> for Preferences {
             marker_color: snapshot.marker_color,
             ui_scale: snapshot.ui_scale,
             terminal_font_size: snapshot.terminal_font_size,
-            translation: snapshot.translation,
+            translation: snapshot.translation.clone(),
             dictionaries_off: snapshot.dictionaries_off.clone(),
         }
     }
@@ -197,6 +197,7 @@ mod tests {
                 translator: TranslatorId::Google,
                 online_notice_seen: true,
                 hover: false,
+                target: None,
             },
             dictionaries_off: ["en-pt".to_owned()].into(),
         }

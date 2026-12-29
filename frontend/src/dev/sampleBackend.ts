@@ -162,6 +162,7 @@ export function sampleBackend(count: number): Backend {
   const bookmarks = new Map<string, Bookmark[]>();
   const pdfViews = new Map<string, PdfPageView>();
   const sidePlaces = new Map<string, ReadingPosition>();
+  const chosenLanguages = new Map<string, string>();
   return {
     getState: async () => state,
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
@@ -171,7 +172,14 @@ export function sampleBackend(count: number): Backend {
     getBookLanguage: async (id) => {
       const book = books.find((candidate) => candidate.id === id);
       if (!book) throw { code: "not_found" };
-      return primaryLanguage(book.language);
+      return chosenLanguages.get(id) ?? primaryLanguage(book.language);
+    },
+    setBookLanguage: async (id, language) => {
+      const book = books.find((candidate) => candidate.id === id);
+      if (!book) throw { code: "not_found" };
+      if (language) chosenLanguages.set(id, language);
+      else chosenLanguages.delete(id);
+      return language ?? primaryLanguage(book.language);
     },
     getVoiceGenders: async () => ({}),
     setComfortSettings: async (comfort) => change({ comfort }),

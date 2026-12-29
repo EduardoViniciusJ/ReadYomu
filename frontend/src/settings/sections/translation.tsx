@@ -3,6 +3,7 @@ import { useTranslators } from "../../translation/useTranslators";
 import { useDictionaries } from "../../translation/useDictionaries";
 import { DictionarySettings } from "../DictionarySettings";
 import { OfflinePackage } from "../OfflinePackage";
+import { TargetLanguageField } from "../TargetLanguageField";
 import { TranslatorChoice } from "../TranslatorChoice";
 import type { Section, SectionProps, SettingsGroup } from "../types";
 
@@ -15,6 +16,11 @@ function useGroups({ backend, snapshot, save, t }: SectionProps): SettingsGroup[
       id: "translator",
       words: ["translator", "translatorOffline", "translatorGoogle", "translatorBing"],
       content: <TranslatorChoice backend={backend} saved={snapshot.translation} translators={translators} save={save} t={t} />,
+    },
+    {
+      id: "target-language",
+      words: ["translationTarget"],
+      content: <TargetLanguageField backend={backend} saved={snapshot.translation} translators={translators} language={snapshot.uiLanguage} save={save} t={t} />,
     },
     {
       id: "offline-package",

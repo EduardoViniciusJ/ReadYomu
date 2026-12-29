@@ -166,6 +166,8 @@ describe("the voice of the book's language", () => {
   const answering = (language: Promise<string | null>) => {
     const backend = sampleBackend(0);
     const ask = vi.spyOn(backend, "getBookLanguage").mockReturnValue(language);
+    // The book of these tests is not one of the sample's.
+    vi.spyOn(backend, "setBookLanguage").mockImplementation(async (_, chosen) => chosen);
     return { backend, ask };
   };
   const chooser = () => screen.getByRole("combobox", { name: t.bookLanguage }) as HTMLSelectElement;
@@ -216,7 +218,8 @@ describe("the voice of the book's language", () => {
     const { last, said } = show({ backend, shown: pdf, engine: voices() });
     await chooseTool(t.readAloud);
     expect(said).toHaveLength(0);
-    expect(labels(t.bookLanguage)).toEqual(["French", "English", "Portuguese"].sort());
+    // The first one goes back to the language of the text: the correction is saved now.
+    expect(labels(t.bookLanguage)).toEqual([t.automaticLanguage, ...["French", "English", "Portuguese"].sort()]);
     await act(async () => void fireEvent.change(chooser(), { target: { value: "pt" } }));
     await click(t.play);
     expect(last().voice?.name).toBe("Bia");

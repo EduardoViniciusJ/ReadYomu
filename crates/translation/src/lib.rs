@@ -44,6 +44,9 @@ pub struct Translation {
     pub senses: Option<WordSenses>,
     /// The language the translator found in the text.
     pub detected: Option<String>,
+    /// How a word of another writing is read, in latin letters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pronunciation: Option<String>,
 }
 
 /// The translation and how it was reached.

@@ -18,7 +18,13 @@ export function selectedText({ text, lines = text, sentence }: BookSelection, fr
   return isWord ? { sentences: [sentence?.() || only], word: only } : { sentences, word: null };
 }
 
-export const isSameLanguage = (from: string | null, to: string) => from !== null && primaryLanguage(from) === primaryLanguage(to);
+export function isSameLanguage(from: string | null, to: string): boolean {
+  if (from === null || primaryLanguage(from) !== primaryLanguage(to)) return false;
+  // Chinese is written in two ways, and there is a translation from one to the other.
+  return primaryLanguage(to) !== "zh" || isTraditional(from) === isTraditional(to);
+}
+
+const isTraditional = (tag: string) => /[-_](hant|tw|hk|mo)\b/i.test(tag);
 
 /** A row of asterisks, for one, has nothing to translate. */
 export const hasWords = (text: string) => /[\p{L}\p{N}]/u.test(text);

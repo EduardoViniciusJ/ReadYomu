@@ -20,6 +20,8 @@ export interface WordAnswer {
   /** Who answered, and who failed before, when it is worth telling. */
   translator: TranslatorId | null;
   skipped: Translated["skipped"];
+  /** How a word of another writing is read, when the translator tells. */
+  pronunciation?: string;
 }
 
 export type WordStore = Pick<TranslationStore, "translate"> & Pick<DictionaryStore, "lookUpWord">;
@@ -48,7 +50,9 @@ export function useWordAnswer(backend: WordStore, asked: AskedWord | null, chose
   // The dictionaries of the computer stand in for the internet, not for another translator.
   const isTold = senses.length > 0 || alone || answer?.translator === "offline";
   const { translator, skipped } = answer && isTold ? answer : NOTHING;
-  return { state: isKnown || alone ? "known" : "unknown", found, alone, translator, skipped };
+  // It helps even when the meanings shown are of a dictionary of the computer.
+  const pronunciation = answer?.pronunciation;
+  return { state: isKnown || alone ? "known" : "unknown", found, alone, translator, skipped, ...(pronunciation && { pronunciation }) };
 }
 
 /** The answer to a word; null while it did not come. A failure has no answer. */

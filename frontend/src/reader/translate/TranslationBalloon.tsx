@@ -11,8 +11,8 @@ import { type PickerStore, TranslatorPicker } from "./TranslatorPicker";
 import type { Answer } from "./useAnswer";
 import { WordSenses } from "./WordSenses";
 
-/** The height of the controls (`min-h-14`) and of the space before them: kept free, so that they never push the balloon to the other side of the text. */
-const CONTROLS = 64;
+/** The height of the controls (`min-h-18`, two lines) and of the space before them: kept free, so that they never push the balloon to the other side of the text. */
+const CONTROLS = 80;
 const EDGE = 12;
 
 interface TranslationBalloonProps {
@@ -47,11 +47,15 @@ interface TranslationBalloonProps {
   onPackage?: () => void;
   /** The button that keeps the word. */
   save?: ReactNode;
+  /** The languages and the button to listen. */
+  tools?: ReactNode;
+  /** How the word is read, in latin letters. */
+  pronunciation?: string;
   t: Messages;
 }
 
 /** The translation over the page. The keyboard stays in the book. */
-export function TranslationBalloon({ box, isSmall = false, menu, answer, found, onOpenLink, sameLanguage = false, rect, end, to, backend, saved, asking, onAsking, onStay, onOut, onClose, onPackage, save, t }: TranslationBalloonProps) {
+export function TranslationBalloon({ box, isSmall = false, menu, answer, found, onOpenLink, sameLanguage = false, rect, end, to, backend, saved, asking, onAsking, onStay, onOut, onClose, onPackage, save, tools, pronunciation, t }: TranslationBalloonProps) {
   const anchor = useMemo(() => ({ current: { getBoundingClientRect: () => (end ? clearOf(rect, boxOf(menu), window.innerHeight, end) : rect) } }), [rect, end, menu]);
   const [isInside, setInside] = useState(false);
   // A click on the book lands in its frame: the window only loses the focus.
@@ -59,9 +63,9 @@ export function TranslationBalloon({ box, isSmall = false, menu, answer, found, 
   useCloseOnBlur(!asking && !menu, onClose);
   const keepFocus = (event: Event) => event.preventDefault();
   const come = () => {
-    if (isInside) return;
-    setInside(true);
+    // Also when it is already inside: a list may have kept it, with the close still to come.
     onStay();
+    setInside(true);
   };
   /** Whoever is choosing in the list has the mouse over it, out of the balloon. */
   const leave = ({ currentTarget }: MouseEvent) => {
@@ -71,7 +75,7 @@ export function TranslationBalloon({ box, isSmall = false, menu, answer, found, 
   };
   const notice = sameLanguage ? { text: "balloonSameLanguage" as const, action: null } : noticeOf(answer);
   const { text, pending } = answer;
-  const hasControls = !sameLanguage || Boolean(save);
+  const hasControls = !sameLanguage || Boolean(save) || Boolean(tools);
   const edge = isInside || !hasControls ? EDGE : EDGE + CONTROLS;
   return (
     // Not modal: Radix's scroll lock injects a <style>, which the CSP blocks.
@@ -107,6 +111,7 @@ export function TranslationBalloon({ box, isSmall = false, menu, answer, found, 
               {text}
             </p>
           )}
+          {pronunciation && <p className="text-sm text-muted-foreground">{pronunciation}</p>}
           {pending && <p className="text-muted-foreground">{t.translating}</p>}
           <WordSenses key={found[0]?.word} found={found} isInside={isInside} onOpenLink={onOpenLink} t={t} />
           {notice && <p className="text-xs text-muted-foreground">{t[notice.text]}</p>}
@@ -114,7 +119,8 @@ export function TranslationBalloon({ box, isSmall = false, menu, answer, found, 
           {notice?.action === "package" && onPackage && <Button onClick={onPackage}>{t.balloonDownload}</Button>}
         </div>
         {hasControls && (
-          <div hidden={!isInside} className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2">
+          <div hidden={!isInside} className="flex min-h-18 shrink-0 flex-wrap content-center items-center justify-between gap-2">
+            {tools && <div className="flex w-full min-w-0 items-center gap-2">{tools}</div>}
             {!sameLanguage && <TranslatorPicker backend={backend} saved={saved} onAsking={onAsking} t={t} />}
             {save}
           </div>

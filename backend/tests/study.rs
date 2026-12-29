@@ -539,7 +539,7 @@ fn a_version_14_library_gets_the_passages_with_a_backup() {
     drop(store);
 
     let conn = rusqlite::Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(version(&conn), 20);
+    assert_eq!(version(&conn), 21);
     let count = |table: &str| {
         let sql = format!("SELECT count(*) FROM {table}");
         conn.query_row(&sql, [], |row| row.get::<_, u32>(0))
@@ -560,6 +560,16 @@ fn a_version_14_library_gets_the_passages_with_a_backup() {
         .into_iter()
         .filter(|(name, _)| !later.iter().any(|later| name.contains(later)))
         .partition(|(name, _)| name.contains("reading_passages"));
+    // Version 21 gives the books the language the user says they are in.
+    let mut old = old;
+    for (name, sql) in &mut old {
+        if name == "books" {
+            let whole = sql.take().unwrap();
+            let without = whole.replacen(", source_language TEXT", "", 1);
+            assert_ne!(without, whole, "books got its column");
+            *sql = Some(without);
+        }
+    }
     assert_eq!(old, before);
     let new: Vec<_> = new.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(new, ["reading_passages", "reading_passages_by_book"]);

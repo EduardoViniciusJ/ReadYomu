@@ -76,6 +76,7 @@ impl Translator for Fake {
         Ok(Translation {
             text: format!("<{}>", request.text),
             senses: None,
+            pronunciation: None,
             detected: Some("en".to_owned()),
         })
     }

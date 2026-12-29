@@ -9,7 +9,7 @@ mod restore;
 use crate::{
     AiAgent, AiSettings, ComfortSettings, DomainError, HighlightColor, ReadingSettings,
     SpeechSettings, TerminalFontSize, TranslationSettings, TranslatorId, UiScale,
-    check_program_name, check_program_path,
+    check_language_tag, check_program_name, check_program_path,
 };
 
 /// Languages the interface is available in. The wire format is the language tag.
@@ -229,7 +229,7 @@ impl AppState {
             marker_color: self.marker_color,
             ui_scale: self.ui_scale,
             terminal_font_size: self.terminal_font_size,
-            translation: self.translation,
+            translation: self.translation.clone(),
             dictionaries_off: self.dictionaries_off.clone(),
         }
     }
@@ -292,6 +292,18 @@ impl AppState {
         Ok(())
     }
 
+    /// `None` follows the language of the menus.
+    pub fn set_translation_target(&mut self, target: Option<String>) -> Result<(), DomainError> {
+        if let Some(tag) = &target {
+            check_language_tag(tag)?;
+        }
+        if self.translation.target != target {
+            self.advance()?;
+            self.translation.target = target;
+        }
+        Ok(())
+    }
+
     /// Turns the balloon that opens where the mouse rests on or off.
     pub fn set_translation_hover(&mut self, on: bool) -> Result<(), DomainError> {
         if self.translation.hover != on {
@@ -307,7 +319,10 @@ impl AppState {
         translator: TranslatorId,
         accepts_online: bool,
     ) -> Result<(), DomainError> {
-        let next = self.translation.choosing(translator, accepts_online)?;
+        let next = self
+            .translation
+            .clone()
+            .choosing(translator, accepts_online)?;
         if next != self.translation {
             self.advance()?;
             self.translation = next;

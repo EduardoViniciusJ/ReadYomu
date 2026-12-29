@@ -23,7 +23,8 @@ fn code(error: StoreError) -> CommandError {
     error.code().into()
 }
 
-/// The language of the word is the book's, and the one of the translation is the app's.
+/// The language of the word is the book's, and the one of the translation is the chosen
+/// one or, without it, the app's.
 /// `replace`: a word already saved takes this sentence and place.
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
@@ -46,12 +47,14 @@ pub fn save_word<R: Runtime>(
     let book = find(store, &book_id)?;
     let point = point(place, &book)?;
     let language = book_language(store, &book.id)?.unwrap_or_default();
+    let snapshot = controller.snapshot()?;
+    let target = snapshot.translation.target.as_deref();
     let new = NewWord {
         key: &word_key(&word),
         word: &word,
         language: &language,
         translation: &translation,
-        to_language: controller.snapshot()?.ui_language.tag(),
+        to_language: target.unwrap_or(snapshot.ui_language.tag()),
         sentence: &sentence,
         book_id: &book.id,
         book_title: &book.title,

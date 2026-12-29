@@ -8,6 +8,9 @@ import { pointOf } from "../vocabulary/savable";
 import type { SaveWord as Save } from "../vocabulary/useSaveWord";
 import { SaveWord } from "./SaveWord";
 import type { PlacedText } from "./textAt";
+import { LanguagePair, type Languages } from "./LanguagePair";
+import { isTooLong } from "./limits";
+import { SpeakButton, type Speaker } from "./SpeakButton";
 import { TranslationBalloon } from "./TranslationBalloon";
 import { type Answer, useAnswer } from "./useAnswer";
 import { isSameLanguage, selectedText, translatesItself } from "./selected";
@@ -43,6 +46,10 @@ interface Options {
   onOpenLink: (url: string) => void;
   /** Keeps the word of the balloon to study. */
   saveWord?: Save;
+  /** Shows the pair of languages, and changes it. */
+  languages?: Languages;
+  /** Says the word, or the text, of the balloon. */
+  speaker?: Speaker;
   t: Messages;
 }
 
@@ -61,7 +68,7 @@ interface Target {
 }
 
 /** Which text the balloon translates, and until when it stays. */
-export function useTranslationBalloon({ backend, saved, from, to, blocked, selected, menu, box, onDismissed, onError, onPackage, onOpenLink, saveWord, t }: Options) {
+export function useTranslationBalloon({ backend, saved, from, to, blocked, selected, menu, box, onDismissed, onError, onPackage, onOpenLink, saveWord, languages, speaker, t }: Options) {
   const [target, setTarget] = useState<Target | null>(null);
   /** The notice of the online translators is over the page, and the balloon waits under it. */
   const [asking, setAsking] = useState(false);
@@ -70,11 +77,13 @@ export function useTranslationBalloon({ backend, saved, from, to, blocked, selec
   const shown = useShown({ backend, target, from, to, sameLanguage, translator: saved.translator });
 
   const by = target?.by;
-  const latest = useRef({ by, selected, onDismissed, isWhole: shown.isWhole, isOn: false, out: () => {} });
-  latest.current = { ...latest.current, by, selected, onDismissed, isWhole: shown.isWhole };
+  const latest = useRef({ by, selected, onDismissed, speaker, isWhole: shown.isWhole, isOn: false, out: () => {} });
+  latest.current = { ...latest.current, by, selected, onDismissed, speaker, isWhole: shown.isWhole };
   const close = useCallback(() => {
     clearTimeout(timer.current);
-    const { by, selected, onDismissed } = latest.current;
+    const { by, selected, onDismissed, speaker } = latest.current;
+    // A passage takes long to say; the word of a balloon that only followed the mouse may end.
+    if (by && by !== "mouse") speaker?.stop();
     if (by === "selection" && selected) onDismissed?.(selected);
     setTarget(null);
     setAsking(false);
@@ -141,8 +150,15 @@ export function useTranslationBalloon({ backend, saved, from, to, blocked, selec
   const save = target?.word && saveWord && !sameLanguage && !answer.pending && (
     <SaveWord key={JSON.stringify([target.word, target.sentences])} word={target.word} sentence={target.sentences[0] ?? ""} found={found} alone={isWhole ? null : answer.text || null} place={target.place} saveWord={saveWord} t={t} />
   );
+  const text = target && (target.word ?? target.sentences.join(" "));
+  const tools = target && (languages || speaker) && (
+    <>
+      {languages && <LanguagePair backend={backend} translator={saved.translator} from={from} to={to} t={t} {...languages} />}
+      {speaker && text && !isTooLong(target.sentences) && <SpeakButton speaker={speaker} text={text} language={from} t={t} />}
+    </>
+  );
   const balloon: ReactNode = target && isReady && !blocked && (
-    <TranslationBalloon box={box} isSmall={!isWhole} menu={by === "selection" ? menu : undefined} answer={answer} found={found} onOpenLink={onOpenLink} sameLanguage={sameLanguage} rect={target.rect} end={target.end} to={to} backend={backend} saved={saved} asking={asking} onAsking={onAsking} onStay={stay} onOut={out} onClose={close} onPackage={onPackage} save={save || null} t={t} />
+    <TranslationBalloon box={box} isSmall={!isWhole} menu={by === "selection" ? menu : undefined} answer={answer} found={found} onOpenLink={onOpenLink} sameLanguage={sameLanguage} rect={target.rect} end={target.end} to={to} backend={backend} saved={saved} asking={asking} onAsking={onAsking} onStay={stay} onOut={out} onClose={close} onPackage={onPackage} save={save || null} tools={tools} pronunciation={shown.pronunciation} t={t} />
   );
   return { balloon, watcher, translate, toggle, close };
 }
@@ -166,9 +182,9 @@ function useShown({ backend, target, from, to, sameLanguage, translator }: Asked
     if (isSettled) setLast(isWhole ? text : null);
   }, [isSettled, isWhole, text]);
   const whole = useAnswer(backend, useMemo(() => (target && isWhole && !sameLanguage ? { sentences: target.sentences, from, to } : null), [target, isWhole, sameLanguage, from, to]), translator);
-  if (isWhole) return { answer: whole, found: [], isWhole, isReady: true };
+  if (isWhole) return { answer: whole, found: [], isWhole, isReady: true, pronunciation: undefined };
   const answer: Answer = { ...whole, text: known.alone ?? "", pending: known.state === "waiting", translator: known.translator, skipped: known.skipped };
-  return { answer, found: known.found, isWhole, isReady: known.state !== "looking" };
+  return { answer, found: known.found, isWhole, isReady: known.state !== "looking", pronunciation: known.pronunciation };
 }
 
 const isSame = ({ sentences, word, range, spot }: Target, next: PlacedText) =>

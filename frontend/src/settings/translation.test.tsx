@@ -256,3 +256,19 @@ it("undoes the default even when a dictionary left in between", async () => {
   await waitFor(() => expect(ours().checked).toBe(false));
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it("chooses the language to translate to, or follows the menus", async () => {
+  const sample = sampleBackend(0);
+  const setTranslationTarget = vi.fn(sample.setTranslationTarget);
+  await open({ setTranslationTarget });
+  const target = () => screen.getByRole("combobox", { name: "Traduzir para" }) as HTMLSelectElement;
+  expect(target().value).toBe("");
+  expect(target().options[0]?.textContent).toBe("O mesmo dos menus (português (Brasil))");
+  await act(async () => void fireEvent.change(target(), { target: { value: "ja" } }));
+  expect(setTranslationTarget).toHaveBeenLastCalledWith("ja");
+  expect(target().value).toBe("ja");
+  // The offline translator, which is chosen, only writes Portuguese.
+  expect(screen.getByText("O tradutor deste computador só traduz do inglês para o português.")).toBeTruthy();
+  await act(async () => void fireEvent.change(target(), { target: { value: "" } }));
+  expect(setTranslationTarget).toHaveBeenLastCalledWith(null);
+});

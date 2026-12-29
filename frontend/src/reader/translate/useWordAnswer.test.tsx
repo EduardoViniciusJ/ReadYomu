@@ -99,6 +99,11 @@ describe("useWordAnswer", () => {
     expect((await show("offline", [MINE], answer("x"))).states).toEqual(["looking", "known"]);
   });
 
+  it("keeps the reading of a word that a dictionary explains", async () => {
+    const { now } = await show("google", [MINE], answer("road", { pronunciation: "michi" }));
+    expect(now()).toMatchObject({ found: [MINE], pronunciation: "michi" });
+  });
+
   it("asks the internet once for each word", async () => {
     const { ask, translate, now } = await show("google", [], answer("estrada"));
     await ask(null);

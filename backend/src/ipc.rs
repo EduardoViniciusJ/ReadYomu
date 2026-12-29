@@ -105,7 +105,7 @@ impl Controller {
                     .with_marker_color(saved.marker_color)
                     .with_ui_scale(saved.ui_scale)
                     .with_terminal_font_size(saved.terminal_font_size)
-                    .with_translation(saved.translation)
+                    .with_translation(saved.translation.clone())
                     .with_dictionaries_off(saved.dictionaries_off.clone())
                     .with_ai(saved.ai.clone(), cfg!(windows)),
             ),

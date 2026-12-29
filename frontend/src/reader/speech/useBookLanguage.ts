@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Backend, VoiceGender } from "../../contracts";
 import { primaryLanguage } from "./voices";
 
-/** The language to read the book in, asked once. Until the answer, and if it fails, what the file declares. */
-export function useBookLanguage(backend: Backend, bookId: string, declared: string | null) {
+/**
+ * The language of the book, asked once: the one the user said or the one of its text. Until
+ * the answer, and if it fails, what the file declares. `choose` saves a correction.
+ */
+export function useBookLanguage(backend: Backend, bookId: string, declared: string | null, onError: (reason: unknown) => void = () => {}) {
   const [answer, setAnswer] = useState<{ language: string | null } | null>(null);
   useEffect(() => {
     let gone = false;
@@ -13,7 +16,11 @@ export function useBookLanguage(backend: Backend, bookId: string, declared: stri
       gone = true;
     };
   }, [backend, bookId, declared]);
-  return { language: answer ? answer.language : primaryLanguage(declared), pending: answer === null };
+  const choose = useCallback(
+    (language: string | null) => void backend.setBookLanguage(bookId, language).then((language) => setAnswer({ language }), onError),
+    [backend, bookId, onError],
+  );
+  return { language: answer ? answer.language : primaryLanguage(declared), pending: answer === null, choose };
 }
 
 /** Empty until the answer, and if it fails: the voices show only their names. */

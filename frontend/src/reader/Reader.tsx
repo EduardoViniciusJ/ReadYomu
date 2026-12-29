@@ -235,8 +235,9 @@ export function Reader({
   const citation = useCitation({ backend, bookId: book.id, format: book.format, onError: failed, onClosed: () => controls.current?.focus(), t });
   /** Set below: the balloon waits for whatever opens over the book. */
   const translate = useRef<(selection: BookSelection) => void>(() => {});
-  const textLanguage = useBookLanguage(backend, book.id, book.language).language;
-  const studied = useReaderWords(backend, book, t);
+  const bookText = useBookLanguage(backend, book.id, book.language, failed);
+  const textLanguage = bookText.language;
+  const studied = useReaderWords(backend, book, t, textLanguage);
   const menuBox = useRef<HTMLDivElement>(null);
   const balloonBox = useRef<HTMLDivElement>(null);
   /** Its balloon was closed: the button is the way to have it back. */
@@ -248,7 +249,7 @@ export function Reader({
     onPull: pullPassage,
     onCite: citation.cite,
     onTranslate: (selection) => translate.current(selection),
-    translatesItself: (selection) => selection !== dismissed && translatesItself(selection, { hover: translation.hover, from: textLanguage, to: language }),
+    translatesItself: (selection) => selection !== dismissed && translatesItself(selection, { hover: translation.hover, from: textLanguage, to: translation.target ?? language }),
     box: menuBox,
     balloon: balloonBox,
     saveWord: studied.save,
@@ -298,7 +299,7 @@ export function Reader({
     backend,
     engine,
     saved: speech,
-    bookId: book.id,
+    book: bookText,
     bookLanguage: book.language,
     language,
     source: () => {
@@ -330,12 +331,14 @@ export function Reader({
     backend,
     saved: translation,
     from: textLanguage,
-    to: language,
+    to: translation.target ?? language,
     blocked: speedReading.open || covered || (annotationMenu.menu !== null && !annotationMenu.selected) || footnote !== null || citation.open || links.asking || !!studied.card,
     onError: failed,
     onPackage,
     onOpenLink: (url) => void backend.openExternalLink(url).catch(failed),
     saveWord: studied.save,
+    languages: { menu: language, onSource: bookText.choose, onTarget: (target) => void backend.setTranslationTarget(target).catch(failed) },
+    speaker: readAloud.speak,
     t,
   });
   translate.current = balloon.translate;

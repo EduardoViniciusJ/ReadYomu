@@ -36,7 +36,7 @@ export function TranslatorPicker({ backend, saved, onAsking, t }: TranslatorPick
     backend.setTranslator(translator, false).catch((reason: unknown) => setError(errorKey(reason)));
   };
   // Always the chosen one, even if the list never comes.
-  const shown = translators.some(({ id }) => id === saved.translator) ? translators : [{ id: saved.translator, state: "ready" as const }, ...translators];
+  const shown: Pick<TranslatorInfo, "id" | "state">[] = translators.some(({ id }) => id === saved.translator) ? translators : [{ id: saved.translator, state: "ready" }, ...translators];
   return (
     <>
       <NativeSelect
@@ -78,8 +78,8 @@ export function TranslatorPicker({ backend, saved, onAsking, t }: TranslatorPick
   );
 }
 
-function useTranslatorList(backend: PickerStore) {
-  const [translators, setTranslators] = useState<Pick<TranslatorInfo, "id" | "state">[]>([]);
+export function useTranslatorList(backend: PickerStore) {
+  const [translators, setTranslators] = useState<TranslatorInfo[]>([]);
   useEffect(() => {
     let gone = false;
     backend.listTranslators().then(

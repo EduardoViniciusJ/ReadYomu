@@ -34,7 +34,7 @@ impl AppState {
             }
             PreferencesSection::Voice => self.speech = fresh.speech,
             PreferencesSection::Translation => {
-                self.translation = self.translation.restored();
+                self.translation = self.translation.clone().restored();
                 self.dictionaries_off = fresh.dictionaries_off;
             }
             PreferencesSection::Ai => self.terminal_font_size = fresh.terminal_font_size,

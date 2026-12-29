@@ -25,7 +25,8 @@ interface ReadAloudBarProps {
   onStop: () => void;
   onRate: (rate: number) => void;
   onVoice: (name: string) => void;
-  onLanguage: (tag: string) => void;
+  /** `null`: back to the language of the text. */
+  onLanguage: (tag: string | null) => void;
   onClose: () => void;
   t: Messages;
 }
@@ -65,8 +66,9 @@ export function ReadAloudBar(props: ReadAloudBarProps) {
         </>
       )}
       {languages.length > 0 && (
-        <NativeSelect className="max-w-48 min-w-0" aria-label={t.bookLanguage} title={t.bookLanguage} value={spoken ?? ""} onChange={(event) => onLanguage(event.target.value)}>
+        <NativeSelect className="max-w-48 min-w-0" aria-label={t.bookLanguage} title={t.bookLanguage} value={spoken ?? ""} onChange={(event) => onLanguage(event.target.value === "auto" ? null : event.target.value)}>
           {!spoken && <option value="">{t.anyLanguage}</option>}
+          <option value="auto">{t.automaticLanguage}</option>
           {languages.map(({ tag, name }) => (
             <option key={tag} value={tag}>
               {name}
