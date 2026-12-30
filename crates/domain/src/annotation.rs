@@ -156,6 +156,25 @@ impl HighlightAnchor {
         };
         fits.then_some(()).ok_or(DomainError::InvalidAnchor)
     }
+
+    /// The point where it starts, for what only leads there.
+    /// `None` in a PDF without a rectangle, which `check` refuses.
+    pub fn start_point(&self) -> Option<NoteAnchor> {
+        match self {
+            Self::Epub { cfi } | Self::Txt { cfi, .. } => {
+                Some(NoteAnchor::Text { cfi: cfi.clone() })
+            }
+            Self::Pdf { parts } => {
+                let part = parts.first()?;
+                let line = part.rects.first()?;
+                Some(NoteAnchor::Pdf {
+                    page: part.page,
+                    y: line.y,
+                    x: Some(line.x + line.w / 2.0),
+                })
+            }
+        }
+    }
 }
 
 impl NoteAnchor {

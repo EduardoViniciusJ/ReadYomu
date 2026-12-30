@@ -2,7 +2,7 @@
 
 use readyomu_domain::{
     BookFormat, CanvasColor, CanvasNodeKind, CanvasRect, CanvasShape, Color, DomainError,
-    MAX_CANVAS_STROKES, StrokeShape, StrokeTool, check_canvas_label, check_canvas_size,
+    MAX_CANVAS_STROKES, NoteSource, StrokeShape, StrokeTool, check_canvas_label, check_canvas_size,
     check_drawing_size, check_drawn_at,
 };
 use serde::{Deserialize, Deserializer, Serialize};
@@ -39,14 +39,38 @@ pub struct NodeData {
     /// Of a picture, and of a page of a PDF.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     image_id: Option<String>,
-    /// Of a page.
+    /// Of a page, or of the passage a text comes from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     place: Option<PageData>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     shape: Option<String>,
+    /// Who made it; missing: the user. What the window sends counts only for a card that
+    /// is not there, such as one it brings back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source: Option<String>,
+    /// Where the AI last put it. The window sends it back as it got it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ai_place: Option<RectData>,
 }
 
-/// Where a page is in the book. Its names only come from here: what the window sends of
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+struct RectData {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+impl RectData {
+    fn check(self) -> Result<CanvasRect> {
+        let Self { x, y, w, h } = self;
+        let rect = CanvasRect { x, y, w, h };
+        rect.check().map_err(DomainError::code)?;
+        Ok(rect)
+    }
+}
+
+/// Where a page or a passage is in the book. Its names only come from here: what the window sends of
 /// them is ignored.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -104,6 +128,9 @@ pub struct CanvasChangesInput {
     edges: Vec<EdgeData>,
     removed_nodes: Vec<String>,
     removed_edges: Vec<String>,
+    /// Of `nodes`, the ones that keep the place, the size and the group they have.
+    #[serde(default)]
+    unmoved_nodes: Vec<String>,
     #[serde(default)]
     strokes: Vec<StrokeData>,
     #[serde(default)]
@@ -141,7 +168,7 @@ pub fn get(store: &Store, book_id: &str) -> Result<CanvasView> {
     let edges = store.library.canvas_edges(&book.id).map_err(code)?;
     let strokes = store.library.canvas_strokes(&book.id).map_err(code)?;
     let background = store.library.canvas_background(&book.id).map_err(code)?;
-    // Only a page needs them.
+    // Only a page and a passage need them.
     let named = nodes.iter().any(|node| node.place.is_some());
     let places = named.then(|| Places::of(store, &book)).transpose();
     let places = places.map_err(code)?;
@@ -161,6 +188,8 @@ pub fn save(store: &Store, book_id: &str, changes: CanvasChangesInput) -> Result
     let removed = (&changes.removed_nodes, &changes.removed_edges);
     check_canvas_size(removed.0.len(), removed.1.len()).map_err(|_| INVALID)?;
     check_ids(removed.0.iter().chain(removed.1))?;
+    check_canvas_size(changes.unmoved_nodes.len(), 0).map_err(|_| INVALID)?;
+    check_ids(&changes.unmoved_nodes)?;
     check_drawing_size(changes.strokes.len(), 0).map_err(DomainError::code)?;
     if changes.removed_strokes.len() > MAX_CANVAS_STROKES {
         return Err(INVALID);
@@ -171,6 +200,7 @@ pub fn save(store: &Store, book_id: &str, changes: CanvasChangesInput) -> Result
     let strokes = changes.strokes.into_iter().map(stroke);
     let changes = CanvasChanges {
         nodes: nodes.collect::<Result<_>>()?,
+        unmoved_nodes: changes.unmoved_nodes,
         edges: edges.collect::<Result<_>>()?,
         removed_nodes: changes.removed_nodes,
         removed_edges: changes.removed_edges,
@@ -201,18 +231,15 @@ fn node(data: NodeData, book: &Book) -> Result<CanvasNode> {
     check_ids(points_to.into_iter().flatten().chain([&data.id]))?;
     let kind = CanvasNodeKind::from_tag(&data.kind).ok_or(INVALID)?;
     let color = data.color.as_deref().map(parse_color).transpose()?;
-    let rect = CanvasRect {
-        x: data.x,
-        y: data.y,
-        w: data.w,
-        h: data.h,
-    };
-    rect.check().map_err(DomainError::code)?;
+    let (x, y, w, h) = (data.x, data.y, data.w, data.h);
+    let rect = RectData { x, y, w, h }.check()?;
     if !has_only_what_it_shows(kind, &data, book.format) {
         return Err(INVALID);
     }
     let shape = data.shape.as_deref();
     let shape = shape.map(|tag| CanvasShape::from_tag(tag).ok_or(INVALID));
+    let source = data.source.as_deref();
+    let source = source.map(|tag| NoteSource::from_tag(tag).ok_or(INVALID));
     kind.check_body(&data.body).map_err(DomainError::code)?;
     Ok(CanvasNode {
         id: data.id,
@@ -226,11 +253,13 @@ fn node(data: NodeData, book: &Book) -> Result<CanvasNode> {
         image_id: data.image_id,
         place: data.place.map(|place| point(place.at, book)).transpose()?,
         shape: shape.transpose()?,
+        source: source.transpose()?.unwrap_or(NoteSource::User),
+        ai_place: data.ai_place.map(RectData::check).transpose()?,
     })
 }
 
 /// Each kind points only to what it shows, and a group is in no group. A page of a PDF is
-/// a photo; of the others, a text.
+/// a photo; of the others, a text. A text may say where in the book it comes from.
 fn has_only_what_it_shows(kind: CanvasNodeKind, data: &NodeData, format: BookFormat) -> bool {
     let page = kind == CanvasNodeKind::Page;
     let photo = page && format == BookFormat::Pdf;
@@ -238,7 +267,7 @@ fn has_only_what_it_shows(kind: CanvasNodeKind, data: &NodeData, format: BookFor
     data.highlight_id.is_some() == (kind == CanvasNodeKind::Highlight)
         && data.note_id.is_some() == (kind == CanvasNodeKind::Note)
         && data.image_id.is_some() == (photo || kind == CanvasNodeKind::Image)
-        && data.place.is_some() == page
+        && (data.place.is_some() == page || kind == CanvasNodeKind::Text)
         && data.shape.is_some() == (kind == CanvasNodeKind::Shape)
         && !(photo && !data.body.is_empty())
         && !nested
@@ -299,6 +328,13 @@ fn shown(node: CanvasNode, places: Option<&Places>) -> NodeData {
         image_id: node.image_id,
         place: node.place.map(|place| page_data(place, places)),
         shape: node.shape.map(|shape| shape.tag().into()),
+        source: (node.source == NoteSource::Ai).then(|| node.source.tag().into()),
+        ai_place: node.ai_place.map(|rect| RectData {
+            x: rect.x,
+            y: rect.y,
+            w: rect.w,
+            h: rect.h,
+        }),
     }
 }
 

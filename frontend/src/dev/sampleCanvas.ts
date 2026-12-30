@@ -23,6 +23,7 @@ export function sampleCanvas(saved: Record<string, Canvas> = {}): CanvasStore {
         background: background === undefined ? old.background : (background ?? undefined),
       });
     },
+    subscribeCanvas: async () => () => {},
     chooseCanvasImage: async () => null,
     addCanvasImage: async (_bookId, bytes) => {
       const id = crypto.randomUUID();

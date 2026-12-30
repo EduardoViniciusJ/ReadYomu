@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::context::{NO_BOOK_OPEN, Reading, content, short};
 use super::passage::{self, Wanted, Window};
-use super::{last_session, lists, memory, reading, writing};
+use super::{canvas, last_session, lists, memory, reading, writing};
 use crate::current_book::CurrentBook;
 use crate::library;
 use crate::store::Store;
@@ -64,6 +64,39 @@ pub fn answer(
             color,
             note,
         } => writing::edit_highlight(&reading, &book_id, &id, color.as_deref(), note.as_deref()),
+        Tool::ReadCanvas { cursor } => canvas::read(&reading, cursor),
+        Tool::CreateCanvasCard {
+            book_id,
+            text,
+            quote,
+            chapter,
+            page,
+            occurrence,
+            from,
+            label,
+        } => {
+            let passage = Wanted {
+                text: quote,
+                chapter,
+                page,
+                occurrence,
+                ..Wanted::default()
+            };
+            let card = canvas::NewCard {
+                text,
+                passage,
+                from,
+                label,
+            };
+            canvas::create_card(&reading, current, window, &book_id, &card)
+        }
+        Tool::LinkCanvasCards {
+            book_id,
+            from,
+            to,
+            label,
+        } => canvas::link_cards(&reading, &book_id, &from, &to, label.as_deref()),
+        Tool::ArrangeCanvas { book_id } => canvas::arrange(&reading, &book_id),
         Tool::ReadMemory { book_id } => memory::read(&reading, &book_id),
         Tool::SaveBookMemory {
             book_id,

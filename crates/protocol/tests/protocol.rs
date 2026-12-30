@@ -490,3 +490,63 @@ fn a_memory_tool_takes_only_its_own_arguments() {
         }
     }
 }
+
+// --- T40: the canvas ---
+
+/// The canvas tools, as the sidecar sends them.
+fn canvas_tools() -> [serde_json::Value; 5] {
+    [
+        json!({ "name": "read_canvas", "args": { "cursor": 3 } }),
+        json!({ "name": "create_canvas_card",
+            "args": { "book_id": "b", "text": "x", "quote": null, "chapter": null,
+                "page": null, "occurrence": null, "from": null, "label": null } }),
+        json!({ "name": "create_canvas_card",
+            "args": { "book_id": "b", "text": "x", "quote": "y", "chapter": 1,
+                "page": 2, "occurrence": 3, "from": "c", "label": "z" } }),
+        json!({ "name": "link_canvas_cards",
+            "args": { "book_id": "b", "from": "c", "to": "d", "label": null } }),
+        json!({ "name": "arrange_canvas", "args": { "book_id": "b" } }),
+    ]
+}
+
+#[test]
+fn the_canvas_tools_have_a_stable_wire_format() {
+    for tool in canvas_tools() {
+        let line = json!({ "call": { "id": 1, "tool": tool } });
+        let call = decode::<ToApp>(line.to_string().as_bytes());
+        let call = call.unwrap_or_else(|error| panic!("{error}: {tool}"));
+        assert_eq!(serde_json::to_value(&call).unwrap(), line);
+    }
+}
+
+/// The AI says neither where a card goes nor who made it, and it brings no picture.
+#[test]
+fn a_canvas_tool_takes_only_its_own_arguments() {
+    let good = json!({ "call": { "id": 1, "tool": canvas_tools()[0] } }).to_string();
+    assert!(decode::<ToApp>(good.as_bytes()).is_ok(), "{good}");
+    for tool in canvas_tools() {
+        for field in ["x", "place", "source", "image", "color", "path"] {
+            let mut extra = tool.clone();
+            extra["args"][field] = json!("x");
+            let line = json!({ "call": { "id": 1, "tool": extra } }).to_string();
+            let decoded = decode::<ToApp>(line.as_bytes());
+            assert_eq!(decoded, Err(ProtocolError::Malformed), "{line}");
+        }
+    }
+}
+
+#[test]
+fn there_is_no_message_to_change_or_delete_a_card() {
+    for name in [
+        "delete_canvas_card",
+        "edit_canvas_card",
+        "move_canvas_card",
+        "unlink_canvas_cards",
+        "clear_canvas",
+    ] {
+        let tool = json!({ "name": name, "args": { "book_id": "b", "id": "x" } });
+        let line = json!({ "call": { "id": 1, "tool": tool } }).to_string();
+        let decoded = decode::<ToApp>(line.as_bytes());
+        assert_eq!(decoded, Err(ProtocolError::Malformed), "{line}");
+    }
+}

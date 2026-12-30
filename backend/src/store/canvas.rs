@@ -1,5 +1,7 @@
+use std::collections::HashSet;
+
 use readyomu_domain::{
-    CanvasColor, CanvasNodeKind, CanvasRect, CanvasShape, Color, check_canvas_size,
+    CanvasColor, CanvasNodeKind, CanvasRect, CanvasShape, Color, NoteSource, check_canvas_size,
 };
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
@@ -19,9 +21,21 @@ pub struct CanvasNode {
     pub body: String,
     pub color: Option<CanvasColor>,
     pub image_id: Option<String>,
-    /// Of a page of the book.
+    /// Of a page of the book, or of the passage a text comes from.
     pub place: Option<NotePoint>,
     pub shape: Option<CanvasShape>,
+    /// Who made it. Only a new card takes it: saving one again does not change it.
+    pub source: NoteSource,
+    /// Where the AI last put it, if it did.
+    pub ai_place: Option<CanvasRect>,
+}
+
+impl CanvasNode {
+    /// Made by the AI, still where it was put, and in no group: the AI may move it.
+    pub(super) fn is_placed_by_ai(&self) -> bool {
+        let there = self.ai_place == Some(self.rect);
+        self.source == NoteSource::Ai && self.group_id.is_none() && there
+    }
 }
 
 /// An arrow between two nodes.
@@ -37,6 +51,9 @@ pub struct CanvasEdge {
 #[derive(Debug, Default)]
 pub struct CanvasChanges {
     pub nodes: Vec<CanvasNode>,
+    /// The ids of those that keep the place, the size and the group they have here: who
+    /// changed them may not know of the last ones.
+    pub unmoved_nodes: Vec<String>,
     pub edges: Vec<CanvasEdge>,
     pub removed_nodes: Vec<String>,
     pub removed_edges: Vec<String>,
@@ -108,7 +125,7 @@ impl Library {
         tx.execute_batch("PRAGMA defer_foreign_keys = ON;")?;
         delete(&tx, "canvas_edges", book_id, &changes.removed_edges)?;
         delete(&tx, "canvas_nodes", book_id, &changes.removed_nodes)?;
-        write_nodes(&tx, book_id, &changes.nodes)?;
+        write_nodes(&tx, book_id, &changes.nodes, &changes.unmoved_nodes)?;
         write_edges(&tx, book_id, &changes.edges)?;
         delete(&tx, "canvas_strokes", book_id, &changes.removed_strokes)?;
         write_strokes(&tx, book_id, &changes.strokes)?;
@@ -154,25 +171,36 @@ fn delete(tx: &Transaction, table: &str, book_id: &str, ids: &[String]) -> Resul
     Ok(())
 }
 
-fn write_nodes(tx: &Transaction, book_id: &str, nodes: &[CanvasNode]) -> Result<(), StoreError> {
+/// The ones in `unmoved` keep the place they have, unless they are new.
+pub(super) fn write_nodes(
+    tx: &Transaction,
+    book_id: &str,
+    nodes: &[CanvasNode],
+    unmoved: &[String],
+) -> Result<(), StoreError> {
     // No row changes when the id is of another book.
     let mut statement = tx.prepare(
         "INSERT INTO canvas_nodes (id, book_id, kind, highlight_id, note_id, group_id,
             x, y, w, h, body, color, image_id, segment, offset, anchor, shape,
-            created_at, updated_at)
+            created_at, updated_at, source, ai_place)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-            ?18, ?18)
+            ?18, ?18, ?19, ?20)
          ON CONFLICT (id) DO UPDATE SET kind = excluded.kind,
             highlight_id = excluded.highlight_id, note_id = excluded.note_id,
-            group_id = excluded.group_id, x = excluded.x, y = excluded.y, w = excluded.w,
-            h = excluded.h, body = excluded.body, color = excluded.color,
+            group_id = iif(?21, group_id, excluded.group_id), x = iif(?21, x, excluded.x),
+            y = iif(?21, y, excluded.y), w = iif(?21, w, excluded.w),
+            h = iif(?21, h, excluded.h),
+            ai_place = iif(?21, ai_place, COALESCE(excluded.ai_place, ai_place)),
+            body = excluded.body, color = excluded.color,
             image_id = excluded.image_id, segment = excluded.segment,
             offset = excluded.offset, anchor = excluded.anchor, shape = excluded.shape,
             updated_at = excluded.updated_at
          WHERE canvas_nodes.book_id = excluded.book_id",
     )?;
+    let unmoved: HashSet<_> = unmoved.iter().collect();
     for node in nodes {
         let place = node.place.as_ref();
+        let ai_place = node.ai_place.map(|rect| [rect.x, rect.y, rect.w, rect.h]);
         found(statement.execute(params![
             node.id,
             book_id,
@@ -192,12 +220,19 @@ fn write_nodes(tx: &Transaction, book_id: &str, nodes: &[CanvasNode]) -> Result<
             place.map(|place| to_json(&place.anchor)).transpose()?,
             node.shape.map(CanvasShape::tag),
             now(),
+            node.source.tag(),
+            ai_place.as_ref().map(to_json).transpose()?,
+            unmoved.contains(&node.id),
         ])?)?;
     }
     Ok(())
 }
 
-fn write_edges(tx: &Transaction, book_id: &str, edges: &[CanvasEdge]) -> Result<(), StoreError> {
+pub(super) fn write_edges(
+    tx: &Transaction,
+    book_id: &str,
+    edges: &[CanvasEdge],
+) -> Result<(), StoreError> {
     let mut statement = tx.prepare(
         "INSERT INTO canvas_edges (id, book_id, from_id, to_id, label, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
@@ -264,7 +299,7 @@ fn check_references(tx: &Transaction, book_id: &str) -> Result<(), StoreError> {
     Ok(())
 }
 
-fn check_size(tx: &Transaction, book_id: &str) -> Result<(), StoreError> {
+pub(super) fn check_size(tx: &Transaction, book_id: &str) -> Result<(), StoreError> {
     let sql = "SELECT (SELECT COUNT(*) FROM canvas_nodes WHERE book_id = ?1),
             (SELECT COUNT(*) FROM canvas_edges WHERE book_id = ?1)";
     let (nodes, edges): (u32, u32) =
@@ -272,7 +307,7 @@ fn check_size(tx: &Transaction, book_id: &str) -> Result<(), StoreError> {
     check_canvas_size(nodes as usize, edges as usize).map_err(|_| StoreError::CanvasFull)
 }
 
-fn read_node(row: &Row) -> rusqlite::Result<CanvasNode> {
+pub(super) fn read_node(row: &Row) -> rusqlite::Result<CanvasNode> {
     let color: Option<String> = row.get("color")?;
     let shape: Option<String> = row.get("shape")?;
     Ok(CanvasNode {
@@ -298,7 +333,16 @@ fn read_node(row: &Row) -> rusqlite::Result<CanvasNode> {
             None => None,
             Some(_) => Some(read_tag(row, "shape", CanvasShape::from_tag)?),
         },
+        source: read_tag(row, "source", NoteSource::from_tag)?,
+        ai_place: read_ai_place(row)?,
     })
+}
+
+fn read_ai_place(row: &Row) -> rusqlite::Result<Option<CanvasRect>> {
+    let text: Option<String> = row.get("ai_place")?;
+    // One that cannot be read only makes the card of the user.
+    let place = text.and_then(|text| serde_json::from_str::<[f64; 4]>(&text).ok());
+    Ok(place.map(|[x, y, w, h]| CanvasRect { x, y, w, h }))
 }
 
 fn read_edge(row: &Row) -> rusqlite::Result<CanvasEdge> {

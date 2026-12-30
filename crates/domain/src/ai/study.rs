@@ -20,13 +20,15 @@ pub enum StudySkill {
     ExplainSelection,
     RecapSinceLastSession,
     ChapterQuiz,
+    ChapterMindMap,
 }
 
 impl StudySkill {
-    pub const ALL: [Self; 3] = [
+    pub const ALL: [Self; 4] = [
         Self::ExplainSelection,
         Self::RecapSinceLastSession,
         Self::ChapterQuiz,
+        Self::ChapterMindMap,
     ];
 
     /// The name of the MCP prompt. Never rename one: users type it.
@@ -35,6 +37,7 @@ impl StudySkill {
             Self::ExplainSelection => "explain_selection",
             Self::RecapSinceLastSession => "recap_since_last_session",
             Self::ChapterQuiz => "chapter_quiz",
+            Self::ChapterMindMap => "chapter_mind_map",
         }
     }
 
@@ -52,6 +55,7 @@ impl StudySkill {
             Self::ExplainSelection => "readyomu-explain-selection",
             Self::RecapSinceLastSession => "readyomu-recap-since-last-session",
             Self::ChapterQuiz => "readyomu-chapter-quiz",
+            Self::ChapterMindMap => "readyomu-chapter-mind-map",
         }
     }
 
@@ -64,6 +68,9 @@ impl StudySkill {
             }
             Self::ChapterQuiz => {
                 "Asks questions about a chapter of the ReadYomu book, one at a time."
+            }
+            Self::ChapterMindMap => {
+                "Makes a mind map of a chapter of the ReadYomu book, on its canvas."
             }
         }
     }
@@ -79,6 +86,10 @@ pub enum StudyRequest {
         chapter: Option<u32>,
         questions: u32,
     },
+    ChapterMindMap {
+        /// From 1; `None` is the chapter being read.
+        chapter: Option<u32>,
+    },
 }
 
 impl StudyRequest {
@@ -90,6 +101,12 @@ impl StudyRequest {
             chapter: number(chapter, u32::MAX)?,
             questions: questions.unwrap_or(DEFAULT_QUIZ_QUESTIONS),
         })
+    }
+
+    /// The same, for the only one a mind map has.
+    pub fn mind_map(chapter: Option<&str>) -> Result<Self, DomainError> {
+        let chapter = number(chapter, u32::MAX).map_err(|_| DomainError::InvalidValue)?;
+        Ok(Self::ChapterMindMap { chapter })
     }
 }
 
@@ -157,21 +174,51 @@ shows it. If the user does not know, explain it and go on.
     )
 }
 
+/// `subject` is the chapter, already checked.
+fn mind_map_text(subject: &str) -> String {
+    format!(
+        "\
+Make a mind map of {subject} of the book open in ReadYomu, on its canvas. The user asked for \
+these cards.
+
+1. Call `get_current_book` for the id of the book, and `read_chapter`, again with `cursor` \
+set to `next` until `next` is null.
+2. Call `read_canvas`. If this map is already there, say so and ask before you add another.
+3. Choose the topic and the 8 to 20 ideas that matter most, fewer in a short chapter: the \
+main ones from the topic, and the others from them, at most three steps deep.
+4. Call `create_canvas_card` for the topic, without a `quote`. Then once for each idea, one \
+at a time and the main ones first: `text` has the idea in at most two short sentences, \
+`quote` one sentence of the chapter copied exactly, and `from` the id of the card it comes \
+from. If the quote is repeated, choose the place in this chapter by its `occurrence`. If it \
+is refused, try once a shorter part of it, and then go on without that idea.
+5. If two ideas far apart explain each other, link them with `link_canvas_cards`: at most \
+three times.
+6. Call `arrange_canvas` once, at the end.
+7. Say in one or two sentences that the map is on the canvas and what it covers. Do not \
+repeat the cards. If something was left out, say what.
+"
+    )
+}
+
 /// What the AI reads when the user calls the MCP prompt.
 pub fn study_prompt(request: StudyRequest) -> String {
     let task = match request {
         StudyRequest::ExplainSelection => EXPLAIN.to_owned(),
         StudyRequest::RecapSinceLastSession => RECAP.to_owned(),
         StudyRequest::ChapterQuiz { chapter, questions } => {
-            let subject = chapter.map(|number| format!("chapter {number}"));
             let count = match questions {
                 1 => "1 question".to_owned(),
                 _ => format!("{questions} questions"),
             };
-            quiz_text(subject.as_deref().unwrap_or(BEING_READ), &count)
+            quiz_text(&subject_of(chapter), &count)
         }
+        StudyRequest::ChapterMindMap { chapter } => mind_map_text(&subject_of(chapter)),
     };
     format!("{task}\n{RULES}")
+}
+
+fn subject_of(chapter: Option<u32>) -> String {
+    chapter.map_or(BEING_READ.to_owned(), |number| format!("chapter {number}"))
 }
 
 const BEING_READ: &str = "the chapter the user is reading";
@@ -189,6 +236,15 @@ pub fn skill_file(skill: StudySkill) -> String {
 The user may write, after the name of the skill, a chapter number and how many questions, \
 from 1 to {MAX_QUIZ_QUESTIONS}. Without them, take {BEING_READ} and ask \
 {DEFAULT_QUIZ_QUESTIONS} questions. If the numbers are not valid, say so and stop.
+"
+            )
+        }
+        StudySkill::ChapterMindMap => {
+            let map = mind_map_text("a chapter");
+            format!(
+                "{map}
+The user may write a chapter number after the name of the skill. Without it, take \
+{BEING_READ}. If the number is not valid, say so and stop.
 "
             )
         }

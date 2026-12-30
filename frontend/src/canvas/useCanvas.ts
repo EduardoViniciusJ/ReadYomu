@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { BookNote, Canvas, CanvasStore, Highlight } from "../contracts";
+import type { BookNote, Canvas, CanvasChanges, CanvasStore, Highlight } from "../contracts";
 import { errorKey } from "../errors";
 import type { MessageKey } from "../i18n";
 import { type History, redo, startHistory, step, undo } from "./history";
+import { mergeCanvas } from "./merge";
 import { isFull, keepDeletedAsText, type Shown } from "./model";
 import { canvasSaver, closedBoards } from "./saver";
 
@@ -23,7 +24,7 @@ export interface CanvasState {
  * The board of a book. It loads the first time `open` is true and saves by itself, only what
  * changed: a moment after the last change, and at once when it closes or the window hides.
  */
-export function useCanvas(backend: Pick<CanvasStore, "getCanvas" | "saveCanvas">, bookId: string, open: boolean, highlights: Highlight[], notes: BookNote[]): CanvasState {
+export function useCanvas(backend: Pick<CanvasStore, "getCanvas" | "saveCanvas" | "subscribeCanvas">, bookId: string, open: boolean, highlights: Highlight[], notes: BookNote[]): CanvasState {
   const [history, setHistory] = useState<History<Canvas> | null>(null);
   const [problem, setProblem] = useState<CanvasState["problem"]>(null);
   const latest = useRef<History<Canvas> | null>(null);
@@ -62,16 +63,41 @@ export function useCanvas(backend: Pick<CanvasStore, "getCanvas" | "saveCanvas">
 
   useEffect(() => {
     if (!open) return void saver.current?.flush();
-    if (latest.current) return;
     let gone = false;
+    /** The AI changed the board while it was being read. */
+    let missed = false;
+    const load = () => backend.getCanvas(bookId);
+    const subscription = backend.subscribeCanvas((changed) => {
+      if (gone || changed !== bookId) return;
+      missed = true;
+      saver.current?.refresh();
+    });
+    // Without it the board still works: it shows what the AI did when it opens again.
+    const listening = subscription.then(
+      () => {},
+      () => {},
+    );
+    const leave = () => {
+      gone = true;
+      void subscription.then(
+        (stop) => stop(),
+        () => {},
+      );
+    };
+    if (latest.current) {
+      // Nobody listened while it was closed.
+      void listening.then(() => !gone && saver.current?.refresh());
+      return leave;
+    }
     setProblem(null);
-    closedBoards
-      .saved(bookId)
-      .then(() => backend.getCanvas(bookId))
+    listening
+      .then(() => closedBoards.saved(bookId))
+      .then(load)
       .then(
         (loaded) => {
           if (gone) return;
-          saver.current = canvasSaver(bookId, loaded, (changes) => backend.saveCanvas(bookId, changes), {
+          const disk = { load, save: (changes: CanvasChanges) => backend.saveCanvas(bookId, changes) };
+          saver.current = canvasSaver(bookId, loaded, disk, {
             saved: () => setProblem((old) => (old?.kind === "save" ? null : old)),
             failed: (reason) => setProblem({ kind: "save", key: errorKey(reason) }),
             refused: (saved, dropped) => {
@@ -79,14 +105,22 @@ export function useCanvas(backend: Pick<CanvasStore, "getCanvas" | "saveCanvas">
               const past = latest.current?.past.filter((canvas) => canvas !== saved && !dropped.has(canvas));
               show({ ...startHistory(saved), past: past ?? [] });
             },
+            refreshed: (canvas, full) => {
+              if (full) setProblem({ kind: "refused", key: "errorCanvasFull" });
+              const current = latest.current;
+              if (!current || canvas === current.now) return;
+              // What may be done again gets it too: a redo must not take it out.
+              const future = current.future.map((next) => mergeCanvas(current.now, next, canvas));
+              // What the AI does in a row is one step to undo.
+              show({ ...step(current, canvas, "ai"), future });
+            },
           });
           show(startHistory(loaded));
+          if (missed) saver.current.refresh();
         },
         (reason: unknown) => !gone && setProblem({ kind: "load", key: errorKey(reason) }),
       );
-    return () => {
-      gone = true;
-    };
+    return leave;
   }, [backend, bookId, open, show]);
 
   useEffect(() => {

@@ -761,10 +761,11 @@ fn nothing_of_the_book_file_goes_in_the_guide() {
 
 // --- The study skills (T37) ----------------------------------------------
 
-const SKILLS: [&str; 3] = [
+const SKILLS: [&str; 4] = [
     "readyomu-explain-selection",
     "readyomu-recap-since-last-session",
     "readyomu-chapter-quiz",
+    "readyomu-chapter-mind-map",
 ];
 
 /// Codex shows no MCP prompt: it gets the same skills as files of the folder.

@@ -21,6 +21,7 @@ async function start(saved: Canvas = board([textCard(1)]), shown: Highlight[] = 
     listCanvases: vi.fn(async () => []),
     getCanvas: vi.fn(async () => saved),
     saveCanvas: vi.fn(async (_book: string, _changes: CanvasChanges) => {}),
+    subscribeCanvas: vi.fn(async (_listener: (bookId: string) => void) => () => {}),
   };
   const none: never[] = [];
   const hook = renderHook(({ open, highlights }) => useCanvas(backend, "b1", open, highlights, none), {
@@ -203,6 +204,133 @@ describe("a highlight deleted with the board open", () => {
     rerender({ open: true, highlights: [] });
     expect(result.current.canvas?.nodes[0]?.kind).toBe("text");
     expect(result.current.canUndo).toBe(false);
+  });
+});
+
+describe("a board the AI writes on", () => {
+  const ofAi = (n: number) => textCard(n, { source: "ai" });
+  const ids = (canvas: Canvas | null) => canvas?.nodes.map(({ id }) => id);
+  /** The AI adds a card, and the app says so. */
+  async function startWithAi() {
+    const started = await start();
+    let disk = board([textCard(1)]);
+    started.backend.getCanvas.mockImplementation(async () => structuredClone(disk));
+    const tell = (bookId = "b1") => started.backend.subscribeCanvas.mock.lastCall?.[0](bookId);
+    const writes = (n: number) => void (disk = board([...disk.nodes, ofAi(n)]));
+    const ai = async (n: number) => {
+      writes(n);
+      tell();
+      await wait(0);
+    };
+    return { ...started, ai, writes, tell };
+  }
+
+  it("shows each card at once, and one undo takes out all the AI did in a row", async () => {
+    const { backend, result, ai, write } = await startWithAi();
+    write("Meu");
+    await wait(500);
+    backend.getCanvas.mockImplementation(async () => board([textCard(1, { body: "Meu" })]));
+    let disk = [textCard(1, { body: "Meu" })];
+    backend.getCanvas.mockImplementation(async () => structuredClone(board(disk)));
+    for (const n of [2, 3, 4]) {
+      disk = [...disk, ofAi(n)];
+      await ai(n);
+    }
+    expect(ids(result.current.canvas)).toEqual([1, 2, 3, 4].map(uuid));
+    expect(backend.saveCanvas).toHaveBeenCalledOnce();
+    act(() => result.current.undo());
+    expect(result.current.canvas?.nodes).toEqual([textCard(1, { body: "Meu" })]);
+    await wait(500);
+    expect(backend.saveCanvas.mock.lastCall?.[1].removedNodes).toEqual([2, 3, 4].map(uuid));
+    // It comes back with who made it.
+    act(() => result.current.redo());
+    await wait(500);
+    expect(backend.saveCanvas.mock.lastCall?.[1].nodes).toEqual([2, 3, 4].map(ofAi));
+  });
+
+  it("keeps what the user may redo, and a redo keeps what the AI did", async () => {
+    const { result, ai } = await startWithAi();
+    act(() => result.current.change((canvas) => add(canvas, textCard(8))));
+    act(() => result.current.undo());
+    await ai(2);
+    expect(result.current.canRedo).toBe(true);
+    act(() => result.current.redo());
+    expect(ids(result.current.canvas)?.sort()).toEqual([1, 2, 8].map(uuid));
+    act(() => result.current.undo());
+    expect(ids(result.current.canvas)).toEqual([1, 2].map(uuid));
+  });
+
+  it("says the board is full and keeps what the user did, not what the AI has just made", async () => {
+    const cards = Array.from({ length: 1_999 }, (_, n) => textCard(n));
+    const { backend, result } = await start(board(cards));
+    act(() => result.current.change((canvas) => add(canvas, textCard(5_000))));
+    backend.getCanvas.mockImplementation(async () => structuredClone(board([...cards, ofAi(6_000)])));
+    backend.subscribeCanvas.mock.lastCall?.[0]("b1");
+    await wait(0);
+    expect(result.current.problem).toEqual({ kind: "refused", key: "errorCanvasFull" });
+    expect(result.current.canvas?.nodes).toHaveLength(2_000);
+    expect(result.current.canvas?.nodes.at(-1)?.id).toBe(uuid(5_000));
+    await wait(500);
+    const changes = backend.saveCanvas.mock.lastCall?.[1];
+    expect(changes?.nodes.map(({ id }) => id)).toEqual([uuid(5_000)]);
+    expect(changes?.removedNodes).toEqual([uuid(6_000)]);
+  });
+
+  it("does nothing for another book", async () => {
+    const { backend, tell } = await startWithAi();
+    backend.getCanvas.mockClear();
+    tell("b2");
+    await wait(60_000);
+    expect(backend.getCanvas).not.toHaveBeenCalled();
+  });
+
+  it("does not listen while closed, and shows it when it opens again", async () => {
+    const stop = vi.fn();
+    const { backend, result, rerender, writes } = await startWithAi();
+    backend.subscribeCanvas.mockResolvedValue(stop);
+    rerender({ open: false, highlights: [] });
+    writes(2);
+    await wait(60_000);
+    expect(ids(result.current.canvas)).toEqual([uuid(1)]);
+    rerender({ open: true, highlights: [] });
+    await wait(0);
+    expect(ids(result.current.canvas)).toEqual([1, 2].map(uuid));
+    rerender({ open: false, highlights: [] });
+    await wait(0);
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it("misses nothing the AI does while the board loads", async () => {
+    let listener = (_bookId: string) => {};
+    let disk = board([textCard(1)]);
+    const backend = {
+      getCanvas: vi.fn(async () => structuredClone(disk)),
+      saveCanvas: vi.fn(async () => {}),
+      subscribeCanvas: async (heard: (bookId: string) => void) => {
+        listener = heard;
+        return () => {};
+      },
+    };
+    backend.getCanvas.mockImplementationOnce(async () => {
+      const old = structuredClone(disk);
+      disk = board([...disk.nodes, ofAi(2)]);
+      listener("b1");
+      return old;
+    });
+    const none: never[] = [];
+    const { result } = renderHook(() => useCanvas(backend, "b1", true, none, none));
+    await wait(0);
+    expect(ids(result.current.canvas)).toEqual([1, 2].map(uuid));
+  });
+
+  it("works without the warning, though the AI is not seen at once", async () => {
+    const backend = { getCanvas: async () => board([textCard(1)]), saveCanvas: vi.fn(async () => {}), subscribeCanvas: () => Promise.reject(new Error("no")) };
+    const none: never[] = [];
+    const { result, unmount } = renderHook(() => useCanvas(backend, "b1", true, none, none));
+    await wait(0);
+    expect(ids(result.current.canvas)).toEqual([uuid(1)]);
+    unmount();
+    await wait(0);
   });
 });
 

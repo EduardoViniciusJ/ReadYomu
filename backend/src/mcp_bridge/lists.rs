@@ -145,7 +145,7 @@ fn room_for_each(highlight: &Highlight, room: usize) -> usize {
 
 /// From the item `cursor` on, as many as fit in `MAX_RESPONSE_CHARS` of text.
 /// One item that does not fit alone is cut to fit.
-fn paged<T>(
+pub(super) fn paged<T>(
     reading: &Reading,
     field: &str,
     items: Vec<T>,
@@ -177,6 +177,6 @@ fn chars(text: &str) -> usize {
     text.chars().count()
 }
 
-fn cut(text: &str, max: usize) -> &str {
+pub(super) fn cut(text: &str, max: usize) -> &str {
     piece(text, 0, max).text
 }

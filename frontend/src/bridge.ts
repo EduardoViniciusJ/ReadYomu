@@ -145,6 +145,7 @@ export const bridge: Backend = {
   listCanvases: () => invoke("list_canvases"),
   getCanvas: (bookId) => invoke("get_canvas", { bookId }),
   saveCanvas: (bookId, changes) => invoke("save_canvas", { bookId, changes }),
+  subscribeCanvas: (listener) => getCurrentWindow().listen<{ bookId: string }>("canvas-changed", (event) => listener(event.payload.bookId)),
   chooseCanvasImage: (bookId) => invoke("choose_canvas_image", { bookId }),
   addCanvasImage: (bookId, bytes) => invoke("add_canvas_image", rawBytes(bytes), { headers: { "book-id": bookId } }),
   readCanvasImage: (bookId, imageId) => readBytes("read_canvas_image", { bookId, imageId }),

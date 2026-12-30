@@ -40,7 +40,7 @@ import { Actions, type BoardActions, Arrow, Card, Frame } from "./cards";
 import { holdBook } from "./dragCard";
 import { DrawingTools } from "./DrawingTools";
 import type { BoardFormat } from "./export/exportBoard";
-import { type FlowEdge, type FlowNode, rectsOf } from "./flow";
+import { type FlowEdge, type FlowNode, movedRects } from "./flow";
 import { ChoiceMenu, InsertTools } from "./InsertTools";
 import { type PulledPage, newPage, newPicture, newShape } from "./newCards";
 import { add, type CardSource, connect, group, newCard, place, type Point, remove, setBackground, setColor, setText, type Shown } from "./model";
@@ -142,16 +142,17 @@ function BoardInside({ state, store, bookId, highlights, notes, format, onGoTo, 
 
   const onNodesChange = (changes: NodeChangeset<FlowNode>) => {
     const before = updateFlow((old) => ({ ...old, nodes: changes.applyTo(old.nodes) }));
-    let finished = false;
+    const finished = new Set<string>();
     let byKeys = false;
     for (const item of changes) {
-      if (item.type === "dimensions" && item.resizing === false) finished = true;
+      if (item.type === "dimensions" && item.resizing === false) finished.add(item.id);
       if (item.type !== "position" || item.dragging !== false) continue;
-      finished = true;
+      finished.add(item.id);
       if (!before.nodes.find(({ id }) => id === item.id)?.dragging) byKeys = true;
     }
     // Only at the end of a drag: one step to undo, one save. Keys in a row are one step too.
-    if (finished) change((current) => place(current, rectsOf(latestNodes())), byKeys ? `keys ${[...chosen.ids].join()}` : undefined);
+    // Only those cards: the AI may have just moved the others, not on the screen yet.
+    if (finished.size > 0) change((current) => place(current, movedRects(latestNodes(), finished)), byKeys ? `keys ${[...chosen.ids].join()}` : undefined);
   };
   const latestNodes = () => updateFlow((same) => same).nodes;
   const onEdgesChange = (changes: EdgeChangeset<FlowEdge>) => {

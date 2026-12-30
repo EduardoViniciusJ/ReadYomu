@@ -122,6 +122,36 @@ describe("going back to the book", () => {
   });
 });
 
+describe("a card of the AI", () => {
+  const place = { segment: 2, offset: 40, anchor: { cfi: "epubcfi(/6/6!/4/2)" }, chapter: "Capítulo 3", page: 41 };
+
+  it("says so and leads to its passage", async () => {
+    const { onGoTo } = await show(board([textCard(1, { source: "ai", place }), textCard(2)]));
+    expect(within(card("Cartão de texto: Texto 1")).getByTitle("Feito pela IA").textContent).toBe("IA");
+    expect(within(card("Cartão de texto: Texto 2")).queryByTitle("Feito pela IA")).toBeNull();
+    fireEvent.click(area().getByRole("button", { name: "Capítulo 3 · p. 41" }));
+    expect(onGoTo).toHaveBeenLastCalledWith(book, { segment: 2, offset: 40, cfi: "epubcfi(/6/6!/4/2)" });
+  });
+
+  it("shows the page though the name of the chapter is long", async () => {
+    const chapter = "Um nome de capítulo que não cabe na largura de um cartão ".repeat(3).trim();
+    await show(board([textCard(1, { source: "ai", place: { ...place, chapter } })]));
+    const go = area().getByRole("button", { name: `${chapter} · p. 41` });
+    // Only the name is cut: the page has its own place, which never shrinks.
+    const cut = go.closest(".truncate") ?? go.querySelector(".truncate");
+    expect(cut?.textContent).toBe(chapter);
+    expect(within(go).getByText("· p. 41").className).toContain("shrink-0");
+    expect(go.parentElement?.className).not.toContain("shrink-0");
+  });
+
+  it("is edited like any other", async () => {
+    await show(board([textCard(1, { source: "ai", place })]));
+    fireEvent.doubleClick(card("Cartão de texto: Texto 1"));
+    fireEvent.change(area().getByRole("textbox", { name: "Cartão de texto" }), { target: { value: "Meu" } });
+    expect(cards()).toEqual(["Cartão de texto: Meu"]);
+  });
+});
+
 describe("editing the board", () => {
   it("writes a text card, as one step to undo", async () => {
     await show(board([]));
