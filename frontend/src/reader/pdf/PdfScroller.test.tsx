@@ -474,7 +474,7 @@ describe("with the bars over the pages", () => {
 describe("the text under the mouse", () => {
   /** The page has one sentence; the mouse is always on its fourth letter. */
   async function rest(on: (scroller: HTMLElement) => Element | null | undefined, more: { ctrl?: boolean; scroll?: boolean } = {}) {
-    const watcher = { isOn: () => true, rest: vi.fn(), out: vi.fn(), stay: vi.fn(), close: vi.fn() };
+    const watcher = { isOn: () => true, isWhole: () => true, rest: vi.fn(), out: vi.fn(), stay: vi.fn(), close: vi.fn() };
     const pdf = fakePdf(3, { 0: [{ target: "https://example.org/", area: { left: 0, top: 0, width: 0.1, height: 0.1 } }] });
     const { scroller } = await show({ textWatcher: watcher, textLanguage: "en" }, pdf);
     const layer = await waitFor(() => {

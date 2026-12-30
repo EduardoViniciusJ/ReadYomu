@@ -5,7 +5,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 import type { AppSnapshot, Backend, ByteRange, ImportProgress, PassageRequest } from "./contracts";
 import { BOOK_EXTENSIONS } from "./library/files";
 import { utcOffsetMinutes } from "./stats/days";
-import { translationBridge } from "./translation/bridge";
+import { dictionaryBridge, translationBridge } from "./translation/bridge";
+import { vocabularyBridge } from "./vocabulary/bridge";
 
 /** Rust refuses more than this at once. */
 const MAX_PIECE = 4 * 1024 * 1024;
@@ -55,12 +56,15 @@ function rawBytes(bytes: Uint8Array): Uint8Array {
 /** The only place that talks to Rust. */
 export const bridge: Backend = {
   ...translationBridge,
+  ...vocabularyBridge,
+  ...dictionaryBridge,
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
   setReadingSettings: (settings) => invoke("set_reading_settings", { settings }),
   setSpeechSettings: (settings) => invoke("set_speech_settings", { settings }),
   getBookLanguage: (bookId) => invoke("get_book_language", { bookId }),
+  setBookLanguage: (bookId, language) => invoke("set_book_language", { bookId, language }),
   getVoiceGenders: () => invoke("get_voice_genders"),
   setComfortSettings: (settings) => invoke("set_comfort_settings", { settings }),
   setMarkerColor: (color) => invoke("set_marker_color", { color }),
@@ -94,6 +98,7 @@ export const bridge: Backend = {
   listBookFiles: (bookId) => invoke("list_book_files", { bookId }),
   readBookFile: (bookId, path) => readBytes("read_book_file", { bookId, path }),
   readBookRange: readRange,
+  readBookCover: (bookId) => readBytes("read_book_cover", { bookId }),
   searchBook: (bookId, query, cursor) => invoke("search_book", { bookId, query, cursor }),
   searchLibrary: (query, cursor) => invoke("search_library", { query, cursor }),
   getReadingPosition: (bookId) => invoke("get_reading_position", { bookId }),

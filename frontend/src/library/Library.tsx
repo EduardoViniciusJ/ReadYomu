@@ -25,6 +25,9 @@ import { type Page, Sidebar } from "./Sidebar";
 import { useDrops } from "./useDrops";
 import type { Imports } from "./useImports";
 import { useList } from "./useList";
+import { placeOfWord } from "../vocabulary/placeOfWord";
+import type { VocabWord } from "../vocabulary/contracts";
+import { VocabularyPage } from "../vocabulary/VocabularyPage";
 
 interface LibraryProps {
   backend: Backend;
@@ -148,6 +151,10 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       opening.current = false;
     });
   };
+  const goToWord = (word: VocabWord) => {
+    const book = all.find(({ id }) => id === word.bookId);
+    if (book) open(book, null, placeOfWord(word));
+  };
   const exportNotes = (book: BookSummary) => void attempt(async () => void (await backend.exportNotesMarkdown(book.id)));
   const choose = () => void attempt(async () => imports.start(await backend.chooseFiles(t.bookFiles)));
   const collect = (book: BookSummary, { id }: Collection, included: boolean) =>
@@ -223,6 +230,7 @@ export function Library({ backend, imports, language, t, error, goal, onGoal, se
       />
       {page === "settings" && settingsPage(menu, () => setExporting(true))}
       {page === "statistics" && <Statistics backend={backend} goal={goal} onGoal={onGoal} error={problem} language={language} t={t} menu={menu} />}
+      {page === "vocabulary" && <VocabularyPage backend={backend} onGo={goToWord} error={problem} language={language} t={t} menu={menu} />}
       {page === "canvases" && <CanvasList backend={backend} books={all} error={problem} onOpen={setBoard} language={language} t={t} menu={menu} />}
       {page === "books" && (
         <ShelfPage

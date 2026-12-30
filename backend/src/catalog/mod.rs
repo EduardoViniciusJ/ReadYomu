@@ -32,7 +32,21 @@ impl Package {
     pub fn size(&self) -> u64 {
         self.files.iter().map(|file| file.size).sum()
     }
+
+    pub fn has_dictionary(&self) -> bool {
+        self.files.iter().any(|file| file.name == DICTIONARY_FILE)
+    }
+
+    /// What the translator needs: it works while the dictionary did not come yet.
+    pub fn without_dictionary(&self) -> Self {
+        let mut package = self.clone();
+        package.files.retain(|file| file.name != DICTIONARY_FILE);
+        package
+    }
 }
+
+/// The file of a package that is a dictionary.
+pub const DICTIONARY_FILE: &str = "dictionary.sqlite";
 
 /// Why a package is not in the computer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

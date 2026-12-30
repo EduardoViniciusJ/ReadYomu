@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use readyomu_domain::{BookFormat, Cover};
+use readyomu_domain::{BookFormat, Cover, ImageKind};
 
 use crate::store::NewBook;
 
@@ -30,6 +30,24 @@ pub fn clean_leftovers(library: &Path) {
             let _ = fs::remove_dir_all(entry.path());
         }
     }
+}
+
+fn cover_name(kind: ImageKind) -> String {
+    format!("cover.{}", kind.extension())
+}
+
+/// Where the cover of a book can be: only one of these exists.
+pub fn cover_paths(library: &Path, id: &str) -> impl Iterator<Item = PathBuf> {
+    let folder = library.join(id);
+    let kinds = [
+        ImageKind::Png,
+        ImageKind::Jpeg,
+        ImageKind::Webp,
+        ImageKind::Gif,
+    ];
+    kinds
+        .into_iter()
+        .map(move |kind| folder.join(cover_name(kind)))
 }
 
 /// The copy of the book in the library.
@@ -97,10 +115,7 @@ fn write_files(
 ) -> io::Result<()> {
     fs::write(dir.join(original_name(book.format)), original)?;
     if let Some(cover) = cover {
-        fs::write(
-            dir.join(format!("cover.{}", cover.kind.extension())),
-            &cover.bytes,
-        )?;
+        fs::write(dir.join(cover_name(cover.kind)), &cover.bytes)?;
     }
     Ok(())
 }

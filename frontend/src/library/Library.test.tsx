@@ -298,3 +298,22 @@ describe("without books to show", () => {
     expect(screen.queryByText("Sua biblioteca está vazia")).toBeNull();
   });
 });
+
+describe("vocabulary", () => {
+  it("opens the book of a word at its passage", async () => {
+    const onRead = vi.fn();
+    const anchor = { cfi: "epubcfi(/6/4!/4/2)" };
+    const words = [{ id: "w", word: "spice", language: "en", translation: "", toLanguage: "pt-BR", sentence: "", bookId: "Farol", bookTitle: "Farol", segment: 2, offset: 7, anchor, learned: false, createdAt: 0, updatedAt: 0 }];
+    const backend = { ...sampleBackend(0), listBooks: async () => three, listWords: async () => words, openBook: async () => book("Farol") };
+    function Screen() {
+      const search = useLibrarySearch(backend);
+      return <Library backend={backend} imports={noImports} language="pt-BR" t={messages("pt-BR")} error={null} goal={null} onGoal={() => {}} settingsPage={() => null} search={search} onRead={onRead} />;
+    }
+    await act(async () => {
+      render(<Screen />);
+    });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Vocabulário" })));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Ir ao trecho no livro" })));
+    expect(onRead).toHaveBeenCalledWith(book("Farol"), null, { segment: 2, offset: 7, cfi: anchor.cfi });
+  });
+});

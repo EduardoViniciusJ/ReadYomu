@@ -1,4 +1,4 @@
-import { ChartColumnIcon, SettingsIcon, ShapesIcon } from "lucide-react";
+import { BookmarkIcon, ChartColumnIcon, SettingsIcon, ShapesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
@@ -8,7 +8,7 @@ import { countByStatus, type Query } from "./query";
 import { SHELF_ICONS, SHELVES } from "./shelves";
 
 /** What is beside the sidebar. */
-export type Page = "books" | "canvases" | "statistics" | "settings";
+export type Page = "books" | "canvases" | "vocabulary" | "statistics" | "settings";
 
 interface SidebarProps {
   books: BookSummary[];
@@ -53,6 +53,11 @@ export function Sidebar({ books, shelf, onShelf, page, onPage, collections, open
           <li>
             <NavButton Icon={ShapesIcon} current={page === "canvases"} onClick={() => onPage("canvases")}>
               {t.canvas}
+            </NavButton>
+          </li>
+          <li>
+            <NavButton Icon={BookmarkIcon} current={page === "vocabulary"} onClick={() => onPage("vocabulary")}>
+              {t.vocabulary}
             </NavButton>
           </li>
           <li>

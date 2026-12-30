@@ -151,6 +151,7 @@ pub(super) fn translation(text: &str, detected: Option<&str>) -> Result<Translat
             text: text.to_owned(),
             senses: None,
             detected: detected.map(str::to_owned),
+            pronunciation: None,
         }),
     }
 }

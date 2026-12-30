@@ -64,6 +64,11 @@ pub enum DomainError {
     InvalidCitation,
     /// The style asks for something about the book that nobody said.
     IncompleteCitation,
+    /// Not a word to study: nothing but punctuation or numbers.
+    InvalidWord,
+    WordTooLong,
+    WordSentenceTooLong,
+    WordTranslationTooLong,
 }
 
 impl std::fmt::Display for DomainError {
@@ -119,6 +124,10 @@ impl DomainError {
             Self::UnsupportedPath => "unsupported_path",
             Self::InvalidCitation => "invalid_citation",
             Self::IncompleteCitation => "incomplete_citation",
+            Self::InvalidWord => "invalid_word",
+            Self::WordTooLong => "word_too_long",
+            Self::WordSentenceTooLong => "word_sentence_too_long",
+            Self::WordTranslationTooLong => "word_translation_too_long",
         }
     }
 }

@@ -267,6 +267,13 @@
 
 /* The search result marked in the text layer of a PDF; an EPUB has its own (bookStyle.ts). */
 /* The sentence being read aloud: no blue, on any page color. */
+/* A saved word, being studied. */
+::highlight(vocabulary) {
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
 ::highlight(reading) {
   background-color: rgb(128 128 128 / 0.3);
   text-decoration: underline;

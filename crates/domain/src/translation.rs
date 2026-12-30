@@ -21,7 +21,7 @@ pub enum TranslatorId {
 }
 
 /// What the user chose about the translation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct TranslationSettings {
     pub translator: TranslatorId,
@@ -29,6 +29,9 @@ pub struct TranslationSettings {
     pub online_notice_seen: bool,
     /// The balloon opens where the mouse rests; on unless the user turned it off.
     pub hover: bool,
+    /// The language to translate to; without one, the one of the menus.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
 }
 
 impl Default for TranslationSettings {
@@ -37,6 +40,7 @@ impl Default for TranslationSettings {
             translator: TranslatorId::default(),
             online_notice_seen: false,
             hover: true,
+            target: None,
         }
     }
 }
@@ -60,8 +64,11 @@ impl TranslationSettings {
     }
 
     /// What a file edited by hand may say: never online without the notice.
-    pub(crate) fn checked(self) -> Self {
-        self.choosing(self.translator, false)
+    pub(crate) fn checked(mut self) -> Self {
+        let tag = |target: &String| check_language_tag(target).is_ok();
+        self.target = self.target.filter(tag);
+        self.clone()
+            .choosing(self.translator, false)
             .unwrap_or_else(|_| self.restored())
     }
 
@@ -70,6 +77,7 @@ impl TranslationSettings {
     pub(crate) fn restored(self) -> Self {
         Self {
             translator: TranslatorId::default(),
+            target: None,
             ..self
         }
     }
@@ -102,11 +110,20 @@ pub fn check_language_tag(tag: &str) -> Result<&str, DomainError> {
     valid.then_some(tag).ok_or(DomainError::InvalidLanguageTag)
 }
 
+/// The language a book is written in, as the user corrects it: `en`, `ja`.
+pub fn check_book_language(tag: &str) -> Result<&str, DomainError> {
+    let primary = matches!(tag.len(), 2..=3) && tag.bytes().all(|byte| byte.is_ascii_lowercase());
+    primary
+        .then_some(tag)
+        .ok_or(DomainError::InvalidLanguageTag)
+}
+
 #[cfg(test)]
 mod tests {
     use super::TranslatorId::{self, Bing, Google, Offline};
     use super::{
-        MAX_TRANSLATION_CHARS, TranslationSettings, check_language_tag, check_translation_text,
+        MAX_TRANSLATION_CHARS, TranslationSettings, check_book_language, check_language_tag,
+        check_translation_text,
     };
     use crate::{AppState, DomainError, PreferencesSection};
 
@@ -115,6 +132,7 @@ mod tests {
             translator,
             online_notice_seen,
             hover: true,
+            target: None,
         }
     }
 
@@ -229,5 +247,40 @@ mod tests {
             assert_eq!(serde_json::from_str::<TranslatorId>(name).unwrap(), id);
         }
         assert!(serde_json::from_str::<TranslatorId>("\"other\"").is_err());
+    }
+
+    #[test]
+    fn the_language_to_translate_to_is_kept_until_the_restore() {
+        let mut state = AppState::default();
+        assert_eq!(state.snapshot().translation.target, None);
+        state.set_translation_target(Some("es".into())).unwrap();
+        state.set_translation_target(Some("es".into())).unwrap();
+        assert_eq!(state.snapshot().translation.target.as_deref(), Some("es"));
+        assert_eq!(state.revision(), 1, "only real changes count");
+
+        let refused = state.set_translation_target(Some("not a tag".into()));
+        assert_eq!(refused, Err(DomainError::InvalidLanguageTag));
+        assert_eq!(state.snapshot().translation.target.as_deref(), Some("es"));
+
+        state.restore(PreferencesSection::Translation).unwrap();
+        assert_eq!(state.snapshot().translation.target, None);
+    }
+
+    #[test]
+    fn a_target_written_by_hand_is_dropped_when_it_is_no_tag() {
+        let written: TranslationSettings = serde_json::from_str(r#"{ "target": "a b" }"#).unwrap();
+        let state = AppState::default().with_translation(written);
+        assert_eq!(state.snapshot().translation.target, None);
+    }
+
+    #[test]
+    fn the_language_of_a_book_is_a_primary_tag() {
+        for tag in ["en", "ja", "fil"] {
+            assert_eq!(check_book_language(tag), Ok(tag));
+        }
+        for tag in ["", "e", "EN", "en-US", "english", "e1", "../a"] {
+            let refused = check_book_language(tag);
+            assert_eq!(refused, Err(DomainError::InvalidLanguageTag), "{tag}");
+        }
     }
 }

@@ -113,6 +113,17 @@ describe("selecting in a PDF", () => {
     expect((await drag(10)).markable).toBeUndefined();
   });
 
+  it("tells where the selection ends and all it takes of the screen", async () => {
+    const { onSelection } = await open();
+    press();
+    act(() => selectFrom(0, "coração", 0, "aberto"));
+    release();
+    await waitFor(() => expect(onSelection).toHaveBeenCalled());
+    const { rect, area } = onSelection.mock.calls[0]?.[0];
+    expect(rect).toMatchObject({ top: 40, height: 20 });
+    expect(area).toMatchObject({ top: 20, height: 40 });
+  });
+
   it("waits for the button to be released, and tells the place", async () => {
     const { onSelection } = await open();
     press();

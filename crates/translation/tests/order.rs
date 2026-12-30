@@ -47,6 +47,7 @@ impl Translator for Fake {
                 text: format!("by {:?}", self.id),
                 senses: None,
                 detected: (self.id != Offline).then(|| "en".to_owned()),
+                pronunciation: None,
             }),
         }
     }

@@ -18,11 +18,13 @@ import type {
 import { NO_COMFORT } from "../reader/comfort/defaults";
 import { sampleAnnotations } from "./sampleAnnotations";
 import { sampleMemory } from "./sampleMemory";
+import { sampleDictionary } from "./sampleDictionary";
 import { sampleTranslation } from "./sampleTranslation";
 import { sampleNotebook } from "./sampleNotebook";
 import { sampleCanvas } from "./sampleCanvas";
 import { sampleChats } from "./sampleChats";
 import { sampleColorNames } from "./sampleColorNames";
+import { sampleVocabulary } from "./sampleVocabulary";
 import { sampleCitation } from "./sampleCitation";
 import { sampleCollections } from "./sampleCollections";
 import { sampleImports } from "./sampleImports";
@@ -117,7 +119,7 @@ function restored(section: PreferencesSection, state: AppSnapshot): Partial<AppS
   if (section === "general") return { uiLanguage: "pt-BR", checkUpdates: true, dailyGoalMinutes: null };
   if (section === "appearance") return { uiTheme: "readyomu", uiScale: 100 };
   if (section === "voice") return { speech: { rate: 100, voices: {} } };
-  if (section === "translation") return { translation: { ...state.translation, translator: "offline" } };
+  if (section === "translation") return { translation: { ...state.translation, translator: "offline" }, dictionariesOff: [] };
   if (section === "ai") return { terminalFontSize: 13 };
   const { sidePanelWidth, speedReadingWpm } = state.readingSettings;
   return { readingSettings: { ...DEFAULT_READING_SETTINGS, sidePanelWidth, speedReadingWpm }, comfort: NO_COMFORT };
@@ -139,6 +141,7 @@ export function sampleBackend(count: number): Backend {
     uiScale: 100,
     terminalFontSize: 13,
     translation: { translator: "offline", onlineNoticeSeen: false, hover: true },
+    dictionariesOff: [],
     ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
   };
   const change = (next: Partial<AppSnapshot>) => {
@@ -159,6 +162,7 @@ export function sampleBackend(count: number): Backend {
   const bookmarks = new Map<string, Bookmark[]>();
   const pdfViews = new Map<string, PdfPageView>();
   const sidePlaces = new Map<string, ReadingPosition>();
+  const chosenLanguages = new Map<string, string>();
   return {
     getState: async () => state,
     setUiLanguage: async (uiLanguage) => change({ uiLanguage }),
@@ -168,7 +172,14 @@ export function sampleBackend(count: number): Backend {
     getBookLanguage: async (id) => {
       const book = books.find((candidate) => candidate.id === id);
       if (!book) throw { code: "not_found" };
-      return primaryLanguage(book.language);
+      return chosenLanguages.get(id) ?? primaryLanguage(book.language);
+    },
+    setBookLanguage: async (id, language) => {
+      const book = books.find((candidate) => candidate.id === id);
+      if (!book) throw { code: "not_found" };
+      if (language) chosenLanguages.set(id, language);
+      else chosenLanguages.delete(id);
+      return language ?? primaryLanguage(book.language);
     },
     getVoiceGenders: async () => ({}),
     setComfortSettings: async (comfort) => change({ comfort }),
@@ -195,6 +206,7 @@ export function sampleBackend(count: number): Backend {
     listBookFiles: () => Promise.reject({ code: "reader_unavailable" }),
     readBookFile: () => Promise.reject({ code: "reader_unavailable" }),
     readBookRange: () => Promise.reject({ code: "reader_unavailable" }),
+    readBookCover: () => Promise.reject({ code: "book_cover_missing" }),
     getReadingPosition: async (bookId) => positions.get(bookId) ?? null,
     saveReadingPosition: async (bookId, { visibleEnd: _end, arrivedBy: _how, ...position }) => {
       positions.set(bookId, position);
@@ -231,6 +243,7 @@ export function sampleBackend(count: number): Backend {
     },
     ...sampleAnnotations(),
     ...sampleColorNames(),
+    ...sampleVocabulary((id) => books.find((book) => book.id === id)),
     ...sampleNotebook(),
     getPdfView: async (bookId) => pdfViews.get(bookId) ?? { cropMargins: false, splitPages: false, turn: 0, pageTurns: [], content: null },
     setPdfView: async (bookId, view) => void pdfViews.set(bookId, view),
@@ -239,6 +252,7 @@ export function sampleBackend(count: number): Backend {
     showSide: async () => {},
     ...sampleMemory(),
     ...sampleTranslation({ saved: () => state.translation, save: (translation) => change({ translation }) }),
+    ...sampleDictionary({ off: () => state.dictionariesOff, save: (dictionariesOff) => change({ dictionariesOff }) }),
     ...sampleCanvas(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),
     setFullScreen: (on) => (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()),

@@ -18,7 +18,7 @@ use crate::{
 };
 
 /// The folder of the downloaded packages, in the data folder.
-const PACKAGES: &str = "offline";
+pub(crate) const PACKAGES: &str = "offline";
 
 /// How long the offline engine stays in memory without being used.
 const IDLE: Duration = Duration::from_secs(10 * 60);

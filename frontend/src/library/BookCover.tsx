@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import type { ReactNode, SyntheticEvent } from "react";
 import type { BookSummary } from "../contracts";
+import { useCover } from "./covers";
 
 /** Same book, same look: the number depends only on the text. */
 function pick(text: string, options: number): number {
@@ -51,8 +52,26 @@ const DRAWINGS: ReactNode[] = [
   </>,
 ];
 
-/** Drawn cover, decorative: the same text is always next to it. The parent sets the width. */
-export function BookCover({ book, blank = false }: { book: BookSummary; blank?: boolean }) {
+/**
+ * The cover the book brought, or a drawn one. Decorative: the same text is always next to it.
+ * The parent sets the width.
+ */
+export function BookCover(props: { book: BookSummary; blank?: boolean }) {
+  const { address, failed } = useCover(props.book);
+  if (failed) return <DrawnCover {...props} />;
+  return (
+    <div aria-hidden="true" className="cover bg-muted p-0">
+      {address && <img src={address} alt="" draggable={false} className="cover-picture" onLoad={markWide} />}
+    </div>
+  );
+}
+
+/** A slide would lose most of itself to the shape of a book: it is shown whole. */
+function markWide({ currentTarget: image }: SyntheticEvent<HTMLImageElement>) {
+  image.toggleAttribute("data-wide", image.naturalWidth > image.naturalHeight);
+}
+
+function DrawnCover({ book, blank = false }: { book: BookSummary; blank?: boolean }) {
   return (
     <div aria-hidden="true" className="cover" data-tone={pick(book.id, TONES)} data-type={pick(`${book.title} type`, 2)}>
       <svg viewBox={blank ? "0 165 200 135" : "0 0 200 300"} preserveAspectRatio="xMidYMax slice" className="cover-art">

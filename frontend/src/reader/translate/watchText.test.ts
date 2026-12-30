@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PointedText } from "./textAt";
+import type { PlacedText } from "./textAt";
 import { REST_MS, type TextWatcher, watchText } from "./watchText";
 
 const HTML = '<p id="text">One road.</p><p id="other">Two roads.</p><a id="link" href="#x">three</a><div id="blank"></div>';
@@ -16,24 +16,28 @@ afterEach(() => {
 });
 
 /** The balloon, and a layout where the text under the mouse is all of the element it is on. */
-function open({ isOn = true, paragraphs = true } = {}) {
+function open({ isOn = true, paragraphs = true, isWhole = (): boolean => true } = {}) {
   const told: string[] = [];
   const watcher: TextWatcher = {
     isOn: () => isOn,
+    isWhole,
     rest: ({ sentences }) => void told.push(sentences.join("|")),
     out: () => void told.push("out"),
     stay: () => void told.push("stay"),
     close: () => void told.push("close"),
   };
   let under: Element | null = null;
-  const find = (_doc: Document, _point: unknown, paragraph: boolean): PointedText | null => {
+  const find = (_doc: Document, _point: unknown, paragraph: boolean): PlacedText | null => {
     const text = under?.textContent;
     if (!under || !text) return null;
     const range = doc.createRange();
     range.selectNodeContents(under);
     const box = under.id === "text" ? new DOMRect(0, 0, 100, 20) : new DOMRect(0, 40, 100, 20);
     range.getClientRects = () => [box] as unknown as DOMRectList;
-    return { sentences: [paragraph ? `all of ${text}` : text], word: null, range, rect: box };
+    // The word is the start of the line.
+    const spot = range.cloneRange();
+    spot.getClientRects = () => [new DOMRect(box.x, box.y, 30, 20)] as unknown as DOMRectList;
+    return { sentences: [paragraph ? `all of ${text}` : text], word: null, range, spot, rect: box, place: () => null };
   };
   const watch = watchText({ watcher: () => watcher, find, paragraphs });
   watch.add(doc);
@@ -66,6 +70,35 @@ describe("watchText", () => {
     expect(told).toEqual(["One road."]);
     wait(REST_MS * 3);
     expect(told).toEqual(["One road."]);
+  });
+
+  it("follows the mouse out of the word when the balloon has only that", () => {
+    for (const isWhole of [true, false]) {
+      const { told, move } = open({ isWhole: () => isWhole });
+      move("text");
+      wait(REST_MS);
+      move("text", { clientX: 29 });
+      expect(told).toEqual(["One road."]);
+      // Still in the sentence.
+      move("text", { clientX: 60 });
+      expect(told).toEqual(isWhole ? ["One road."] : ["One road.", "out"]);
+      move("text", { clientX: 10 });
+      expect(told).toEqual(isWhole ? ["One road."] : ["One road.", "out", "stay"]);
+      stop();
+    }
+  });
+
+  it("opens on another word after Escape took the first one away", () => {
+    let whole = false;
+    const { told, move, key } = open({ isWhole: () => whole });
+    move("text");
+    wait(REST_MS);
+    key("Escape", { ctrlKey: false });
+    // With no balloon there is no word either.
+    whole = true;
+    move("text", { clientX: 60 });
+    wait(REST_MS);
+    expect(told.filter((one) => one === "One road.")).toHaveLength(2);
   });
 
   it("rests for 300 milliseconds", () => expect(REST_MS).toBe(300));

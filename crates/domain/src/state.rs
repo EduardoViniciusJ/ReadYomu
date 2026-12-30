@@ -1,12 +1,15 @@
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
+mod dictionaries;
 mod marker;
 mod restore;
 
 use crate::{
     AiAgent, AiSettings, ComfortSettings, DomainError, HighlightColor, ReadingSettings,
     SpeechSettings, TerminalFontSize, TranslationSettings, TranslatorId, UiScale,
-    check_program_name, check_program_path,
+    check_language_tag, check_program_name, check_program_path,
 };
 
 /// Languages the interface is available in. The wire format is the language tag.
@@ -20,6 +23,14 @@ pub enum UiLanguage {
 }
 
 impl UiLanguage {
+    /// The language tag, as on the wire.
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Self::PtBr => "pt-BR",
+            Self::En => "en",
+        }
+    }
+
     /// Tags are matched exactly: `pt-br` is not `pt-BR`.
     pub fn from_tag(tag: &str) -> Result<Self, DomainError> {
         match tag {
@@ -84,6 +95,8 @@ pub struct AppSnapshot {
     pub terminal_font_size: TerminalFontSize,
     /// Who translates, and whether the user knows that the text may leave the computer.
     pub translation: TranslationSettings,
+    /// The ids of the dictionaries that do not answer.
+    pub dictionaries_off: BTreeSet<String>,
 }
 
 /// Single source of truth of the session. Every real change bumps `revision`.
@@ -103,6 +116,7 @@ pub struct AppState {
     ui_scale: UiScale,
     terminal_font_size: TerminalFontSize,
     translation: TranslationSettings,
+    dictionaries_off: BTreeSet<String>,
 }
 
 impl Default for AppState {
@@ -129,6 +143,7 @@ impl AppState {
             ui_scale: UiScale::default(),
             terminal_font_size: TerminalFontSize::default(),
             translation: TranslationSettings::default(),
+            dictionaries_off: BTreeSet::new(),
         }
     }
 
@@ -214,7 +229,8 @@ impl AppState {
             marker_color: self.marker_color,
             ui_scale: self.ui_scale,
             terminal_font_size: self.terminal_font_size,
-            translation: self.translation,
+            translation: self.translation.clone(),
+            dictionaries_off: self.dictionaries_off.clone(),
         }
     }
 
@@ -276,6 +292,18 @@ impl AppState {
         Ok(())
     }
 
+    /// `None` follows the language of the menus.
+    pub fn set_translation_target(&mut self, target: Option<String>) -> Result<(), DomainError> {
+        if let Some(tag) = &target {
+            check_language_tag(tag)?;
+        }
+        if self.translation.target != target {
+            self.advance()?;
+            self.translation.target = target;
+        }
+        Ok(())
+    }
+
     /// Turns the balloon that opens where the mouse rests on or off.
     pub fn set_translation_hover(&mut self, on: bool) -> Result<(), DomainError> {
         if self.translation.hover != on {
@@ -291,7 +319,10 @@ impl AppState {
         translator: TranslatorId,
         accepts_online: bool,
     ) -> Result<(), DomainError> {
-        let next = self.translation.choosing(translator, accepts_online)?;
+        let next = self
+            .translation
+            .clone()
+            .choosing(translator, accepts_online)?;
         if next != self.translation {
             self.advance()?;
             self.translation = next;
@@ -614,6 +645,7 @@ mod tests {
                 "terminalFontSize": 13,
                 "markerColor": "yellow",
                 "translation": { "translator": "offline", "onlineNoticeSeen": false, "hover": true },
+                "dictionariesOff": [],
                 "speech": { "rate": 100, "voices": {} },
                 "comfort": {
                     "ruler": { "enabled": false, "height": 40 },

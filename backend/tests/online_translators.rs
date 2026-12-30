@@ -272,6 +272,7 @@ fn plain(text: &str, detected: &str) -> Result<Translation, Refusal> {
         text: text.to_owned(),
         senses: None,
         detected: Some(detected.to_owned()),
+        pronunciation: None,
     })
 }
 
@@ -291,6 +292,111 @@ fn the_real_answers_of_google_are_read() {
     ] {
         server.serve(GOOGLE, example(file));
         assert_eq!(google.ask(&HI), plain(text, "en"), "{file}");
+    }
+}
+
+fn word<'a>(text: &'a str) -> Request<'a> {
+    Request {
+        text,
+        from: Some("en"),
+        to: "pt-BR",
+        kind: TextKind::Word,
+    }
+}
+
+#[test]
+fn google_is_asked_for_the_senses_only_of_a_word() {
+    let (server, google, _) = setup();
+    server.serve(GOOGLE, example("google-word.json"));
+    google.ask(&word("went")).unwrap();
+    assert!(last(&server).query.contains("dt=t&dt=bd"));
+    let read = google.ask(&sentence("Went.", Some("en"), "pt")).unwrap();
+    assert!(!last(&server).query.contains("dt=bd"));
+    assert_eq!(read.senses, None);
+}
+
+#[test]
+fn the_real_senses_of_google_are_read() {
+    let (server, google, _) = setup();
+    server.serve(GOOGLE, example("google-word.json"));
+    let went = google.ask(&word("went")).unwrap().senses.unwrap();
+    assert_eq!(
+        (went.word.as_str(), went.base.as_deref()),
+        ("went", Some("go"))
+    );
+    assert_eq!(went.credit.name, "Google");
+    assert_eq!(went.chosen, None);
+    assert_eq!(went.entries[0].pos.as_deref(), Some("verb"));
+    assert_eq!(went.entries[0].senses[0].text, "ir");
+    assert_eq!(
+        went.entries[0].senses[0].hint.as_deref(),
+        Some("leave, run, wend")
+    );
+
+    server.serve(GOOGLE, example("google-senses.json"));
+    let bank = google.ask(&word("Bank")).unwrap().senses.unwrap();
+    assert_eq!(bank.base, None);
+    let classes: Vec<_> = bank
+        .entries
+        .iter()
+        .map(|entry| entry.pos.as_deref())
+        .collect();
+    assert_eq!(classes, [Some("noun"), Some("adj"), Some("verb")]);
+    let texts: Vec<_> = bank.entries[0]
+        .senses
+        .iter()
+        .map(|sense| sense.text.as_str())
+        .collect();
+    assert_eq!(texts[..3], ["banco", "margem", "ribanceira"]);
+    let bank = &bank.entries[0].senses[6];
+    assert_eq!(
+        (bank.text.as_str(), bank.hint.as_deref()),
+        ("casa bancária", None)
+    );
+}
+
+#[test]
+fn a_word_of_another_writing_comes_with_how_it_is_read() {
+    let (server, google, _) = setup();
+    let answer = |translated: &str, original: &str, read: &str| {
+        Reply::ok(format!(
+            r#"[[["{translated}","{original}",null,null,2],[null,null,null,"{read}"]],null,"ja"]"#
+        ))
+    };
+    server.serve(GOOGLE, answer("school", "学校", "Gakkō"));
+    let school = google.ask(&word("学校")).unwrap();
+    assert!(last(&server).query.contains("dt=rm"));
+    assert_eq!(school.pronunciation.as_deref(), Some("Gakkō"));
+    assert_eq!(school.text, "school");
+
+    // In latin letters the word already says how it is read.
+    for original in ["water", "Straße", "tiếng"] {
+        server.serve(GOOGLE, answer("água", original, "ˈwôdər"));
+        let read = google.ask(&word(original)).unwrap();
+        assert_eq!(read.pronunciation, None, "{original}");
+    }
+
+    server.serve(GOOGLE, answer("A school.", "学校。", "Gakkō."));
+    let read = google.ask(&sentence("学校。", Some("ja"), "en")).unwrap();
+    assert!(!last(&server).query.contains("dt=rm"));
+    assert_eq!(read.pronunciation, None);
+}
+
+#[test]
+fn senses_google_does_not_send_are_no_error() {
+    let (server, google, _) = setup();
+    for senses in [
+        "null",
+        "[]",
+        "{}",
+        "[[]]",
+        "[[\"verb\"]]",
+        "[[1,2,3,4]]",
+        "[[\"noun\",[],[[null]],\"x\"]]",
+    ] {
+        let answer = format!("[[[\"foi\",\"went\"]],{senses},\"en\"]");
+        server.serve(GOOGLE, Reply::ok(answer.as_bytes()));
+        assert_eq!(google.ask(&word("went")), plain("foi", "en"), "{senses}");
     }
 }
 

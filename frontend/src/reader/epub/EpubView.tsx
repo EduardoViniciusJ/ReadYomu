@@ -1,6 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState, useMemo } from "react";
 import "../../vendor/foliate-js/view.js";
-import type { ArrivedBy } from "../../contracts";
+import type { ArrivedBy, NotePlace } from "../../contracts";
 import type { FoliateRelocate, FoliateTocItem, FoliateView } from "../../vendor/foliate-js/view.js";
 import { openErrorKey } from "../../errors";
 import { NoteMarks } from "../annotations/NoteMarks";
@@ -113,7 +113,15 @@ export function EpubView(props: BookViewProps) {
       watcher: () => latest.current.textWatcher,
       find: (doc, point, paragraph) => {
         const text = textAt(doc, point, { language: latest.current.textLanguage ?? null, paragraph });
-        return text && { ...text, rect: frameRect(doc, text.rect) };
+        if (!text) return null;
+        const { spot } = text;
+        const place = (): NotePlace | null => {
+          const index = view.renderer?.getContents().find((page) => page.doc === doc)?.index;
+          if (index === undefined || !places) return null;
+          const offset = offsetOf(doc.body, spot.startContainer, spot.startOffset);
+          return { ...places.locate({ index, offset }), anchor: { cfi: view.getCFI(index, spot) } };
+        };
+        return { ...text, rect: frameRect(doc, text.rect), place };
       },
       paragraphs: true,
     });
@@ -365,6 +373,9 @@ export function EpubView(props: BookViewProps) {
     updateMarks();
     recolorLines.current();
   }, [highlights, notes, updateMarks]);
+
+  const words = props.vocabulary?.words;
+  useEffect(() => annotations.current?.paintWords(), [words]);
 
   // React sets the colors through the CSSOM, which the CSP (no inline style) allows.
   const colors = pageColors(settings);

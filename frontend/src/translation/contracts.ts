@@ -1,6 +1,6 @@
 import type { AppSnapshot } from "../contracts";
 
-// Mirrors backend/src/ipc/translation.rs and offline_packages.rs, crates/translation and crates/dictionary.
+// Mirrors backend/src/ipc/translation.rs and offline_packages.rs, dictionary.rs, crates/translation and crates/dictionary.
 
 export type TranslatorId = "offline" | "google" | "bing";
 
@@ -10,6 +10,8 @@ export interface TranslationSettings {
   onlineNoticeSeen: boolean;
   /** The balloon opens where the mouse rests; on until the user turns it off. */
   hover: boolean;
+  /** The language to translate to; without one, the one of the menus. */
+  target?: string | null;
 }
 
 /** What was cut out of the book: always a single word or a single sentence. */
@@ -54,6 +56,8 @@ export interface Translated {
   translator: TranslatorId;
   /** Who was tried before and failed, in order. */
   skipped: { translator: TranslatorId; code: string }[];
+  /** How a word of another writing is read, in latin letters. */
+  pronunciation?: string;
 }
 
 export interface TranslatorInfo {
@@ -73,6 +77,10 @@ export interface OfflinePackageInfo {
   /** Whether the app has the engine that uses it. */
   available: boolean;
   installed: boolean;
+  /** What is not in the computer yet, in bytes. */
+  missing: number;
+  /** Whether a dictionary comes with it. */
+  dictionary: boolean;
   /** Only while it is being downloaded. */
   progress: { done: number; total: number } | null;
 }
@@ -87,6 +95,42 @@ export interface OfflineDownload {
   code: string | null;
 }
 
+export interface WordRequest {
+  /** Up to 255 bytes. */
+  word: string;
+  /** BCP 47, as `to`. */
+  from: string;
+  to: string;
+  /** The translated sentence, to point out the sense it used. */
+  translation: string | null;
+}
+
+export interface DictionaryInfo {
+  id: string;
+  name: string;
+  license: string | null;
+  /** The site it comes from. */
+  url: string | null;
+  from: string;
+  to: string;
+  words: number;
+  enabled: boolean;
+  /** It came with the package of the offline translator, not from the user. */
+  ours: boolean;
+}
+
+export interface DictionaryStore {
+  /** The imported dictionaries first. More than one item for a dictionary when the word is also a form of another. */
+  lookUpWord(request: WordRequest): Promise<WordSenses[]>;
+  /** In the order they answer. */
+  listDictionaries(): Promise<DictionaryInfo[]>;
+  /** The user chooses the file in the system's window. `false` when nothing was chosen. */
+  importDictionary(from: string, to: string): Promise<boolean>;
+  /** Only an imported one. */
+  removeDictionary(id: string): Promise<void>;
+  setDictionaryEnabled(id: string, enabled: boolean): Promise<AppSnapshot>;
+}
+
 export interface TranslationStore {
   /** Refused with `translation_outdated` when another translator was chosen meanwhile. */
   translate(request: TranslationRequest): Promise<Translated>;
@@ -94,6 +138,8 @@ export interface TranslationStore {
   /** `acceptOnline`: the user has just accepted the notice. Without it, the first online choice is refused with `online_notice_needed`. */
   setTranslator(translator: TranslatorId, acceptOnline: boolean): Promise<AppSnapshot>;
   setTranslationHover(on: boolean): Promise<AppSnapshot>;
+  /** `null` follows the language of the menus. */
+  setTranslationTarget(target: string | null): Promise<AppSnapshot>;
   listOfflinePackages(): Promise<OfflinePackageInfo[]>;
   /** Resolves when it starts. The rest comes through `subscribeOfflineDownload`. */
   downloadOfflinePackage(id: string): Promise<void>;

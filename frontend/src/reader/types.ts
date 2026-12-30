@@ -68,10 +68,14 @@ export interface BookSelection {
   text: string;
   /** PDF only: the same with its line breaks, where words are cut. */
   lines?: string;
+  /** The sentence around where it starts, cut out of the page when asked. */
+  sentence?: () => string;
   /** PDF only: what the file says is printed on its first and last sheets. */
   printed?: PrintedPages;
   /** Where its end is on the app's screen. */
   rect: DOMRect;
+  /** All of it that is on the app's screen. */
+  area?: DOMRect;
   /** Dragged over or picked with Shift, and already released: the marker mode paints it. */
   markable?: boolean;
   /** One per gesture: true while no other press or key selection came after it. */
@@ -159,6 +163,8 @@ export interface BookViewProps {
   onExternalLink(href: string): void;
   highlights: Highlight[];
   notes: BookNote[];
+  /** The saved words to underline, and what a click on one does. */
+  vocabulary?: { words: readonly string[]; onWord(word: string, rect: DOMRect): void };
   /** Once the user finishes selecting, and null when nothing is selected anymore. */
   onSelection(selection: BookSelection | null): void;
   /** A link inside the book is about to be followed. */

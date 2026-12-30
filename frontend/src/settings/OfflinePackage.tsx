@@ -27,8 +27,9 @@ export function OfflinePackage({ packages, error, onDownload, onCancel, onRemove
     await onRemove(id);
     setRemoving(null);
   };
-  const hint = ({ size, installed, available }: OfflinePackageInfo) => {
+  const hint = ({ size, missing, installed, available }: OfflinePackageInfo) => {
     if (installed) return `${t.packageInstalled} · ${megabytes.format(size / 1e6)}`;
+    if (available && missing < size) return t.packageMissing.replace("{size}", megabytes.format(Math.max(1, missing / 1e6)));
     return available ? megabytes.format(size / 1e6) : t.translatorUnavailable;
   };
 
@@ -41,10 +42,13 @@ export function OfflinePackage({ packages, error, onDownload, onCancel, onRemove
           ) : one.installed ? (
             <Button onClick={() => setRemoving(one.id)}>{t.packageRemove}</Button>
           ) : (
-            <Button disabled={!one.available} onClick={() => void onDownload(one.id)}>
-              <DownloadIcon />
-              {t.packageDownload}
-            </Button>
+            <div className="flex items-center gap-2">
+              {one.missing < one.size && <Button onClick={() => setRemoving(one.id)}>{t.packageRemove}</Button>}
+              <Button disabled={!one.available} onClick={() => void onDownload(one.id)}>
+                <DownloadIcon />
+                {t.packageDownload}
+              </Button>
+            </div>
           )}
         </SettingsRow>
       ))}

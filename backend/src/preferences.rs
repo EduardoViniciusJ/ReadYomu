@@ -1,6 +1,7 @@
 //! Interface preferences, kept in `preferences.json` in the app data folder.
 
 use std::{
+    collections::BTreeSet,
     fs::{self, File},
     io::{self, Read, Write},
     path::{Path, PathBuf},
@@ -41,6 +42,8 @@ pub struct Preferences {
     pub terminal_font_size: TerminalFontSize,
     /// Who translates, and whether the notice about it was accepted.
     pub translation: TranslationSettings,
+    /// The ids of the dictionaries the user turned off.
+    pub dictionaries_off: BTreeSet<String>,
 }
 
 impl Default for Preferences {
@@ -59,6 +62,7 @@ impl Default for Preferences {
             ui_scale: UiScale::default(),
             terminal_font_size: TerminalFontSize::default(),
             translation: TranslationSettings::default(),
+            dictionaries_off: BTreeSet::new(),
         }
     }
 }
@@ -78,7 +82,8 @@ impl From<&AppSnapshot> for Preferences {
             marker_color: snapshot.marker_color,
             ui_scale: snapshot.ui_scale,
             terminal_font_size: snapshot.terminal_font_size,
-            translation: snapshot.translation,
+            translation: snapshot.translation.clone(),
+            dictionaries_off: snapshot.dictionaries_off.clone(),
         }
     }
 }
@@ -192,7 +197,9 @@ mod tests {
                 translator: TranslatorId::Google,
                 online_notice_seen: true,
                 hover: false,
+                target: None,
             },
+            dictionaries_off: ["en-pt".to_owned()].into(),
         }
     }
 
@@ -231,6 +238,7 @@ mod tests {
                 "terminal_font_size": 18,
                 "marker_color": "yellow",
                 "translation": { "translator": "google", "onlineNoticeSeen": true, "hover": false },
+                "dictionaries_off": ["en-pt"],
                 "speech": { "rate": 150, "voices": { "en": "A voice" } },
                 "comfort": {
                     "ruler": { "enabled": true, "height": 48 },
@@ -389,7 +397,7 @@ mod tests {
     #[test]
     fn oversized_file_uses_the_defaults() {
         let dir = TempDir::new("oversized");
-        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ui_scale": 125, "terminal_font_size": 18, "translation": { "translator": "google", "onlineNoticeSeen": true, "hover": false }, "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } }, "comfort": { "ruler": { "enabled": true, "height": 48 }, "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 }, "rest": { "enabled": true, "minutes": 45 } } }"#;
+        let valid = r#"{ "ui_language": "en", "ui_theme": "light", "daily_goal_minutes": 20, "terminal_notice_seen": true, "check_updates": false, "ui_scale": 125, "terminal_font_size": 18, "translation": { "translator": "google", "onlineNoticeSeen": true, "hover": false }, "dictionaries_off": ["en-pt"], "ai": { "last": "codex", "paths": { "claude": "/opt/claude" } }, "speech": { "rate": 150, "voices": { "en": "A voice" } }, "comfort": { "ruler": { "enabled": true, "height": 48 }, "warm": { "mode": "schedule", "from": 1320, "to": 360, "intensity": 40 }, "rest": { "enabled": true, "minutes": 45 } } }"#;
         let padded = |size: u64| format!("{valid:<width$}", width = size as usize);
         assert_eq!(load_text(&dir, &padded(MAX_BYTES)), changed());
         assert_eq!(

@@ -66,6 +66,7 @@ impl Translator for FakeEngine {
             text: format!("<{}>", request.text),
             senses: None,
             detected: None,
+            pronunciation: None,
         })
     }
 }

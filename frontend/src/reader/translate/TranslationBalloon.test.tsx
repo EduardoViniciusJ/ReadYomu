@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppSnapshot } from "../../contracts";
 import { type MessageKey, messages } from "../../i18n";
@@ -18,10 +18,10 @@ const SENSES: WordSenses = {
   chosen: null,
 };
 
-async function show(answer: Partial<Answer>, { sameLanguage = false, onlineNoticeSeen = true } = {}) {
-  const calls = { onStay: vi.fn(), onOut: vi.fn(), onClose: vi.fn(), onPackage: vi.fn() };
+async function show(answer: Partial<Answer>, { sameLanguage = false, onlineNoticeSeen = true, found = [] as WordSenses[], save = null as ReactNode } = {}) {
+  const calls = { onStay: vi.fn(), onOut: vi.fn(), onClose: vi.fn(), onPackage: vi.fn(), onOpenLink: vi.fn() };
   const retry = vi.fn();
-  const full: Answer = { text: "", pending: false, error: null, translator: null, skipped: [], senses: null, retry, ...answer };
+  const full: Answer = { text: "", pending: false, error: null, translator: null, skipped: [], retry, ...answer };
   const backend = {
     listTranslators: async () => (["offline", "google", "bing"] as const).map((id) => ({ id, state: "ready" as const, from: [], to: [], detects: false })),
     setTranslator: vi.fn(async () => ({}) as AppSnapshot),
@@ -29,12 +29,12 @@ async function show(answer: Partial<Answer>, { sameLanguage = false, onlineNotic
   function Host() {
     const [asking, onAsking] = useState(false);
     return (
-      <TranslationBalloon answer={full} sameLanguage={sameLanguage} rect={RECT} to="pt-BR" backend={backend} saved={{ translator: "offline", onlineNoticeSeen, hover: true }} asking={asking} onAsking={onAsking} t={t} {...calls} />
+      <TranslationBalloon answer={full} found={found} sameLanguage={sameLanguage} rect={RECT} to="pt-BR" backend={backend} saved={{ translator: "offline", onlineNoticeSeen, hover: true }} save={save} asking={asking} onAsking={onAsking} t={t} {...calls} />
     );
   }
   render(<Host />);
   await act(async () => {});
-  return { ...calls, retry, balloon: screen.getByRole("dialog", { name: t.translation }), list: () => screen.getByRole("combobox") };
+  return { ...calls, retry, balloon: screen.getByRole("dialog", { name: t.translation }), list: () => screen.getByRole("combobox"), enter: () => fireEvent.mouseMove(screen.getByRole("dialog", { name: t.translation })) };
 }
 
 const failed = (code: string) => ({ translator: "google" as const, code });
@@ -50,9 +50,10 @@ describe("TranslationBalloon", () => {
     ["a text too long", { error: "translation_too_long" }, ["errorTranslationTooLong"], null],
     ["anything else", { error: "unexpected" }, ["balloonFailed"], "updateRetry"],
   ])("explains %s", async (_name, answer, texts, action) => {
-    const { balloon } = await show(answer);
+    const { balloon, enter } = await show(answer);
     for (const text of texts) expect(balloon.textContent).toContain(t[text]);
     expect(screen.queryAllByRole("button").map(({ textContent }) => textContent)).toEqual(action ? [t[action]] : []);
+    enter();
     // Whatever happens, another translator can be chosen.
     expect(screen.getByRole("combobox", { name: t.translator })).toBeTruthy();
   });
@@ -62,8 +63,29 @@ describe("TranslationBalloon", () => {
     expect(balloon.textContent).toContain("Uma estrada.");
     expect(balloon.querySelector("dl")).toBeNull();
     cleanup();
-    const later = await show({ text: "Uma estrada.", translator: "google", senses: SENSES });
-    expect(later.balloon.querySelector("dl")?.textContent).toBe("nounestrada");
+    const later = await show({ text: "Uma estrada.", translator: "google" }, { found: [SENSES] });
+    expect(later.balloon.querySelector("dl")?.textContent).toBe("noun: estrada");
+  });
+
+  it("shows who translates and the button that keeps the word only to who comes to it", async () => {
+    const { balloon, enter } = await show({ translator: "google" }, { found: [SENSES], save: <button type="button">keep</button> });
+    const controls = () => [screen.queryByRole("combobox"), screen.queryByRole("button", { name: "keep" })].filter(Boolean).length;
+    expect(controls()).toBe(0);
+    expect(balloon.textContent).toContain(t.sensesFrom);
+    enter();
+    expect(controls()).toBe(2);
+    fireEvent.mouseLeave(balloon);
+    expect(controls()).toBe(0);
+  });
+
+  it("does not take growing under a still mouse for the mouse coming", async () => {
+    const { balloon, onStay, onOut } = await show({ text: "Oi." });
+    fireEvent.mouseEnter(balloon);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    // Back in its place, it is not left either: that would close it.
+    fireEvent.mouseLeave(balloon);
+    expect(onOut).not.toHaveBeenCalled();
+    expect(onStay).not.toHaveBeenCalled();
   });
 
   it("writes the translation as text, never as markup", async () => {
@@ -83,7 +105,8 @@ describe("TranslationBalloon", () => {
   });
 
   it("says that the text is already in the language, with nothing to choose", async () => {
-    const { balloon } = await show({}, { sameLanguage: true });
+    const { balloon, enter } = await show({}, { sameLanguage: true });
+    enter();
     expect(balloon.textContent).toContain(t.balloonSameLanguage);
     expect(screen.queryByRole("combobox")).toBeNull();
   });
@@ -95,26 +118,43 @@ describe("TranslationBalloon", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("stays when the mouse comes back after a list kept it", async () => {
+    const { balloon, list, onStay } = await show({ text: "Oi." });
+    fireEvent.mouseMove(balloon);
+    act(() => list().focus());
+    fireEvent.mouseLeave(balloon);
+    act(() => list().blur());
+    onStay.mockClear();
+    // The close that leaving the text started has to be cancelled.
+    fireEvent.mouseMove(balloon);
+    expect(onStay).toHaveBeenCalled();
+  });
+
   it("stays while the user chooses in the list, and closes when the mouse only leaves", async () => {
     const { balloon, list, onStay, onOut } = await show({ text: "Oi." });
-    fireEvent.mouseEnter(balloon);
-    expect(onStay).toHaveBeenCalledOnce();
+    fireEvent.mouseMove(balloon);
+    expect(onStay).toHaveBeenCalled();
     fireEvent.mouseLeave(balloon);
     expect(onOut).toHaveBeenCalledOnce();
+    fireEvent.mouseMove(balloon);
     act(() => list().focus());
     fireEvent.mouseLeave(balloon);
     expect(onOut).toHaveBeenCalledOnce();
+    // The list is still open.
+    expect(list()).toBeTruthy();
   });
 
   it("gives the arrows back to the book after a choice", async () => {
-    const { list } = await show({ text: "Oi." });
+    const { list, enter } = await show({ text: "Oi." });
+    enter();
     act(() => list().focus());
     await act(async () => void fireEvent.change(list(), { target: { value: "google" } }));
     expect(document.activeElement).toBe(document.body);
   });
 
   it("stays under the notice of the first online translator", async () => {
-    const { list, onClose } = await show({ text: "Oi." }, { onlineNoticeSeen: false });
+    const { list, onClose, enter } = await show({ text: "Oi." }, { onlineNoticeSeen: false });
+    enter();
     fireEvent.change(list(), { target: { value: "google" } });
     const dialog = screen.getByRole("alertdialog");
     act(() => void window.dispatchEvent(new Event("blur")));

@@ -1,6 +1,7 @@
-//! The language to read a book aloud in: samples of its text for the domain rule.
+//! The language a book is in, to read it aloud and to translate it: the one the user
+//! said or, from samples of its text, the one of the domain rule.
 
-use crate::store::{Store, StoreError};
+use crate::store::{Book, Store, StoreError};
 
 /// Book ids are UUIDs; anything much longer is not one.
 const MAX_BOOK_ID_LEN: usize = 64;
@@ -52,6 +53,31 @@ fn sample_at<'a>(texts: &[(&'a str, usize)], mut position: usize) -> Option<&'a 
 
 /// The primary tag of the book's language, or the stable code of why not.
 pub fn book_language(store: &Store, book_id: &str) -> Result<Option<String>, &'static str> {
+    let book = known_book(store, book_id)?;
+    let chosen = store.library.book_language_choice(&book.id);
+    if let Some(chosen) = chosen.map_err(|error| error.code())? {
+        return Ok(Some(chosen));
+    }
+    let segments = store.content.segments(&book.id);
+    let segments = segments.map_err(|error| error.code())?;
+    let texts: Vec<&str> = segments.iter().map(|s| s.text.as_str()).collect();
+    let declared = book.language.as_deref();
+    Ok(readyomu_domain::book_language(declared, &samples(&texts)))
+}
+
+/// Keeps what the user says the book is in, already checked; `None` forgets it.
+pub fn choose_book_language(
+    store: &Store,
+    book_id: &str,
+    language: Option<&str>,
+) -> Result<(), &'static str> {
+    let book = known_book(store, book_id)?;
+    let saved = store.library.set_book_language_choice(&book.id, language);
+    saved.map_err(|error| error.code())
+}
+
+/// A book that is in the library.
+fn known_book(store: &Store, book_id: &str) -> Result<Book, &'static str> {
     if book_id.len() > MAX_BOOK_ID_LEN {
         return Err(StoreError::NotFound.code());
     }
@@ -59,11 +85,7 @@ pub fn book_language(store: &Store, book_id: &str) -> Result<Option<String>, &'s
     if book.removed {
         return Err(StoreError::NotFound.code());
     }
-    let segments = store.content.segments(&book.id);
-    let segments = segments.map_err(|error| error.code())?;
-    let texts: Vec<&str> = segments.iter().map(|s| s.text.as_str()).collect();
-    let declared = book.language.as_deref();
-    Ok(readyomu_domain::book_language(declared, &samples(&texts)))
+    Ok(book)
 }
 
 #[cfg(test)]

@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod bridge;
+pub mod dictionaries;
 pub mod http_server;
 pub mod translators;
 

@@ -1,11 +1,10 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Translated, TranslationRequest, TranslatorId, WordSenses } from "../../translation/contracts";
+import type { Translated, TranslationRequest, TranslatorId } from "../../translation/contracts";
 import { type Asked, useAnswer } from "./useAnswer";
 
 afterEach(cleanup);
 
-const SENSES: WordSenses = { word: "road", base: null, credit: { name: "Google", license: null, url: null }, entries: [], chosen: null };
 const answer = (text: string, more: Partial<Translated> = {}): Translated => ({ text, senses: null, from: "en", to: "pt-BR", translator: "google", skipped: [], ...more });
 
 /** A translator that answers when the test says so. */
@@ -25,8 +24,7 @@ function translator() {
   };
 }
 
-const ONE: Asked = { sentences: ["One road."], word: null, from: "en", to: "pt-BR" };
-const WORD: Asked = { ...ONE, word: "road" };
+const ONE: Asked = { sentences: ["One road."], from: "en", to: "pt-BR" };
 
 function show(asked: Asked | null, chosen: TranslatorId = "google") {
   const backend = translator();
@@ -47,17 +45,15 @@ describe("useAnswer", () => {
     expect(show(null).asked()).toEqual([]);
   });
 
-  it("does not ask again for the same sentence, on another word or back to it", async () => {
-    const { ask, asked, reply, now } = show(WORD);
+  it("does not ask again for the same sentence, or back to it", async () => {
+    const { ask, asked, reply, now } = show(ONE);
     await reply("One road.", answer("Uma estrada."));
-    await reply("road", answer("estrada", { senses: SENSES }));
-    expect(now().senses).toEqual(SENSES);
-    ask({ ...ONE, word: "One" });
-    expect(now()).toMatchObject({ text: "Uma estrada.", senses: null });
+    ask({ ...ONE, sentences: ["One road."] });
+    expect(now().text).toBe("Uma estrada.");
     ask({ ...ONE, sentences: ["Two roads."] });
-    ask(WORD);
-    expect(now()).toMatchObject({ text: "Uma estrada.", senses: SENSES });
-    expect(asked()).toEqual(["sentence: One road.", "word: road", "word: One", "sentence: Two roads."]);
+    ask(ONE);
+    expect(now().text).toBe("Uma estrada.");
+    expect(asked()).toEqual(["sentence: One road.", "sentence: Two roads."]);
   });
 
   it("throws away an answer that came late", async () => {
@@ -67,29 +63,6 @@ describe("useAnswer", () => {
     expect(now()).toMatchObject({ text: "", pending: true });
     await reply("Two roads.", answer("Duas estradas."));
     expect(now().text).toBe("Duas estradas.");
-  });
-
-  it("asks for the senses only after the sentence, and only the chosen translator that has them", async () => {
-    const { ask, asked, reply } = show(WORD);
-    expect(asked()).toEqual(["sentence: One road."]);
-    await reply("One road.", answer("Uma estrada."));
-    expect(asked()).toEqual(["sentence: One road.", "word: road"]);
-    for (const other of ["bing", "offline"] as const) {
-      ask(WORD, other);
-      await reply("One road.", answer("Uma rua.", { translator: other }));
-      expect(asked().at(-1)).toBe("sentence: One road.");
-    }
-  });
-
-  it("has no senses, and no error, when they fail or come from another translator", async () => {
-    const { reply, fail, now, ask } = show(WORD);
-    await reply("One road.", answer("Uma estrada."));
-    await fail("road", "translator_blocked");
-    expect(now()).toMatchObject({ text: "Uma estrada.", senses: null, error: null });
-    ask({ ...ONE, word: "One" });
-    // The model alone gets a word wrong too often to pass for a sense.
-    await reply("One", answer("Um", { translator: "offline", skipped: [{ translator: "google", code: "translator_unavailable" }] }));
-    expect(now()).toMatchObject({ text: "Uma estrada.", senses: null, error: null });
   });
 
   it("says why it failed, and tries again", async () => {

@@ -78,6 +78,11 @@ function open(chapters: string[], places: Places = epubPlaces, format: "epub" | 
       await vi.waitFor(() => expect(listeners.onSelection).toHaveBeenCalled());
       return listeners.onSelection.mock.calls[0]?.[0];
     },
+    /** Another chapter, not yet told to the annotations. */
+    turn: (index: number) => {
+      shown = { index, doc: parse(index), overlayer };
+      annotations.watch(shown.doc);
+    },
     painted: () => overlayer.add.mock.calls.map(([id]) => id),
   };
 }
@@ -100,6 +105,16 @@ const ONE = `<body><h1>Um</h1><p>A avó disse: “coração 👩‍👩‍👧 a
 const TWO = `<body><h1>Dois</h1><p>Outro capítulo, com outras palavras dentro.</p></body>`;
 
 describe("EpubAnnotations", () => {
+  it("tells where a selection ends and all it takes of the screen", async () => {
+    const { select } = open([ONE, TWO]);
+    Range.prototype.getClientRects = function (this: Range) {
+      return [this.toString().includes("mar") ? new DOMRect(100, 40, 60, 20) : new DOMRect(120, 10, 200, 20)] as unknown as DOMRectList;
+    };
+    const { rect, area } = await select("aberto", "O mar");
+    expect(rect).toMatchObject({ left: 100, top: 40, width: 60, height: 20 });
+    expect(area).toMatchObject({ left: 100, top: 10, width: 220, height: 50 });
+  });
+
   it("tells the place, the text and what is around a selection", async () => {
     const { select } = open([ONE, TWO]);
     const { place, text } = await select("coração 👩‍👩‍👧 aberto");
@@ -404,5 +419,47 @@ describe("the highlight jumped to", () => {
     expect(overlayer.add).not.toHaveBeenCalled();
     go(1);
     expect(framed(overlayer)).toBe(true);
+  });
+});
+
+describe("a saved word", () => {
+  const onWord = vi.fn();
+
+  beforeEach(() => onWord.mockClear());
+
+  /** A click where jsdom puts every text: from 100 to 150 across, 10 to 30 down. */
+  function click(at: { x: number; y: number }, words: string[]) {
+    Range.prototype.getClientRects = () => [{ left: 100, right: 150, top: 10, bottom: 30, width: 50, height: 20 }] as unknown as DOMRectList;
+    const book = open([ONE, TWO]);
+    Object.assign(book.listeners, { vocabulary: { words, onWord } });
+    book.annotations.paintWords();
+    book.doc().body.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: at.x, clientY: at.y }));
+    return book;
+  }
+
+  it("tells the word clicked, and the click does nothing else", () => {
+    const { onEmptyClick } = click({ x: 120, y: 20 }, ["mar"]);
+    expect(onWord).toHaveBeenCalledWith("mar", expect.anything());
+    expect(onEmptyClick).not.toHaveBeenCalled();
+  });
+
+  it("leaves a click beside it to the page", () => {
+    const { onEmptyClick } = click({ x: 400, y: 20 }, ["mar"]);
+    expect(onWord).not.toHaveBeenCalled();
+    expect(onEmptyClick).toHaveBeenCalled();
+  });
+
+  it("underlines a new chapter also when the highlights arrive first", () => {
+    const book = open([ONE, TWO]);
+    const getClientRects = () => [{ left: 100, right: 150, top: 10, bottom: 30, width: 50, height: 20 }] as unknown as DOMRectList;
+    Range.prototype.getClientRects = getClientRects;
+    Object.assign(book.listeners, { vocabulary: { words: ["capítulo"], onWord } });
+    book.annotations.moved();
+    // The chapter changes, and the highlights are told before the place.
+    book.turn(1);
+    book.annotations.update([], []);
+    book.annotations.moved();
+    book.doc().body.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 120, clientY: 20 }));
+    expect(onWord).toHaveBeenCalledWith("capítulo", expect.anything());
   });
 });

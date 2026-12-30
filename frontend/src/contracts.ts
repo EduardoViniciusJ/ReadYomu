@@ -1,6 +1,7 @@
 // Mirrors the types the Rust side sends (crates/domain and backend/src/ipc.rs).
 
-import type { TranslationSettings, TranslationStore } from "./translation/contracts";
+import type { DictionaryStore, TranslationSettings, TranslationStore } from "./translation/contracts";
+import type { VocabularyStore } from "./vocabulary/contracts";
 
 export type UiLanguage = "pt-BR" | "en";
 export type UiTheme = ShownTheme | "system";
@@ -94,6 +95,8 @@ export interface AppSnapshot {
   terminalFontSize: number;
   /** Who translates. */
   translation: TranslationSettings;
+  /** The ids of the dictionaries that do not answer. */
+  dictionariesOff: string[];
 }
 
 /** A part of the settings screen that can go back to its defaults. */
@@ -184,6 +187,8 @@ export interface BookSummary {
   importedAt: number;
   /** PDF only. */
   pageCount: number | null;
+  /** The import kept a picture: the cover of the EPUB or the first page of the PDF. */
+  hasCover?: boolean;
 }
 
 /** A file inside a book: for an EPUB, an entry of the ZIP. */
@@ -883,7 +888,7 @@ export interface CitationStore {
   formatCitation(bookId: string, request: CitationRequest): Promise<Citation>;
 }
 
-export interface Backend extends CitationStore, ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks, TranslationStore {
+export interface Backend extends CitationStore, ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks, TranslationStore, DictionaryStore, VocabularyStore {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;
@@ -892,6 +897,8 @@ export interface Backend extends CitationStore, ReadingTime, AnnotationStore, Co
   setSpeechSettings(settings: SpeechSettings): Promise<AppSnapshot>;
   /** The primary tag (`en`, `pt`) of a book's language, from its text or its file; null when unknown. */
   getBookLanguage(bookId: string): Promise<string | null>;
+  /** Keeps the language the user says the book is in; `null` goes back to the one of its text. Answers the one in use. */
+  setBookLanguage(bookId: string, language: string | null): Promise<string | null>;
   /** The voices whose gender the system knows, by name. */
   getVoiceGenders(): Promise<Record<string, VoiceGender>>;
   setComfortSettings(settings: ComfortSettings): Promise<AppSnapshot>;
@@ -923,6 +930,8 @@ export interface Backend extends CitationStore, ReadingTime, AnnotationStore, Co
   readBookFile(bookId: string, path: string): Promise<ArrayBuffer>;
   /** Bytes `[begin, end)` of a single-file book (the PDF view reads this way). */
   readBookRange(bookId: string, begin: number, end: number): Promise<ByteRange>;
+  /** PNG, JPEG, WebP or GIF. */
+  readBookCover(bookId: string): Promise<ArrayBuffer>;
   getReadingPosition(bookId: string): Promise<ReadingPosition | null>;
   saveReadingPosition(bookId: string, position: ReadingStep): Promise<void>;
   /** The user says everything up to the saved position was read (no spoilers). */

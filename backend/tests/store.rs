@@ -158,7 +158,8 @@ fn version_1_rows(path: &Path) -> Vec<String> {
     ] {
         let mut statement = conn.prepare(&format!("SELECT * FROM {table}")).unwrap();
         let names = statement.column_names().enumerate();
-        let first = names.filter(|(_, name)| !["counted_progress", "x"].contains(name));
+        let first =
+            names.filter(|(_, name)| !["counted_progress", "x", "source_language"].contains(name));
         let columns: Vec<_> = first.map(|(i, _)| i).collect();
         let mut found = statement.query([]).unwrap();
         while let Some(row) = found.next().unwrap() {
@@ -220,7 +221,7 @@ fn version_4_library_drops_the_no_spoiler_column_with_a_backup() {
     assert_eq!(store.library.book("book").unwrap().title, "Dom Casmurro");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 19);
+    assert_eq!(user_version(&conn), 21);
     assert!(!has_column(&conn, "books", "no_spoiler"));
     let backup = Connection::open(dir.join("backups/readyomu-v4.db")).unwrap();
     let kept: (String, bool) = backup
@@ -236,7 +237,7 @@ fn a_new_library_has_no_no_spoiler_column() {
     let dir = data_dir("new-v5");
     drop(Store::open(&dir).unwrap());
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 19);
+    assert_eq!(user_version(&conn), 21);
     assert!(!has_column(&conn, "books", "no_spoiler"));
 }
 
@@ -268,7 +269,7 @@ fn version_7_library_gets_the_canvas_with_a_backup() {
     assert_eq!(store.library.note("note").unwrap().body, "Minha nota");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 19);
+    assert_eq!(user_version(&conn), 21);
     for table in ["canvas_nodes", "canvas_edges", "canvas_backgrounds"] {
         assert!(has_column(&conn, table, "book_id"), "{table}");
     }
@@ -326,11 +327,11 @@ fn version_9_library_without_board_colors_gets_them_and_keeps_its_cards() {
     );
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 19);
+    assert_eq!(user_version(&conn), 21);
     assert!(dir.join("backups/readyomu-v9.db").is_file());
 }
 
-/// What versions 11 to 19 bring is only added next to what was there: new tables, and
+/// What versions 11 to 20 bring is only added next to what was there: new tables, and
 /// new columns after the ones the cards had.
 #[test]
 fn version_10_changes_nothing_in_a_library_with_board_colors() {
@@ -354,11 +355,11 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
     assert_eq!(store.library.canvas_nodes("book").unwrap().len(), 1);
     drop(store);
     let conn = Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(user_version(&conn), 19);
-    let mut after = schema(&conn);
+    assert_eq!(user_version(&conn), 21);
+    let mut after = without_book_language(schema(&conn));
     // The memory of version 14, the passages read of version 15, the edits of the AI of
     // version 16 and the names of the colors of version 17 have their own tests
-    // (`memory.rs`, `study.rs`, `ai_edits.rs` and `color_names.rs`).
+    // (`memory.rs`, `study.rs`, `ai_edits.rs` and `color_names.rs`), as the saved words of version 20 (`vocabulary.rs`).
     let new = [
         "canvas_strokes",
         "pdf_views",
@@ -372,6 +373,7 @@ fn version_10_changes_nothing_in_a_library_with_board_colors() {
         "highlight_color_names",
         "side_places",
         "book_citation",
+        "vocab",
     ];
     after.retain(|(name, _)| !new.iter().any(|new| name.contains(new)));
     for (name, sql) in &mut after {
@@ -413,7 +415,7 @@ fn version_10_library_gets_the_drawings_with_a_backup() {
     assert_eq!(cards[0].body, "Capitu");
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 19);
+    assert_eq!(user_version(&conn), 21);
     assert!(has_column(&conn, "canvas_strokes", "book_id"));
     let backup = Connection::open(dir.join("backups/readyomu-v10.db")).unwrap();
     assert_eq!(user_version(&backup), 10);
@@ -453,7 +455,7 @@ fn version_11_library_gets_the_pages_of_the_pdfs_with_a_backup() {
     assert_eq!(store.library.pdf_view("book").unwrap(), None);
     drop(store);
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 19);
+    assert_eq!(user_version(&conn), 21);
     let strokes =
         "SELECT COUNT(*) FROM canvas_strokes WHERE id = 'stroke' AND points = '[1,2,3,4]'";
     let kept: u32 = conn.query_row(strokes, [], |row| row.get(0)).unwrap();
@@ -494,7 +496,7 @@ fn version_12_library_gets_the_pictures_with_a_backup() {
     drop(store);
     let new = ["image_id", "segment", "offset", "anchor", "shape"];
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 19);
+    assert_eq!(user_version(&conn), 21);
     assert!(has_column(&conn, "canvas_images", "book_id"));
     for column in new {
         assert!(has_column(&conn, "canvas_nodes", column), "{column}");
@@ -552,8 +554,8 @@ fn version_13_library_gets_the_memory_with_a_backup() {
     drop(store);
 
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 19);
-    let mut after = schema(&conn);
+    assert_eq!(user_version(&conn), 21);
+    let mut after = without_book_language(schema(&conn));
     let new = [
         "memor",
         "reading_passages",
@@ -562,6 +564,7 @@ fn version_13_library_gets_the_memory_with_a_backup() {
         "highlight_color_names",
         "side_places",
         "book_citation",
+        "vocab",
     ];
     after.retain(|(name, _)| !new.iter().any(|new| name.contains(new)));
     assert_eq!(after, before);
@@ -608,15 +611,16 @@ fn version_15_library_gets_the_edits_of_the_ai_with_a_backup() {
     drop(store);
 
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 19);
+    assert_eq!(user_version(&conn), 21);
     assert!(has_column(&conn, "ai_edits", "note_id"));
-    let mut after = schema(&conn);
+    let mut after = without_book_language(schema(&conn));
     let new = [
         "ai_edits",
         "sqlite_sequence",
         "highlight_color_names",
         "side_places",
         "book_citation",
+        "vocab",
     ];
     after.retain(|(name, _)| !new.iter().any(|new| name.contains(new)));
     assert_eq!(after, before);
@@ -662,14 +666,15 @@ fn version_15_library_gets_the_second_side_with_a_backup() {
     drop(store);
 
     let conn = Connection::open(&path).unwrap();
-    assert_eq!(user_version(&conn), 19);
+    assert_eq!(user_version(&conn), 21);
     let others = [
         "ai_edits",
         "sqlite_sequence",
         "highlight_color_names",
         "book_citation",
+        "vocab",
     ];
-    let (new, old): (Vec<_>, Vec<_>) = schema(&conn)
+    let (new, old): (Vec<_>, Vec<_>) = without_book_language(schema(&conn))
         .into_iter()
         .filter(|(name, _)| !others.iter().any(|other| name.contains(other)))
         .partition(|(name, _)| name.contains("side_places"));
@@ -683,6 +688,21 @@ fn version_15_library_gets_the_second_side_with_a_backup() {
     let backup = Connection::open(dir.join("backups/readyomu-v15.db")).unwrap();
     assert_eq!(user_version(&backup), 15);
     assert_eq!(schema(&backup), before);
+}
+
+/// The schema as it was before version 21 gave the books the language the user says.
+fn without_book_language(
+    mut schema: Vec<(String, Option<String>)>,
+) -> Vec<(String, Option<String>)> {
+    for (name, sql) in &mut schema {
+        if name == "books" {
+            let whole = sql.take().unwrap();
+            let old = whole.replacen(", source_language TEXT", "", 1);
+            assert_ne!(old, whole, "books got its column");
+            *sql = Some(old);
+        }
+    }
+    schema
 }
 
 /// Name, type, whether it must be there, default and place in the key, in order.

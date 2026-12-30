@@ -14,6 +14,7 @@ pub mod catalog;
 mod citation;
 mod collections;
 mod current_book;
+pub mod dictionary;
 pub mod engines;
 pub mod import;
 pub mod indexer;
@@ -40,6 +41,7 @@ mod speech_language;
 pub mod store;
 pub mod translation;
 pub mod update;
+pub mod vocabulary_export;
 mod voice_genders;
 mod whole_file;
 mod window;
@@ -69,6 +71,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::set_speech_settings,
             ipc::marker::set_marker_color,
             ipc::speech::get_book_language,
+            ipc::speech::set_book_language,
             ipc::speech::get_voice_genders,
             ipc::comfort::set_comfort_settings,
             ipc::citation::get_citation,
@@ -94,6 +97,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::list_book_files,
             ipc::read_book_file,
             ipc::read_book_range,
+            ipc::read_book_cover,
             ipc::get_reading_position,
             ipc::save_reading_position,
             ipc::mark_read_until_here,
@@ -116,6 +120,12 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::annotations::create_note,
             ipc::annotations::edit_note,
             ipc::annotations::delete_note,
+            ipc::vocabulary::save_word,
+            ipc::vocabulary::list_words,
+            ipc::vocabulary::update_word,
+            ipc::vocabulary::set_word_learned,
+            ipc::vocabulary::delete_word,
+            ipc::vocabulary::export_vocabulary,
             ipc::ai_edits::undo_note_edit,
             ipc::ai_edits::undo_highlight_edit,
             ipc::annotations::export_notes_markdown,
@@ -160,10 +170,16 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::translation::list_translators,
             ipc::translation::set_translator,
             ipc::translation::set_translation_hover,
+            ipc::translation::set_translation_target,
             ipc::offline_packages::list_offline_packages,
             ipc::offline_packages::download_offline_package,
             ipc::offline_packages::cancel_offline_download,
-            ipc::offline_packages::remove_offline_package
+            ipc::offline_packages::remove_offline_package,
+            ipc::dictionary::look_up_word,
+            ipc::dictionary::list_dictionaries,
+            ipc::dictionary::import_dictionary,
+            ipc::dictionary::remove_dictionary,
+            ipc::dictionary::set_dictionary_enabled
         ])
 }
 
@@ -185,6 +201,7 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     app.manage(agents::ProgramSearch::from_env());
     app.manage(agents::ClaudeHome::of_terminal());
     app.manage(ipc::agents::ChatStarts::default());
+    app.manage(dictionary::Dictionaries::of_app(data_dir));
     // The tests bring their own.
     if app.try_state::<translation::Translation>().is_none() {
         app.manage(translation::Translation::start(app, data_dir));

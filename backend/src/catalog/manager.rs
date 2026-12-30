@@ -131,6 +131,14 @@ impl Downloads {
             .all(|file| download::has_size(file, &dir))
     }
 
+    /// How many bytes of a package are not there.
+    pub fn missing(&self, package: &Package) -> u64 {
+        let dir = self.dir(package);
+        let files = package.files.iter();
+        let missing = files.filter(|file| !download::has_size(file, &dir));
+        missing.map(|file| file.size).sum()
+    }
+
     /// Deletes a package. Not while a download is running or a file of it is open: then
     /// the package stays whole.
     pub fn remove(&self, package: &Package) -> Result<(), PackageError> {

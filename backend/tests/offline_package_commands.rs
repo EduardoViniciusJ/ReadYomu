@@ -4,7 +4,10 @@ mod common;
 
 use std::{
     path::PathBuf,
-    sync::mpsc::{Receiver, channel},
+    sync::{
+        Arc,
+        mpsc::{Receiver, channel},
+    },
     thread,
     time::Duration,
 };
@@ -15,7 +18,10 @@ use common::{
     invoke_on,
     translators::Fakes,
 };
-use readyomu_lib::catalog::{Package, PackageFile, offline_packages};
+use readyomu_lib::{
+    catalog::{DICTIONARY_FILE, Downloads, Package, PackageFile, offline_packages},
+    engines::{OfflineSource, PackagedEngine},
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tauri::Listener;
@@ -102,6 +108,8 @@ fn info(installed: bool, progress: Value) -> Value {
         "size": MODEL.len(),
         "available": true,
         "installed": installed,
+        "missing": if installed { 0 } else { MODEL.len() },
+        "dictionary": false,
         "progress": progress
     }])
 }
@@ -258,4 +266,71 @@ fn the_real_catalog_is_fixed() {
         assert_eq!(file.url, format!("{HOME}{}", file.name));
         assert_eq!(file.license, "CC-BY-4.0");
     }
+}
+
+/// Who downloaded the package before it had a dictionary.
+#[test]
+fn a_package_without_its_dictionary_translates_and_gets_only_the_dictionary() {
+    let server = HttpServer::start();
+    let words = b"words";
+    server.serve("/model.bin", Reply::ok(MODEL));
+    server.serve("/dictionary", Reply::ok(words));
+    let mut whole = package(&server);
+    whole.files.push(PackageFile {
+        name: DICTIONARY_FILE,
+        url: server.url("/dictionary"),
+        size: words.len() as u64,
+        sha256: Sha256::digest(words)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect(),
+        license: "CC BY-SA 4.0",
+    });
+    let dir = data_dir("package-commands-dictionary");
+    let folder = dir.join("offline").join("en-pt");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("model.bin"), MODEL).unwrap();
+    let app = Fakes::default().app_with_package(&dir, whole);
+    let (sender, events) = channel();
+    app.main().listen("offline-download", move |event| {
+        let _ = sender.send(serde_json::from_str::<Value>(event.payload()).unwrap());
+    });
+
+    let list = || app.invoke("list_offline_packages", json!({})).unwrap()[0].clone();
+    assert_eq!(
+        (list()["installed"].clone(), list()["missing"].clone()),
+        (json!(false), json!(5))
+    );
+    assert_eq!(list()["dictionary"], true);
+    assert_eq!(app.invoke("translate", hi()).unwrap()["text"], "<Hi.>");
+
+    app.invoke("download_offline_package", json!({ "id": "en-pt" }))
+        .unwrap();
+    while events.recv_timeout(WAIT).expect("the download ends")["stage"] != "installed" {}
+    assert_eq!(server.paths(), ["/dictionary"]);
+    assert_eq!(
+        (list()["installed"].clone(), list()["missing"].clone()),
+        (json!(true), json!(0))
+    );
+}
+
+#[test]
+fn the_packaged_engine_needs_only_the_model() {
+    let server = HttpServer::start();
+    let mut whole = package(&server);
+    whole.files.push(PackageFile {
+        name: DICTIONARY_FILE,
+        ..whole.files[0].clone()
+    });
+    let dir = data_dir("package-engine-dictionary");
+    std::fs::create_dir_all(dir.join("en-pt")).unwrap();
+    std::fs::write(dir.join("en-pt").join("model.bin"), MODEL).unwrap();
+    let engine = PackagedEngine {
+        library: dir.join("engine"),
+        downloads: Arc::new(Downloads::new(None, &dir)),
+        package: whole,
+    };
+    assert!(engine.installed());
+    std::fs::remove_file(dir.join("en-pt").join("model.bin")).unwrap();
+    assert!(!engine.installed());
 }

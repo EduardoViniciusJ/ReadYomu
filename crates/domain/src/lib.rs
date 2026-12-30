@@ -28,6 +28,7 @@ mod state;
 pub mod stats;
 mod terminal;
 mod translation;
+mod vocabulary;
 
 pub use ai::{
     AiAction, AiAgent, AiPaths, AiSettings, CLAUDE_CONFIG_FILE, CLAUDE_GUIDE, CLAUDE_GUIDE_FILE,
@@ -99,8 +100,12 @@ pub use speech::{
 pub use state::{AppSnapshot, AppState, UiLanguage, UiTheme};
 pub use terminal::{MAX_TERMINAL_INPUT, TerminalSize, terminal_input};
 pub use translation::{
-    MAX_TRANSLATION_CHARS, TranslationSettings, TranslatorId, check_language_tag,
-    check_translation_text,
+    MAX_TRANSLATION_CHARS, TranslationSettings, TranslatorId, check_book_language,
+    check_language_tag, check_translation_text,
+};
+pub use vocabulary::{
+    Card, MAX_SENTENCE_UNITS, MAX_TRANSLATION_UNITS, MAX_WORD_UNITS, anki_file, check_sentence,
+    check_translation, check_word, word_key,
 };
 
 /// Bundle identifier. It names the user's data folder, so it must never change.

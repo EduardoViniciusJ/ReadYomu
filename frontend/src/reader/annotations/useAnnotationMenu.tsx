@@ -3,6 +3,7 @@ import type { Point } from "../../canvas/model";
 import type { BookFormat, Highlight, NotePlace } from "../../contracts";
 import type { Messages } from "../../i18n";
 import { placeKey } from "../samePlace";
+import type { SaveWord } from "../vocabulary/useSaveWord";
 import type { BookPlace, BookSelection, BookViewControls, ShownAnnotation } from "../types";
 import { AnnotationMenu, type MenuTarget } from "./AnnotationMenu";
 import type { Annotations } from "./useAnnotations";
@@ -16,6 +17,12 @@ interface Options {
   onExplain?: () => void;
   onCite?: (selection: BookSelection) => void;
   onTranslate?: (selection: BookSelection) => void;
+  /** Its translation shows without the button. */
+  translatesItself?: (selection: BookSelection) => boolean;
+  /** The menu, and the balloon that opens with it. */
+  box?: RefObject<HTMLDivElement | null>;
+  balloon?: RefObject<HTMLElement | null>;
+  saveWord?: SaveWord;
   t: Messages;
 }
 
@@ -33,7 +40,7 @@ const opening = (current: OpenMenu | null, target: MenuTarget): OpenMenu => ({
 });
 
 /** Which annotation menu is open over the book, and what opens it. */
-export function useAnnotationMenu({ annotations, controls, format, onPull, onExplain, onCite, onTranslate, t }: Options) {
+export function useAnnotationMenu({ annotations, controls, format, onPull, onExplain, onCite, onTranslate, translatesItself, box, balloon, saveWord, t }: Options) {
   const [open, setOpen] = useState<OpenMenu | null>(null);
   const show = useCallback((target: MenuTarget) => setOpen((current) => opening(current, target)), []);
 
@@ -95,12 +102,13 @@ export function useAnnotationMenu({ annotations, controls, format, onPull, onExp
     if (next) show(next);
   };
 
+  const selected = open?.target.kind === "selection" ? open.target.selection : null;
   const menu = open && (
-    <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} onPull={onPull} onExplain={explain} onCite={onCite} onTranslate={onTranslate} t={t} />
+    <AnnotationMenu key={open.turn} target={open.target} annotations={annotations} onClose={onClose} onWriting={onWriting} onPull={onPull} onExplain={explain} onCite={onCite} onTranslate={selected && translatesItself?.(selected) ? undefined : onTranslate} saveWord={saveWord} box={box} balloon={balloon} t={t} />
   );
   /** Takes the menu away, unless a note is being written in it. */
   const dismiss = () => setOpen((current) => (current?.writing ? current : null));
-  return { menu, writing: Boolean(open?.writing), onSelection, onAnnotation, writeHere, showNext, dismiss };
+  return { menu, selected, writing: Boolean(open?.writing), onSelection, onAnnotation, writeHere, showNext, dismiss };
 }
 
 const textOf = ({ place, text }: BookSelection) => (place ? placeKey(place) : text);

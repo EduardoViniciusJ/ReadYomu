@@ -2,6 +2,7 @@
 
 mod bing;
 mod google;
+mod google_senses;
 mod languages;
 mod offline;
 mod online;

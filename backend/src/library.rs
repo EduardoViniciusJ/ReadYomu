@@ -31,6 +31,7 @@ pub struct BookSummary {
     last_opened_at: Option<i64>,
     imported_at: i64,
     page_count: Option<u32>,
+    has_cover: bool,
 }
 
 impl From<Book> for BookSummary {
@@ -46,6 +47,7 @@ impl From<Book> for BookSummary {
             last_opened_at: book.last_opened_at,
             imported_at: book.created_at,
             page_count: book.page_count,
+            has_cover: book.has_cover,
         }
     }
 }

@@ -56,6 +56,7 @@ impl OnlineService for FakeService {
                 text: "Oi.".to_owned(),
                 senses: None,
                 detected: None,
+                pronunciation: None,
             }),
         }
     }

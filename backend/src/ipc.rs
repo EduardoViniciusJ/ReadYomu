@@ -10,6 +10,7 @@ pub mod citation;
 pub mod collections;
 pub mod color_names;
 pub mod comfort;
+pub mod dictionary;
 pub mod interface;
 pub mod marker;
 pub mod memory;
@@ -21,6 +22,7 @@ pub mod side_place;
 pub mod speech;
 pub mod terminal;
 pub mod translation;
+pub mod vocabulary;
 
 use std::sync::{Mutex, MutexGuard};
 
@@ -103,7 +105,8 @@ impl Controller {
                     .with_marker_color(saved.marker_color)
                     .with_ui_scale(saved.ui_scale)
                     .with_terminal_font_size(saved.terminal_font_size)
-                    .with_translation(saved.translation)
+                    .with_translation(saved.translation.clone())
+                    .with_dictionaries_off(saved.dictionaries_off.clone())
                     .with_ai(saved.ai.clone(), cfg!(windows)),
             ),
             preferences,
@@ -392,6 +395,19 @@ pub fn read_book_range<R: Runtime>(
     authorize(window.label())?;
     let library = library_dir(database.dir());
     let bytes = book_files::read_range(store(&database)?, &library, &book_id, begin, end)?;
+    Ok(Response::new(bytes))
+}
+
+/// The picture the import kept as the cover: PNG, JPEG, GIF or WebP.
+#[tauri::command(async)]
+pub fn read_book_cover<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+) -> Result<Response, CommandError> {
+    authorize(window.label())?;
+    let library = library_dir(database.dir());
+    let bytes = book_files::read_cover(store(&database)?, &library, &book_id)?;
     Ok(Response::new(bytes))
 }
 

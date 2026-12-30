@@ -121,6 +121,15 @@ export function useReadAloud(engine: SpeechEngine | null, source: () => SpeechSo
         setStatus("paused");
       },
       stop: () => end("idle"),
+      /** Something else is to be said: stops talking and waits, at the same sentence. */
+      hold() {
+        const current = session.current;
+        if (!current.cursor) return;
+        current.paused = true;
+        // A sentence still on its way is kept for later.
+        if (current.utterance) silence();
+        setStatus("paused");
+      },
       /** The user went somewhere else: stops here, and playing starts from the new place. */
       moved() {
         if (session.current.cursor) end("paused");

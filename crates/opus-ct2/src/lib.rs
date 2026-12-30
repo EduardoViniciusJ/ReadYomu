@@ -53,6 +53,7 @@ impl Translator for OpusTranslator {
             text,
             senses: None,
             detected: None,
+            pronunciation: None,
         })
     }
 }

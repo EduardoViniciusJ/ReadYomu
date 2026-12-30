@@ -1,6 +1,8 @@
 //! Translating a word or a sentence, and who does it.
 
-use readyomu_domain::{AppSnapshot, TranslatorId, check_language_tag, check_translation_text};
+use readyomu_domain::{
+    AppSnapshot, DomainError, TranslatorId, check_language_tag, check_translation_text,
+};
 use readyomu_translation::{
     Answer, Request, Scope, TextKind, TranslationError, TranslatorState, WordSenses,
 };
@@ -21,6 +23,8 @@ pub struct Translated {
     translator: TranslatorId,
     /// Who was tried before and failed, in order.
     skipped: Vec<Failed>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pronunciation: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -39,6 +43,7 @@ impl From<Answer> for Translated {
             skipped: failed.collect(),
             text: answer.translation.text,
             senses: answer.translation.senses,
+            pronunciation: answer.translation.pronunciation,
             from: answer.from,
             to: answer.to,
             translator: answer.translator,
@@ -143,6 +148,24 @@ pub fn set_translator<R: Runtime>(
     authorize(window.label())?;
     controller.update(
         |state| state.choose_translator(translator, accept_online),
+        |snapshot| emit_state(&window, snapshot),
+    )
+}
+
+/// The language to translate to; `None` follows the one of the menus.
+#[tauri::command(async)]
+pub fn set_translation_target<R: Runtime>(
+    window: WebviewWindow<R>,
+    controller: State<'_, Controller>,
+    target: Option<String>,
+) -> Result<AppSnapshot, CommandError> {
+    authorize(window.label())?;
+    let offered = |tag: &str| languages_of(TranslatorId::Google).to.contains(&tag);
+    if target.as_deref().is_some_and(|tag| !offered(tag)) {
+        return Err(DomainError::InvalidLanguageTag.into());
+    }
+    controller.update(
+        |state| state.set_translation_target(target),
         |snapshot| emit_state(&window, snapshot),
     )
 }
