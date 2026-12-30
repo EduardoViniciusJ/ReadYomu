@@ -29,7 +29,7 @@ pub const MCP_SERVER: &str = "readyomu";
 /// The ReadYomu tools that only read the user's own data. They are approved when
 /// the program starts, by name, because the session folder (and so the program's
 /// own "always allow") is new for every book.
-pub const READ_TOOLS: [&str; 9] = [
+pub const READ_TOOLS: [&str; 10] = [
     "get_current_book",
     "get_current_position",
     "read_current_page",
@@ -39,16 +39,21 @@ pub const READ_TOOLS: [&str; 9] = [
     "list_highlights",
     "list_notes",
     "read_last_session",
+    "read_canvas",
 ];
 
 /// The ReadYomu tools that write, approved the same way: they only create and edit
-/// notes and highlights of the open book. None of them deletes.
-pub const WRITE_TOOLS: [&str; 5] = [
+/// notes and highlights of the open book, and add cards and arrows to its canvas. None of
+/// them deletes.
+pub const WRITE_TOOLS: [&str; 8] = [
     "create_note",
     "edit_note",
     "create_highlight",
     "highlight_passage",
     "edit_highlight",
+    "create_canvas_card",
+    "link_canvas_cards",
+    "arrange_canvas",
 ];
 
 /// The ReadYomu tools of the memory, approved the same way. The AI saves short facts;

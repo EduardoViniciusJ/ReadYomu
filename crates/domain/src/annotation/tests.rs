@@ -295,3 +295,65 @@ fn the_same_text_may_have_other_white_space() {
     assert!(!same_text("a b", "a B"));
     assert!(!same_text("a b", "a b c"));
 }
+
+// --- T40: where a passage starts ---
+
+#[test]
+fn a_passage_starts_where_its_highlight_does() {
+    let cfi = "epubcfi(/6/4!/4/2,/1:0,/1:9)";
+    let at = Location {
+        segment: 0,
+        offset: 40,
+    };
+    for (format, anchor) in [
+        (BookFormat::Epub, HighlightAnchor::Epub { cfi: cfi.into() }),
+        (
+            BookFormat::Txt,
+            HighlightAnchor::Txt {
+                cfi: cfi.into(),
+                start: 40,
+                end: 49,
+            },
+        ),
+    ] {
+        let start = anchor.start_point().expect("a point");
+        assert_eq!(start, NoteAnchor::Text { cfi: cfi.into() }, "{format:?}");
+        assert_eq!(start.check(format, at, None), Ok(()));
+    }
+}
+
+/// The page may be shown in two halves: `x` tells which one, as in a highlight.
+#[test]
+fn a_passage_of_a_pdf_starts_at_its_first_line() {
+    let rect = |x, y| Rect {
+        x,
+        y,
+        w: 0.2,
+        h: 0.02,
+    };
+    let part = |page, rects| PagePart {
+        page,
+        start: 0,
+        end: 9,
+        rects,
+    };
+    let anchor = HighlightAnchor::Pdf {
+        parts: vec![
+            part(3, vec![rect(0.5, 0.25), rect(0.1, 0.3)]),
+            part(4, vec![rect(0.1, 0.0)]),
+        ],
+    };
+    let start = anchor.start_point().expect("a point");
+    let expected = NoteAnchor::Pdf {
+        page: 3,
+        y: 0.25,
+        x: Some(0.6),
+    };
+    assert_eq!(start, expected);
+    let at = Location {
+        segment: 3,
+        offset: 250,
+    };
+    assert_eq!(start.check(BookFormat::Pdf, at, Some(5)), Ok(()));
+    assert_eq!(HighlightAnchor::Pdf { parts: vec![] }.start_point(), None);
+}

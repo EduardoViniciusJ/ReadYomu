@@ -1,5 +1,6 @@
-//! `highlight_passage` (T67): the app finds the passage in the text of the open book,
-//! the window says where it is on the page, and only a checked place is saved.
+//! `highlight_passage` (T67), and the passage a card of the canvas leads to (T40): the
+//! app finds it in the text of the open book, the window says where it is on the page, and
+//! only a checked place is saved.
 
 use std::{
     collections::HashMap,
@@ -37,7 +38,7 @@ const NOT_RESPONDING: &str = "reader_not_responding";
 /// Other passages wait for their places.
 const BUSY: &str = "reader_busy";
 /// The pages of the book are fixed, and the reader draws no highlights on them.
-const NOT_HIGHLIGHTABLE: &str = "book_not_highlightable";
+pub const NOT_HIGHLIGHTABLE: &str = "book_not_highlightable";
 /// What the window answers in such a book, instead of a place.
 const FIXED_LAYOUT: &str = "fixed_layout";
 
@@ -109,6 +110,7 @@ pub struct Window<'a> {
 }
 
 /// The arguments of the tool, but for the book.
+#[derive(Default)]
 pub struct Wanted {
     pub text: Option<String>,
     pub until: Option<String>,
@@ -117,6 +119,14 @@ pub struct Wanted {
     pub occurrence: Option<u32>,
     pub color: Option<String>,
     pub note: Option<String>,
+}
+
+/// What came of looking for a passage.
+pub enum Located {
+    /// Checked, in the open book.
+    At(Box<Passage>),
+    /// The text is in many places: what the AI is told, to choose one.
+    Repeated(Value),
 }
 
 pub fn highlight(
@@ -131,17 +141,30 @@ pub fn highlight(
     let color = color.unwrap_or(HighlightColor::Yellow);
     let note = wanted.note.as_deref();
     note.map(check_text).transpose()?;
+    match locate(reading, current, window, wanted)? {
+        Located::At(passage) => save(reading, &passage, color, note),
+        Located::Repeated(places) => Ok(places),
+    }
+}
+
+/// Finds the passage in the text and asks the window for its place on the page.
+pub fn locate(
+    reading: &Reading,
+    current: &CurrentBook,
+    window: &Window,
+    wanted: &Wanted,
+) -> Answer<Located> {
     let spans = find(reading, wanted)?;
     let span = match (spans.as_slice(), wanted.occurrence) {
         ([], _) => return Err(NOT_FOUND),
         (all, Some(number)) => *nth(all, number).ok_or(OCCURRENCE_NOT_FOUND)?,
         ([only], None) => *only,
-        (all, None) => return repeated(reading, all),
+        (all, None) => return repeated(reading, all).map(Located::Repeated),
     };
     let target = Target::new(reading, span)?;
     let passage = place(reading, window, &target)?;
-    still_open(current, book_id)?;
-    save(reading, &passage, color, note)
+    still_open(current, &reading.book.id)?;
+    Ok(Located::At(Box::new(passage)))
 }
 
 fn nth(spans: &[TextSpan], number: u32) -> Option<&TextSpan> {

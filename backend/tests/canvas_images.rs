@@ -561,7 +561,10 @@ fn each_kind_of_card_has_only_what_it_shows() {
             json!({ "kind": "shape", "shape": "ellipse", "place": text_place() }),
         ),
         (&epub, json!({ "kind": "text", "shape": "ellipse" })),
-        (&epub, json!({ "kind": "text", "place": text_place() })),
+        // A text may have a place of its book, but not of another format.
+        (&epub, json!({ "kind": "text", "place": pdf_place(0) })),
+        (&pdf, json!({ "kind": "text", "place": text_place() })),
+        (&epub, json!({ "kind": "group", "place": text_place() })),
         (&epub, json!({ "kind": "page", "body": "x" })),
         // The photo is only of a PDF, whose page has no text here.
         (
@@ -580,13 +583,35 @@ fn each_kind_of_card_has_only_what_it_shows() {
         (&epub, json!({ "kind": "image", "imageId": "../x" })),
     ] {
         let result = board.save(json!({ "nodes": [node(bad.clone())] }));
-        assert_eq!(result, code("invalid_value"), "{bad}");
+        let misplaced = bad["kind"] == "text" && !bad["place"].is_null();
+        let refused = if misplaced {
+            "invalid_anchor"
+        } else {
+            "invalid_value"
+        };
+        assert_eq!(result, code(refused), "{bad}");
     }
     let long = shape("ellipse", &"a".repeat(32_001));
     let result = epub.save(json!({ "nodes": [long] }));
     assert_eq!(result, code("canvas_text_too_long"));
     assert_eq!(epub.nodes(), json!([]));
     assert_eq!(pdf.nodes(), json!([]));
+}
+
+/// The AI writes a text and keeps where in the book it comes from.
+#[test]
+fn a_text_card_may_have_a_place_in_the_book() {
+    let epub = Board::new("text-place");
+    let pdf = Board::of("text-place-pdf", BookFormat::Pdf);
+    for (board, place) in [(&epub, text_place()), (&pdf, pdf_place(3))] {
+        let card = node(json!({ "body": "Capitu", "place": place }));
+        assert_eq!(board.save(json!({ "nodes": [card] })), Ok(Value::Null));
+        let shown = &board.nodes()[0];
+        for field in ["segment", "offset", "anchor"] {
+            assert_eq!(shown["place"][field], place[field], "{field}");
+        }
+        assert_eq!(shown["body"], "Capitu");
+    }
 }
 
 /// A sheet split in two: `x` tells the half, as in a note.

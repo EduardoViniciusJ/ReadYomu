@@ -744,10 +744,14 @@ export interface CanvasNode {
   color: CanvasColor | null;
   /** Set only in an `image` and in a `page` of a PDF: a photo of it. */
   imageId?: string;
-  /** Set only in a `page`. */
+  /** Set in a `page`, and in a `text` that comes from a passage of the book. */
   place?: CanvasPagePlace;
   /** Set only in a `shape`. */
   shape?: CanvasShape;
+  /** Missing: the user. Rust never changes it in a card it has. */
+  source?: "user" | "ai";
+  /** Where the AI last put it. While the card is there and in no group, the AI may arrange it. */
+  aiPlace?: { x: number; y: number; w: number; h: number };
 }
 
 /** An arrow between two nodes. */
@@ -790,6 +794,8 @@ export interface Canvas {
 export interface CanvasChanges extends Omit<Canvas, "background"> {
   removedNodes: string[];
   removedEdges: string[];
+  /** Of `nodes`, the cards of the AI the user did not move: Rust keeps the place it has. */
+  unmovedNodes?: string[];
   /** Missing, as `strokes`: none. */
   removedStrokes?: string[];
   /** Missing: as it is. Null: the one of the theme. */
@@ -818,6 +824,8 @@ export interface CanvasStore {
   getCanvas(bookId: string): Promise<Canvas>;
   /** All or nothing. Refused with `canvas_full`, `canvas_text_too_long`, `invalid_value`, `invalid_color` or `not_found`. */
   saveCanvas(bookId: string, changes: CanvasChanges): Promise<void>;
+  /** The AI changed the board of a book. */
+  subscribeCanvas(listener: (bookId: string) => void): Promise<() => void>;
   /** Asks the user for a PNG, JPEG or WebP file; null when they gave up. Refused as in `addCanvasImage`. */
   chooseCanvasImage(bookId: string): Promise<CanvasPicture | null>;
   /** Refused with `invalid_image`, `image_too_large` or `canvas_images_full`. */

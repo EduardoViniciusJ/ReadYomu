@@ -24,6 +24,15 @@ pub struct QuizArgs {
     questions: Option<String>,
 }
 
+/// Text too.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+#[serde(deny_unknown_fields)]
+pub struct MindMapArgs {
+    /// The chapter number, from 1; leave out for the chapter being read.
+    chapter: Option<String>,
+}
+
 #[prompt_router(vis = "pub(crate)")]
 impl ReadYomu {
     #[prompt(description = StudySkill::ExplainSelection.about())]
@@ -42,7 +51,23 @@ impl ReadYomu {
         Parameters(args): Parameters<QuizArgs>,
     ) -> Result<Vec<PromptMessage>, ErrorData> {
         let request = StudyRequest::quiz(args.chapter.as_deref(), args.questions.as_deref());
-        request.map(asked).map_err(refused)
+        request.map(asked).map_err(|error| {
+            refused(
+                error,
+                "The chapter is a number from 1, and the questions go from 1 to 10.",
+            )
+        })
+    }
+
+    #[prompt(description = StudySkill::ChapterMindMap.about())]
+    async fn chapter_mind_map(
+        &self,
+        Parameters(args): Parameters<MindMapArgs>,
+    ) -> Result<Vec<PromptMessage>, ErrorData> {
+        let request = StudyRequest::mind_map(args.chapter.as_deref());
+        request
+            .map(asked)
+            .map_err(|error| refused(error, "The chapter is a number from 1."))
     }
 }
 
@@ -51,7 +76,6 @@ fn asked(request: StudyRequest) -> Vec<PromptMessage> {
 }
 
 /// Never repeats what came in the arguments.
-fn refused(error: DomainError) -> ErrorData {
-    let text = "The chapter is a number from 1, and the questions go from 1 to 10.";
+fn refused(error: DomainError, text: &str) -> ErrorData {
     ErrorData::invalid_params(format!("{text} ({})", error.code()), None)
 }

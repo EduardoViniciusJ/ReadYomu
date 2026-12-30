@@ -7,8 +7,8 @@ import { fitsDrawing } from "./strokes";
 /** The limits are Rust's (crates/domain/src/canvas.rs). */
 export const MAX_CARD_TEXT = 32_000;
 export const MAX_LABEL = 200;
-const MAX_NODES = 2_000;
-const MAX_EDGES = 4_000;
+export const MAX_NODES = 2_000;
+export const MAX_EDGES = 4_000;
 const MAX_PLACE = 1_000_000;
 export const MAX_SIDE = 10_000;
 export const MIN_CARD = { w: 140, h: 60 };
@@ -174,16 +174,22 @@ export function changesBetween(saved: Canvas, next: Canvas): CanvasChanges {
   const nodes = compare<CanvasNode>(saved.nodes, next.nodes);
   const edges = compare<CanvasEdge>(saved.edges, next.edges);
   const strokes = compare<CanvasStroke>(saved.strokes ?? [], next.strokes ?? []);
+  // The AI may have moved them since `saved`: Rust keeps the place it has.
+  const before = new Map(saved.nodes.filter(({ source }) => source === "ai").map((node) => [node.id, node]));
+  const unmoved = nodes.changed.filter((node) => isSamePlace(before.get(node.id), node)).map(({ id }) => id);
   return {
     nodes: nodes.changed,
     edges: edges.changed,
     removedNodes: nodes.removed,
     removedEdges: edges.removed,
+    ...(unmoved.length > 0 && { unmovedNodes: unmoved }),
     ...(strokes.changed.length > 0 && { strokes: strokes.changed }),
     ...(strokes.removed.length > 0 && { removedStrokes: strokes.removed }),
     ...(saved.background !== next.background && { background: next.background ?? null }),
   };
 }
+
+const isSamePlace = (a: CanvasNode | undefined, b: CanvasNode) => (["x", "y", "w", "h", "groupId"] as const).every((key) => a?.[key] === b[key]);
 
 function compare<T extends { id: string }>(saved: T[], next: T[]) {
   const before = new Map(saved.map((item) => [item.id, item]));

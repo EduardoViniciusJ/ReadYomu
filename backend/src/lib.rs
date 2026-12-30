@@ -227,6 +227,8 @@ fn start_mcp_bridge<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) {
 
 /// The AI changed the notes or the highlights of a book. The payload says which one.
 const ANNOTATIONS_EVENT: &str = "annotations-changed";
+/// The AI changed the canvas of a book. The payload says which one.
+const CANVAS_EVENT: &str = "canvas-changed";
 /// The app needs to know where a passage is on the page (`place_passage` answers).
 const PASSAGE_EVENT: &str = "passage-wanted";
 
@@ -243,6 +245,7 @@ fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
         let database = app.state::<store::Database>();
         let store = database.store().map_err(|error| error.code())?;
         let changed = mcp_bridge::writing::changed_book(&tool).map(str::to_owned);
+        let drawn = mcp_bridge::canvas::changed_book(&tool).map(str::to_owned);
         let remembers = mcp_bridge::memory::saved_in(&tool).map(str::to_owned);
         let window = Window {
             requests: &app.state::<PassageRequests>(),
@@ -257,6 +260,10 @@ fn mcp_handler<R: Runtime>(app: &AppHandle<R>) -> Handler {
         if let Some(book_id) = changed.filter(|_| !nothing) {
             let change = serde_json::json!({ "bookId": book_id });
             let _ = app.emit_to("main", ANNOTATIONS_EVENT, change);
+        }
+        if let Some(book_id) = drawn.filter(|_| !nothing) {
+            let change = serde_json::json!({ "bookId": book_id });
+            let _ = app.emit_to("main", CANVAS_EVENT, change);
         }
         if let Some(book_id) = remembers.filter(|_| mcp_bridge::memory::saved(&answer)) {
             let change = serde_json::json!({ "bookId": book_id });

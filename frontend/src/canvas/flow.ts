@@ -26,6 +26,8 @@ export function flowNodes(canvas: Canvas, shown: Shown, before: FlowNode[], labe
       last.position.x === position.x &&
       last.position.y === position.y;
     if (same) return last;
+    // In the hand of the user: the board may change under it, but only they move it.
+    if (last && (last.dragging || last.resizing)) return { ...last, data: { node, shown: item } };
     return {
       id: node.id,
       type: TYPES[node.kind],
@@ -72,6 +74,12 @@ export function rectsOf(nodes: FlowNode[]): Map<string, Rect> {
       return [node.id, rect];
     }),
   );
+}
+
+/** Only what the user has just moved or resized, and what is in it. */
+export function movedRects(nodes: FlowNode[], ids: ReadonlySet<string>): Map<string, Rect> {
+  const moved = new Set(nodes.filter(({ id, parentId = "" }) => ids.has(id) || ids.has(parentId)).map(({ id }) => id));
+  return new Map([...rectsOf(nodes)].filter(([id]) => moved.has(id)));
 }
 
 export type Side = "left" | "right" | "top" | "bottom";

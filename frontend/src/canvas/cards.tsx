@@ -12,9 +12,10 @@ import {
 } from "@xyflow/react";
 import { TriangleAlertIcon } from "lucide-react";
 import { createContext, type FocusEvent, type KeyboardEvent, useContext, useState } from "react";
+import { Badge } from "../components/ui/badge";
 import type { BookFormat, BookNote, CanvasNode, HexColor, Highlight } from "../contracts";
 import type { Messages } from "../i18n";
-import { type Placed, placeOf, where } from "../reader/annotations/NotesPanel";
+import { pageName, type Placed, placeOf, where } from "../reader/annotations/NotesPanel";
 import { facingSides, type FlowEdge, type FlowNode, middleOf, type Side } from "./flow";
 import { MAX_CARD_TEXT, MAX_LABEL, MAX_SIDE, MIN_CARD, type Rect } from "./model";
 import { cardPaint, groupPaint } from "./paint";
@@ -70,6 +71,12 @@ export function Card({ id, data: { node, shown }, selected }: NodeProps<FlowNode
           </div>
         )}
         {shown && <Passage node={node} at={shown} lost={"orphan" in shown && shown.orphan} />}
+        {(node.source === "ai" || node.place) && (
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5">
+            {node.source === "ai" && <Badge title={t.madeByAi}>{t.madeByAiShort}</Badge>}
+            {node.place && <Passage node={node} at={node.place} />}
+          </div>
+        )}
       </div>
       {points}
     </>
@@ -80,11 +87,19 @@ export function Card({ id, data: { node, shown }, selected }: NodeProps<FlowNode
 export function Passage({ node, at, lost = false }: { node: CanvasNode; at: Placed; lost?: boolean }) {
   const { t, format, onGoTo } = useActions();
   const text = where(at, format, t);
+  const page = pageName(at, format, t);
   return (
-    <div className="shrink-0 text-xs text-muted-foreground">
+    <div className="min-w-0 text-xs text-muted-foreground">
       {placeOf(at) ? (
-        <button type="button" className="nodrag nopan max-w-full cursor-pointer truncate underline-offset-2 hover:underline" title={t.goToPassage} onClick={() => onGoTo(node)}>
-          {text || t.goToPassage}
+        <button type="button" className="nodrag nopan flex max-w-full cursor-pointer gap-1 underline-offset-2 hover:underline" title={t.goToPassage} onClick={() => onGoTo(node)}>
+          {/* A long chapter is cut, never the page after it. */}
+          <span className="truncate">{(page && at.chapter) || text || t.goToPassage}</span>
+          {page && at.chapter && (
+            <>
+              {" "}
+              <span className="shrink-0">{`· ${page}`}</span>
+            </>
+          )}
         </button>
       ) : (
         <p>{text}</p>

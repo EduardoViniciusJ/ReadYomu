@@ -1,4 +1,5 @@
 import type { Canvas, CanvasChanges } from "../contracts";
+import { mergeCanvas } from "./merge";
 import { changesBetween, isEmptyChange } from "./model";
 
 const SAVE_DELAY_MS = 500;
@@ -6,7 +7,8 @@ const RETRY_MS = 5_000;
 
 /** Rust will never take these, however many times they go. Any other failure may pass. */
 const REFUSALS = new Set(["invalid_value", "invalid_color", "invalid_anchor", "invalid_book_id", "not_found", "canvas_full", "canvas_text_too_long"]);
-const isRefusal = (reason: unknown) => typeof reason === "object" && reason !== null && "code" in reason && REFUSALS.has(String(reason.code));
+const codeOf = (reason: unknown) => (typeof reason === "object" && reason !== null && "code" in reason ? String(reason.code) : null);
+const isRefusal = (reason: unknown) => REFUSALS.has(codeOf(reason) ?? "");
 
 export interface SaverEvents {
   /** Everything is on the disk. */
@@ -15,14 +17,31 @@ export interface SaverEvents {
   failed(reason: unknown): void;
   /** `dropped` will never be saved: the board is `saved` again. */
   refused(saved: Canvas, dropped: ReadonlySet<Canvas>): void;
+  /** The board with what the AI did, and with all that was pushed. `full`: some of the AI did not fit. */
+  refreshed(canvas: Canvas, full: boolean): void;
+}
+
+interface Step {
+  canvas: Canvas;
+  /** As it was before, each time what the AI did joined it. The history may know any of them. */
+  before: Canvas[];
 }
 
 /** One save at a time. What fails stays, and goes again a while later or with the next change. */
-export function canvasSaver(bookId: string, loaded: Canvas, save: (changes: CanvasChanges) => Promise<void>, events: SaverEvents) {
+export function canvasSaver(
+  bookId: string,
+  loaded: Canvas,
+  { load, save }: { load(): Promise<Canvas>; save(changes: CanvasChanges): Promise<void> },
+  events: SaverEvents,
+) {
   let saved = loaded;
   /** Each step not saved yet, the oldest first. */
-  let waiting: Canvas[] = [];
+  let waiting: Step[] = [];
+  /** The AI changed the disk since it was read. */
+  let stale = false;
+  let closed = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let again: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | null = null;
   let finished = () => {};
 
@@ -30,16 +49,53 @@ export function canvasSaver(bookId: string, loaded: Canvas, save: (changes: Canv
     clearTimeout(timer);
     timer = setTimeout(() => void flush(), delay);
   };
+  const latest = () => waiting.at(-1)?.canvas ?? saved;
+  /** Never while a save runs: the disk would be neither the one before nor the one after. */
+  const reload = async (): Promise<boolean> => {
+    stale = false;
+    let disk: Canvas;
+    try {
+      disk = await load();
+    } catch {
+      if (!closed) again = setTimeout(refresh, RETRY_MS);
+      return false;
+    }
+    const base = saved;
+    let full = false;
+    saved = mergeCanvas(base, base, disk);
+    waiting = waiting.map(({ canvas, before }) => ({
+      canvas: mergeCanvas(base, canvas, saved, () => (full = true)),
+      before: [...before, canvas],
+    }));
+    events.refreshed(latest(), full);
+    return true;
+  };
   const run = async () => {
+    do {
+      if (stale) await reload();
+    } while ((await saveAll()) && stale);
+  };
+  /** False when it stopped to try again later. */
+  const saveAll = async (): Promise<boolean> => {
     let count = waiting.length;
-    for (let target = waiting[count - 1]; target; target = waiting[count - 1]) {
+    /** Already read again because it was full. */
+    let reread = false;
+    for (let target = waiting[count - 1]?.canvas; target; target = waiting[count - 1]?.canvas) {
       const changes = changesBetween(saved, target);
       try {
         if (!isEmptyChange(changes)) await save(changes);
       } catch (reason) {
-        if (!isRefusal(reason)) {
+        // The AI took the last places: with the disk in hand, what the user did goes first.
+        const full = codeOf(reason) === "canvas_full" && !reread;
+        if (full && (await reload())) {
+          reread = true;
+          count = waiting.length;
+          continue;
+        }
+        if (full || !isRefusal(reason)) {
           events.failed(reason);
-          return schedule(RETRY_MS);
+          schedule(RETRY_MS);
+          return false;
         }
         if (count > 1) {
           // Fewer steps each time, until only the refused one is left.
@@ -47,37 +103,50 @@ export function canvasSaver(bookId: string, loaded: Canvas, save: (changes: Canv
           continue;
         }
         // The steps after it were made on top of it.
-        const dropped = new Set(waiting);
+        const dropped = new Set(waiting.flatMap(({ canvas, before }) => [canvas, ...before]));
         waiting = [];
-        return events.refused(saved, dropped);
+        events.refused(saved, dropped);
+        return true;
       }
       saved = target;
       waiting = waiting.slice(count);
       count = waiting.length;
     }
     events.saved();
+    return true;
   };
   const flush = () => {
     clearTimeout(timer);
     running ??= run().finally(() => {
       running = null;
+      if (stale) return void flush();
       if (waiting.length === 0) finished();
     });
     return running;
   };
+  /** The AI changed the disk: shows it as soon as no save is running. */
+  function refresh() {
+    if (closed) return;
+    stale = true;
+    void flush();
+  }
   return {
     push(canvas: Canvas) {
-      if (canvas === (waiting.at(-1) ?? saved)) return;
-      waiting.push(canvas);
+      if (canvas === latest()) return;
+      waiting.push({ canvas, before: [] });
       schedule(SAVE_DELAY_MS);
     },
     flush,
+    refresh,
     /** Saves what is left, however long it takes. From here on `closedBoards` tells what happens. */
     close() {
       const done = new Promise<void>((resolve) => {
         finished = resolve;
       });
       events = closedBoards.add(bookId, done);
+      closed = true;
+      stale = false;
+      clearTimeout(again);
       void flush();
     },
   };
@@ -122,6 +191,8 @@ function createClosedBoards() {
           refused = true;
           end();
         },
+        // No screen to show it.
+        refreshed() {},
       };
     },
     /** Whoever opens a board waits for its last save: it would read, and then lose, the old one. */

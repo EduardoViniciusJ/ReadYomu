@@ -91,6 +91,33 @@ pub enum Tool {
         color: Option<String>,
         note: Option<String>,
     },
+    /// The cards and the arrows of the canvas of the open book. `cursor`: the item to go
+    /// on from.
+    ReadCanvas {
+        cursor: Option<u32>,
+    },
+    /// The app chooses where it goes. `quote` is the passage it leads to, found as in
+    /// `HighlightPassage`; `from` is the card an arrow comes from, with `label` on it.
+    CreateCanvasCard {
+        book_id: String,
+        text: String,
+        quote: Option<String>,
+        chapter: Option<u32>,
+        page: Option<u32>,
+        occurrence: Option<u32>,
+        from: Option<String>,
+        label: Option<String>,
+    },
+    LinkCanvasCards {
+        book_id: String,
+        from: String,
+        to: String,
+        label: Option<String>,
+    },
+    /// Only the cards the AI made and the user did not move.
+    ArrangeCanvas {
+        book_id: String,
+    },
     /// The memory of the open book, and the one about the user.
     ReadMemory {
         book_id: String,

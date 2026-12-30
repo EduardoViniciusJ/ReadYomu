@@ -33,6 +33,8 @@ pub enum DomainError {
     CanvasFull,
     /// Of a card, a group or an arrow.
     CanvasTextTooLong,
+    /// A card the AI wrote has no text.
+    EmptyCard,
     /// Not a PNG, a JPEG or a WebP, or one whose size cannot be read.
     InvalidImage,
     /// In bytes or in pixels.
@@ -106,6 +108,7 @@ impl DomainError {
             Self::InvalidQuiz => "quiz_invalid",
             Self::CanvasFull => "canvas_full",
             Self::CanvasTextTooLong => "canvas_text_too_long",
+            Self::EmptyCard => "card_empty",
             Self::InvalidImage => "invalid_image",
             Self::ImageTooLarge => "image_too_large",
             Self::CanvasImagesFull => "canvas_images_full",

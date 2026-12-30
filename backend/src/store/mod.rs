@@ -1,6 +1,7 @@
 //! The user's data in SQLite. `readyomu.db` holds what only the user has, and is
 //! backed up; `content.db` holds the text of the books, which can be rebuilt.
 
+mod ai_canvas;
 mod ai_chats;
 mod ai_edits;
 mod ai_undo;
@@ -42,6 +43,7 @@ use serde::{Serialize, de::DeserializeOwned};
 
 use crate::canvas_images as image_files;
 
+pub use ai_canvas::{AiEdge, NewAiCard};
 pub use ai_chats::{AiChat, MAX_AI_CHATS};
 pub use ai_edits::{AiEdit, Change};
 pub use bookmarks::{Bookmark, NewBookmark};
@@ -86,6 +88,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v19.sql"),
     include_str!("library_v20.sql"),
     include_str!("library_v21.sql"),
+    include_str!("library_v22.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,

@@ -66,7 +66,7 @@ pub(super) fn check_drawing(tx: &Transaction, book_id: &str) -> Result<(), Store
     check_drawing_size(strokes as usize, points as usize).map_err(|_| StoreError::CanvasFull)
 }
 
-fn read_stroke(row: &Row) -> rusqlite::Result<CanvasStroke> {
+pub(super) fn read_stroke(row: &Row) -> rusqlite::Result<CanvasStroke> {
     let color: Option<String> = row.get("color")?;
     let pressures: Option<String> = row.get("pressures")?;
     let pressures = match pressures {

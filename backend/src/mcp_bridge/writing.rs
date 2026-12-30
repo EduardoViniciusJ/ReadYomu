@@ -23,7 +23,7 @@ const PAGE_UNITS: f64 = 1_000.0;
 
 /// Whether the answer of a writing tool is of one that changed nothing.
 pub fn changed_nothing(answer: &Value) -> bool {
-    answer["created"] == false
+    answer["created"] == false || answer["moved"] == 0
 }
 
 /// The book a tool changes; `None` for one that only reads.

@@ -3,6 +3,7 @@
 
 pub mod app;
 pub mod args;
+mod canvas;
 mod prompts;
 mod server;
 

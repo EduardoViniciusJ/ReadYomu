@@ -306,6 +306,13 @@ describe("bridge", () => {
     expect(listener).toHaveBeenCalledExactlyOnceWith("b1");
   });
 
+  it("tells the book whose board the AI changed", async () => {
+    const listener = vi.fn();
+    await bridge.subscribeCanvas(listener);
+    await emit("canvas-changed", { bookId: "b1" });
+    expect(listener).toHaveBeenCalledExactlyOnceWith("b1");
+  });
+
   it("tells that the AI saved something to remember", async () => {
     const listener = vi.fn();
     await bridge.subscribeMemory(listener);

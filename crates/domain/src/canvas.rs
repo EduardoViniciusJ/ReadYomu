@@ -8,13 +8,17 @@ use std::fmt;
 use crate::annotation::units;
 use crate::{Color, DomainError, HighlightColor};
 
+mod arrange;
 mod image;
+mod spot;
 mod stroke;
 
+pub use arrange::arrange;
 pub use image::{
     CanvasImage, MAX_CANVAS_IMAGE_BYTES, MAX_CANVAS_IMAGE_PIXELS, MAX_CANVAS_IMAGES,
     check_canvas_images,
 };
+pub use spot::{MAX_AI_CARD_UNITS, card_size, check_ai_card, free_spot};
 pub use stroke::{
     MAX_CANVAS_POINTS, MAX_CANVAS_STROKES, MAX_STROKE_POINTS, StrokeShape, StrokeTool,
     check_drawing_size, check_drawn_at,
@@ -154,8 +158,13 @@ pub struct CanvasRect {
 impl CanvasRect {
     pub fn check(self) -> Result<(), DomainError> {
         let side = |length: f64| (MIN_SIDE..=MAX_SIDE).contains(&length);
-        let fits = on_board(self.x) && on_board(self.y) && side(self.w) && side(self.h);
+        let fits = self.is_on_board() && side(self.w) && side(self.h);
         fits.then_some(()).ok_or(DomainError::InvalidValue)
+    }
+
+    /// Whatever its size.
+    fn is_on_board(self) -> bool {
+        on_board(self.x) && on_board(self.y)
     }
 }
 

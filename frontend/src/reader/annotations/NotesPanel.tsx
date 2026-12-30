@@ -149,7 +149,7 @@ function Entry({ entry, format, onGoTo, onAddCard, t }: { entry: Item } & Pick<N
 export type Placed = Pick<BookNote, "segment" | "offset" | "chapter" | "page" | "publisherPage"> & { anchor: Highlight["anchor"] | BookNote["anchor"] };
 
 /** The page the publisher printed, else the exact one of a PDF, else the estimate. */
-function pageName(item: Placed, format: BookFormat, t: Messages): string | null {
+export function pageName(item: Placed, format: BookFormat, t: Messages): string | null {
   if (item.publisherPage) return `${t.pageShort} ${item.publisherPage}`;
   return item.page === null ? null : `${t.pageShort} ${format === "pdf" ? "" : "≈"}${item.page}`;
 }
