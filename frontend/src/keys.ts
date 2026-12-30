@@ -45,6 +45,7 @@ export const READER_KEYS = {
   bookmark: { label: "keyBookmark", keys: ["d"], ctrl: true, shown: "Ctrl + D" },
   note: { label: "keyNote", keys: ["m"], ctrl: true, shown: "Ctrl + M" },
   marker: { label: "keyMarker", keys: ["m"], shown: "M" },
+  translate: { label: "keyTranslateHover", keys: ["t"], shown: "T" },
   nextHighlight: { label: "keyNextHighlight", keys: ["h"], ctrl: true, shown: "Ctrl + H" },
   prevBookHighlight: { label: "keyPrevBookHighlight", keys: ["["], shown: "[" },
   nextBookHighlight: { label: "keyNextBookHighlight", keys: ["]"], shown: "]" },
@@ -92,6 +93,8 @@ export type ShownShortcut = Pick<Shortcut, "label" | "shown">;
 /** The board hears the paste itself, not the keys. */
 const PASTE_IMAGE: ShownShortcut = { label: "keyPasteImage", shown: "Ctrl + V" };
 /** Handled by the wheel, the highlight menu and the terminal, not through `pressed`. */
+/** Held alone, over the text (watchText.ts). */
+const PARAGRAPH: ShownShortcut = { label: "keyTranslateParagraph", shown: "Ctrl" };
 const WHEEL: ShownShortcut = { label: "keyWheel", shown: "Ctrl + ⇅" };
 const HIGHLIGHT_MENU: ShownShortcut[] = [
   { label: "keyColor", shown: `1–${COLORS.length}` },
@@ -106,7 +109,7 @@ const TERMINAL: ShownShortcut[] = [
 export const SHORTCUT_GROUPS: { title: MessageKey; items: ShownShortcut[] }[] = [
   { title: "keysGeneral", items: Object.values(GENERAL_KEYS) },
   { title: "keysLibrary", items: Object.values(LIBRARY_KEYS) },
-  { title: "keysReader", items: [...Object.values(READER_KEYS), WHEEL] },
+  { title: "keysReader", items: [...Object.values(READER_KEYS), PARAGRAPH, WHEEL] },
   { title: "speedReading", items: Object.values(SPEED_KEYS) },
   { title: "keysPdf", items: Object.values(PDF_KEYS) },
   { title: "keysHighlight", items: HIGHLIGHT_MENU },

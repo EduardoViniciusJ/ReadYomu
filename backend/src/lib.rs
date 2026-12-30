@@ -159,6 +159,7 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::translation::translate,
             ipc::translation::list_translators,
             ipc::translation::set_translator,
+            ipc::translation::set_translation_hover,
             ipc::offline_packages::list_offline_packages,
             ipc::offline_packages::download_offline_package,
             ipc::offline_packages::cancel_offline_download,

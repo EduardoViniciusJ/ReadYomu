@@ -3,6 +3,7 @@ import type { MessageKey, Messages } from "../i18n";
 import type { Footnote } from "./epub/footnotes";
 import type { SpeechSource } from "./speech/types";
 import type { SpeedSource } from "./speed/types";
+import type { TextWatcher } from "./translate/watchText";
 
 /** One entry of the table of contents. `href` is whatever the view understands. */
 export interface TocItem {
@@ -65,6 +66,8 @@ export interface BookSelection {
   whyNot?: MessageKey;
   /** Empty when it is too long to copy. */
   text: string;
+  /** PDF only: the same with its line breaks, where words are cut. */
+  lines?: string;
   /** PDF only: what the file says is printed on its first and last sheets. */
   printed?: PrintedPages;
   /** Where its end is on the app's screen. */
@@ -176,6 +179,10 @@ export interface BookViewProps {
   onScrollBar?(height: number): void;
   /** The user started or stopped marking an area of the page. */
   onPicking?(picking: boolean): void;
+  /** Hears which text the mouse is on. */
+  textWatcher?: TextWatcher;
+  /** The language the book is in, to tell its sentences and words apart. */
+  textLanguage?: string | null;
   /** The user clicked a highlight or a note. */
   onAnnotation(annotation: ShownAnnotation): void;
   /** The text of a highlight is in another place now. */

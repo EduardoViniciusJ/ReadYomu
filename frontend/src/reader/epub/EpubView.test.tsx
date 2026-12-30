@@ -1,6 +1,6 @@
 // A book that does not open: the reader says so, closes it, and the app goes on.
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Backend, BookSummary } from "../../contracts";
 import { SAMPLE_EPUB } from "../../dev/sampleBooks";
@@ -8,6 +8,8 @@ import { DEFAULT_READING_SETTINGS, sampleBackend } from "../../dev/sampleBackend
 import { ErrorBoundary } from "../../ErrorBoundary";
 import { messages } from "../../i18n";
 import { UiScaleContext } from "../uiScale";
+import { REST_MS, type TextWatcher } from "../translate/watchText";
+import { PREVIEW_DELAY_MS } from "../useHoverPreview";
 import { EpubView } from "./EpubView";
 import { stubFoliateDom } from "./fixtures/foliateDom";
 
@@ -51,8 +53,9 @@ function epubBackend(files: Record<string, string>, read?: (path: string) => Pro
   };
 }
 
-function show(backend: Backend, shown: BookSummary = book) {
+function show(backend: Backend, shown: BookSummary = book, more: { textWatcher?: TextWatcher } = {}) {
   const props = {
+    ...more,
     backend,
     book: shown,
     t,
@@ -180,5 +183,43 @@ describe("the letter at another size of the interface", () => {
       expect(styles).toHaveBeenCalled();
     });
     expect(styles.mock.calls.at(-1)?.[0]).toContain(`font-size: ${pixels}px !important`);
+  });
+});
+
+describe("the text under the mouse", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("is told where there is text; on a link, only its preview opens", async () => {
+    const rest = vi.fn();
+    const textWatcher = { isOn: () => true, rest, out: vi.fn(), stay: vi.fn(), close: vi.fn() };
+    show(epubBackend(SAMPLE_EPUB), book, { textWatcher });
+    type Opened = Element & { book?: object };
+    const view = await waitFor(() => {
+      const found = document.querySelector<Opened>("foliate-view");
+      expect(found?.book).toBeTruthy();
+      return found as Opened;
+    });
+    // A page as foliate loads it: jsdom never finishes laying one out, nor says what is at a point.
+    const doc = document.implementation.createHTMLDocument("page");
+    doc.body.innerHTML = '<p id="text">One road.</p><p>See <a id="link" href="two.xhtml">the other</a>.</p>';
+    const box = [new DOMRect(0, 0, 50, 20)];
+    vi.spyOn(doc, "createRange").mockImplementation(() => Object.assign(document.createRange(), { getClientRects: () => box }));
+    let under = "";
+    doc.caretRangeFromPoint = () => {
+      const range = document.createRange();
+      range.setStart(doc.getElementById(under)?.firstChild as Node, 5);
+      return range;
+    };
+    act(() => void view.dispatchEvent(new CustomEvent("load", { detail: { doc, index: 0 } })));
+    vi.useFakeTimers();
+    const restOn = async (id: string) => {
+      under = id;
+      for (const name of ["mouseover", "pointermove"]) doc.getElementById(id)?.dispatchEvent(new MouseEvent(name, { bubbles: true, clientX: 5, clientY: 5 }));
+      await act(() => vi.advanceTimersByTimeAsync(Math.max(REST_MS, PREVIEW_DELAY_MS)));
+    };
+    await restOn("link");
+    expect(rest).not.toHaveBeenCalled();
+    await restOn("text");
+    expect(rest).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sentences: ["One road."], word: "road" }));
   });
 });

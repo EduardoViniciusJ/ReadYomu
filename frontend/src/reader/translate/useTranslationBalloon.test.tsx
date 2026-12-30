@@ -1,0 +1,143 @@
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AppSnapshot } from "../../contracts";
+import { messages } from "../../i18n";
+import type { TranslationRequest } from "../../translation/contracts";
+import type { PointedText } from "./textAt";
+import { LEAVE_MS, useTranslationBalloon } from "./useTranslationBalloon";
+
+const t = messages("en");
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function pointed(sentence: string, word: string | null = null): PointedText {
+  const element = document.createElement("p");
+  element.textContent = sentence;
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  return { sentences: [sentence], word, range, rect: new DOMRect() };
+}
+
+async function show({ from = "en" as string | null, hover = true, blocked = false } = {}) {
+  const translate = vi.fn(async ({ text, from, to }: TranslationRequest) => ({ text: `<${text}>`, senses: null, from, to, translator: "offline" as const, skipped: [] }));
+  const setTranslationHover = vi.fn(async () => ({}) as AppSnapshot);
+  const backend = { translate, setTranslationHover, listTranslators: async () => (["offline", "google"] as const).map((id) => ({ id, state: "ready" as const, from: [], to: [], detects: false })), setTranslator: async () => ({}) as AppSnapshot };
+  let balloon = null as unknown as ReturnType<typeof useTranslationBalloon>;
+  function Host({ blocked }: { blocked: boolean }) {
+    balloon = useTranslationBalloon({ backend, saved: { translator: "offline", onlineNoticeSeen: false, hover }, from, to: "pt-BR", blocked, onError: () => {}, t });
+    return balloon.balloon;
+  }
+  const view = render(<Host blocked={blocked} />);
+  const settle = () => act(async () => {});
+  return {
+    translate,
+    setTranslationHover,
+    now: () => balloon,
+    block: () => view.rerender(<Host blocked />),
+    rest: async (text: PointedText) => {
+      act(() => balloon.watcher.rest(text));
+      await settle();
+    },
+    run: async (what: (it: typeof balloon) => void) => {
+      act(() => what(balloon));
+      await settle();
+    },
+  };
+}
+
+const shown = () => screen.queryByRole("dialog", { name: t.translation })?.textContent ?? null;
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+describe("useTranslationBalloon", () => {
+  it("keeps the translation on another word of the same sentence", async () => {
+    const { rest, translate } = await show();
+    const text = pointed("One road.", "One");
+    await rest(text);
+    expect(shown()).toContain("<One road.>");
+    await rest({ ...text, word: "road" });
+    expect(shown()).toContain("<One road.>");
+    expect(translate).toHaveBeenCalledOnce();
+    await rest(pointed("Two roads."));
+    expect(shown()).toContain("<Two roads.>");
+  });
+
+  it("gives the mouse time to get to the balloon", async () => {
+    const { rest, run } = await show();
+    await rest(pointed("One road."));
+    await run(({ watcher }) => watcher.out());
+    await wait(LEAVE_MS - 1);
+    fireEvent.mouseEnter(screen.getByRole("dialog"));
+    await wait(LEAVE_MS * 2);
+    expect(shown()).not.toBeNull();
+    fireEvent.mouseLeave(screen.getByRole("dialog"));
+    await wait(LEAVE_MS);
+    expect(shown()).toBeNull();
+  });
+
+  it("keeps the notice of the online translators when the mouse is off the balloon", async () => {
+    const { rest, run, now } = await show();
+    await rest(pointed("One road."));
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "google" } });
+    // The list opens over the text: the mouse is there when the notice covers it.
+    await run(({ watcher }) => watcher.out());
+    await wait(LEAVE_MS * 2);
+    expect(screen.queryByText(t.onlineNoticeTitle)).not.toBeNull();
+    expect(now().watcher.isOn()).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: t.cancel }));
+    expect(now().watcher.isOn()).toBe(true);
+    await run(({ watcher }) => watcher.out());
+    await wait(LEAVE_MS);
+    expect(shown()).toBeNull();
+  });
+
+  it("closes when the page turns", async () => {
+    const { rest, run } = await show();
+    await rest(pointed("One road."));
+    await run(({ watcher }) => watcher.close());
+    expect(shown()).toBeNull();
+  });
+
+  it("is off when turned off, with something over the book or in a book already in the language", async () => {
+    expect((await show()).now().watcher.isOn()).toBe(true);
+    expect((await show({ from: null })).now().watcher.isOn()).toBe(true);
+    expect((await show({ hover: false })).now().watcher.isOn()).toBe(false);
+    expect((await show({ blocked: true })).now().watcher.isOn()).toBe(false);
+    expect((await show({ from: "pt" })).now().watcher.isOn()).toBe(false);
+  });
+
+  it("goes away when something opens over the book", async () => {
+    const { rest, block } = await show();
+    await rest(pointed("One road."));
+    block();
+    expect(shown()).toBeNull();
+  });
+
+  it("turns off and on", async () => {
+    const { run, setTranslationHover } = await show();
+    await run(({ toggle }) => toggle());
+    expect(setTranslationHover).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it("translates a selection a sentence at a time, also when off, and stays until closed", async () => {
+    const { run, now, translate } = await show({ hover: false });
+    await run(({ translate }) => translate({ place: null, text: "Mr. Smith left. He ran.", rect: new DOMRect() }));
+    expect(shown()).toContain("<Mr. Smith left.> <He ran.>");
+    expect(translate.mock.calls.map(([{ text }]) => text)).toEqual(["Mr. Smith left.", "He ran."]);
+    await run(({ watcher }) => watcher.out());
+    await wait(LEAVE_MS * 2);
+    expect(shown()).not.toBeNull();
+    expect(now().watcher.isOn()).toBe(false);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(shown()).toBeNull();
+  });
+
+  it("explains that a selection is already in the language", async () => {
+    const { run, translate } = await show({ from: "pt" });
+    await run((it) => it.translate({ place: null, text: "Uma estrada.", rect: new DOMRect() }));
+    expect(shown()).toContain(t.balloonSameLanguage);
+    expect(translate).not.toHaveBeenCalled();
+  });
+});

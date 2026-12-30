@@ -154,6 +154,7 @@ fn main_capability_is_local_and_minimal() {
         "allow-translate",
         "allow-list-translators",
         "allow-set-translator",
+        "allow-set-translation-hover",
         "allow-list-offline-packages",
         "allow-download-offline-package",
         "allow-cancel-offline-download",

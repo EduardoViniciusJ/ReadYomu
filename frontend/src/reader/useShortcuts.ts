@@ -12,6 +12,8 @@ export interface Shortcuts {
   note(): void;
   /** Turns the marker mode on and off. */
   marker(): void;
+  /** Turns the balloon with the translation on and off. */
+  translate(): void;
   nextHighlight(): void;
   prevBookHighlight(): void;
   nextBookHighlight(): void;
@@ -53,12 +55,12 @@ function actionOf(event: KeyboardEvent, shortcuts: Shortcuts): (() => boolean | 
   if (!name) return null;
   const withArrows = event.key.startsWith("Arrow");
   // Keys with no Ctrl are also typed; F6 would take the focus away from the text.
-  const typed = name === "marker" || name === "switchSide" || name === "prevBookHighlight" || name === "nextBookHighlight";
+  const typed = name === "marker" || name === "translate" || name === "switchSide" || name === "prevBookHighlight" || name === "nextBookHighlight";
   return (withArrows && usesArrows(event.target)) || (typed && typing(event.target)) ? null : shortcuts[name];
 }
 
 export function typing(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("input, textarea, select, [contenteditable], [role=dialog]") !== null;
+  return target instanceof Element && target.closest("input, textarea, select, [contenteditable], [role=dialog], [role=alertdialog]") !== null;
 }
 
 function usesArrows(target: EventTarget | null): boolean {

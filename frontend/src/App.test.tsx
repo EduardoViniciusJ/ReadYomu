@@ -16,7 +16,7 @@ const snapshot = (revision: number, uiLanguage: UiLanguage = "pt-BR", uiTheme: U
   speech: { rate: 100, voices: {} },
   comfort: NO_COMFORT,
   markerColor: "yellow",
-  translation: { translator: "offline", onlineNoticeSeen: false },
+  translation: { translator: "offline", onlineNoticeSeen: false, hover: true },
   checkUpdates: true, uiScale: 100, terminalFontSize: 13,
   ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
 });

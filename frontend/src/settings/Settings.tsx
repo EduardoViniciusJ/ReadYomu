@@ -25,12 +25,14 @@ interface SettingsProps extends SectionProps {
   error: MessageKey | null;
   /** Opens the sidebar in a narrow window. */
   menu?: ReactNode;
+  /** The section to open; the first one without it. */
+  startIn?: string;
 }
 
 /** The choices of the app: the sections on the left, the search on top. */
-export function Settings({ error, menu, ...props }: SettingsProps) {
+export function Settings({ error, menu, startIn, ...props }: SettingsProps) {
   const { t } = props;
-  const [current, setCurrent] = useState(SECTIONS[0]?.id);
+  const [current, setCurrent] = useState(startIn ?? SECTIONS[0]?.id);
   const [typed, setTyped] = useState("");
   const { epoch, restore, offer, forget } = useRestore(props);
   const query = typed.trim();

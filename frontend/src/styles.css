@@ -259,6 +259,12 @@
   --highlight-blend: normal;
 }
 
+/* The sentence in the balloon with the translation: on any page color, and over a text layer with no color of its own. */
+::highlight(translated) {
+  text-decoration: underline 2px;
+  text-decoration-color: rgb(128 128 128 / 0.9);
+}
+
 /* The search result marked in the text layer of a PDF; an EPUB has its own (bookStyle.ts). */
 /* The sentence being read aloud: no blue, on any page color. */
 ::highlight(reading) {

@@ -9,6 +9,7 @@ import { UiScaleContext } from "../uiScale";
 import type { OpenPdf, PdfDocument, PdfLink } from "./engine";
 import { buildLayout, type PdfPosition, scrollTopFor } from "./layout";
 import { type PdfNavigation, PdfScroller, type PdfScrollerProps, type PdfSettings } from "./PdfScroller";
+import { REST_MS } from "../translate/watchText";
 import { PLAIN } from "./testPages";
 import { POSITION_DELAY } from "./usePositionReport";
 
@@ -467,5 +468,64 @@ describe("with the bars over the pages", () => {
     expect(onPicking).toHaveBeenLastCalledWith(true);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onPicking).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe("the text under the mouse", () => {
+  /** The page has one sentence; the mouse is always on its fourth letter. */
+  async function rest(on: (scroller: HTMLElement) => Element | null | undefined, more: { ctrl?: boolean; scroll?: boolean } = {}) {
+    const watcher = { isOn: () => true, rest: vi.fn(), out: vi.fn(), stay: vi.fn(), close: vi.fn() };
+    const pdf = fakePdf(3, { 0: [{ target: "https://example.org/", area: { left: 0, top: 0, width: 0.1, height: 0.1 } }] });
+    const { scroller } = await show({ textWatcher: watcher, textLanguage: "en" }, pdf);
+    const layer = await waitFor(() => {
+      const found = scroller.querySelector("[data-text-ready]");
+      expect(found).not.toBeNull();
+      return found as HTMLElement;
+    });
+    const line = document.createElement("span");
+    line.textContent = "One road.";
+    layer.prepend(line);
+    const box = [new DOMRect(0, 0, 50, 20)] as unknown as DOMRectList;
+    const makeRange = document.createRange.bind(document);
+    vi.spyOn(document, "createRange").mockImplementation(() => Object.assign(makeRange(), { getClientRects: () => box }));
+    document.caretRangeFromPoint = () => {
+      const range = makeRange();
+      range.setStart(line.firstChild as Node, 4);
+      return range;
+    };
+    vi.useFakeTimers();
+    act(() => void on(scroller)?.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 5, clientY: 5 })));
+    if (more.ctrl) fireEvent.keyDown(window, { key: "Control", ctrlKey: true });
+    await act(() => vi.advanceTimersByTimeAsync(REST_MS));
+    if (more.scroll) fireEvent.scroll(scroller);
+    vi.useRealTimers();
+    vi.mocked(document.createRange).mockRestore();
+    return watcher;
+  }
+  const line = (scroller: HTMLElement) => scroller.querySelector("[data-text-ready] > span");
+
+  it("is told when the mouse rests on the text of the page, and closed when it scrolls", async () => {
+    const watcher = await rest(line, { scroll: true });
+    expect(watcher.rest).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ sentences: ["One road."], word: "road" }));
+    expect(watcher.close).toHaveBeenCalled();
+  });
+
+  it("is not told on a link, a figure or while an area is being marked", async () => {
+    const link = await rest(() => screen.getByRole("button", { name: "https://example.org/" }));
+    expect(link.rest).not.toHaveBeenCalled();
+    cleanup();
+    const page = await rest((scroller) => scroller.querySelector("[data-sheet]"));
+    expect(page.rest).not.toHaveBeenCalled();
+    cleanup();
+    const picking = await rest((scroller) => {
+      fireEvent.click(screen.getByRole("button", { name: t.enlargeArea }));
+      return scroller.querySelector("[data-page]")?.lastElementChild;
+    });
+    expect(picking.rest).not.toHaveBeenCalled();
+  });
+
+  it("gives the sentence even with Ctrl: a PDF does not tell where a paragraph ends", async () => {
+    const watcher = await rest(line, { ctrl: true });
+    expect(watcher.rest).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ word: "road" }));
   });
 });

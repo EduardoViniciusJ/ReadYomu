@@ -276,6 +276,15 @@ impl AppState {
         Ok(())
     }
 
+    /// Turns the balloon that opens where the mouse rests on or off.
+    pub fn set_translation_hover(&mut self, on: bool) -> Result<(), DomainError> {
+        if self.translation.hover != on {
+            self.advance()?;
+            self.translation.hover = on;
+        }
+        Ok(())
+    }
+
     /// `accepts_online` says that the user read, now, that the text leaves the computer.
     pub fn choose_translator(
         &mut self,
@@ -604,7 +613,7 @@ mod tests {
                 "uiScale": 100,
                 "terminalFontSize": 13,
                 "markerColor": "yellow",
-                "translation": { "translator": "offline", "onlineNoticeSeen": false },
+                "translation": { "translator": "offline", "onlineNoticeSeen": false, "hover": true },
                 "speech": { "rate": 100, "voices": {} },
                 "comfort": {
                     "ruler": { "enabled": false, "height": 40 },

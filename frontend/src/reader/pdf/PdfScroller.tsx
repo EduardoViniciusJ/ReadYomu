@@ -33,6 +33,8 @@ import { usePdfDocument } from "./usePdfDocument";
 import { usePieces } from "./usePieces";
 import { useReadingOrder } from "./useReadingOrder";
 import { usePositionReport } from "./usePositionReport";
+import { textAt } from "../translate/textAt";
+import { watchText } from "../translate/watchText";
 import { useViewport } from "./useViewport";
 import "./pdf.css";
 
@@ -41,7 +43,7 @@ const OVERSCAN = 2;
 
 export type PdfSettings = Pick<ReadingSettings, "pdfFit" | "pdfZoom" | "pdfPages" | "pdfFlow" | "pdfTheme" | "pdfKeepImages" | "clickToTurn">;
 
-type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved" | "onLeaving" | "onPageClick" | "toolbar" | "onScrollBar" | "onPicking">;
+type Annotating = Pick<BookViewProps, "highlights" | "notes" | "onSelection" | "onAnnotation" | "onHighlightMoved" | "onMoved" | "onLeaving" | "onPageClick" | "toolbar" | "onScrollBar" | "onPicking" | "textWatcher" | "textLanguage">;
 
 export interface PdfNavigation extends PdfMoves, Pick<BookViewControls, "clearSelection" | "focus" | "nextHighlight" | "locate"> {
   /** The PDF's own table of contents; empty when it has none or it cannot be read. */
@@ -283,6 +285,21 @@ export function PdfScroller(props: PdfScrollerProps) {
     annotations.onScrolled();
     report.later(onScreenNow.current(jumped.current ? "jump" : "reading"));
   };
+
+  const pointed = useRef(props);
+  pointed.current = props;
+  useEffect(() => {
+    if (!scroller.current) return;
+    const watch = watchText({
+      watcher: () => pointed.current.textWatcher,
+      find: (page, point) => textAt(page, point, { language: pointed.current.textLanguage ?? null }),
+      // A PDF does not tell where a paragraph ends.
+      paragraphs: false,
+      inside: "[data-text-ready]",
+    });
+    watch.add(scroller.current);
+    return watch.stop;
+  }, []);
 
   const layoutNow = useRef({ layout, pieces });
   layoutNow.current = { layout, pieces };

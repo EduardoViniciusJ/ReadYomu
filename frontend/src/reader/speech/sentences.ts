@@ -1,3 +1,6 @@
+import { offsetOf } from "../textMatch";
+import { joinAbbreviations } from "./abbreviations";
+
 /** One sentence of a page, as it is said and where it is in the text of the page. */
 export interface Sentence {
   /** What is said: one space for every run of blanks. */
@@ -17,10 +20,50 @@ export const MAX_SENTENCE_UNITS = 400;
 export function sentencesOf(root: Node, language: string | null): Sentence[] {
   const segmenter = segmenterFor(language);
   return blocksOf(root).flatMap((block) =>
-    Array.from(segmenter.segment(block.text), ({ segment, index }) => [index, index + segment.length] as const)
-      .flatMap(([from, to]) => pieces(block.text, from, to))
-      .map(([from, to], at, all) => sentence(block, from, to, at === all.length - 1)),
+    cutsOf(block.text, segmenter).map(([from, to], at, all) => sentence(block, from, to, at === all.length - 1)),
   );
+}
+
+/** Where each sentence of a text is. */
+function cutsOf(text: string, segmenter: Intl.Segmenter): [number, number][] {
+  const cuts = Array.from(segmenter.segment(text), ({ segment, index }) => [index, index + segment.length] as const);
+  return joinAbbreviations(text, cuts).flatMap(([from, to]) => pieces(text, from, to));
+}
+
+/** Where a place of a page is in the sentence it belongs to. */
+export interface PlaceInSentence {
+  sentence: Sentence;
+  /** The unit of its text at that place. */
+  index: number;
+  /** What the offsets of the sentence are counted in. */
+  root: Element;
+}
+
+/** The sentence with the letter `offset` of a text of the page; null when it is in none. */
+export function sentenceAt(node: Node, offset: number, language: string | null): PlaceInSentence | null {
+  const root = blockOf(node);
+  if (!root) return null;
+  const at = offsetOf(root, node, offset);
+  const found = sentencesOf(root, language).find(({ start, end }) => at >= start && at < end);
+  if (!found) return null;
+  let index = found.text.length - 1;
+  while (index > 0 && found.offsetAt(index) > at) index--;
+  return { sentence: found, index, root };
+}
+
+/** The nearest block around a node: its text is all that is read. */
+function blockOf(node: Node): Element | null {
+  let element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+  while (element?.parentElement && !BLOCKS.has(element.localName.toLowerCase())) element = element.parentElement;
+  return element;
+}
+
+/** The sentences of a text that is not in a page. */
+export function sentencesIn(text: string, language: string | null): string[] {
+  // As in a page: a word cut at the end of a line goes back together.
+  const whole = text.replace(/\u00AD/g, "").replace(/(\p{L})-[^\S\n]*\n\s*(?=\p{Ll})/gu, "$1");
+  const line = whole.replace(/\s+/g, " ").trim();
+  return cutsOf(line, segmenterFor(language)).map(([from, to]) => line.slice(from, to));
 }
 
 /** The text of one block, as it is said, and where each unit of it is in the root. */

@@ -68,11 +68,17 @@ const key = (name: string, target: Element = document.body, more = {}) => act(as
 const write = (text: string) => fireEvent.change(screen.getByRole("textbox", { name: "Nota" }), { target: { value: text } });
 
 describe("menu of a selection", () => {
+  it("has nothing to translate where there is no word", async () => {
+    const { view } = await open();
+    await act(async () => view().onSelection({ place, text: "* * *", rect }));
+    expect(within(menu() as HTMLElement).queryByText("Traduzir")).toBeNull();
+  });
+
   it("paints with the color chosen and gives the keyboard back to the book", async () => {
     const { select, view, controls } = await open();
     await select();
     expect(menu()?.getAttribute("aria-label")).toBe("Ações do trecho selecionado");
-    expect(within(menu() as HTMLElement).queryByText(/Traduzir/)).toBeNull();
+    expect(within(menu() as HTMLElement).getByText("Traduzir")).toBeTruthy();
     await press("Rosa (4)");
     expect(view().highlights).toEqual([expect.objectContaining({ ...place, color: "pink", note: null })]);
     expect(menu()).toBeNull();

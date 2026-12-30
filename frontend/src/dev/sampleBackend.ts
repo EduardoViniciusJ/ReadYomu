@@ -138,7 +138,7 @@ export function sampleBackend(count: number): Backend {
     checkUpdates: true,
     uiScale: 100,
     terminalFontSize: 13,
-    translation: { translator: "offline", onlineNoticeSeen: false },
+    translation: { translator: "offline", onlineNoticeSeen: false, hover: true },
     ai: { last: null, paths: { claude: null, codex: null, opencode: null } },
   };
   const change = (next: Partial<AppSnapshot>) => {

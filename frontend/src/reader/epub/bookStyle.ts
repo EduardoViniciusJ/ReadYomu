@@ -37,6 +37,7 @@ ${font === "book" ? "" : typeface(FONTS[font], settings.fontWeight)}
 ${textFlow === "scroll" ? `body { box-sizing: content-box !important; padding: ${underBars ? clearOfBars(pageMargin) : pageMargin}px ${pageMargin}px !important; }` : ""}
 p, li, dd, dt, blockquote, div { line-height: ${lineSpacing / 100} !important; }
 ::highlight(search) { background-color: #F5D90A; color: #09090B; }
+::highlight(translated) { text-decoration: underline 2px; text-decoration-color: rgb(128 128 128 / 0.9); }
 ::highlight(reading) { background-color: rgb(128 128 128 / 0.3); text-decoration: underline; }
 ${lineStyle(settings, page)}
 ${pageTheme === "light" ? "" : recolor(text, link)}`;

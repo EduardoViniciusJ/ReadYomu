@@ -21,12 +21,24 @@ pub enum TranslatorId {
 }
 
 /// What the user chose about the translation.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default, deny_unknown_fields)]
 pub struct TranslationSettings {
     pub translator: TranslatorId,
     /// The user was told that the text leaves the computer, and accepted.
     pub online_notice_seen: bool,
+    /// The balloon opens where the mouse rests; on unless the user turned it off.
+    pub hover: bool,
+}
+
+impl Default for TranslationSettings {
+    fn default() -> Self {
+        Self {
+            translator: TranslatorId::default(),
+            online_notice_seen: false,
+            hover: true,
+        }
+    }
 }
 
 impl TranslationSettings {
@@ -43,15 +55,18 @@ impl TranslationSettings {
         Ok(Self {
             translator,
             online_notice_seen: self.online_notice_seen || online,
+            ..self
         })
     }
 
     /// What a file edited by hand may say: never online without the notice.
     pub(crate) fn checked(self) -> Self {
-        self.choosing(self.translator, false).unwrap_or_default()
+        self.choosing(self.translator, false)
+            .unwrap_or_else(|_| self.restored())
     }
 
-    /// Back to the offline one. The notice was read, and that does not change.
+    /// Back to the offline one. The notice was read, and the balloon is turned on and off
+    /// while reading: neither changes.
     pub(crate) fn restored(self) -> Self {
         Self {
             translator: TranslatorId::default(),
@@ -99,6 +114,7 @@ mod tests {
         TranslationSettings {
             translator,
             online_notice_seen,
+            hover: true,
         }
     }
 
