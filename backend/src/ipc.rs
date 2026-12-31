@@ -411,6 +411,22 @@ pub fn read_book_cover<R: Runtime>(
     Ok(Response::new(bytes))
 }
 
+/// How an EPUB or a TXT starts, as plain text, for the cover of one that has none.
+#[tauri::command(async)]
+pub fn read_book_opening<R: Runtime>(
+    window: WebviewWindow<R>,
+    database: State<'_, Database>,
+    book_id: String,
+) -> Result<Vec<book_files::OpeningText>, CommandError> {
+    authorize(window.label())?;
+    let library = library_dir(database.dir());
+    Ok(book_files::read_opening(
+        store(&database)?,
+        &library,
+        &book_id,
+    )?)
+}
+
 /// `None` if the reading never started.
 #[tauri::command(async)]
 pub fn get_reading_position<R: Runtime>(

@@ -3,6 +3,8 @@ use std::io::{Read, Seek};
 use readyomu_domain::{FormatError, PageMark};
 use zip::{ZipArchive, result::ZipError};
 
+use crate::OpeningParagraph;
+
 /// The files inside an EPUB, for the reader to show. Unlike the import, it reads
 /// straight from the file on disk, one entry at a time.
 pub struct EpubFiles<R>(ZipArchive<R>);
@@ -35,6 +37,18 @@ impl<R: Read + Seek> EpubFiles<R> {
     /// The decompressed file, or `None` if the EPUB has no file with this name.
     /// Reads at most `MAX_ENTRY_SIZE`, whatever size the entry claims.
     pub fn read(&mut self, name: &str) -> Result<Option<Vec<u8>>, FormatError> {
+        let bytes = self.read_start(name, Self::MAX_ENTRY_SIZE + 1)?;
+        if bytes
+            .as_ref()
+            .is_some_and(|bytes| bytes.len() as u64 > Self::MAX_ENTRY_SIZE)
+        {
+            return Err(FormatError::FileTooLarge);
+        }
+        Ok(bytes)
+    }
+
+    /// The first `limit` bytes of the decompressed file, or all of them if it is smaller.
+    fn read_start(&mut self, name: &str, limit: u64) -> Result<Option<Vec<u8>>, FormatError> {
         let entry = match self.0.by_name(name) {
             Ok(entry) => entry,
             Err(ZipError::FileNotFound) => return Ok(None),
@@ -42,13 +56,15 @@ impl<R: Read + Seek> EpubFiles<R> {
         };
         let mut bytes = Vec::new();
         entry
-            .take(Self::MAX_ENTRY_SIZE + 1)
+            .take(limit)
             .read_to_end(&mut bytes)
             .map_err(|_| FormatError::InvalidBook)?;
-        if bytes.len() as u64 > Self::MAX_ENTRY_SIZE {
-            return Err(FormatError::FileTooLarge);
-        }
         Ok(Some(bytes))
+    }
+
+    /// How the first chapter with text starts; empty if no chapter near the start has any.
+    pub fn opening(&mut self) -> Result<Vec<OpeningParagraph>, FormatError> {
+        super::opening::read(&mut |name, limit| self.read_start(name, limit))
     }
 
     /// Publisher and year, from the package document.

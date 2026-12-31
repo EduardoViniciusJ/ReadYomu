@@ -73,6 +73,11 @@ pub fn anchors(
         .collect())
 }
 
+/// The package document of the book.
+pub fn package_of(read: &mut ReadEntry) -> Result<package::Package, FormatError> {
+    open(read).map(|(_, package)| package)
+}
+
 fn open<'a, 'b>(
     read: &'a mut ReadEntry<'b>,
 ) -> Result<(Files<'a, 'b>, package::Package), FormatError> {

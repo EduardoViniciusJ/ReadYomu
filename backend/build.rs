@@ -39,6 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "read_book_file",
             "read_book_range",
             "read_book_cover",
+            "read_book_opening",
             "get_reading_position",
             "save_reading_position",
             "mark_read_until_here",

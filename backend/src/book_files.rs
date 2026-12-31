@@ -8,7 +8,7 @@ use std::{
 };
 
 use readyomu_domain::{BookFormat, FormatError, ImageKind};
-use readyomu_formats::{EpubFiles, TxtReader};
+use readyomu_formats::{EpubFiles, OpeningParagraph, TxtReader, txt_opening};
 use serde::Serialize;
 
 use crate::import::{cover_paths, original_path};
@@ -20,6 +20,8 @@ type Result<T> = std::result::Result<T, &'static str>;
 
 /// Most bytes of a PDF in one answer.
 const MAX_RANGE: u64 = 4 * 1024 * 1024;
+/// Of a TXT, to show how it starts: a few times what fits in a cover.
+const OPENING_BYTES: u64 = 16 * 1024;
 const NO_COVER: &str = "book_cover_missing";
 const WRONG_FORMAT: &str = "wrong_format";
 const INVALID_PATH: &str = "invalid_path";
@@ -98,6 +100,38 @@ pub fn read_cover(store: &Store, library: &Path, id: &str) -> Result<Vec<u8>> {
     // The bytes say it is a picture, not the name.
     let picture = bytes.filter(|bytes| ImageKind::sniff(bytes).is_some());
     picture.ok_or(NO_COVER)
+}
+
+/// A paragraph of the sheet drawn as the cover.
+#[derive(Debug, Serialize)]
+pub struct OpeningText {
+    heading: bool,
+    text: String,
+}
+
+impl From<OpeningParagraph> for OpeningText {
+    fn from(OpeningParagraph { heading, text }: OpeningParagraph) -> Self {
+        Self { heading, text }
+    }
+}
+
+/// The first page of a book without a cover. A PDF always has a picture of its own.
+pub fn read_opening(store: &Store, library: &Path, id: &str) -> Result<Vec<OpeningText>> {
+    let book = find(store, id)?;
+    let opening = match book.format {
+        BookFormat::Pdf => return Err(WRONG_FORMAT),
+        BookFormat::Epub => {
+            let opening = open_epub(library, &book)?.opening();
+            opening.map_err(FormatError::code)?
+        }
+        BookFormat::Txt => {
+            let mut start = Vec::new();
+            let mut file = open(library, &book)?.take(OPENING_BYTES);
+            file.read_to_end(&mut start).map_err(|_| UNREADABLE)?;
+            txt_opening(&start)
+        }
+    };
+    Ok(opening.into_iter().map(OpeningText::from).collect())
 }
 
 fn open(library: &Path, book: &Book) -> Result<File> {

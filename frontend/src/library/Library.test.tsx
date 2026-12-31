@@ -99,7 +99,7 @@ describe("sidebar", () => {
     const stats = { today: 0, currentStreak: 0, longestStreak: 0, weekPages: 0, days: [], books: [{ bookId: "Dois", secondsLeft: 7_500 }] };
     await show(async () => reading, "pt-BR", { getReadingStats: async () => stats });
     const names = within(screen.getByRole("region", { name: "Continuar lendo" })).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
-    expect(names.map((name) => name?.replace(/\s%/, "%"))).toEqual(["Continuar: Um, 50%", "Continuar: Dois, 50%, Faltam 2 h 5 min", "Continuar: Três, 50%"]);
+    expect(names.map((name) => name?.replace(/\s%/, "%"))).toEqual(["Continuar: Um, EPUB, 50%", "Continuar: Dois, EPUB, 50%, Faltam 2 h 5 min", "Continuar: Três, EPUB, 50%"]);
   });
 
   it("keeps the book in progress out of the way of a search, a filter and a shelf", async () => {
@@ -127,6 +127,31 @@ describe("sidebar", () => {
     const sidebar = within(screen.getByRole("complementary"));
     expect(sidebar.queryAllByRole("combobox")).toEqual([]);
     for (const button of sidebar.getAllByRole<HTMLButtonElement>("button")) expect(button.disabled).toBe(false);
+  });
+});
+
+describe("the format of a book", () => {
+  const formats = ["pdf", "epub", "txt"] as const;
+  const each = formats.map((format) => book(`Livro ${format}`, { format, status: "reading", lastOpenedAt: 1 }));
+
+  it.each(["grid", "list"])("is on every card of the %s, and read with the title", async (layout) => {
+    await show(async () => each);
+    if (layout === "list") choose("Exibição", "Lista");
+    for (const [index, { title }] of each.entries()) {
+      const button = within(shelf()).getByRole("button", { name: title });
+      const label = formats[index]?.toUpperCase();
+      expect(within(button.closest("[data-book]") as HTMLElement).getAllByText(label ?? "")).toHaveLength(1);
+      expect(document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent).toBe(label);
+    }
+  });
+
+  it("is on the books in progress, and in their names", async () => {
+    await show(async () => each);
+    const card = within(screen.getByRole("region", { name: "Continuar lendo" }));
+    for (const format of formats) {
+      const label = format.toUpperCase();
+      expect(within(card.getByRole("button", { name: new RegExp(`Livro ${format}, ${label}`) })).getByText(label)).toBeTruthy();
+    }
   });
 });
 
