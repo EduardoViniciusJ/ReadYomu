@@ -17,6 +17,7 @@ mod invisible;
 mod language;
 mod memory;
 mod notebook;
+mod ocr;
 mod pages;
 mod passage;
 mod passages;
@@ -79,6 +80,10 @@ pub use memory::{
     MAX_BOOK_MEMORIES, MAX_MEMORY_UNITS, MAX_PENDING_MEMORIES, MAX_USER_MEMORIES, check_memory,
 };
 pub use notebook::{MAX_NOTEBOOK_UNITS, check_notebook};
+pub use ocr::{
+    GrayImage, MAX_OCR_PAGE_CHARS, OcrEngine, OcrError, OcrPage, OcrReading, OcrWord, PlacedWord,
+    ScanFile, ScanPages, Scans, ocr_language, placed, read_page, stand_in_language,
+};
 pub use pages::{PageMark, page_at};
 pub use passage::{MAX_PASSAGE_CHARS, PassageQuery, PassageSearch, TextSpan, same_letters};
 pub use passages::{
