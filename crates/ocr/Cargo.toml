@@ -1,0 +1,27 @@
+[package]
+name = "readyomu-ocr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The engine that comes with Windows. Nothing is downloaded and no page leaves the computer.
+[dependencies]
+readyomu-domain = { path = "../domain" }
+
+# Same version Tauri already brings; only the parts of the OCR, all of them safe calls.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.62.2", features = [
+  "Foundation",
+  "Foundation_Collections",
+  "Globalization",
+  "Graphics_Imaging",
+  "Media_Ocr",
+  "Storage_Streams",
+] }
+
+[dev-dependencies]
+readyomu-formats = { path = "../formats" }
+
+[lints]
+workspace = true

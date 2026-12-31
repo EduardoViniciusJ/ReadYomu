@@ -6,6 +6,7 @@ members = [
   "crates/dictionary",
   "crates/translation",
   "crates/opus-ct2",
+  "crates/ocr",
   "crates/protocol",
   "crates/mcp",
   "backend",

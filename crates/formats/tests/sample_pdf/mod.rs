@@ -36,6 +36,11 @@ pub struct Pdf {
     pub outlines: Vec<(u32, &'static str, usize)>,
     /// Asks for a password that is not empty.
     pub password: bool,
+    /// Width and height of every page, in points. US Letter without it.
+    pub size: Option<(&'static str, &'static str)>,
+    /// What the scanned pages show: width, height and a byte of gray per pixel. A
+    /// checkerboard without it.
+    pub picture: Option<(u32, u32, Vec<u8>)>,
 }
 
 impl Pdf {
@@ -49,7 +54,7 @@ impl Pdf {
             title: Some("Dom Casmurro"),
             author: Some("Machado de Assis"),
             outlines: vec![(0, "Capítulo I", 0), (1, "Seção", 0), (0, "Capítulo II", 1)],
-            password: false,
+            ..Self::default()
         }
     }
 
@@ -109,7 +114,7 @@ impl Writer {
             FONT,
             "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         );
-        self.image();
+        self.image(pdf);
         self.info(pdf);
         if pdf.password {
             // Revision 2 with an /O and /U that no empty password matches.
@@ -120,7 +125,7 @@ impl Writer {
             self.object(ENCRYPT, &encrypt);
         }
         for (page, id) in pdf.pages.iter().zip(&page_ids) {
-            self.page(*id, page);
+            self.page(*id, page, pdf.size.unwrap_or(("612", "792")));
         }
         self.outlines(pdf, &page_ids, &outline_ids);
         self.trailer(pdf, FIRST_PAGE + 2 * pdf.pages.len() + pdf.outlines.len())
@@ -145,8 +150,15 @@ impl Writer {
         self.object_bytes(id, &body);
     }
 
-    /// An 8x8 gray checkerboard.
-    fn image(&mut self) {
+    /// The picture of the test or an 8x8 gray checkerboard.
+    fn image(&mut self, pdf: &Pdf) {
+        if let Some((width, height, pixels)) = &pdf.picture {
+            let dictionary = format!(
+                "/Type /XObject /Subtype /Image /Width {width} /Height {height} \
+                 /ColorSpace /DeviceGray /BitsPerComponent 8"
+            );
+            return self.stream(IMAGE, &dictionary, pixels);
+        }
         let pixels: Vec<u8> = (0..64)
             .map(|i| if (i / 8 + i % 8) % 2 == 0 { 0 } else { 255 })
             .collect();
@@ -166,19 +178,19 @@ impl Writer {
         self.object(INFO, &(info + " >>"));
     }
 
-    fn page(&mut self, id: usize, page: &Page) {
+    fn page(&mut self, id: usize, page: &Page, (width, height): (&str, &str)) {
         let resources = format!("<< /Font << /F1 {FONT} 0 R >> /XObject << /Im1 {IMAGE} 0 R >> >>");
         self.object(
             id,
             &format!(
-                "<< /Type /Page /Parent {PAGES} 0 R /MediaBox [0 0 612 792] \
+                "<< /Type /Page /Parent {PAGES} 0 R /MediaBox [0 0 {width} {height}] \
                  /Resources {resources} /Contents {} 0 R >>",
                 id + 1
             ),
         );
         let content = match page {
             Page::Text(lines) => text_content(lines),
-            Page::Scanned => b"q 612 0 0 792 0 0 cm /Im1 Do Q".to_vec(),
+            Page::Scanned => format!("q {width} 0 0 {height} 0 0 cm /Im1 Do Q").into_bytes(),
             Page::Blank => Vec::new(),
         };
         self.stream(id + 1, "", &content);

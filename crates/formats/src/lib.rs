@@ -9,7 +9,7 @@ use std::path::Path;
 
 pub use epub::{EpubFiles, EpubReader, Imprint};
 pub use opening::{MAX_OPENING_CHARS, OpeningParagraph, txt_opening};
-pub use pdf::{PdfLimits, PdfReader};
+pub use pdf::{PdfLimits, PdfReader, PdfScans};
 pub use txt::{TxtReader, decode_text};
 
 use readyomu_domain::FormatReader;
