@@ -34,7 +34,7 @@ mod vocabulary;
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::{Mutex, MutexGuard, OnceLock, PoisonError},
+    sync::{Mutex, MutexGuard, OnceLock, PoisonError, atomic::AtomicUsize},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -159,17 +159,24 @@ impl Store {
 /// `readyomu.db`: books, positions, bookmarks, collections, highlights, notes,
 /// canvases, reading time, passages read, chat tabs, the memory of the AI and its edits.
 #[derive(Debug)]
-pub struct Library(Mutex<Connection>);
+pub struct Library {
+    conn: Mutex<Connection>,
+    /// The arrows the AI drew on the canvases since the app opened.
+    ai_arrows: AtomicUsize,
+}
 
 impl Library {
     fn open(dir: &Path) -> Result<Self, StoreError> {
         let path = dir.join("readyomu.db");
         let conn = migrations::open(&path, &dir.join("backups"), LIBRARY_MIGRATIONS)?;
-        Ok(Self(Mutex::new(conn)))
+        Ok(Self {
+            conn: Mutex::new(conn),
+            ai_arrows: AtomicUsize::new(0),
+        })
     }
 
     fn conn(&self) -> MutexGuard<'_, Connection> {
-        lock(&self.0)
+        lock(&self.conn)
     }
 }
 

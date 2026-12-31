@@ -97,15 +97,14 @@ describe("what the AI did and what the user did together", () => {
 describe("the review of T40", () => {
   const many = (from: number, count: number) => Array.from({ length: count }, (_, n) => textCard(from + n));
 
-  it("leaves out what the AI has just made before anything of the user, when not all of it fits", () => {
+  it("joins all that the user and the AI made, however many", () => {
     const old = board(many(1, 1_997));
     const mine = board([...old.nodes, textCard(5_001), textCard(5_002)]);
     const disk = board([...old.nodes, ofAi(6_001), ofAi(6_002), ofAi(6_003)], [arrow(1, 6_001, 6_002), arrow(2, 1, 6_001)]);
     const { merged, toSave } = merge(old, mine, disk);
-    expect(merged.nodes).toHaveLength(2_000);
-    expect(merged.nodes.slice(-3).map(({ id }) => id)).toEqual([5_001, 5_002, 6_001].map(uuid));
-    expect(merged.edges).toEqual([arrow(2, 1, 6_001)]);
-    expect(toSave.removedNodes).toEqual([6_002, 6_003].map(uuid));
+    expect(merged.nodes.slice(-5).map(({ id }) => id)).toEqual([5_001, 5_002, 6_001, 6_002, 6_003].map(uuid));
+    expect(merged.edges).toEqual([arrow(1, 6_001, 6_002), arrow(2, 1, 6_001)]);
+    expect(toSave.removedNodes).toEqual([]);
   });
 
   it("does the same with the arrows", () => {
@@ -115,8 +114,7 @@ describe("the review of T40", () => {
     const old = board(nodes, arrows.slice(0, 3_999));
     const mine = board(nodes, arrows.slice(0, 4_000));
     const { merged } = merge(old, mine, board(nodes, [...old.edges, arrows[4_000] as CanvasEdge]));
-    expect(merged.edges).toHaveLength(4_000);
-    expect(merged.edges.at(-1)).toEqual(arrows[3_999]);
+    expect(merged.edges).toEqual(arrows);
   });
 
   it("keeps the arrow of the user when the AI made the same one", () => {

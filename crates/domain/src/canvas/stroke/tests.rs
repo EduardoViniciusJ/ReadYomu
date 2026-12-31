@@ -103,11 +103,8 @@ fn the_time_of_a_stroke_is_one_a_screen_can_tell() {
 }
 
 #[test]
-fn a_board_has_a_limit_of_strokes_and_of_points() {
-    let full = Err(DomainError::CanvasFull);
-    assert_eq!(check_drawing_size(0, 0), Ok(()));
-    let most = check_drawing_size(MAX_CANVAS_STROKES, MAX_CANVAS_POINTS);
-    assert_eq!(most, Ok(()));
-    assert_eq!(check_drawing_size(MAX_CANVAS_STROKES + 1, 0), full);
-    assert_eq!(check_drawing_size(1, MAX_CANVAS_POINTS + 1), full);
+fn one_save_has_a_limit_of_points() {
+    assert_eq!(check_changed_points(0), Ok(()));
+    assert_eq!(check_changed_points(MAX_CHANGED_POINTS), Ok(()));
+    assert_eq!(check_changed_points(MAX_CHANGED_POINTS + 1), INVALID);
 }

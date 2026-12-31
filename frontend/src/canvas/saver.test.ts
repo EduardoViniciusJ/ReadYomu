@@ -138,50 +138,6 @@ describe("a board the AI writes on", () => {
   });
 });
 
-describe("a board that is full once the AI wrote on it", () => {
-  const full = { code: "canvas_full" };
-
-  it("reads it again and saves what the user did", async () => {
-    const { first, saver, store, events, disk } = start();
-    // The AI took the last places and the app has not said so yet.
-    store.save.mockRejectedValueOnce(full);
-    saver.push(add(first, textCard(3)));
-    await wait(500);
-    expect(store.load).toHaveBeenCalledOnce();
-    expect(events.refused).not.toHaveBeenCalled();
-    expect(disk().nodes.map(({ id }) => id)).toContain(uuid(3));
-  });
-
-  it("does so after the board closed too", async () => {
-    const { first, saver, store, disk } = start();
-    store.save.mockRejectedValueOnce(full);
-    saver.push(add(first, textCard(3)));
-    saver.close();
-    await wait(0);
-    expect(disk().nodes.map(({ id }) => id)).toContain(uuid(3));
-    expect(closedBoards.notice()).toBeNull();
-  });
-
-  it("keeps what the user did when it cannot read again yet", async () => {
-    const { first, saver, store, events, disk } = start();
-    store.save.mockRejectedValueOnce(full);
-    store.load.mockRejectedValueOnce({ code: "database_error" });
-    saver.push(add(first, textCard(3)));
-    await wait(500);
-    expect(events.refused).not.toHaveBeenCalled();
-    await wait(5_000);
-    expect(disk().nodes.map(({ id }) => id)).toContain(uuid(3));
-  });
-
-  it("gives up when it does not fit even so", async () => {
-    const { first, saver, store, events } = start();
-    store.save.mockRejectedValue(full);
-    saver.push(add(first, textCard(3)));
-    await wait(60_000);
-    expect(events.refused).toHaveBeenCalledOnce();
-  });
-});
-
 it("drops a refused step under every name the history knows it by", async () => {
   const { first, saver, ai, store, events, shown } = start();
   store.save.mockRejectedValueOnce({ code: "database_error" }).mockRejectedValueOnce({ code: "database_error" }).mockRejectedValue({ code: "invalid_value" });

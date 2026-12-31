@@ -828,7 +828,7 @@ export interface CanvasStore {
   /** The books with something on the board, the last changed first. */
   listCanvases(): Promise<CanvasSummary[]>;
   getCanvas(bookId: string): Promise<Canvas>;
-  /** All or nothing. Refused with `canvas_full`, `canvas_text_too_long`, `invalid_value`, `invalid_color` or `not_found`. */
+  /** All or nothing. Refused with `canvas_text_too_long`, `invalid_value`, `invalid_color` or `not_found`. */
   saveCanvas(bookId: string, changes: CanvasChanges): Promise<void>;
   /** The AI changed the board of a book. */
   subscribeCanvas(listener: (bookId: string) => void): Promise<() => void>;

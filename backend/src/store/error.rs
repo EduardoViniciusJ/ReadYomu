@@ -12,8 +12,12 @@ pub enum StoreError {
     /// The book already has `MAX_AI_CHATS` tabs.
     AiChatLimit,
     InvalidValue,
-    /// The canvas of the book holds no more cards or arrows.
+    /// The canvas of the book has no free place for a card.
     CanvasFull,
+    /// The AI has as many cards on the canvas as it may.
+    AiCardsFull,
+    /// The AI drew as many arrows as it may.
+    AiArrowsFull,
     /// The memory of the book holds no more items.
     BookMemoryFull,
     /// The memory about the user holds no more accepted items.
@@ -43,6 +47,8 @@ impl StoreError {
             Self::AiChatLimit => "ai_chat_limit",
             Self::InvalidValue => "invalid_value",
             Self::CanvasFull => "canvas_full",
+            Self::AiCardsFull => "ai_cards_full",
+            Self::AiArrowsFull => "ai_arrows_full",
             Self::BookMemoryFull => "book_memory_full",
             Self::UserMemoryFull => "user_memory_full",
             Self::UserMemoryPending => "user_memory_pending",

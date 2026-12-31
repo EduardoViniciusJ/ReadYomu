@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Canvas } from "../contracts";
 import { board, stroke, textCard, uuid } from "./fixtures";
 import { redo, startHistory, step, undo } from "./history";
-import { changesBetween, isEmptyChange, isFull, type Point } from "./model";
+import { changesBetween, isEmptyChange, type Point } from "./model";
 import {
   addStroke,
   boardBounds,
@@ -10,6 +10,7 @@ import {
   follow,
   isLong,
   MAX_STROKE_POINTS,
+  nearView,
   nextTrail,
   outlinePath,
   removeStrokes,
@@ -18,6 +19,7 @@ import {
   strokeOutline,
   strokePath,
   strokesAlong,
+  strokesIn,
 } from "./strokes";
 
 const drawn = (...n: number[]) => ({ ...board([]), strokes: n.map((at) => stroke(at)) });
@@ -101,12 +103,29 @@ describe("drawing", () => {
     expect(strokes[1]?.drawnAt).toBe(8_000_000_000_001);
   });
 
-  it("knows when the drawing is full, by strokes or by points", () => {
-    const many = (count: number, points: number) => ({ ...board([]), strokes: Array.from({ length: count }, (_, n) => stroke(n, { points: Array(points * 2).fill(0) })) });
-    expect(isFull(many(2_000, 1))).toBe(false);
-    expect(isFull(many(2_001, 1))).toBe(true);
-    expect(isFull(many(100, 2_000))).toBe(false);
-    expect(isFull(many(101, 2_000))).toBe(true);
+  it("keeps the same part of the board in view for many moves in a row", () => {
+    const from = nearView([0, 0, 1], 800, 600);
+    expect(nearView([-100, 40, 1], 800, 600)).toEqual(from);
+    expect(nearView([-5_000, 0, 1], 800, 600)).not.toEqual(from);
+  });
+
+  it("has all that is on the screen, and some around it, in the part in view", () => {
+    for (const zoom of [0.1, 0.33, 1, 2.5]) {
+      for (const at of [-90_000, -777, 0, 512, 100_003]) {
+        const near = nearView([at, -at, zoom], 800, 600);
+        const [left, top, w, h] = [-at / zoom, at / zoom, 800 / zoom, 600 / zoom];
+        expect(near.x).toBeLessThanOrEqual(left - w / 2);
+        expect(near.x + near.w).toBeGreaterThanOrEqual(left + w * 1.5);
+        expect(near.y).toBeLessThanOrEqual(top - h / 2);
+        expect(near.y + near.h).toBeGreaterThanOrEqual(top + h * 1.5);
+      }
+    }
+  });
+
+  it("finds the strokes that show in a part of the board, by any piece of them", () => {
+    const strokes = [stroke(1), stroke(2), stroke(3)];
+    expect(strokesIn(strokes, { x: 90, y: 150, w: 500, h: 60 })).toEqual([strokes[1]]);
+    expect(strokesIn(strokes, { x: 200, y: 0, w: 500, h: 900 })).toEqual([]);
   });
 });
 

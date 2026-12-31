@@ -1,4 +1,4 @@
-import type { Edge, Node } from "@xyflow/react";
+import { type Edge, type Node, type NodeHandle, Position } from "@xyflow/react";
 import type { BookNote, Canvas, CanvasEdge, CanvasNode, Highlight } from "../contracts";
 import type { Rect, Shown } from "./model";
 
@@ -39,10 +39,27 @@ export function flowNodes(canvas: Canvas, shown: Shown, before: FlowNode[], labe
       data: { node, shown: item },
       ariaLabel: label(node, item),
       selected: last?.selected ?? false,
-      // Without it, the library would hide the card until it measures it again.
-      measured: last?.measured,
+      // With these two the library knows a card without measuring it. Otherwise it puts all of
+      // them on the page as the board opens, also the ones far from the view.
+      measured: { width: node.w, height: node.h },
+      handles: handlesOf(node),
     };
   });
+}
+
+/** As big as in canvas.css. */
+const HANDLE = 10;
+const known = new Map<string, NodeHandle[]>();
+
+/** Where an arrow is pulled from: the middle of each side. Cards of the same size share them. */
+function handlesOf({ w, h }: Rect): NodeHandle[] {
+  const size = `${w} ${h}`;
+  const same = known.get(size);
+  if (same) return same;
+  const at = (id: Side, position: Position, x: number, y: number): NodeHandle => ({ id, type: "source", position, x: x - HANDLE / 2, y: y - HANDLE / 2, width: HANDLE, height: HANDLE });
+  const handles = [at("left", Position.Left, 0, h / 2), at("right", Position.Right, w, h / 2), at("top", Position.Top, w / 2, 0), at("bottom", Position.Bottom, w / 2, h)];
+  known.set(size, handles);
+  return handles;
 }
 
 export function flowEdges(canvas: Canvas, before: FlowEdge[], label: (edge: CanvasEdge) => string): FlowEdge[] {

@@ -210,6 +210,11 @@
   position: absolute;
   inset: -8px;
 }
+/* Four for each card: with a thousand of them on screen they are a good part of the work of
+   moving the board. Not `display: none`: a card that changes size measures them for its arrows. */
+.canvas-board[data-far] .react-flow__handle {
+  visibility: hidden;
+}
 .canvas-board .react-flow__resize-control.handle {
   width: 9px;
   height: 9px;

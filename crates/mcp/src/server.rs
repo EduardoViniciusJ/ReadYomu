@@ -462,7 +462,15 @@ pub fn message(code: &str) -> String {
         "canvas_text_too_long" => {
             "Too long. A card has at most 1,000 characters, and the text of an arrow 200."
         }
-        "canvas_full" => "The canvas of this book is full. The user can delete cards in ReadYomu.",
+        "canvas_full" => {
+            "There is no free place on the canvas. The user can move or delete cards in ReadYomu."
+        }
+        "ai_cards_full" => {
+            "You have 2,000 cards on this canvas, the most an AI may have. Stop and tell the user: they can go on, or delete some of yours in ReadYomu."
+        }
+        "ai_arrows_full" => {
+            "You have drawn 4,000 arrows since ReadYomu opened, the most an AI may. Stop and tell the user: they can go on drawing in ReadYomu."
+        }
         "memory_empty" => "There is no text to remember.",
         "memory_too_long" => "The fact is over 400 characters. Make it shorter.",
         "memory_invalid_text" => {

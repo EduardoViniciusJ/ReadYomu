@@ -140,20 +140,27 @@ fn places_and_sizes_have_limits() {
 }
 
 #[test]
-fn a_board_has_a_limit_of_cards_and_arrows() {
-    let full = Err(DomainError::CanvasFull);
-    assert_eq!(check_canvas_size(0, 0), Ok(()));
-    assert_eq!(
-        check_canvas_size(MAX_CANVAS_NODES, MAX_CANVAS_EDGES),
-        Ok(())
-    );
-    assert_eq!(check_canvas_size(MAX_CANVAS_NODES + 1, 0), full);
-    assert_eq!(check_canvas_size(0, MAX_CANVAS_EDGES + 1), full);
+fn one_save_has_a_limit_of_things() {
+    let invalid = Err(DomainError::InvalidValue);
+    assert_eq!(check_canvas_changes(0), Ok(()));
+    assert_eq!(check_canvas_changes(MAX_CANVAS_CHANGES), Ok(()));
+    assert_eq!(check_canvas_changes(MAX_CANVAS_CHANGES + 1), invalid);
+}
+
+#[test]
+fn the_ai_has_a_limit_of_cards_and_of_arrows() {
+    assert_eq!(check_ai_cards(MAX_AI_CARDS), Ok(()));
+    let full = Err(DomainError::AiCardsFull);
+    assert_eq!(check_ai_cards(MAX_AI_CARDS + 1), full);
+    assert_eq!(check_ai_arrows(MAX_AI_ARROWS), Ok(()));
+    let full = Err(DomainError::AiArrowsFull);
+    assert_eq!(check_ai_arrows(MAX_AI_ARROWS + 1), full);
 }
 
 #[test]
 fn the_codes_are_stable() {
-    assert_eq!(DomainError::CanvasFull.code(), "canvas_full");
+    assert_eq!(DomainError::AiCardsFull.code(), "ai_cards_full");
+    assert_eq!(DomainError::AiArrowsFull.code(), "ai_arrows_full");
     assert_eq!(
         DomainError::CanvasTextTooLong.code(),
         "canvas_text_too_long"

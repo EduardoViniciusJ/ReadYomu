@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import type { Canvas } from "../contracts";
+import type { BookNote, Canvas, CanvasNode, Highlight } from "../contracts";
 import type { Messages } from "../i18n";
 import { type FlowEdge, flowEdges, type FlowNode, flowNodes } from "./flow";
 import { SHAPES } from "./InsertTools";
@@ -7,7 +7,7 @@ import type { Shown } from "./model";
 import { hexOf } from "./paint";
 
 /** On the map, a card has its color; a group is under them. */
-export function mapColor({ data: { node, shown } }: FlowNode): string {
+export function mapColor(node: CanvasNode, shown: Highlight | BookNote | null | undefined): string {
   const color = node.color ?? (shown && "color" in shown ? shown.color : null);
   if (node.kind === "group") return "var(--border)";
   return color ? hexOf(color) : "";

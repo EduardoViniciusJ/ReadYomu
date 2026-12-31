@@ -696,7 +696,6 @@ export const en: Messages = {
   canvasExportedPartly: "Canvas exported, but some cards or arrows were left out. Export it again.",
   canvasExportedWithout: "Canvas exported, but without the images that could not be opened.",
   canvasCreditText: "It is the site of the library that draws the canvas.",
-  errorCanvasFull: "The canvas is full: up to 2,000 cards, 4,000 arrows and 2,000 strokes per book. Long strokes count for more.",
   errorInvalidImage: "This file is not a PNG, JPEG or WebP image the app can read.",
   errorImageTooLarge: "The image is too large: up to 10 MB and 40 megapixels.",
   errorCanvasImagesFull: "The canvas already has 200 images, counting the pages of a PDF. The ones you deleted stop counting when the app opens again.",

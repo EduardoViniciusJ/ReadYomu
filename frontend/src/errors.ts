@@ -26,7 +26,6 @@ const KEYS = new Map<string, MessageKey>([
   ["note_empty", "errorNoteEmpty"],
   ["note_too_long", "errorNoteTooLong"],
   ["ai_edit_outdated", "errorAiEditOutdated"],
-  ["canvas_full", "errorCanvasFull"],
   ["canvas_text_too_long", "errorCanvasTextTooLong"],
   ["invalid_image", "errorInvalidImage"],
   ["image_too_large", "errorImageTooLarge"],

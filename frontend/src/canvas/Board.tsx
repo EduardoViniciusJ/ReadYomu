@@ -10,6 +10,7 @@ import {
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
+  useViewportStore,
   ViewportPortal,
 } from "@xyflow/react";
 import { DownloadIcon, ImageIcon, MapIcon, MaximizeIcon, PenToolIcon, XIcon } from "lucide-react";
@@ -35,6 +36,7 @@ import { CANVAS_KEYS, pressed, READER_KEYS, REDO_WITH_Y } from "../keys";
 import { placeOf } from "../reader/annotations/NotesPanel";
 import { LinkDialog, webLink } from "../reader/LinkDialog";
 import type { BookPlace } from "../reader/types";
+import { BigMap } from "./BigMap";
 import { type BoardTool, useBrushes } from "./brushes";
 import { Actions, type BoardActions, Arrow, Card, Frame } from "./cards";
 import { holdBook } from "./dragCard";
@@ -42,6 +44,7 @@ import { DrawingTools } from "./DrawingTools";
 import type { BoardFormat } from "./export/exportBoard";
 import { type FlowEdge, type FlowNode, movedRects } from "./flow";
 import { ChoiceMenu, InsertTools } from "./InsertTools";
+import { MAP_SIZE } from "./mapPaths";
 import { type PulledPage, newPage, newPicture, newShape } from "./newCards";
 import { add, type CardSource, connect, group, newCard, place, type Point, remove, setBackground, setColor, setText, type Shown } from "./model";
 import { boardPaint } from "./paint";
@@ -83,10 +86,12 @@ export interface BoardProps {
 
 const NODE_TYPES = { card: Card, frame: Frame, page: PageCard, picture: PictureCard, shape: ShapeCard };
 const EDGE_TYPES = { arrow: Arrow };
-/** With more than this, only what is on screen is drawn. */
+/** With more than this, only what is on screen is drawn, and the map is `BigMap`. */
 const MANY = 200;
 /** The same for pictures, which weigh more. */
 const MANY_PICTURES = 20;
+/** Below this zoom, the points to pull an arrow from are too small to catch. */
+const FAR = 0.3;
 const FIT = { padding: 0.15, maxZoom: 1 };
 const ZOOM = { min: 0.1, max: 2.5 };
 const NO_STROKES: CanvasStroke[] = [];
@@ -143,12 +148,14 @@ function BoardInside({ state, store, bookId, highlights, notes, format, onGoTo, 
   const onNodesChange = (changes: NodeChangeset<FlowNode>) => {
     const before = updateFlow((old) => ({ ...old, nodes: changes.applyTo(old.nodes) }));
     const finished = new Set<string>();
+    const held = new Set<string>();
     let byKeys = false;
     for (const item of changes) {
       if (item.type === "dimensions" && item.resizing === false) finished.add(item.id);
       if (item.type !== "position" || item.dragging !== false) continue;
       finished.add(item.id);
-      if (!before.nodes.find(({ id }) => id === item.id)?.dragging) byKeys = true;
+      if (held.size === 0) for (const { id, dragging } of before.nodes) if (dragging) held.add(id);
+      if (!held.has(item.id)) byKeys = true;
     }
     // Only at the end of a drag: one step to undo, one save. Keys in a row are one step too.
     // Only those cards: the AI may have just moved the others, not on the screen yet.
@@ -286,6 +293,14 @@ function BoardInside({ state, store, bookId, highlights, notes, format, onGoTo, 
   };
   useOwnWheel(frame);
 
+  const isFar = useViewportStore(({ transform }) => transform[2] < FAR);
+  const isBig = canvas.nodes.length > MANY;
+  const hasManyPictures = useMemo(() => canvas.nodes.filter(({ imageId }) => imageId).length > MANY_PICTURES, [canvas.nodes]);
+  const onMap = useMemo(() => {
+    if (!isBig) return [];
+    const nodes = canvas.nodes.map((node) => ({ ...rectOf(node), kind: node.kind, color: mapColor(node, shown.highlights.get(node.highlightId ?? "")) }));
+    return [...nodes.filter(({ kind }) => kind === "group"), ...nodes.filter(({ kind }) => kind !== "group")];
+  }, [isBig, canvas.nodes, shown]);
   const cards = chosen.nodes.filter(({ node }) => node.kind !== "group");
   const colors = new Set(chosen.nodes.map(({ node, shown: item }) => node.color ?? (item && "color" in item ? item.color : null)));
   const paint = useMemo(() => boardPaint(canvas.background), [canvas.background]);
@@ -336,6 +351,7 @@ function BoardInside({ state, store, bookId, highlights, notes, format, onGoTo, 
           addPicture.onPaste(event);
         }}
         data-tool={tool === "select" ? undefined : tool}
+        data-far={isFar || undefined}
         onPointerDownCapture={(event) => {
           holdBookUntilUp();
           drawing.start(event);
@@ -368,7 +384,7 @@ function BoardInside({ state, store, bookId, highlights, notes, format, onGoTo, 
             elevateNodesOnSelect={false}
             // A chosen arrow would cover its own text.
             elevateEdgesOnSelect={false}
-            onlyRenderVisibleElements={!exporting && (canvas.nodes.length > MANY || canvas.nodes.filter(({ imageId }) => imageId).length > MANY_PICTURES)}
+            onlyRenderVisibleElements={!exporting && (isBig || hasManyPictures)}
             minZoom={ZOOM.min}
             maxZoom={ZOOM.max}
             // With a tool in hand, only the middle button and a finger move the board.
@@ -403,7 +419,7 @@ function BoardInside({ state, store, bookId, highlights, notes, format, onGoTo, 
             <ViewportPortal>
               <StrokeLayer strokes={strokes} live={drawing.live} label={t.drawing} />
             </ViewportPortal>
-            {withMap && <MiniMap<FlowNode> pannable zoomable nodeColor={mapColor} style={{ width: 140, height: 96 }} />}
+            {withMap && (isBig ? <BigMap cards={onMap} label={t.miniMap} /> : <MiniMap<FlowNode> pannable zoomable nodeColor={({ data }) => mapColor(data.node, data.shown)} style={MAP_SIZE} />)}
           </ReactFlow>
         </Actions>
         {chosen.ids.size > 0 && (
@@ -465,6 +481,8 @@ function useOwnWheel(frame: { current: HTMLElement | null }) {
     return () => element?.removeEventListener("wheel", onWheel);
   }, [frame]);
 }
+
+const rectOf = ({ x, y, w, h }: CanvasNode) => ({ x, y, w, h });
 
 function holdBookUntilUp() {
   const release = holdBook();

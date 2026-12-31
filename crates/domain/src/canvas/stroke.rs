@@ -3,12 +3,10 @@
 use super::on_board;
 use crate::{Color, DomainError};
 
-/// Strokes of one book. With more on screen at once, moving the board is not smooth.
-pub const MAX_CANVAS_STROKES: usize = 2_000;
 /// Points of one stroke: a longer one goes on in another.
 pub const MAX_STROKE_POINTS: usize = 2_000;
-/// Points of all the strokes of one book.
-pub const MAX_CANVAS_POINTS: usize = 200_000;
+/// Points of all the strokes in one save. The drawing itself has no limit.
+pub const MAX_CHANGED_POINTS: usize = 2_000_000;
 const MIN_SIZE: f64 = 1.0;
 const MAX_SIZE: f64 = 100.0;
 /// The last moment a JavaScript date reaches.
@@ -113,10 +111,10 @@ pub fn check_drawn_at(drawn_at: i64) -> Result<(), DomainError> {
     fits.then_some(()).ok_or(DomainError::InvalidValue)
 }
 
-/// Whether a board with this many strokes, and points in all of them, is still allowed.
-pub fn check_drawing_size(strokes: usize, points: usize) -> Result<(), DomainError> {
-    let fits = strokes <= MAX_CANVAS_STROKES && points <= MAX_CANVAS_POINTS;
-    fits.then_some(()).ok_or(DomainError::CanvasFull)
+/// Whether the strokes of one save may have this many points in all.
+pub fn check_changed_points(points: usize) -> Result<(), DomainError> {
+    let fits = points <= MAX_CHANGED_POINTS;
+    fits.then_some(()).ok_or(DomainError::InvalidValue)
 }
 
 #[cfg(test)]

@@ -20,8 +20,8 @@ pub use image::{
 };
 pub use spot::{MAX_AI_CARD_UNITS, card_size, check_ai_card, free_spot};
 pub use stroke::{
-    MAX_CANVAS_POINTS, MAX_CANVAS_STROKES, MAX_STROKE_POINTS, StrokeShape, StrokeTool,
-    check_drawing_size, check_drawn_at,
+    MAX_CHANGED_POINTS, MAX_STROKE_POINTS, StrokeShape, StrokeTool, check_changed_points,
+    check_drawn_at,
 };
 
 /// The longest highlight with the longest note fits: a card keeps both as text when
@@ -29,11 +29,15 @@ pub use stroke::{
 pub const MAX_CARD_UNITS: usize = 32_000;
 /// UTF-16 units of the title of a group and of the text of an arrow.
 pub const MAX_CANVAS_LABEL_UNITS: usize = 200;
-/// Cards and groups of one book.
-pub const MAX_CANVAS_NODES: usize = 2_000;
-/// Arrows of one book.
-pub const MAX_CANVAS_EDGES: usize = 4_000;
-/// How far from the center of the board a node may be.
+/// Cards, arrows, strokes or ids in one list of a save. The board itself has no limit; no
+/// gesture of the user makes a change this big.
+pub const MAX_CANVAS_CHANGES: usize = 100_000;
+/// Cards the AI made on one board: it stops there, in case it goes on by mistake.
+pub const MAX_AI_CARDS: usize = 2_000;
+/// Arrows the AI draws between cards while the app is open.
+pub const MAX_AI_ARROWS: usize = 4_000;
+/// How far from the center of the board a node may be: room for millions of cards. Much
+/// farther, a browser no longer draws in the right place.
 const MAX_PLACE: f64 = 1_000_000.0;
 const MIN_SIDE: f64 = 40.0;
 const MAX_SIDE: f64 = 10_000.0;
@@ -183,10 +187,22 @@ fn fits(text: &str, limit: usize) -> Result<(), DomainError> {
     fits.then_some(()).ok_or(DomainError::CanvasTextTooLong)
 }
 
-/// Whether a board with this many nodes and arrows is still allowed.
-pub fn check_canvas_size(nodes: usize, edges: usize) -> Result<(), DomainError> {
-    let fits = nodes <= MAX_CANVAS_NODES && edges <= MAX_CANVAS_EDGES;
-    fits.then_some(()).ok_or(DomainError::CanvasFull)
+/// Whether one list of a save may be this long.
+pub fn check_canvas_changes(count: usize) -> Result<(), DomainError> {
+    let fits = count <= MAX_CANVAS_CHANGES;
+    fits.then_some(()).ok_or(DomainError::InvalidValue)
+}
+
+/// Whether the AI may have this many cards on a board.
+pub fn check_ai_cards(count: usize) -> Result<(), DomainError> {
+    let fits = count <= MAX_AI_CARDS;
+    fits.then_some(()).ok_or(DomainError::AiCardsFull)
+}
+
+/// Whether the AI may draw this many arrows.
+pub fn check_ai_arrows(count: usize) -> Result<(), DomainError> {
+    let fits = count <= MAX_AI_ARROWS;
+    fits.then_some(()).ok_or(DomainError::AiArrowsFull)
 }
 
 #[cfg(test)]

@@ -176,13 +176,16 @@ describe("drawing", () => {
     expect(paths()).toHaveLength(0);
   });
 
-  it("says when the drawing does not fit", async () => {
-    await show({ ...board([]), strokes: Array.from({ length: 2_000 }, (_, n) => stroke(n, { points: [n, n] })) });
+  it("takes as many strokes as the user draws, and shows only the ones near the view", async () => {
+    const { saveCanvas } = await show({ ...board([]), strokes: Array.from({ length: 2_000 }, (_, n) => stroke(n)) });
     fireEvent.click(button("Caneta"));
     draw([0, 0], [50, 0]);
-    expect(screen.getByRole("alert").textContent).toContain("2.000 traços");
-    await vi.waitFor(() => expect(paths()).toHaveLength(2_000), { timeout: 15_000 });
-  }, 20_000);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await vi.waitFor(() => expect(saveCanvas.mock.lastCall?.[1].strokes).toHaveLength(1), { timeout: 5_000 });
+    const shown = paths().map(({ dataset }) => dataset.stroke);
+    expect(shown).toContain(stroke(1).id);
+    expect(shown.length).toBeLessThan(100);
+  });
 });
 
 describe("the tools", () => {

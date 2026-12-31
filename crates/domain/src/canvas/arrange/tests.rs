@@ -1,5 +1,5 @@
 use super::*;
-use crate::canvas::{MAX_CANVAS_EDGES, MAX_CANVAS_NODES};
+use crate::canvas::{MAX_AI_ARROWS, MAX_AI_CARDS};
 
 fn card(x: f64, y: f64, h: f64) -> CanvasRect {
     CanvasRect { x, y, w: 260.0, h }
@@ -97,15 +97,15 @@ fn separate_trees_do_not_mix() {
     assert!(placed[0].x < placed[1].x && placed[2].x < placed[3].x);
 }
 
-/// The most a board holds, in the shapes that ask the most of it.
+/// The most cards the AI has, in the shapes that ask the most of it.
 #[test]
-fn a_full_board_is_arranged() {
-    let count = MAX_CANVAS_NODES;
+fn all_the_cards_of_the_ai_are_arranged() {
+    let count = MAX_AI_CARDS;
     let cards = vec![card(0.0, 0.0, 100.0); count];
     let star: Vec<_> = (1..count).map(|n| (0, n)).collect();
     let chain: Vec<_> = (1..count).map(|n| (n - 1, n)).collect();
     let mut dense: Vec<_> = (1..count).map(|n| ((n - 1) / 3, n)).collect();
-    dense.extend((0..MAX_CANVAS_EDGES - dense.len()).map(|n| (n % count, (n * 7) % count)));
+    dense.extend((0..MAX_AI_ARROWS - dense.len()).map(|n| (n % count, (n * 7) % count)));
     for arrows in [star, chain, dense] {
         let placed = arrange(&cards, &arrows, &[]).expect("there is room");
         let again = arrange(&placed, &arrows, &[]).expect("there is room");

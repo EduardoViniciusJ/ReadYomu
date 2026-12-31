@@ -260,20 +260,19 @@ describe("a board the AI writes on", () => {
     expect(ids(result.current.canvas)).toEqual([1, 2].map(uuid));
   });
 
-  it("says the board is full and keeps what the user did, not what the AI has just made", async () => {
+  it("keeps what the user did and what the AI has just made on a big board", async () => {
     const cards = Array.from({ length: 1_999 }, (_, n) => textCard(n));
     const { backend, result } = await start(board(cards));
     act(() => result.current.change((canvas) => add(canvas, textCard(5_000))));
     backend.getCanvas.mockImplementation(async () => structuredClone(board([...cards, ofAi(6_000)])));
     backend.subscribeCanvas.mock.lastCall?.[0]("b1");
     await wait(0);
-    expect(result.current.problem).toEqual({ kind: "refused", key: "errorCanvasFull" });
-    expect(result.current.canvas?.nodes).toHaveLength(2_000);
-    expect(result.current.canvas?.nodes.at(-1)?.id).toBe(uuid(5_000));
+    expect(result.current.problem).toBeNull();
+    expect(result.current.canvas?.nodes).toHaveLength(2_001);
     await wait(500);
     const changes = backend.saveCanvas.mock.lastCall?.[1];
     expect(changes?.nodes.map(({ id }) => id)).toEqual([uuid(5_000)]);
-    expect(changes?.removedNodes).toEqual([uuid(6_000)]);
+    expect(changes?.removedNodes).toEqual([]);
   });
 
   it("does nothing for another book", async () => {
@@ -334,9 +333,11 @@ describe("a board the AI writes on", () => {
   });
 });
 
-it("refuses what does not fit, and says why", async () => {
-  const { result } = await start(board(Array.from({ length: 2_000 }, (_, n) => textCard(n))));
+it("takes as many cards as the user wants", async () => {
+  const { backend, result } = await start(board(Array.from({ length: 2_000 }, (_, n) => textCard(n))));
   act(() => result.current.change((canvas) => add(canvas, textCard(5_000))));
-  expect(result.current.canvas?.nodes).toHaveLength(2_000);
-  expect(result.current.problem).toEqual({ kind: "refused", key: "errorCanvasFull" });
+  expect(result.current.canvas?.nodes).toHaveLength(2_001);
+  expect(result.current.problem).toBeNull();
+  await wait(500);
+  expect(backend.saveCanvas.mock.lastCall?.[1].nodes.map(({ id }) => id)).toEqual([uuid(5_000)]);
 });

@@ -51,12 +51,12 @@ pub use book_parts::{
     read_fraction, slice_units,
 };
 pub use canvas::{
-    CanvasColor, CanvasImage, CanvasNodeKind, CanvasRect, CanvasShape, MAX_AI_CARD_UNITS,
-    MAX_CANVAS_EDGES, MAX_CANVAS_IMAGE_BYTES, MAX_CANVAS_IMAGE_PIXELS, MAX_CANVAS_IMAGES,
-    MAX_CANVAS_LABEL_UNITS, MAX_CANVAS_NODES, MAX_CANVAS_POINTS, MAX_CANVAS_STROKES,
-    MAX_CARD_UNITS, MAX_STROKE_POINTS, StrokeShape, StrokeTool, arrange, card_size, check_ai_card,
-    check_canvas_images, check_canvas_label, check_canvas_size, check_drawing_size, check_drawn_at,
-    free_spot,
+    CanvasColor, CanvasImage, CanvasNodeKind, CanvasRect, CanvasShape, MAX_AI_ARROWS,
+    MAX_AI_CARD_UNITS, MAX_AI_CARDS, MAX_CANVAS_CHANGES, MAX_CANVAS_IMAGE_BYTES,
+    MAX_CANVAS_IMAGE_PIXELS, MAX_CANVAS_IMAGES, MAX_CANVAS_LABEL_UNITS, MAX_CARD_UNITS,
+    MAX_CHANGED_POINTS, MAX_STROKE_POINTS, StrokeShape, StrokeTool, arrange, card_size,
+    check_ai_arrows, check_ai_card, check_ai_cards, check_canvas_changes, check_canvas_images,
+    check_canvas_label, check_changed_points, check_drawn_at, free_spot,
 };
 pub use citation::{
     Author, BookCitation, BookCitationInput, Citation, CitationStyle, Locator,
