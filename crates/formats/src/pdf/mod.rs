@@ -3,10 +3,11 @@
 
 mod cover;
 mod pages;
+mod scan;
 mod toc;
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -14,6 +15,8 @@ use pdfium_render::prelude::{
     PdfDocument, PdfDocumentMetadataTagType, Pdfium, PdfiumError, PdfiumInternalError,
 };
 use readyomu_domain::{BookFormat, BookMetadata, ExtractedBook, FormatError, FormatReader};
+
+pub use scan::PdfScans;
 
 /// What a PDF may cost before it is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,22 +52,6 @@ impl PdfReader {
         Self {
             library_dir,
             limits,
-        }
-    }
-
-    /// PDFium binds once per process; later calls reuse that library.
-    /// Only an absolute folder: a relative one would let the system look for
-    /// the library in other places.
-    fn pdfium(&self) -> Result<Pdfium, FormatError> {
-        if !self.library_dir.is_absolute() {
-            return Err(FormatError::EngineMissing);
-        }
-        let path = Pdfium::pdfium_platform_library_name_at_path(&self.library_dir);
-        match Pdfium::bind_to_library(path) {
-            Ok(bindings) => Ok(Pdfium::new(bindings)),
-            // Reuses the bound library: never loads another one.
-            Err(PdfiumError::PdfiumLibraryBindingsAlreadyInitialized) => Ok(Pdfium::default()),
-            Err(_) => Err(FormatError::EngineMissing),
         }
     }
 
@@ -118,11 +105,26 @@ impl FormatReader for PdfReader {
         if bytes.len() as u64 > self.limits.max_file_size {
             return Err(FormatError::FileTooLarge);
         }
-        let pdfium = self.pdfium()?;
+        let pdfium = bind(&self.library_dir)?;
         let document = pdfium
             .load_pdf_from_byte_slice(bytes, None)
             .map_err(load_error)?;
         self.extract(&document, started)
+    }
+}
+
+/// PDFium binds once per process; later calls reuse that library. Only an absolute
+/// folder: a relative one would let the system look for the library in other places.
+fn bind(library_dir: &Path) -> Result<Pdfium, FormatError> {
+    if !library_dir.is_absolute() {
+        return Err(FormatError::EngineMissing);
+    }
+    let path = Pdfium::pdfium_platform_library_name_at_path(library_dir);
+    match Pdfium::bind_to_library(path) {
+        Ok(bindings) => Ok(Pdfium::new(bindings)),
+        // Reuses the bound library: never loads another one.
+        Err(PdfiumError::PdfiumLibraryBindingsAlreadyInitialized) => Ok(Pdfium::default()),
+        Err(_) => Err(FormatError::EngineMissing),
     }
 }
 
