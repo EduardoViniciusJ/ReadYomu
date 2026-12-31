@@ -2,6 +2,7 @@ mod archive;
 mod drm;
 mod files;
 mod imprint;
+mod opening;
 mod package;
 mod pages;
 mod paths;

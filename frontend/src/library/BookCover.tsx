@@ -1,6 +1,6 @@
 import type { ReactNode, SyntheticEvent } from "react";
-import type { BookSummary } from "../contracts";
-import { useCover } from "./covers";
+import type { BookSummary, OpeningParagraph } from "../contracts";
+import { useCover, useOpening } from "./covers";
 
 /** Same book, same look: the number depends only on the text. */
 function pick(text: string, options: number): number {
@@ -53,12 +53,12 @@ const DRAWINGS: ReactNode[] = [
 ];
 
 /**
- * The cover the book brought, or a drawn one. Decorative: the same text is always next to it.
- * The parent sets the width.
+ * The cover the book brought, its first page, or a drawn one. Decorative: the same text
+ * is always next to it. The parent sets the width.
  */
 export function BookCover(props: { book: BookSummary; blank?: boolean }) {
   const { address, failed } = useCover(props.book);
-  if (failed) return <DrawnCover {...props} />;
+  if (failed) return <FirstPage {...props} />;
   return (
     <div aria-hidden="true" className="cover bg-muted p-0">
       {address && <img src={address} alt="" draggable={false} className="cover-picture" onLoad={markWide} />}
@@ -66,9 +66,38 @@ export function BookCover(props: { book: BookSummary; blank?: boolean }) {
   );
 }
 
-/** A slide would lose most of itself to the shape of a book: it is shown whole. */
+function FirstPage(props: { book: BookSummary; blank?: boolean }) {
+  const opening = useOpening(props.book);
+  if (opening === null) return <div aria-hidden="true" className="cover bg-muted p-0" />;
+  if (opening.length === 0) return <DrawnCover {...props} />;
+  return <Sheet paragraphs={opening} />;
+}
+
+/** Less text than this is a title page, not the start of a chapter. */
+const TITLE_PAGE_CHARS = 300;
+
+/** The start of the text on white paper, as the first page of a PDF. */
+function Sheet({ paragraphs }: { paragraphs: OpeningParagraph[] }) {
+  const chars = paragraphs.reduce((sum, { text }) => sum + text.length, 0);
+  return (
+    <div aria-hidden="true" className="cover p-0">
+      <div className="cover-sheet" data-title-page={chars < TITLE_PAGE_CHARS || undefined}>
+        {paragraphs.map(({ heading, text }, index) => (
+          <p key={index} dir="auto" data-heading={heading || undefined}>
+            {text}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A picture wider than this for its height would lose too much to the shape of the card. */
+const WIDEST_FILLING = 0.85;
+
+/** A slide or a square cover is shown whole, as a sheet lying on the card (components.css). */
 function markWide({ currentTarget: image }: SyntheticEvent<HTMLImageElement>) {
-  image.toggleAttribute("data-wide", image.naturalWidth > image.naturalHeight);
+  image.toggleAttribute("data-wide", image.naturalWidth > image.naturalHeight * WIDEST_FILLING);
 }
 
 function DrawnCover({ book, blank = false }: { book: BookSummary; blank?: boolean }) {

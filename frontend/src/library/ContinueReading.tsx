@@ -4,7 +4,7 @@ import type { Messages } from "../i18n";
 import { duration } from "../stats/days";
 import { useSecondsLeft } from "../stats/TimeLeft";
 import { BookCover } from "./BookCover";
-import { percentOf } from "./BookMeta";
+import { FormatTag, percentOf } from "./BookMeta";
 
 interface ContinueReadingProps {
   backend: Pick<ReadingTime, "getReadingStats">;
@@ -47,12 +47,13 @@ function InProgress({ book, secondsLeft, onOpen, language, t }: InProgressProps)
     <button
       type="button"
       title={book.title}
-      aria-label={[`${t.continueButton}: ${book.title}`, percent, time].filter(Boolean).join(", ")}
+      aria-label={[`${t.continueButton}: ${book.title}`, book.format.toUpperCase(), percent, time].filter(Boolean).join(", ")}
       onClick={onOpen}
       className="group/book flex w-full cursor-pointer items-start gap-3 rounded-md text-left @3xl:items-center @3xl:gap-3.5"
     >
-      <div className="book-cover w-14 shrink-0 @3xl:w-22">
+      <div className="book-cover relative w-14 shrink-0 @3xl:w-22">
         <BookCover book={book} blank />
+        <FormatTag book={book} />
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold @3xl:text-[0.9375rem]">{book.title}</p>

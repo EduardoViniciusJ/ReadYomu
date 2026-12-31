@@ -191,6 +191,12 @@ export interface BookSummary {
   hasCover?: boolean;
 }
 
+/** A piece of the first page of a book, as plain text. */
+export interface OpeningParagraph {
+  heading: boolean;
+  text: string;
+}
+
 /** A file inside a book: for an EPUB, an entry of the ZIP. */
 export interface BookFile {
   path: string;
@@ -940,6 +946,8 @@ export interface Backend extends CitationStore, ReadingTime, AnnotationStore, Co
   readBookRange(bookId: string, begin: number, end: number): Promise<ByteRange>;
   /** PNG, JPEG, WebP or GIF. */
   readBookCover(bookId: string): Promise<ArrayBuffer>;
+  /** How an EPUB or a TXT starts; empty if it has no text. */
+  readBookOpening(bookId: string): Promise<OpeningParagraph[]>;
   getReadingPosition(bookId: string): Promise<ReadingPosition | null>;
   saveReadingPosition(bookId: string, position: ReadingStep): Promise<void>;
   /** The user says everything up to the saved position was read (no spoilers). */

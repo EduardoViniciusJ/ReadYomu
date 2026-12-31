@@ -1,9 +1,9 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useId, useRef } from "react";
 import type { BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
 import { BookCover } from "./BookCover";
 import { type BookActions, BookContextMenu, BookMenuButton } from "./BookMenu";
-import { type BookProps, BookProgress, BookTags, lastRead, ReadSoFar } from "./BookMeta";
+import { type BookProps, BookProgress, BookTags, FormatTag, lastRead, ReadSoFar } from "./BookMeta";
 import type { Query } from "./query";
 import { useWidth } from "./useWidth";
 import { topIn, VirtualRows } from "./VirtualRows";
@@ -99,11 +99,12 @@ function gridOf(width: number, minCover: number) {
 }
 
 /** The title is the button, and its area covers the whole book: one click opens it. */
-function Title({ book, actions, className }: ItemProps & { className: string }) {
+function Title({ book, actions, className, formatId }: ItemProps & { className: string; formatId: string }) {
   return (
     <button
       type="button"
       title={book.title}
+      aria-describedby={formatId}
       onClick={() => actions.onOpen(book)}
       className={`block w-full cursor-pointer truncate text-left text-sm font-semibold after:absolute after:inset-0 ${className}`}
     >
@@ -114,13 +115,15 @@ function Title({ book, actions, className }: ItemProps & { className: string }) 
 
 function Card(props: ItemProps) {
   const { book, actions, language, t } = props;
+  const formatId = useId();
   return (
     <>
-      <div className="book-cover">
+      <div className="book-cover relative">
         <BookCover book={book} />
+        <FormatTag book={book} id={formatId} />
       </div>
       <BookMenuButton book={book} actions={actions} t={t} variant="outline" className="absolute top-2 right-2 z-10 opacity-0 transition-opacity group-hover/book:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100" />
-      <Title {...props} className="mt-2.5" />
+      <Title {...props} formatId={formatId} className="mt-2.5" />
       <ReadSoFar book={book} language={language} t={t} />
     </>
   );
@@ -128,18 +131,19 @@ function Card(props: ItemProps) {
 
 function Line(props: ItemProps) {
   const { book, actions, language, t } = props;
+  const formatId = useId();
   return (
     <div className="flex h-21 items-center gap-4 border-b border-border px-1 transition-colors group-hover/book:bg-accent/50">
       <div className="w-9 shrink-0">
         <BookCover book={book} blank />
       </div>
       <div className="min-w-0 flex-1">
-        <Title {...props} className="" />
+        <Title {...props} formatId={formatId} className="" />
         <p className="truncate text-xs text-muted-foreground">{book.author ?? t.unknownAuthor}</p>
         <p className="truncate text-xs text-muted-foreground">{lastRead(book, language, t)}</p>
       </div>
-      <div className="hidden w-44 shrink-0 @2xl:block">
-        <BookTags book={book} language={language} />
+      <div className="shrink-0 @2xl:w-44">
+        <BookTags book={book} language={language} formatId={formatId} languageClass="hidden @2xl:inline-flex" />
       </div>
       <div className="hidden w-36 shrink-0 @md:block @3xl:w-48">
         <BookProgress book={book} language={language} t={t} />

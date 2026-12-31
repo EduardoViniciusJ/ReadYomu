@@ -1,12 +1,14 @@
 //! Book file readers. Each one implements `FormatReader` from the domain.
 
 mod epub;
+mod opening;
 mod pdf;
 mod txt;
 
 use std::path::Path;
 
 pub use epub::{EpubFiles, EpubReader, Imprint};
+pub use opening::{MAX_OPENING_CHARS, OpeningParagraph, txt_opening};
 pub use pdf::{PdfLimits, PdfReader};
 pub use txt::{TxtReader, decode_text};
 

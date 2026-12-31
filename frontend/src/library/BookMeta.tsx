@@ -3,6 +3,7 @@ import { Badge } from "../components/ui/badge";
 import { Progress } from "../components/ui/progress";
 import type { BookStatus, BookSummary, UiLanguage } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
+import { cn } from "../lib/utils";
 import { languageName } from "./query";
 
 const STATUS: Record<BookStatus, { name: MessageKey; Icon: typeof BookOpenIcon }> = {
@@ -61,12 +62,28 @@ export function dateOf(time: number, language: UiLanguage): string {
   return new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(time);
 }
 
-export function BookTags({ book, language }: Omit<BookProps, "t">) {
+/** "PDF", "EPUB" or "TXT", in the corner of every cover. The parent is `relative`. */
+export function FormatTag({ book, id }: { book: BookSummary; id?: string }) {
+  return (
+    <span id={id} className="absolute bottom-1.5 left-1.5 rounded-sm border border-(--cover-line) bg-card px-1.5 text-xs font-semibold text-card-foreground">
+      {book.format.toUpperCase()}
+    </span>
+  );
+}
+
+interface BookTagsProps extends Omit<BookProps, "t"> {
+  /** Of the format, for what is described by it. */
+  formatId?: string;
+  /** For the tag of the language, which goes first when there is no room. */
+  languageClass?: string;
+}
+
+export function BookTags({ book, language, formatId, languageClass }: BookTagsProps) {
   return (
     <div className="flex min-w-0 gap-1">
-      <Badge className="uppercase">{book.format}</Badge>
+      <Badge id={formatId}>{book.format.toUpperCase()}</Badge>
       {book.language && (
-        <Badge className="min-w-0 shrink">
+        <Badge className={cn("min-w-0 shrink", languageClass)}>
           <span className="truncate">{languageName(book.language, language)}</span>
         </Badge>
       )}

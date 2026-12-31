@@ -55,9 +55,42 @@
     object-fit: cover;
     object-position: top;
   }
+  /* A page wider than the card: whole, as a sheet lying in the middle of it. */
+  .cover:has(> [data-wide]) {
+    display: grid;
+    place-items: center;
+  }
   .cover-picture[data-wide] {
-    object-fit: contain;
-    object-position: center;
+    width: 86%;
+    height: auto;
+    border: 1px solid var(--cover-line);
+    border-radius: 3px;
+  }
+  /* The first page of a book without a cover, white like the page of a PDF. */
+  .cover-sheet {
+    height: 100%;
+    overflow: hidden;
+    padding: 11cqi 10cqi 0;
+    background: #FFFFFF;
+    color: #1F1F1F;
+    font-family: var(--font-serif);
+    font-size: 4cqi;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .cover-sheet[data-title-page] {
+    padding-top: 30cqi;
+    text-align: center;
+  }
+  .cover-sheet > p + p {
+    margin-top: 2cqi;
+  }
+  .cover-sheet > [data-heading] {
+    margin-bottom: 5cqi;
+    font-size: 6.5cqi;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
   }
   .cover-art {
     position: absolute;
