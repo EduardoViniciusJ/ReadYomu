@@ -1,6 +1,7 @@
-import { memo, type Ref, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useViewportStore } from "@xyflow/react";
+import { memo, type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { CanvasStroke, HexColor, StrokeTool } from "../contracts";
-import { firstStrokes, outlinePath, type StrokeShape, strokeOutline, strokePath } from "./strokes";
+import { firstStrokes, nearView, outlinePath, type StrokeShape, strokeOutline, strokePath, strokesIn } from "./strokes";
 
 /** Points on each frame while the board opens: all the outlines at once would stop it. */
 const EACH_FRAME = 5_000;
@@ -14,6 +15,9 @@ export interface LiveStroke {
   restore(): void;
 }
 
+/** With more than this, only the ones near the view are on the page. */
+const MANY = 500;
+
 interface StrokeLayerProps {
   strokes: CanvasStroke[];
   /** What is still being drawn or erased goes straight to the screen: the board waits for its end. */
@@ -22,10 +26,10 @@ interface StrokeLayerProps {
 }
 
 /** The drawing, over the cards. The marker is always under the pen. */
-export const StrokeLayer = memo(function StrokeLayer({ strokes, live, label }: StrokeLayerProps) {
+export const StrokeLayer = memo(function StrokeLayer({ strokes: all, live, label }: StrokeLayerProps) {
   const pen = useRef<SVGPathElement>(null);
   const marker = useRef<SVGPathElement>(null);
-  const all = useRef<SVGSVGElement>(null);
+  const layer = useRef<SVGSVGElement>(null);
   const hidden = useRef<SVGElement[]>([]);
   useImperativeHandle(live, () => ({
     show(stroke) {
@@ -36,7 +40,7 @@ export const StrokeLayer = memo(function StrokeLayer({ strokes, live, label }: S
       }
     },
     hide(id) {
-      const path = all.current?.querySelector<SVGElement>(`[data-stroke="${id}"]`);
+      const path = layer.current?.querySelector<SVGElement>(`[data-stroke="${id}"]`);
       if (!path) return;
       path.style.display = "none";
       hidden.current.push(path);
@@ -46,6 +50,10 @@ export const StrokeLayer = memo(function StrokeLayer({ strokes, live, label }: S
     },
   }));
 
+  const many = all.length > MANY;
+  // As text, to be drawn again only when it is another one.
+  const near = useViewportStore(({ transform, width, height }) => (many ? JSON.stringify(nearView(transform, width, height)) : null));
+  const strokes = useMemo(() => (near ? strokesIn(all, JSON.parse(near)) : all), [all, near]);
   const [points, setPoints] = useState(EACH_FRAME);
   const ready = firstStrokes(strokes, points);
   const waiting = ready < strokes.length;
@@ -58,7 +66,7 @@ export const StrokeLayer = memo(function StrokeLayer({ strokes, live, label }: S
   const shown = waiting ? strokes.slice(0, ready) : strokes;
   const of = (tool: StrokeTool) => shown.filter((stroke) => stroke.tool === tool).map((stroke) => <Stroke key={stroke.id} stroke={stroke} />);
   return (
-    <svg ref={all} className="canvas-drawing" role={strokes.length > 0 ? "img" : undefined} aria-label={strokes.length > 0 ? label : undefined} aria-hidden={strokes.length === 0}>
+    <svg ref={layer} className="canvas-drawing" role={all.length > 0 ? "img" : undefined} aria-label={all.length > 0 ? label : undefined} aria-hidden={all.length === 0}>
       <g data-tool="marker">
         {of("marker")}
         <path ref={marker} />

@@ -331,3 +331,61 @@ it("says why the board did not open", async () => {
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByRole("toolbar")).toBeNull();
 });
+
+describe("a big board", () => {
+  const many = board(Array.from({ length: 600 }, (_, n) => textCard(n, { x: (n % 25) * 300, y: Math.floor(n / 25) * 200, color: n % 2 ? "blue" : null })));
+
+  it("never puts on the page the cards that are far from the view, not even as it opens", async () => {
+    const added = new Set<string>();
+    const watch = new MutationObserver((changes) => {
+      const elements = changes.flatMap(({ addedNodes }) => [...addedNodes]).filter((node) => node instanceof Element);
+      for (const element of elements) for (const node of [element, ...element.querySelectorAll(".react-flow__node")]) if (node.matches(".react-flow__node")) added.add(node.getAttribute("data-id") ?? "");
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    await show(many);
+    watch.disconnect();
+    expect(added).toContain(textCard(0).id);
+    expect(added.size).toBeLessThan(100);
+  });
+
+  it("has a map with one drawing for each color, not one for each card", async () => {
+    await show(many);
+    const drawn = document.querySelectorAll(".react-flow__minimap-node");
+    expect(drawn.length).toBeGreaterThan(1);
+    expect(drawn.length).toBeLessThan(10);
+  });
+
+  it("hides the points to pull arrows from only when they are too small to catch", async () => {
+    await show(many);
+    const board = document.querySelector(".canvas-board") as HTMLElement;
+    const zoom = () => Number(/scale\((.+?)\)/.exec((document.querySelector(".react-flow__viewport") as HTMLElement).style.transform)?.[1]);
+    const step = async (name: string, isThere: () => boolean) => {
+      for (let i = 0; i < 12 && !isThere(); i++) {
+        const before = zoom();
+        fireEvent.click(screen.getByRole("button", { name }));
+        await vi.waitFor(() => expect(zoom()).not.toBe(before));
+      }
+    };
+    await step("Aumentar o zoom", () => zoom() > 0.3);
+    expect(board.dataset.far).toBeUndefined();
+    await step("Diminuir o zoom", () => zoom() < 0.3);
+    expect(board.dataset.far).toBe("true");
+  });
+
+  it("moves with its map, as a small one does", async () => {
+    await show(many);
+    const viewport = () => (document.querySelector(".react-flow__viewport") as HTMLElement).style.transform;
+    const before = viewport();
+    const map = document.querySelector(".react-flow__minimap-svg") as SVGElement;
+    fireEvent.pointerMove(map, { clientX: 60, clientY: 60 });
+    expect(viewport()).toBe(before);
+    fireEvent.pointerDown(map, { button: 0, clientX: 50, clientY: 50 });
+    fireEvent.pointerMove(map, { clientX: 60, clientY: 60 });
+    await vi.waitFor(() => expect(viewport()).not.toBe(before));
+    const after = viewport();
+    fireEvent.pointerUp(map);
+    fireEvent.pointerMove(map, { clientX: 90, clientY: 90 });
+    await act(async () => {});
+    expect(viewport()).toBe(after);
+  });
+});

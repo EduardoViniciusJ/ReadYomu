@@ -1,15 +1,15 @@
 //! What the AI does on the canvas: new cards, new arrows, and its own cards in order. What
 //! the user made or moved stays.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::atomic::Ordering};
 
 use readyomu_domain::{
-    CanvasNodeKind, CanvasRect, NoteSource, StrokeShape, arrange, card_size, check_canvas_size,
-    free_spot,
+    CanvasNodeKind, CanvasRect, NoteSource, StrokeShape, arrange, card_size, check_ai_arrows,
+    check_ai_cards, free_spot,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction};
 
-use super::canvas::{check_size, read_node, write_edges, write_nodes};
+use super::canvas::{read_node, write_edges, write_nodes};
 use super::canvas_strokes::read_stroke;
 use super::{CanvasEdge, CanvasNode, Library, NotePoint, StoreError, new_id};
 
@@ -36,12 +36,7 @@ impl Library {
         if let Some(from) = from {
             check_node(&conn, book_id, from)?;
         }
-        let sql = "SELECT (SELECT COUNT(*) FROM canvas_nodes WHERE book_id = ?1),
-            (SELECT COUNT(*) FROM canvas_edges WHERE book_id = ?1)";
-        let count = |row: &rusqlite::Row| Ok((row.get::<_, u32>(0)?, row.get::<_, u32>(1)?));
-        let (nodes, edges) = conn.query_row(sql, [book_id], count)?;
-        let edges = edges as usize + usize::from(from.is_some());
-        check_canvas_size(nodes as usize + 1, edges).map_err(|_| StoreError::CanvasFull)
+        check_room(&conn, book_id)
     }
 
     /// Adds the card and its arrow, or none of them, and returns the id of the card. The
@@ -49,6 +44,7 @@ impl Library {
     pub fn add_ai_card(&self, book_id: &str, card: NewAiCard) -> Result<String, StoreError> {
         let mut conn = self.conn();
         let tx = conn.transaction()?;
+        check_room(&tx, book_id)?;
         let nodes = nodes_of(&tx, book_id)?;
         let from = card.from.map(|(id, _)| rect_of(&nodes, id)).transpose()?;
         let mut taken: Vec<_> = nodes.iter().map(|node| node.rect).collect();
@@ -74,7 +70,6 @@ impl Library {
         if let Some((from, label)) = card.from {
             write_edges(&tx, book_id, &[new_edge(from, &id, label)])?;
         }
-        check_size(&tx, book_id)?;
         tx.commit()?;
         Ok(id)
     }
@@ -96,10 +91,13 @@ impl Library {
         if let Some(id) = there {
             return Ok(AiEdge { id, created: false });
         }
+        // The disk does not tell who drew an arrow. The lock is held: nobody else counts now.
+        let drawn = self.ai_arrows.load(Ordering::Relaxed) + 1;
+        check_ai_arrows(drawn).map_err(|_| StoreError::AiArrowsFull)?;
         let edge = new_edge(from, to, label);
         write_edges(&tx, book_id, std::slice::from_ref(&edge))?;
-        check_size(&tx, book_id)?;
         tx.commit()?;
+        self.ai_arrows.store(drawn, Ordering::Relaxed);
         Ok(AiEdge {
             id: edge.id,
             created: true,
@@ -161,6 +159,13 @@ fn new_edge(from: &str, to: &str, label: &str) -> CanvasEdge {
         to_id: to.to_owned(),
         label: label.to_owned(),
     }
+}
+
+/// Whether the AI may have one more card there. The ones of the user do not count.
+fn check_room(conn: &Connection, book_id: &str) -> Result<(), StoreError> {
+    let sql = "SELECT COUNT(*) FROM canvas_nodes WHERE book_id = ?1 AND source = ?2";
+    let made: u32 = conn.query_row(sql, [book_id, NoteSource::Ai.tag()], |row| row.get(0))?;
+    check_ai_cards(made as usize + 1).map_err(|_| StoreError::AiCardsFull)
 }
 
 /// A card of another book is as good as missing.

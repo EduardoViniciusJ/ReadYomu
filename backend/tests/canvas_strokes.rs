@@ -254,40 +254,39 @@ fn nothing_crosses_from_one_book_to_another() {
 }
 
 #[test]
-fn a_board_does_not_grow_past_its_limit_of_strokes() {
-    let board = Board::new("full");
-    let strokes: Vec<Value> = (0..2_000).map(pen).collect();
-    board.save(json!({ "strokes": strokes })).unwrap();
+fn a_board_takes_as_many_strokes_as_the_user_draws() {
+    let board = Board::new("unlimited");
+    let strokes: Vec<Value> = (0..2_500).map(pen).collect();
+    assert_eq!(board.save(json!({ "strokes": strokes })), Ok(Value::Null));
     let one_more = json!({ "strokes": [pen(3_000)] });
-    assert_eq!(board.save(one_more.clone()), code("canvas_full"));
-    // Changing one that is there is not one more.
-    let changed = with(&strokes[0], json!({ "size": 8.0 }));
-    board.save(json!({ "strokes": [changed] })).unwrap();
-    board
-        .save(json!({ "removedStrokes": [strokes[1]["id"]] }))
-        .unwrap();
-    board.save(one_more).unwrap();
-
-    let empty = add_book(&board.app, "Outro");
-    let too_many: Vec<Value> = (0..2_001).map(pen).collect();
-    let refused = board.save_to(&empty, json!({ "strokes": too_many }));
-    assert_eq!(refused, code("canvas_full"));
+    assert_eq!(board.save(one_more), Ok(Value::Null));
+    assert_eq!(board.strokes().as_array().unwrap().len(), 2_501);
 }
 
 #[test]
-fn a_board_does_not_grow_past_its_limit_of_points() {
+fn a_board_takes_long_drawings() {
     let board = Board::new("points");
     let long = vec![1.0; 2_000 * 2];
-    let strokes: Vec<Value> = (0..100)
+    let strokes: Vec<Value> = (0..101)
         .map(|at| with(&pen(at), json!({ "points": long })))
         .collect();
-    board.save(json!({ "strokes": strokes })).unwrap();
-    let dot = json!({ "strokes": [with(&pen(200), json!({ "points": [1.0, 1.0] }))] });
-    assert_eq!(board.save(dot.clone()), code("canvas_full"));
-    // The same stroke, now shorter, makes room.
-    let shorter = with(&strokes[0], json!({ "points": long[2..] }));
-    board.save(json!({ "strokes": [shorter] })).unwrap();
-    board.save(dot).unwrap();
+    assert_eq!(board.save(json!({ "strokes": strokes })), Ok(Value::Null));
+}
+
+/// The drawing has no limit, but no gesture of the user makes a change this big.
+#[test]
+fn one_save_brings_a_limited_drawing() {
+    let board = Board::new("huge-save");
+    let ids = json!({ "removedStrokes": vec![new_id(); 100_001] });
+    assert_eq!(board.save(ids), code("invalid_value"));
+    let dots = vec![with(&pen(1), json!({ "points": [1.0, 1.0] })); 100_001];
+    assert_eq!(
+        board.save(json!({ "strokes": dots })),
+        code("invalid_value")
+    );
+    let long = with(&pen(1), json!({ "points": vec![1.0; 2_000 * 2] }));
+    let strokes = json!({ "strokes": vec![long; 1_001] });
+    assert_eq!(board.save(strokes), code("invalid_value"));
 }
 
 #[test]

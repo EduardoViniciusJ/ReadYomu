@@ -695,7 +695,6 @@ export const ptBR = {
   canvasExportedPartly: "Canvas exportado, mas alguns cartões ou setas ficaram de fora. Exporte de novo.",
   canvasExportedWithout: "Canvas exportado, mas sem as imagens que não puderam ser abertas.",
   canvasCreditText: "É o site da biblioteca que desenha o canvas.",
-  errorCanvasFull: "O canvas está cheio: até 2.000 cartões, 4.000 setas e 2.000 traços por livro. Traços longos contam mais.",
   errorInvalidImage: "Este arquivo não é uma imagem PNG, JPEG ou WebP que o app consiga ler.",
   errorImageTooLarge: "A imagem é grande demais: até 10 MB e 40 megapixels.",
   errorCanvasImagesFull: "O canvas já tem 200 imagens, contando as páginas de PDF. As que você apagou deixam de contar quando o app abre de novo.",

@@ -267,6 +267,10 @@ fn messages_of_the_canvas_tools_tell_the_ai_what_to_do() {
         ("card_to_itself", "two"),
         ("canvas_text_too_long", "1,000"),
         ("canvas_full", "delete"),
+        ("ai_cards_full", "2,000"),
+        ("ai_cards_full", "tell the user"),
+        ("ai_arrows_full", "4,000"),
+        ("ai_arrows_full", "tell the user"),
     ] {
         let text = message(code);
         assert!(text.contains(hint), "{text}");

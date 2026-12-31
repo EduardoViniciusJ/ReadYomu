@@ -1,5 +1,4 @@
 use super::*;
-use crate::canvas::MAX_CANVAS_NODES;
 
 const SIZE: (f64, f64) = (260.0, 100.0);
 
@@ -122,16 +121,22 @@ fn a_card_stays_on_the_board_at_its_edges() {
     spot(None, &[corner]);
 }
 
+/// Without room between the cards, and without waiting long either.
 #[test]
-fn a_full_board_still_has_a_place() {
-    let across = 40;
-    let taken: Vec<_> = (0..MAX_CANVAS_NODES)
+fn a_huge_board_still_has_a_place() {
+    let (across, count) = (200, 30_000);
+    let taken: Vec<_> = (0..count)
         .map(|n| {
             let (column, row) = ((n % across) as f64, (n / across) as f64);
             rect(column * 270.0, row * 110.0, 260.0, 100.0)
         })
         .collect();
-    spot(Some(taken[820]), &taken);
+    let place = spot(Some(taken[15_100]), &taken);
+    // The way out through the nearest side, in the same row or column.
+    assert!(
+        place.y > 0.0 && place.y < 150.0 * 110.0 + 100.0,
+        "{place:?}"
+    );
     spot(None, &taken);
 }
 

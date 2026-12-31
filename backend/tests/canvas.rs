@@ -423,7 +423,7 @@ fn bad_arrows_are_refused() {
     assert_eq!(board.get()["edges"], json!([]));
 }
 
-/// The window sends whole ids and lists that fit a board; anything else is not from it.
+/// The window sends whole ids and lists of a size a gesture makes; anything else is not from it.
 #[test]
 fn every_id_and_list_is_checked() {
     let board = Board::new("checked");
@@ -454,12 +454,12 @@ fn every_id_and_list_is_checked() {
         ),
         ("removed node", json!({ "removedNodes": ["../x"] })),
         ("removed arrow", json!({ "removedEdges": ["../x"] })),
-        ("removed nodes", json!({ "removedNodes": ids(2_001) })),
-        ("removed arrows", json!({ "removedEdges": ids(4_001) })),
+        ("removed nodes", json!({ "removedNodes": ids(100_001) })),
+        ("removed arrows", json!({ "removedEdges": ids(100_001) })),
     ] {
         assert_eq!(board.save(bad), code("invalid_value"), "{what}");
     }
-    let most = json!({ "removedNodes": ids(2_000), "removedEdges": ids(4_000) });
+    let most = json!({ "removedNodes": ids(20_000), "removedEdges": ids(20_000) });
     board.save(most).unwrap();
     assert_eq!(board.get()["nodes"], json!([a, b]));
 }
@@ -494,19 +494,36 @@ fn nothing_crosses_from_one_book_to_another() {
 }
 
 #[test]
-fn a_board_does_not_grow_past_its_limit() {
-    let board = Board::new("full");
-    let nodes: Vec<Value> = (0..2_000).map(|_| text("")).collect();
-    board.save(json!({ "nodes": nodes })).unwrap();
-    let one_more = json!({ "nodes": [text("")] });
-    assert_eq!(board.save(one_more.clone()), code("canvas_full"));
-    // Changing one that is there is not one more.
-    let changed = with(&nodes[0], json!({ "body": "novo" }));
-    board.save(json!({ "nodes": [changed] })).unwrap();
-    board
-        .save(json!({ "removedNodes": [nodes[1]["id"]] }))
-        .unwrap();
-    board.save(one_more).unwrap();
+fn a_board_takes_as_many_cards_and_arrows_as_the_user_wants() {
+    let board = Board::new("unlimited");
+    let nodes: Vec<Value> = (0..2_500).map(|_| text("")).collect();
+    let edges: Vec<Value> = (0..4_500)
+        .map(|n| edge(&nodes[n % 2_500], &nodes[(n + 1 + n / 2_500) % 2_500], ""))
+        .collect();
+    let all = json!({ "nodes": nodes, "edges": edges });
+    assert_eq!(board.save(all), Ok(Value::Null));
+    assert_eq!(board.save(json!({ "nodes": [text("")] })), Ok(Value::Null));
+    let saved = board.get();
+    assert_eq!(saved["nodes"].as_array().unwrap().len(), 2_501);
+    assert_eq!(saved["edges"].as_array().unwrap().len(), 4_500);
+}
+
+/// The board has no limit, but no gesture of the user makes a change this big.
+#[test]
+fn one_save_brings_a_limited_number_of_things() {
+    let board = Board::new("huge-save");
+    let ids = json!(vec![new_id(); 100_001]);
+    for list in ["removedNodes", "removedEdges", "unmovedNodes"] {
+        assert_eq!(
+            board.save(json!({ list: ids })),
+            code("invalid_value"),
+            "{list}"
+        );
+    }
+    let edges = vec![edge(&text(""), &text(""), ""); 100_001];
+    assert_eq!(board.save(json!({ "edges": edges })), code("invalid_value"));
+    let nodes = vec![text(""); 100_001];
+    assert_eq!(board.save(json!({ "nodes": nodes })), code("invalid_value"));
 }
 
 #[test]

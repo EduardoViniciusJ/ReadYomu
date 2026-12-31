@@ -5,16 +5,12 @@ import type { Point, Rect } from "./model";
 // The rules of the drawing, without a screen. As in model.ts, nothing changes in place: a
 // stroke is the same object while it is the same, and what is calculated from it is kept.
 
-/** The limits are Rust's (crates/domain/src/canvas/stroke.rs). */
-const MAX_STROKES = 2_000;
+/** The limit is Rust's (crates/domain/src/canvas/stroke.rs). */
 export const MAX_STROKE_POINTS = 2_000;
-const MAX_POINTS = 200_000;
 const MAX_PLACE = 1_000_000;
 
 /** Points closer than this, on the screen, look the same. */
 const NEAR = 1.5;
-
-export const fitsDrawing = (strokes: CanvasStroke[]) => strokes.length <= MAX_STROKES && strokes.reduce((sum, { points }) => sum + points.length / 2, 0) <= MAX_POINTS;
 
 /** What a stroke looks like: enough to draw it anywhere. */
 export type StrokeShape = Pick<CanvasStroke, "tool" | "size" | "points" | "pressures">;
@@ -79,6 +75,26 @@ export function boardBounds({ nodes, strokes = [] }: Canvas): Rect | null {
   }
   return { x: left, y: top, w: right - left, h: bottom - top };
 }
+
+/**
+ * What is on the screen and as much again around it, in steps: the same rectangle for many
+ * moves in a row, so the drawing is not chosen again at each one.
+ */
+export function nearView([x, y, zoom]: readonly [number, number, number], width: number, height: number): Rect {
+  const near = (from: number, size: number) => {
+    const step = 2 ** Math.ceil(Math.log2(Math.max(size, 1)));
+    return [Math.floor(from / step - 0.5) * step, 3 * step] as const;
+  };
+  const [[left, w], [top, h]] = [near(-x / zoom, width / zoom), near(-y / zoom, height / zoom)];
+  return { x: left, y: top, w, h };
+}
+
+/** The strokes that show in a part of the board. */
+export const strokesIn = (strokes: CanvasStroke[], { x, y, w, h }: Rect) =>
+  strokes.filter((stroke) => {
+    const bounds = strokeBounds(stroke);
+    return bounds.x < x + w && bounds.x + bounds.w > x && bounds.y < y + h && bounds.y + bounds.h > y;
+  });
 
 /** After the ones already there, whatever the clock of the computer says. */
 export function addStroke(canvas: Canvas, stroke: Omit<CanvasStroke, "id" | "drawnAt">): Canvas {

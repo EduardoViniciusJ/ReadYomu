@@ -4,7 +4,7 @@ import { boardWidth, boardWidthAfterKey } from "./boardWidth";
 import { board, highlight, highlightCard, textCard, uuid, wholeBookNote } from "./fixtures";
 import { facingSides, flowNodes, rectsOf } from "./flow";
 import { MAX_STEPS, redo, startHistory, step, undo } from "./history";
-import { add, changesBetween, connect, group, isEmptyChange, isFull, keepDeletedAsText, newCard, place, remove, setBackground, setColor, setText, type Shown } from "./model";
+import { add, changesBetween, connect, group, isEmptyChange, keepDeletedAsText, newCard, place, remove, setBackground, setColor, setText, type Shown } from "./model";
 
 const ids = (...n: number[]) => new Set(n.map(uuid));
 const only = <T>(list: T[]): T => {
@@ -30,12 +30,6 @@ describe("cards", () => {
     expect(connect(canvas, uuid(1), uuid(1))).toBe(canvas);
     expect(connect(canvas, uuid(1), uuid(2))).toBe(canvas);
     expect(connect(canvas, uuid(2), uuid(1)).edges).toHaveLength(2);
-  });
-
-  it("knows when the board is full", () => {
-    const nodes = Array.from({ length: 2_000 }, (_, n) => textCard(n));
-    expect(isFull(board(nodes))).toBe(false);
-    expect(isFull(board([...nodes, textCard(2_000)]))).toBe(true);
   });
 
   it("leaves what did not change as the same object", () => {

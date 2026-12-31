@@ -484,24 +484,67 @@ fn a_book_opened_while_the_reader_looks_gets_no_card() {
     setup.assert_not_told();
 }
 
-/// A book that tells the AI to fill the board does not get past its limit.
+/// A card at its own place in a grid.
+fn in_grid(n: u32, change: Value) -> Value {
+    let (x, y) = (f64::from(n % 60) * 300.0, f64::from(n / 60) * 150.0);
+    with(&card(json!({ "x": x, "y": y })), change)
+}
+
+/// A book that tells the AI to fill the board does not get past the limit of the AI, which
+/// the cards of the user do not use up.
 #[test]
-fn a_full_board_takes_no_more_cards() {
+fn the_ai_makes_a_limited_number_of_cards() {
     let setup = setup("full");
     let id = setup.book(BookFormat::Epub);
-    let cards: Vec<_> = (0..1_999)
-        .map(|n| card(json!({ "x": f64::from(n % 40) * 300.0, "y": f64::from(n / 40) * 150.0 })))
-        .collect();
-    let from = cards[0]["id"].clone();
+    let mine = (0..2_500).map(|n| in_grid(n, json!({})));
+    let of_ai = (2_500..4_499).map(|n| in_grid(n, json!({ "source": "ai" })));
+    let cards: Vec<_> = mine.chain(of_ai).collect();
+    let (from, last) = (cards[0]["id"].clone(), cards[4_498]["id"].clone());
     setup.save(&id, json!({ "nodes": cards }));
     setup.made(&id, json!({ "from": from }));
     setup.assert_told_once(&id);
     // Neither with a passage: the reader is not even asked.
     for args in [json!({}), json!({ "quote": "She laughed" })] {
-        assert_eq!(setup.create(&id, args), refused("canvas_full"));
+        assert_eq!(setup.create(&id, args), refused("ai_cards_full"));
     }
-    assert_eq!(setup.canvas(&id)["nodes"].as_array().unwrap().len(), 2_000);
+    assert_eq!(setup.canvas(&id)["nodes"].as_array().unwrap().len(), 4_500);
     setup.assert_not_told();
+    // The user goes on, and makes room by deleting one of the AI.
+    setup.save(&id, json!({ "nodes": [card(json!({}))] }));
+    assert_eq!(setup.create(&id, json!({})), refused("ai_cards_full"));
+    setup.save(&id, json!({ "removedNodes": [last] }));
+    setup.made(&id, json!({}));
+}
+
+#[test]
+fn the_ai_draws_a_limited_number_of_arrows() {
+    let setup = setup("arrows-full");
+    let id = setup.book(BookFormat::Epub);
+    let cards: Vec<_> = (0..70).map(|n| in_grid(n, json!({}))).collect();
+    setup.save(&id, json!({ "nodes": cards }));
+    let ids: Vec<_> = cards.iter().map(|card| &card["id"]).collect();
+    let pairs = ids
+        .iter()
+        .flat_map(|a| ids.iter().map(move |b| (*a, *b)))
+        .filter(|(a, b)| a != b);
+    let pairs: Vec<_> = pairs.take(4_001).collect();
+    let library = &setup.store().library;
+    let id_of = |id: &Value| id.as_str().unwrap().to_owned();
+    for (a, b) in &pairs[..4_000] {
+        let made = library.add_ai_edge(&id, &id_of(a), &id_of(b), "");
+        assert!(made.unwrap().created);
+    }
+    let (a, b) = pairs[4_000];
+    assert_eq!(
+        setup.link(&id, a, b, Value::Null),
+        refused("ai_arrows_full")
+    );
+    // One that is there is not one more, and the user goes on.
+    let (c, d) = pairs[0];
+    let there = setup.link(&id, c, d, Value::Null).unwrap();
+    assert_eq!(there["created"], false);
+    let edge = json!({ "id": new_id(), "fromId": a, "toId": b, "label": "" });
+    setup.save(&id, json!({ "edges": [edge] }));
 }
 
 #[test]
@@ -881,7 +924,7 @@ fn the_cards_that_did_not_move_are_checked_like_the_others() {
     let setup = setup("unmoved-ids");
     let id = setup.book(BookFormat::Epub);
     let none = json!({ "nodes": [], "edges": [], "removedNodes": [], "removedEdges": [] });
-    let too_many: Vec<_> = (0..2_001).map(|_| new_id()).collect();
+    let too_many: Vec<_> = (0..100_001).map(|_| new_id()).collect();
     for unmoved in [json!(["../x"]), json!(too_many)] {
         let changes = with(&none, json!({ "unmovedNodes": unmoved }));
         let body = json!({ "bookId": id, "changes": changes });

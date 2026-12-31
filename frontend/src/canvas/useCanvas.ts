@@ -4,13 +4,13 @@ import { errorKey } from "../errors";
 import type { MessageKey } from "../i18n";
 import { type History, redo, startHistory, step, undo } from "./history";
 import { mergeCanvas } from "./merge";
-import { isFull, keepDeletedAsText, type Shown } from "./model";
+import { keepDeletedAsText, type Shown } from "./model";
 import { canvasSaver, closedBoards } from "./saver";
 
 export interface CanvasState {
   /** Null until it loads: nothing is saved before. */
   canvas: Canvas | null;
-  /** What failed: reading the board, saving it, or a change that does not fit or was undone. */
+  /** What failed: reading the board, saving it, or a change that was undone. */
   problem: { kind: "load" | "save" | "refused"; key: MessageKey } | null;
   /** `mark`: steps in a row with the same one are undone together. */
   change(next: (canvas: Canvas) => Canvas, mark?: string): void;
@@ -105,8 +105,7 @@ export function useCanvas(backend: Pick<CanvasStore, "getCanvas" | "saveCanvas" 
               const past = latest.current?.past.filter((canvas) => canvas !== saved && !dropped.has(canvas));
               show({ ...startHistory(saved), past: past ?? [] });
             },
-            refreshed: (canvas, full) => {
-              if (full) setProblem({ kind: "refused", key: "errorCanvasFull" });
+            refreshed: (canvas) => {
               const current = latest.current;
               if (!current || canvas === current.now) return;
               // What may be done again gets it too: a redo must not take it out.
@@ -137,8 +136,6 @@ export function useCanvas(backend: Pick<CanvasStore, "getCanvas" | "saveCanvas" 
         if (!current) return;
         const changed = next(current.now);
         if (changed === current.now) return;
-        // Rust would refuse it, and every save after it.
-        if (isFull(changed)) return setProblem({ kind: "refused", key: "errorCanvasFull" });
         setProblem((old) => (old?.kind === "refused" ? null : old));
         show(step(current, changed, mark));
       },

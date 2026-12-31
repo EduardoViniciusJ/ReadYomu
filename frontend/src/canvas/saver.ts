@@ -6,9 +6,8 @@ const SAVE_DELAY_MS = 500;
 const RETRY_MS = 5_000;
 
 /** Rust will never take these, however many times they go. Any other failure may pass. */
-const REFUSALS = new Set(["invalid_value", "invalid_color", "invalid_anchor", "invalid_book_id", "not_found", "canvas_full", "canvas_text_too_long"]);
-const codeOf = (reason: unknown) => (typeof reason === "object" && reason !== null && "code" in reason ? String(reason.code) : null);
-const isRefusal = (reason: unknown) => REFUSALS.has(codeOf(reason) ?? "");
+const REFUSALS = new Set(["invalid_value", "invalid_color", "invalid_anchor", "invalid_book_id", "not_found", "canvas_text_too_long"]);
+const isRefusal = (reason: unknown) => typeof reason === "object" && reason !== null && "code" in reason && REFUSALS.has(String(reason.code));
 
 export interface SaverEvents {
   /** Everything is on the disk. */
@@ -17,8 +16,8 @@ export interface SaverEvents {
   failed(reason: unknown): void;
   /** `dropped` will never be saved: the board is `saved` again. */
   refused(saved: Canvas, dropped: ReadonlySet<Canvas>): void;
-  /** The board with what the AI did, and with all that was pushed. `full`: some of the AI did not fit. */
-  refreshed(canvas: Canvas, full: boolean): void;
+  /** The board with what the AI did, and with all that was pushed. */
+  refreshed(canvas: Canvas): void;
 }
 
 interface Step {
@@ -51,24 +50,22 @@ export function canvasSaver(
   };
   const latest = () => waiting.at(-1)?.canvas ?? saved;
   /** Never while a save runs: the disk would be neither the one before nor the one after. */
-  const reload = async (): Promise<boolean> => {
+  const reload = async () => {
     stale = false;
     let disk: Canvas;
     try {
       disk = await load();
     } catch {
       if (!closed) again = setTimeout(refresh, RETRY_MS);
-      return false;
+      return;
     }
     const base = saved;
-    let full = false;
     saved = mergeCanvas(base, base, disk);
     waiting = waiting.map(({ canvas, before }) => ({
-      canvas: mergeCanvas(base, canvas, saved, () => (full = true)),
+      canvas: mergeCanvas(base, canvas, saved),
       before: [...before, canvas],
     }));
-    events.refreshed(latest(), full);
-    return true;
+    events.refreshed(latest());
   };
   const run = async () => {
     do {
@@ -78,21 +75,12 @@ export function canvasSaver(
   /** False when it stopped to try again later. */
   const saveAll = async (): Promise<boolean> => {
     let count = waiting.length;
-    /** Already read again because it was full. */
-    let reread = false;
     for (let target = waiting[count - 1]?.canvas; target; target = waiting[count - 1]?.canvas) {
       const changes = changesBetween(saved, target);
       try {
         if (!isEmptyChange(changes)) await save(changes);
       } catch (reason) {
-        // The AI took the last places: with the disk in hand, what the user did goes first.
-        const full = codeOf(reason) === "canvas_full" && !reread;
-        if (full && (await reload())) {
-          reread = true;
-          count = waiting.length;
-          continue;
-        }
-        if (full || !isRefusal(reason)) {
+        if (!isRefusal(reason)) {
           events.failed(reason);
           schedule(RETRY_MS);
           return false;

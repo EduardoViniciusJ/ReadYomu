@@ -1,6 +1,6 @@
 //! The cards the AI writes: what they may hold, how big they are and where a new one goes.
 
-use super::{CanvasRect, fits};
+use super::{CanvasRect, MAX_PLACE, fits};
 use crate::DomainError;
 
 /// UTF-16 units of a card the AI writes: an idea, not a page.
@@ -73,29 +73,49 @@ pub fn free_spot(
 /// `want`, or the free place nearest to it straight up, down or to a side. In whole
 /// pixels, so that asking again for the place it gives gives the same one.
 pub(super) fn nearest_free(want: CanvasRect, taken: &[CanvasRect]) -> Option<CanvasRect> {
-    let (x, y) = (want.x.round(), want.y.round());
-    let beside = taken.iter().flat_map(|other| {
-        let below = (other.y + other.h + GAP).ceil();
-        let above = (other.y - want.h - GAP).floor();
-        let right = (other.x + other.w + GAP).ceil();
-        let left = (other.x - want.w - GAP).floor();
-        [(x, below), (x, above), (right, y), (left, y)]
-    });
-    let mut places: Vec<_> = std::iter::once((x, y)).chain(beside).collect();
-    let distance = |place: &(f64, f64)| (place.0 - x).abs() + (place.1 - y).abs();
-    // Below comes before above at the same distance: the sort keeps the order.
-    places.sort_by(|a, b| distance(a).total_cmp(&distance(b)));
-    let spots = places.into_iter().map(|(x, y)| CanvasRect { x, y, ..want });
-    let mut inside = spots.filter(|spot| spot.is_on_board());
-    inside.find(|spot| taken.iter().all(|other| is_apart(spot, other)))
+    let inside = |place: f64| place.round().clamp(-MAX_PLACE, MAX_PLACE);
+    let (x, y) = (inside(want.x), inside(want.y));
+    // Only what is in the same column is in the way up and down, and so with the row.
+    let across = |other: &CanvasRect| (other.x - want.w - GAP, other.x + other.w + GAP);
+    let along = |other: &CanvasRect| (other.y - want.h - GAP, other.y + other.h + GAP);
+    let column = taken.iter().filter(|other| is_inside(x, across(other)));
+    let row = taken.iter().filter(|other| is_inside(y, along(other)));
+    let [below, above] = ways_out(y, column.map(along).collect());
+    let [right, left] = ways_out(x, row.map(across).collect());
+    let places = [(x, below), (x, above), (right, y), (left, y)];
+    let spots = places.map(|(x, y)| CanvasRect { x, y, ..want });
+    let distance = |spot: &CanvasRect| (spot.x - x).abs() + (spot.y - y).abs();
+    let spots = spots.into_iter().filter(|spot| spot.is_on_board());
+    // The first of the ones as near.
+    spots.min_by(|a, b| distance(a).total_cmp(&distance(b)))
 }
 
-/// Whether there is at least `GAP` between them.
-fn is_apart(a: &CanvasRect, b: &CanvasRect) -> bool {
-    a.x + a.w + GAP <= b.x
-        || b.x + b.w + GAP <= a.x
-        || a.y + a.h + GAP <= b.y
-        || b.y + b.h + GAP <= a.y
+/// Where a card would be too near something that takes from one end to the other.
+type Taken = (f64, f64);
+
+fn is_inside(place: f64, (start, end): Taken) -> bool {
+    start < place && place < end
+}
+
+/// The first free places from `from` on, and back.
+fn ways_out(from: f64, mut taken: Vec<Taken>) -> [f64; 2] {
+    taken.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let forth = taken.iter().fold(from, |place, one| {
+        if is_inside(place, *one) {
+            one.1.ceil()
+        } else {
+            place
+        }
+    });
+    taken.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let back = taken.iter().fold(from, |place, one| {
+        if is_inside(place, *one) {
+            one.0.floor()
+        } else {
+            place
+        }
+    });
+    [forth, back]
 }
 
 #[cfg(test)]

@@ -2,8 +2,8 @@
 
 use readyomu_domain::{
     BookFormat, CanvasColor, CanvasNodeKind, CanvasRect, CanvasShape, Color, DomainError,
-    MAX_CANVAS_STROKES, NoteSource, StrokeShape, StrokeTool, check_canvas_label, check_canvas_size,
-    check_drawing_size, check_drawn_at,
+    NoteSource, StrokeShape, StrokeTool, check_canvas_changes, check_canvas_label,
+    check_changed_points, check_drawn_at,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -183,17 +183,11 @@ pub fn get(store: &Store, book_id: &str) -> Result<CanvasView> {
 
 pub fn save(store: &Store, book_id: &str, changes: CanvasChangesInput) -> Result<()> {
     let book = find(store, book_id)?;
-    // Before reading a list that could not fit anyway.
-    check_canvas_size(changes.nodes.len(), changes.edges.len()).map_err(DomainError::code)?;
-    let removed = (&changes.removed_nodes, &changes.removed_edges);
-    check_canvas_size(removed.0.len(), removed.1.len()).map_err(|_| INVALID)?;
-    check_ids(removed.0.iter().chain(removed.1))?;
-    check_canvas_size(changes.unmoved_nodes.len(), 0).map_err(|_| INVALID)?;
+    // Before reading the lists.
+    check_size(&changes).map_err(DomainError::code)?;
+    check_ids(&changes.removed_nodes)?;
+    check_ids(&changes.removed_edges)?;
     check_ids(&changes.unmoved_nodes)?;
-    check_drawing_size(changes.strokes.len(), 0).map_err(DomainError::code)?;
-    if changes.removed_strokes.len() > MAX_CANVAS_STROKES {
-        return Err(INVALID);
-    }
     check_ids(&changes.removed_strokes)?;
     let nodes = changes.nodes.into_iter().map(|data| node(data, &book));
     let edges = changes.edges.into_iter().map(edge);
@@ -213,6 +207,22 @@ pub fn save(store: &Store, book_id: &str, changes: CanvasChangesInput) -> Result
 
 fn code(error: StoreError) -> &'static str {
     error.code()
+}
+
+/// The board has no limit, but one save does.
+fn check_size(changes: &CanvasChangesInput) -> std::result::Result<(), DomainError> {
+    let counts = [
+        changes.nodes.len(),
+        changes.edges.len(),
+        changes.strokes.len(),
+        changes.removed_nodes.len(),
+        changes.removed_edges.len(),
+        changes.removed_strokes.len(),
+        changes.unmoved_nodes.len(),
+    ];
+    counts.into_iter().try_for_each(check_canvas_changes)?;
+    let points = changes.strokes.iter().map(|stroke| stroke.points.len() / 2);
+    check_changed_points(points.sum())
 }
 
 /// The ids of a canvas, and the ones they point to.

@@ -1,5 +1,5 @@
 import type { BookNote, Canvas, CanvasChanges, CanvasColor, CanvasEdge, CanvasNode, CanvasStroke, HexColor, Highlight } from "../contracts";
-import { fitsDrawing } from "./strokes";
+import { boardBounds } from "./strokes";
 
 // The rules of the board, without a screen. Nothing here changes a canvas in place:
 // whatever did not change is the same object, and that is how `changesBetween` tells.
@@ -7,8 +7,6 @@ import { fitsDrawing } from "./strokes";
 /** The limits are Rust's (crates/domain/src/canvas.rs). */
 export const MAX_CARD_TEXT = 32_000;
 export const MAX_LABEL = 200;
-export const MAX_NODES = 2_000;
-export const MAX_EDGES = 4_000;
 const MAX_PLACE = 1_000_000;
 export const MAX_SIDE = 10_000;
 export const MIN_CARD = { w: 140, h: 60 };
@@ -43,8 +41,6 @@ export function newCard(source: CardSource | null, center: Point, text = ""): Ca
   return { id: crypto.randomUUID(), kind: source?.kind ?? "text", ...EMPTY, ...shown, ...place, ...size };
 }
 
-export const isFull = ({ nodes, edges, strokes }: Canvas) => nodes.length > MAX_NODES || edges.length > MAX_EDGES || !fitsDrawing(strokes ?? []);
-
 /** A card dropped inside a group goes into it. */
 export function add(canvas: Canvas, node: CanvasNode): Canvas {
   const groupId = node.kind === "group" ? null : groupAt(canvas.nodes, node);
@@ -71,19 +67,14 @@ export function connect(canvas: Canvas, fromId: string, toId: string): Canvas {
 export function group(canvas: Canvas, ids: ReadonlySet<string>, center: Point): Canvas {
   const cards = canvas.nodes.filter(({ id, kind }) => ids.has(id) && kind !== "group");
   const id = crypto.randomUUID();
-  const rect = cards.length > 0 ? around(cards) : { x: center.x - 200, y: center.y - 150, w: 400, h: 300 };
+  const inner = boardBounds({ nodes: cards, edges: [] });
+  const rect = inner ? around(inner) : { x: center.x - 200, y: center.y - 150, w: 400, h: 300 };
   const inside = new Set(cards.map((card) => card.id));
   const nodes = canvas.nodes.map((node) => (inside.has(node.id) ? { ...node, groupId: id } : node));
   return { ...canvas, nodes: [...nodes, { id, kind: "group", ...EMPTY, ...onBoard(rect) }] };
 }
 
-function around(cards: Rect[]): Rect {
-  const x = Math.min(...cards.map((card) => card.x)) - GROUP_MARGIN;
-  const y = Math.min(...cards.map((card) => card.y)) - GROUP_TITLE;
-  const right = Math.max(...cards.map((card) => card.x + card.w)) + GROUP_MARGIN;
-  const bottom = Math.max(...cards.map((card) => card.y + card.h)) + GROUP_MARGIN;
-  return { x, y, w: right - x, h: bottom - y };
-}
+const around = ({ x, y, w, h }: Rect): Rect => ({ x: x - GROUP_MARGIN, y: y - GROUP_TITLE, w: w + 2 * GROUP_MARGIN, h: h + GROUP_TITLE + GROUP_MARGIN });
 
 export function setColor(canvas: Canvas, ids: ReadonlySet<string>, color: CanvasColor | null): Canvas {
   return { ...canvas, nodes: canvas.nodes.map((node) => (ids.has(node.id) && node.color !== color ? { ...node, color } : node)) };
@@ -117,11 +108,12 @@ export function place(canvas: Canvas, rects: ReadonlyMap<string, Rect>): Canvas 
     return { ...node, ...onBoard(rect) };
   });
   if (changed.size === 0) return canvas;
+  const groups = nodes.filter(({ kind }) => kind === "group");
   return {
     ...canvas,
     nodes: nodes.map((node) => {
       if (node.kind === "group" || !changed.has(node.id) || (node.groupId && changed.has(node.groupId))) return node;
-      const groupId = groupAt(nodes, node);
+      const groupId = groupAt(groups, node);
       return groupId === node.groupId ? node : { ...node, groupId };
     }),
   };

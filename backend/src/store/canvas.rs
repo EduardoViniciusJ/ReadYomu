@@ -1,11 +1,9 @@
 use std::collections::HashSet;
 
-use readyomu_domain::{
-    CanvasColor, CanvasNodeKind, CanvasRect, CanvasShape, Color, NoteSource, check_canvas_size,
-};
+use readyomu_domain::{CanvasColor, CanvasNodeKind, CanvasRect, CanvasShape, Color, NoteSource};
 use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
 
-use super::canvas_strokes::{CanvasStroke, check_drawing, write_strokes};
+use super::canvas_strokes::{CanvasStroke, write_strokes};
 use super::notes::{NotePoint, read_point};
 use super::{Library, StoreError, found, now, read_tag, to_json};
 
@@ -133,8 +131,6 @@ impl Library {
             write_background(&tx, book_id, color)?;
         }
         check_references(&tx, book_id)?;
-        check_size(&tx, book_id)?;
-        check_drawing(&tx, book_id)?;
         Ok(tx.commit()?)
     }
 }
@@ -297,14 +293,6 @@ fn check_references(tx: &Transaction, book_id: &str) -> Result<(), StoreError> {
         return Err(StoreError::InvalidValue);
     }
     Ok(())
-}
-
-pub(super) fn check_size(tx: &Transaction, book_id: &str) -> Result<(), StoreError> {
-    let sql = "SELECT (SELECT COUNT(*) FROM canvas_nodes WHERE book_id = ?1),
-            (SELECT COUNT(*) FROM canvas_edges WHERE book_id = ?1)";
-    let (nodes, edges): (u32, u32) =
-        tx.query_row(sql, [book_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    check_canvas_size(nodes as usize, edges as usize).map_err(|_| StoreError::CanvasFull)
 }
 
 pub(super) fn read_node(row: &Row) -> rusqlite::Result<CanvasNode> {

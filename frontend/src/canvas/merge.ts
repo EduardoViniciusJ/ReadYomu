@@ -1,5 +1,4 @@
 import type { Canvas, CanvasEdge, CanvasNode } from "../contracts";
-import { MAX_EDGES, MAX_NODES } from "./model";
 
 // The AI writes on the board while the user does too. The disk has what the AI did; the
 // screen has what the user did and is not saved yet. Nothing the user did is ever lost.
@@ -14,18 +13,11 @@ const ARROW: Fields<CanvasEdge> = ["fromId", "toId", "label"];
  * `mine` with what changed on the disk from `base` to `theirs`. Where both changed the same,
  * mine stays. What did not change is the same object, the canvas too: `changesBetween` tells
  * by that. The AI never draws nor paints the board, so strokes and background are mine.
- * When not all of it fits, the last things of the AI stay out and `onFull` hears of it.
  */
-export function mergeCanvas(base: Canvas, mine: Canvas, theirs: Canvas, onFull?: () => void): Canvas {
-  // What is new on the disk comes at the end: it is what the limit cuts.
-  const cut = <T>(items: T[], most: number) => {
-    if (items.length > most) onFull?.();
-    return items.length > most ? items.slice(0, most) : items;
-  };
-  const nodes = cut(inGroupsThatExist(mergeItems(base.nodes, mine.nodes, theirs.nodes, mergeNode)), MAX_NODES);
+export function mergeCanvas(base: Canvas, mine: Canvas, theirs: Canvas): Canvas {
+  const nodes = inGroupsThatExist(mergeItems(base.nodes, mine.nodes, theirs.nodes, mergeNode));
   const ids = new Set(nodes.map(({ id }) => id));
-  const linked = mergeItems(base.edges, mine.edges, newArrows(mine.edges, theirs.edges), mergeEdge).filter(({ fromId, toId }) => ids.has(fromId) && ids.has(toId));
-  const edges = cut(linked, MAX_EDGES);
+  const edges = mergeItems(base.edges, mine.edges, newArrows(mine.edges, theirs.edges), mergeEdge).filter(({ fromId, toId }) => ids.has(fromId) && ids.has(toId));
   return sameItems(nodes, mine.nodes) && sameItems(edges, mine.edges) ? mine : { ...mine, nodes, edges };
 }
 

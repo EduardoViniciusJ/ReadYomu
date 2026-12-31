@@ -1,4 +1,4 @@
-use readyomu_domain::{Color, StrokeShape, StrokeTool, check_drawing_size};
+use readyomu_domain::{Color, StrokeShape, StrokeTool};
 use rusqlite::{Error as SqlError, Row, Transaction, params};
 
 use super::{Library, StoreError, found, now, read_json, read_tag, to_json};
@@ -56,14 +56,6 @@ pub(super) fn write_strokes(
         ])?)?;
     }
     Ok(())
-}
-
-pub(super) fn check_drawing(tx: &Transaction, book_id: &str) -> Result<(), StoreError> {
-    let sql = "SELECT COUNT(*), COALESCE(SUM(point_count), 0) FROM canvas_strokes
-         WHERE book_id = ?1";
-    let (strokes, points): (u32, u32) =
-        tx.query_row(sql, [book_id], |row| Ok((row.get(0)?, row.get(1)?)))?;
-    check_drawing_size(strokes as usize, points as usize).map_err(|_| StoreError::CanvasFull)
 }
 
 pub(super) fn read_stroke(row: &Row) -> rusqlite::Result<CanvasStroke> {
