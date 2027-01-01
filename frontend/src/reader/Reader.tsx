@@ -16,6 +16,7 @@ import { useScreenCommands } from "../commands/screen";
 import { errorKey } from "../errors";
 import type { MessageKey, Messages } from "../i18n";
 import { PullPage } from "../canvas/PullButtons";
+import { BookOcr } from "../ocr/OcrNotice";
 import { useCanvas } from "../canvas/useCanvas";
 import { usePulls } from "../canvas/usePulls";
 import { useAnnotationMenu } from "./annotations/useAnnotationMenu";
@@ -367,11 +368,12 @@ export function Reader({
     setStartMarked(true);
   }, [opened]);
 
+  const [ocrAsks, setOcrAsks] = useState(false);
   /** The bars have their own space; without them, only the book is on the screen. */
   const fixedBars = settings.barsAlwaysVisible || panel.open !== null || layout.board !== null || split.open;
   const bars = useReaderBars({
     fixed: fixedBars,
-    notice: !opened || shownError !== null || lost || speedReading.open,
+    notice: !opened || shownError !== null || lost || ocrAsks || speedReading.open,
     voice: readAloud.waits,
     aside: split.picking,
     focusBook: () => controls.current?.focus(),
@@ -606,6 +608,7 @@ export function Reader({
             >
               <div data-bar="tools" className="shrink-0">
                 <SideToolbars split={split} />
+                {opened && <BookOcr backend={backend} bookId={book.id} language={language} t={t} onRead={bookText.askAgain} onAsking={setOcrAsks} className="border-b border-border px-6 py-2" />}
                 <ReaderNotices error={shownError} onErrorRead={opened ? () => setErrorRead(shownError) : null} lost={lost} onLostRead={() => setLost(false)} t={t} />
               </div>
               {!opened && !error && <p className="absolute inset-x-0 top-18 text-center text-sm text-muted-foreground">{t.openingBook}</p>}

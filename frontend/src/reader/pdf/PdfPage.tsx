@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { BookNote, Highlight, PageRect } from "../../contracts";
 import type { Messages } from "../../i18n";
 import type { ShownAnnotation } from "../types";
@@ -39,6 +39,9 @@ interface PdfPageProps {
   keepImages: boolean;
   /** Only the pages on screen, or with selected text, get a text layer. */
   withText: boolean;
+  /** Scanned pages of the book read so far, and whether that is all. */
+  ocrDone?: number;
+  ocrEnded?: boolean;
   label: string;
   mark: PdfMark | null;
   /** The mark is on screen for the first time. */
@@ -83,6 +86,7 @@ export function PdfPage(props: PdfPageProps) {
   const withImages = dark && keepImages;
   const text = useRef<HTMLDivElement>(null);
   const [textReady, setTextReady] = useState(false);
+  const ocrTurn = useOcrTurn(text, props.ocrDone, props.ocrEnded);
   const [figures, setFigures] = useState<PageRect[]>([]);
   const drawn = useRef(onDrawn);
   drawn.current = onDrawn;
@@ -129,7 +133,7 @@ export function PdfPage(props: PdfPageProps) {
       stop();
       element.replaceChildren();
     };
-  }, [handle, scale, withText]);
+  }, [handle, scale, withText, ocrTurn]);
 
   useEffect(() => {
     const element = text.current;
@@ -252,6 +256,23 @@ function usePageHandle(doc: PdfDocument, index: number, onSize: PdfPageProps["on
     };
   }, [doc, index, onSize]);
   return handle;
+}
+
+/** Changes when the text of the page has to be written again: it may have been read just now. */
+function useOcrTurn(text: RefObject<HTMLElement | null>, done = 0, ended = false): number {
+  const [turn, setTurn] = useState(0);
+  const last = useRef({ done, ended });
+  useEffect(() => {
+    const before = last.current;
+    last.current = { done, ended };
+    if (before.done === done && before.ended === ended) return;
+    const element = text.current;
+    if (!element) return;
+    // Read again in another language, it had a text. While selected, it stays.
+    const isOld = ended && element.hasAttribute("data-ocr") && document.getSelection()?.isCollapsed !== false;
+    if (!element.textContent || isOld) setTurn((turns) => turns + 1);
+  }, [text, done, ended]);
+  return turn;
 }
 
 /** Starts a drawing; the returned function cancels it. A cancelled drawing is not an error. */

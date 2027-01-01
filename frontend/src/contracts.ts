@@ -1,5 +1,6 @@
 // Mirrors the types the Rust side sends (crates/domain and backend/src/ipc.rs).
 
+import type { ScannedPages } from "./ocr/contracts";
 import type { DictionaryStore, TranslationSettings, TranslationStore } from "./translation/contracts";
 import type { VocabularyStore } from "./vocabulary/contracts";
 
@@ -298,6 +299,29 @@ export interface PagePart {
 
 /** EPUB; TXT, whose `start` and `end` count in the whole file; PDF, one part per page. */
 export type HighlightAnchor = { cfi: string } | { cfi: string; start: number; end: number } | { parts: PagePart[] };
+
+/** A word read from a scanned page, in pixels of its picture. */
+export interface OcrWord {
+  text: string;
+  /** A space comes after it, in the same line. */
+  space: boolean;
+  /** The corner at the top left of someone reading the line. */
+  x: number;
+  y: number;
+  /** Along the line. */
+  w: number;
+  /** Across it. */
+  h: number;
+}
+
+/** The text of a scanned page. */
+export interface OcrPage {
+  width: number;
+  height: number;
+  /** How much the lines are turned clockwise, in degrees. */
+  angle: number;
+  lines: OcrWord[][];
+}
 
 export interface HighlightPlace extends BookLocator {
   anchor: HighlightAnchor;
@@ -902,7 +926,7 @@ export interface CitationStore {
   formatCitation(bookId: string, request: CitationRequest): Promise<Citation>;
 }
 
-export interface Backend extends CitationStore, ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks, TranslationStore, DictionaryStore, VocabularyStore {
+export interface Backend extends CitationStore, ReadingTime, AnnotationStore, ColorNameStore, NotebookStore, PdfViewStore, SidePlaceStore, Collections, Updates, Terminals, AiAgents, AiReading, AiPassages, CanvasStore, MemoryStore, BookLinks, TranslationStore, DictionaryStore, VocabularyStore, ScannedPages {
   getState(): Promise<AppSnapshot>;
   setUiLanguage(language: UiLanguage): Promise<AppSnapshot>;
   setUiTheme(theme: UiTheme): Promise<AppSnapshot>;

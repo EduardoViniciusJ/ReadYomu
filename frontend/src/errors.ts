@@ -104,6 +104,10 @@ const KEYS = new Map<string, MessageKey>([
   ["dictionary_already_there", "errorDictionaryThere"],
   ["dictionary_unreadable", "errorDictionaryUnreadable"],
   ["dictionary_disk", "errorPackageDisk"],
+  ["ocr_unavailable", "errorOcrUnavailable"],
+  ["ocr_language_missing", "errorOcrLanguage"],
+  ["ocr_failed", "errorOcrFailed"],
+  ["ocr_settings_not_opened", "errorOcrSettings"],
   ["dictionary_not_found", "errorDictionaryNotFound"],
 ]);
 

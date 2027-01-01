@@ -8,6 +8,7 @@ import { primaryLanguage } from "./voices";
  */
 export function useBookLanguage(backend: Backend, bookId: string, declared: string | null, onError: (reason: unknown) => void = () => {}) {
   const [answer, setAnswer] = useState<{ language: string | null } | null>(null);
+  const [asked, setAsked] = useState(0);
   useEffect(() => {
     let gone = false;
     const settle = (language: string | null) => !gone && setAnswer({ language });
@@ -15,12 +16,14 @@ export function useBookLanguage(backend: Backend, bookId: string, declared: stri
     return () => {
       gone = true;
     };
-  }, [backend, bookId, declared]);
+  }, [backend, bookId, declared, asked]);
+  /** The text of the book is another now. */
+  const askAgain = useCallback(() => setAsked((times) => times + 1), []);
   const choose = useCallback(
     (language: string | null) => void backend.setBookLanguage(bookId, language).then((language) => setAnswer({ language }), onError),
     [backend, bookId, onError],
   );
-  return { language: answer ? answer.language : primaryLanguage(declared), pending: answer === null, choose };
+  return { language: answer ? answer.language : primaryLanguage(declared), pending: answer === null, choose, askAgain };
 }
 
 /** Empty until the answer, and if it fails: the voices show only their names. */

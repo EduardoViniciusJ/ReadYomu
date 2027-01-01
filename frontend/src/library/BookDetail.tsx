@@ -3,12 +3,13 @@ import { Button } from "../components/ui/button";
 import { IconButton } from "../components/ui/icon-button";
 import type { Backend, BookSummary, UiLanguage } from "../contracts";
 import type { Messages } from "../i18n";
+import { BookOcr, type OcrStore } from "../ocr/OcrNotice";
 import { BookTimeLeft } from "../stats/TimeLeft";
 import { BookCover } from "./BookCover";
 import { BookProgress, BookTags, dateOf, lastRead } from "./BookMeta";
 
 interface BookDetailProps {
-  backend: Pick<Backend, "getReadingStats">;
+  backend: Pick<Backend, "getReadingStats"> & OcrStore;
   book: BookSummary;
   language: UiLanguage;
   t: Messages;
@@ -45,6 +46,7 @@ export function BookDetail({ backend, book, language, t, onOpen, onCanvas, onRem
         <BookProgress book={book} language={language} t={t} />
         {book.status === "reading" && <BookTimeLeft backend={backend} bookId={book.id} t={t} />}
       </div>
+      <BookOcr backend={backend} bookId={book.id} language={language} t={t} />
       <div className="flex flex-col gap-1 border-t border-border pt-4 text-xs text-muted-foreground">
         {book.pageCount !== null && (
           <p>

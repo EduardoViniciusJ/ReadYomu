@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BookLocator, ReadingStep } from "../contracts";
 import { openErrorKey } from "../errors";
+import { useOcr } from "../ocr/useOcr";
 import type { PdfOutlineItem } from "./pdf/engine";
 import type { PdfPosition, PdfStep } from "./pdf/layout";
 import { type PdfNavigation, PdfScroller } from "./pdf/PdfScroller";
@@ -16,6 +17,10 @@ import type { BookLocation, BookPage, BookViewProps, TocItem } from "./types";
 export function PdfView(props: BookViewProps) {
   const { backend, book, t, settings, onSettings, onReady, onToc, onLocation, onError, onExternalLink } = props;
   const read = useCallback((begin: number, end: number) => backend.readBookRange(book.id, begin, end), [backend, book.id]);
+  const { status: ocr } = useOcr(backend, book.id);
+  // Until it is known whether there are scanned pages, Rust answers for each one.
+  const isScanned = ocr?.total !== 0;
+  const readOcr = useCallback(async (page: number) => (isScanned ? backend.getOcrPage(book.id, page) : null), [backend, book.id, isScanned]);
   const start = useStartPosition(backend, book.id);
   const [pageView, changePageView] = usePageView(backend, book.id, onError);
 
@@ -117,6 +122,9 @@ export function PdfView(props: BookViewProps) {
   return (
     <PdfScroller
       read={read}
+      readOcr={readOcr}
+      ocrDone={ocr?.done}
+      ocrEnded={ocr?.state === "finished"}
       initialPosition={start}
       onPosition={moved}
       onPage={turned}

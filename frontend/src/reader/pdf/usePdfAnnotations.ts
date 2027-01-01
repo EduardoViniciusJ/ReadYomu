@@ -114,7 +114,8 @@ export function usePdfAnnotations(scroller: RefObject<HTMLDivElement | null>, op
     if (waiting.current) report();
     for (const highlight of highlights) {
       const [layer] = scroller.current ? layersOf(scroller.current, highlight.segment) : [];
-      if (!layer || lookedFor.current.has(highlight.id)) continue;
+      // A scanned page may still be waiting for its text.
+      if (!layer?.textContent || lookedFor.current.has(highlight.id)) continue;
       lookedFor.current.add(highlight.id);
       const place = movedIn(layer, highlight);
       if (place) latest.current.onHighlightMoved(highlight.id, place);

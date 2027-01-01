@@ -14,9 +14,10 @@ import {
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { BundledData, DECODERS_URL } from "./bundledData";
 import { placeInPage } from "./destination";
-import type { ByteRange, PageRect } from "../../contracts";
-import type { DrawTask, OpenPdf, PdfDocument, PdfLink, PdfOutlineItem, PdfPageHandle, ReadBytes } from "./engine";
+import type { ByteRange, OcrPage, PageRect } from "../../contracts";
+import type { DrawTask, OpenPdf, PdfDocument, PdfLink, PdfOutlineItem, PdfPageHandle, ReadBytes, ReadOcr } from "./engine";
 import type { PdfPosition } from "./layout";
+import { fitSingles, OCR_FONT, ocrTextContent, type OcrViewport } from "./ocrText";
 
 // Served by the app itself: no CSP change (worker-src falls back to script-src 'self').
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -55,7 +56,7 @@ const OPTIONS = {
   verbosity: import.meta.env.DEV ? VerbosityLevel.WARNINGS : VerbosityLevel.ERRORS,
 };
 
-export const openPdf: OpenPdf = (read, onError) => {
+export const openPdf: OpenPdf = (read, onError, readOcr) => {
   let rejectOpening: (reason: unknown) => void = () => {};
   const failure = new Promise<never>((_, reject) => (rejectOpening = reject));
   failure.catch(() => {});
@@ -71,7 +72,7 @@ export const openPdf: OpenPdf = (read, onError) => {
     const whole = first.bytes.length >= first.size;
     task = getDocument(whole ? { ...OPTIONS, data: first.bytes } : { ...OPTIONS, range: new BookRange(first, read, failed) });
     const document = await Promise.race([task.promise, failure]);
-    return wrapDocument(document);
+    return wrapDocument(document, readOcr);
   });
   return {
     promise,
@@ -82,10 +83,10 @@ export const openPdf: OpenPdf = (read, onError) => {
   };
 };
 
-function wrapDocument(document: PDFDocumentProxy): PdfDocument {
+function wrapDocument(document: PDFDocumentProxy, readOcr?: ReadOcr): PdfDocument {
   return {
     pageCount: document.numPages,
-    page: async (index) => wrapPage(document, await document.getPage(index + 1)),
+    page: async (index) => wrapPage(document, await document.getPage(index + 1), readOcr && (() => readOcr(index))),
     labels: () => document.getPageLabels(),
     outline: async () => outlineOf(document, (await document.getOutline()) ?? [], { left: MAX_OUTLINE_ITEMS }),
   };
@@ -109,13 +110,13 @@ async function outlineOf(document: PDFDocumentProxy, nodes: OutlineNode[], budge
   );
 }
 
-function wrapPage(document: PDFDocumentProxy, page: PDFPageProxy): PdfPageHandle {
+function wrapPage(document: PDFDocumentProxy, page: PDFPageProxy, readOcr?: () => Promise<OcrPage | null>): PdfPageHandle {
   const { width, height } = page.getViewport({ scale: CSS_UNITS });
   const drawing = new Set<Promise<void>>();
   return {
     size: { width, height },
     draw: (scale, canvas, textLayer, findImages = false, area = WHOLE) => {
-      const task = draw(page, scale, canvas, textLayer, findImages, area);
+      const task = draw(page, scale, canvas, textLayer, findImages, area, readOcr);
       const settled = task.done.catch(() => {});
       drawing.add(settled);
       void settled.then(() => drawing.delete(settled));
@@ -176,23 +177,53 @@ function draw(
   container: HTMLElement | null,
   findImages: boolean,
   area: PageRect,
+  readOcr?: () => Promise<OcrPage | null>,
 ): DrawTask {
   const viewport = page.getViewport({ scale: scale * CSS_UNITS });
   const render = canvas && paint(page, viewport, canvas, findImages, area);
-  let text: TextLayer | null = null;
-  if (container) {
-    container.replaceChildren();
-    // pdf.css sizes the text from this; set through the CSSOM, which the CSP allows.
-    container.style.setProperty("--total-scale-factor", String(viewport.scale));
-    text = new TextLayer({ textContentSource: page.streamTextContent(), container, viewport });
-  }
+  const text = container && writeText(page, viewport, container, readOcr);
   return {
-    done: Promise.all([render?.promise, text?.render()]).then(() => undefined),
+    done: Promise.all([render?.promise, text?.done]).then(() => undefined),
     cancel: () => {
       render?.cancel();
       text?.cancel();
     },
   };
+}
+
+/** The text of the PDF or, in a page that is a picture, the one read from it. */
+function writeText(page: PDFPageProxy, viewport: PageViewport, container: HTMLElement, readOcr?: () => Promise<OcrPage | null>): DrawTask {
+  let layer: TextLayer | null = null;
+  let cancelled = false;
+  container.replaceChildren();
+  // pdf.css sizes the text from this; set through the CSSOM, which the CSP allows.
+  container.style.setProperty("--total-scale-factor", String(viewport.scale));
+  const write = async () => {
+    // Without it, the page still has the text of the PDF, if any.
+    const read = readOcr ? await readOcr().catch(() => null) : null;
+    if (cancelled) throw new Error("cancelled");
+    container.toggleAttribute("data-ocr", read !== null);
+    const content = read && ocrTextContent(read, viewport as OcrViewport);
+    layer = new TextLayer({ textContentSource: content ?? page.streamTextContent(), container, viewport });
+    await layer.render();
+    if (content) fitSingles(layer.textDivs, content.items, textMeasurer());
+  };
+  return {
+    done: write(),
+    cancel: () => {
+      cancelled = true;
+      layer?.cancel();
+    },
+  };
+}
+
+/** Of the font of the text read from pictures. */
+function textMeasurer(): (text: string, size: number) => number {
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) return () => 0;
+  // Any size will do: the width grows with it.
+  context.font = `100px ${OCR_FONT}`;
+  return (text, size) => (context.measureText(text).width * size) / 100;
 }
 
 function paint(page: PDFPageProxy, viewport: PageViewport, canvas: HTMLCanvasElement, recordImages: boolean, area: PageRect) {

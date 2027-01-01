@@ -7,7 +7,7 @@ import type { PdfPages } from "../speech/pdfSpeech";
 import type { BookViewControls, BookViewProps } from "../types";
 import { PDF_KEYS, pressed } from "../../keys";
 import { sideAt } from "../sideClick";
-import type { OpenPdf, PdfLink, PdfOutlineItem, ReadBytes } from "./engine";
+import type { OpenPdf, PdfLink, PdfOutlineItem, ReadBytes, ReadOcr } from "./engine";
 import { isSpread, type PdfShape, rowScale } from "./fit";
 import { bookLength } from "../bookScale";
 import { useUiScale } from "../uiScale";
@@ -76,6 +76,10 @@ interface PdfMoves {
 
 export interface PdfScrollerProps extends Annotating {
   read: ReadBytes;
+  readOcr?: ReadOcr;
+  /** Scanned pages read so far, and whether that is all. */
+  ocrDone?: number;
+  ocrEnded?: boolean;
   initialPosition: PdfPosition | null;
   /** On opening and then after each scroll settles. */
   onPosition(step: PdfStep, pageCount: number): void;
@@ -103,7 +107,7 @@ const loadPdfjs = () => import("./pdfjs").then((module) => module.openPdf);
  */
 export function PdfScroller(props: PdfScrollerProps) {
   const { read, initialPosition, onPosition, onPage, onReady, onError, onExternalLink, settings, onSettings, notes, onAnnotation, pageView = PLAIN_VIEW, onPageView = unchanged, t, loadEngine = loadPdfjs } = props;
-  const { doc, sizes, setSize } = usePdfDocument(read, loadEngine, onError);
+  const { doc, sizes, setSize } = usePdfDocument(read, loadEngine, onError, props.readOcr);
   const { pieces, onDrawn, noMargins } = usePieces(doc, sizes, pageView, onPageView);
   const order = useReadingOrder(pieces);
   const scroller = useRef<HTMLDivElement>(null);
@@ -408,6 +412,8 @@ export function PdfScroller(props: PdfScrollerProps) {
         pieces={pieces}
         at={index}
         box={{ top, left, width: layout.widths[index] ?? 0, height: layout.heights[index] ?? 0 }}
+        ocrDone={props.ocrDone}
+        ocrEnded={props.ocrEnded}
         outlined={!spread}
         rightOfPair={spread && index === row?.last && index !== row.first}
         scale={layout.scales[index] ?? 1}
