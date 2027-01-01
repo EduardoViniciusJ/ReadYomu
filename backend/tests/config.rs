@@ -53,7 +53,7 @@ fn main_capability_is_local_and_minimal() {
     let cap = read_json("capabilities/main.json");
     assert_eq!(cap["local"], true);
     assert_eq!(cap["windows"], json!(["main"]));
-    let granted = json!([
+    let granted = Value::from(vec![
         "core:event:allow-listen",
         "core:event:allow-unlisten",
         "core:window:allow-set-fullscreen",
@@ -128,6 +128,12 @@ fn main_capability_is_local_and_minimal() {
         "allow-set-notebook",
         "allow-get-pdf-view",
         "allow-set-pdf-view",
+        "allow-start-ocr",
+        "allow-cancel-ocr",
+        "allow-get-ocr-status",
+        "allow-get-ocr-page",
+        "allow-list-ocr",
+        "allow-open-ocr-settings",
         "allow-get-side-place",
         "allow-set-side-place",
         "allow-show-side",
@@ -174,7 +180,7 @@ fn main_capability_is_local_and_minimal() {
         "allow-import-dictionary",
         "allow-remove-dictionary",
         "allow-set-dictionary-enabled",
-        "dialog:allow-open"
+        "dialog:allow-open",
     ]);
     assert_eq!(cap["permissions"], granted);
 }

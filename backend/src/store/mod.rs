@@ -21,6 +21,7 @@ mod memory;
 pub mod migrations;
 mod notebooks;
 mod notes;
+mod ocr;
 mod pages;
 mod passages;
 mod pdf_views;
@@ -58,6 +59,7 @@ pub use error::StoreError;
 pub use highlights::{AiHighlight, Highlight, Passage};
 pub use memory::{Memory, SavedMemory, SavedUserMemory};
 pub use notes::{Note, NotePoint};
+pub use ocr::{Ocr, OcrJob, OcrSource};
 pub use pages::PublisherPages;
 pub use positions::{Position, SavedPosition};
 pub use reading::{BookPace, DayTotal};
@@ -128,6 +130,8 @@ pub struct Store {
     pub library: Library,
     pub content: Content,
     pub pages: PublisherPages,
+    /// The text read from the pages that are pictures.
+    pub ocr: Ocr,
     pub search: SearchIndex,
     /// The same text as `content`, for the search in every book.
     pub texts: Texts,
@@ -143,6 +147,7 @@ impl Store {
             // After `content`, which may delete the file and start again.
             texts: Texts::open(&content_file)?,
             pages: PublisherPages::new(dir),
+            ocr: Ocr::open(&dir.join("ocr.db"))?,
             search: SearchIndex::open(dir),
         })
     }
@@ -151,6 +156,7 @@ impl Store {
     /// The text goes first: if the rest fails, it can be extracted again.
     pub fn remove_book(&self, id: &str, annotations: Annotations) -> Result<(), StoreError> {
         self.content.delete(id)?;
+        self.ocr.delete(id)?;
         self.pages.forget(id);
         self.library.remove_book(id, annotations)
     }

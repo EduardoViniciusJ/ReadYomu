@@ -30,6 +30,7 @@ mod notebook;
 mod notes_document;
 pub mod notes_export;
 pub mod notes_folder;
+pub mod ocr;
 mod pdf_view;
 mod places;
 mod preferences;
@@ -135,6 +136,12 @@ pub fn builder<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
             ipc::notebook::set_notebook,
             ipc::pdf_view::get_pdf_view,
             ipc::pdf_view::set_pdf_view,
+            ipc::ocr::start_ocr,
+            ipc::ocr::cancel_ocr,
+            ipc::ocr::get_ocr_status,
+            ipc::ocr::get_ocr_page,
+            ipc::ocr::list_ocr,
+            ipc::ocr::open_ocr_settings,
             ipc::side_place::get_side_place,
             ipc::side_place::set_side_place,
             ipc::side_place::show_side,
@@ -194,6 +201,12 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> tauri::Result<(
     open_database(app, data_dir);
     app.manage(indexer::Indexer::start(app));
     app.manage(import::Importer::start(app, data_dir));
+    // The tests bring their own engine.
+    if app.try_state::<ocr::Ocr>().is_none() {
+        let resources = app.path().resource_dir().unwrap_or_default();
+        app.manage(ocr::Ocr::of_app(&import::pdfium_dir(&resources)));
+    }
+    app.state::<ocr::Ocr>().start(app);
     app.manage(CurrentBook::default());
     app.manage(PassageRequests::default());
     start_mcp_bridge(app, data_dir);

@@ -16,7 +16,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use super::{Imported, clean_leftovers, file_name, import_file, library_dir};
-use crate::{indexer::Indexer, store::Database};
+use crate::{indexer::Indexer, ocr::Ocr, store::Database};
 
 /// Event sent to the main window for each step of each file.
 pub const PROGRESS_EVENT: &str = "import-progress";
@@ -132,18 +132,35 @@ impl Worker {
         let mut done = progress(job.ticket, &job.path, Status::Failed, pending);
         match result {
             Ok(imported) => {
-                done.status = match imported {
+                done.status = match &imported {
                     Imported::New(_) => Status::Imported,
                     Imported::AlreadyThere(_) => Status::AlreadyThere,
                     Imported::Restored(_) => Status::Restored,
                 };
                 done.book_id = Some(imported.book_id().to_owned());
+                read_scanned_pages(app, &imported);
                 app.state::<Indexer>().wake();
             }
             Err(code) => done.code = Some(code),
         }
         (self.notify)(done);
     }
+}
+
+/// Of a book that comes in now. The ones already there wait for the user, and only have
+/// back what was read of them.
+fn read_scanned_pages<R: Runtime>(app: &AppHandle<R>, imported: &Imported) {
+    let database = app.state::<Database>();
+    let Ok(store) = database.store() else {
+        return;
+    };
+    let ocr = app.state::<Ocr>();
+    // If it fails, the book is in the library anyway, with a button to try again.
+    let _ = match imported {
+        Imported::New(id) | Imported::Restored(id) => ocr.enqueue(store, id, None),
+        Imported::AlreadyThere(id) => ocr.bring_back(store, id),
+    };
+    ocr.say(app, store, imported.book_id());
 }
 
 /// PDFium ships with the app as a Tauri resource (`bundle.resources`), filled by

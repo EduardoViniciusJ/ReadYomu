@@ -2935,6 +2935,7 @@ dependencies = [
  "readyomu-domain",
  "readyomu-formats",
  "readyomu-mcp",
+ "readyomu-ocr",
  "readyomu-opus-ct2",
  "readyomu-protocol",
  "readyomu-translation",
