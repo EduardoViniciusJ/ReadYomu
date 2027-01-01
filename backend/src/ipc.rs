@@ -15,6 +15,7 @@ pub mod interface;
 pub mod marker;
 pub mod memory;
 pub mod notebook;
+pub mod ocr;
 pub mod offline_packages;
 pub mod pdf_view;
 pub mod reader;
@@ -35,6 +36,7 @@ use crate::indexer::Indexer;
 use crate::library::{self, BookSummary, ReadingPosition, ReadingStep};
 use crate::library_search::{self, LibraryPage};
 use crate::links;
+use crate::ocr::Ocr;
 use crate::preferences::{Preferences, PreferencesFile};
 use crate::reading::{self, ReadingStats};
 use crate::search;
@@ -47,7 +49,7 @@ use readyomu_domain::{
     UiLanguage, UiTheme,
 };
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Runtime, State, WebviewWindow, ipc::Response};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State, WebviewWindow, ipc::Response};
 
 const MAIN_WINDOW: &str = "main";
 const STATE_EVENT: &str = "app-state-changed";
@@ -333,16 +335,23 @@ pub fn remove_book<R: Runtime>(
     window: WebviewWindow<R>,
     database: State<'_, Database>,
     indexer: State<'_, Indexer>,
+    ocr: State<'_, Ocr>,
     book_id: String,
     keep_notes: bool,
 ) -> Result<(), CommandError> {
     authorize(window.label())?;
-    library::remove(
-        store(&database)?,
-        &library_dir(database.dir()),
-        &book_id,
-        keep_notes,
-    )?;
+    // Its file cannot go while a page is being read from it.
+    let store = store(&database)?;
+    let was_read = ocr.let_go(&book_id);
+    let library = library_dir(database.dir());
+    if let Err(error) = library::remove(store, &library, &book_id, keep_notes) {
+        if was_read {
+            // It stays, and so does what was asked of it.
+            let _ = ocr.enqueue(store, &book_id, None);
+            ocr.say(window.app_handle(), store, &book_id);
+        }
+        return Err(error.into());
+    }
     if !keep_notes {
         canvas_images::forget_book(database.dir(), &book_id);
     }

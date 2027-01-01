@@ -16,6 +16,7 @@ tauri = { version = "=2.13.0", default-features = false, features = ["wry", "com
 readyomu-domain = { path = "../crates/domain" }
 readyomu-dictionary = { path = "../crates/dictionary" }
 readyomu-formats = { path = "../crates/formats" }
+readyomu-ocr = { path = "../crates/ocr" }
 readyomu-opus-ct2 = { path = "../crates/opus-ct2" }
 readyomu-translation = { path = "../crates/translation" }
 serde = { version = "1", features = ["derive"] }

@@ -6,7 +6,7 @@ use std::{
 
 use rusqlite::{Connection, OptionalExtension, Row, TransactionBehavior, params};
 
-use super::{StoreError, lock, migrations};
+use super::{StoreError, found, lock, migrations};
 
 const SCHEMA: &str = include_str!("content.sql");
 /// A file of any other version is deleted and built again.
@@ -72,6 +72,31 @@ impl Content {
         let conn = self.conn();
         let row = conn.query_row(sql, params![book_id, segment], read_segment);
         Ok(row.optional()?)
+    }
+
+    /// The pages that are only a picture, in order. They stay marked after they are read.
+    pub fn scanned(&self, book_id: &str) -> Result<Vec<u32>, StoreError> {
+        let conn = self.conn();
+        let sql = "SELECT segment FROM book_segments
+                   WHERE book_id = ?1 AND needs_ocr ORDER BY segment";
+        let mut statement = conn.prepare(sql)?;
+        let pages = statement.query_map([book_id], |row| row.get(0))?;
+        Ok(pages.collect::<Result<_, _>>()?)
+    }
+
+    /// Gives a text to a page that is only a picture. `NotFound` for any other page, whose
+    /// text is the one of the file.
+    pub fn set_scanned_text(
+        &self,
+        book_id: &str,
+        segment: u32,
+        text: &str,
+    ) -> Result<(), StoreError> {
+        found(self.conn().execute(
+            "UPDATE book_segments SET text = ?3
+             WHERE book_id = ?1 AND segment = ?2 AND needs_ocr",
+            params![book_id, segment, text],
+        )?)
     }
 
     /// The whole text, in reading order.
