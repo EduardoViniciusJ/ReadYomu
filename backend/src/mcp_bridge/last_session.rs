@@ -6,7 +6,8 @@ use readyomu_domain::{Location, PDF_PAGE_END, ReadPassage, ReadSession, last_ses
 use readyomu_protocol::{MAX_RESPONSE_CHARS, piece};
 use serde_json::{Value, json};
 
-use super::context::{Answer, Reading, content, join};
+use super::context::{Answer, Reading, content};
+use super::scanned::BookText;
 use crate::current_book::Span;
 use crate::store::now;
 
@@ -29,7 +30,7 @@ pub fn read(reading: &Reading, cursor: Option<&str>) -> Answer<Value> {
     let chapters = reading.chapters()?;
     let (mut texts, mut places) = (Vec::new(), Vec::new());
     for (start, end) in session.parts() {
-        texts.push(reading.whole_text(Span { start, end })?);
+        texts.extend(reading.whole_text(Span { start, end })?);
         places.push(json!({
             "chapter": reading.chapter_view(&chapters, start.segment),
             "lastChapter": reading.chapter_view(&chapters, end.segment),
@@ -37,14 +38,14 @@ pub fn read(reading: &Reading, cursor: Option<&str>) -> Answer<Value> {
             "end": end,
         }));
     }
-    let text = join(texts);
-    let mark = mark(&text);
+    let text = BookText::join(texts);
+    let mark = mark(&text.text);
     let start = match cursor {
         Some(cursor) => place(cursor, &mark).ok_or(CHANGED)?,
         None => 0,
     };
-    let piece = piece(&text, start, MAX_RESPONSE_CHARS);
-    Ok(json!({
+    let piece = piece(&text.text, start, MAX_RESPONSE_CHARS);
+    let mut answer = json!({
         "context": reading.context(),
         "bookId": reading.book.id,
         "session": {
@@ -57,7 +58,9 @@ pub fn read(reading: &Reading, cursor: Option<&str>) -> Answer<Value> {
             "text": piece.text,
         })),
         "next": piece.next.map(|next| format!("{mark}-{next}")),
-    }))
+    });
+    text.mark(reading, &mut answer, start, piece.text)?;
+    Ok(answer)
 }
 
 /// Tells the text of one session from another, or from the same one after more reading.

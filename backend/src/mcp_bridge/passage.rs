@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 
 use super::context::{Answer, NO_BOOK_OPEN, Reading, content};
 use super::reading::CHAPTER_NOT_FOUND;
+use super::scanned;
 use super::writing::{ANOTHER_BOOK_OPEN, check_book, check_text};
 use crate::annotations::{self, HighlightPlace, parse_color};
 use crate::current_book::CurrentBook;
@@ -193,7 +194,7 @@ fn save(
         }
     };
     let chapter = reading.chapter_view(&reading.chapters()?, passage.location.segment);
-    Ok(json!({
+    let mut answer = json!({
         "bookId": reading.book.id,
         "id": id,
         "created": reason.is_none(),
@@ -202,7 +203,9 @@ fn save(
         "bookContent": content(json!({
             "chapter": chapter, "quote": passage.quote, "note": note,
         })),
-    }))
+    });
+    scanned::mark_quotes(reading, &mut answer, [passage])?;
+    Ok(answer)
 }
 
 // --- In the text ---
@@ -319,13 +322,19 @@ fn repeated(reading: &Reading, spans: &[TextSpan]) -> Answer<Value> {
             "after": one_line(first_chars(&after, AROUND_CHARS)),
         }));
     }
-    Ok(json!({
+    let mut answer = json!({
         "bookId": reading.book.id,
         "created": false,
         "reason": "repeated",
         "total": spans.len(),
         "bookContent": content(json!({ "places": places })),
-    }))
+    });
+    let listed = &spans[..places.len()];
+    scanned::mark(reading, &mut answer, |page| {
+        let covers = |span: &TextSpan| (span.start.segment..=span.end.segment).contains(&page);
+        listed.iter().any(covers)
+    })?;
+    Ok(answer)
 }
 
 fn first_chars(text: &str, count: usize) -> &str {

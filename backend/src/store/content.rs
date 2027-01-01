@@ -84,6 +84,16 @@ impl Content {
         Ok(pages.collect::<Result<_, _>>()?)
     }
 
+    /// The pages whose text was read by OCR, in order.
+    pub fn read_by_ocr(&self, book_id: &str) -> Result<Vec<u32>, StoreError> {
+        let conn = self.conn();
+        let sql = "SELECT segment FROM book_segments
+                   WHERE book_id = ?1 AND needs_ocr AND text <> '' ORDER BY segment";
+        let mut statement = conn.prepare(sql)?;
+        let pages = statement.query_map([book_id], |row| row.get(0))?;
+        Ok(pages.collect::<Result<_, _>>()?)
+    }
+
     /// Gives a text to a page that is only a picture. `NotFound` for any other page, whose
     /// text is the one of the file.
     pub fn set_scanned_text(

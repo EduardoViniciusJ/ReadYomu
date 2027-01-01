@@ -9,9 +9,12 @@ use serde_json::{Value, json};
 use super::context::{Answer, Reading, content};
 use super::lists::{cut, paged};
 use super::passage::{self, Located, NOT_HIGHLIGHTABLE, Wanted, Window};
+use super::scanned;
 use super::writing::check_book;
 use crate::current_book::CurrentBook;
-use crate::store::{CanvasEdge, CanvasNode, Highlight, NewAiCard, Note, NotePoint, StoreError};
+use crate::store::{
+    CanvasEdge, CanvasNode, Highlight, NewAiCard, Note, NotePoint, Passage, StoreError,
+};
 
 /// The book has no such card, or it is of another book.
 const CARD_NOT_FOUND: &str = "card_not_found";
@@ -64,22 +67,25 @@ pub fn create_card(
         from: from.map(|from| (from, label)),
     };
     let id = library.add_ai_card(book_id, new).map_err(code)?;
-    Ok(json!({
+    let quote = led.passage.as_ref().map(|passage| &passage.quote);
+    let mut answer = json!({
         "bookId": book_id,
         "id": id,
         "created": true,
-        "placed": led.quote.is_some(),
+        "placed": quote.is_some(),
         "reason": led.reason,
-        "bookContent": content(json!({ "quote": led.quote })),
-    }))
+        "bookContent": content(json!({ "quote": quote })),
+    });
+    scanned::mark_quotes(reading, &mut answer, led.passage.as_deref())?;
+    Ok(answer)
 }
 
 /// Where a card leads.
 #[derive(Default)]
 struct Lead {
     place: Option<NotePoint>,
-    /// The text there, as the book has it.
-    quote: Option<String>,
+    /// The passage there, as the book has it.
+    passage: Option<Box<Passage>>,
     /// Why there is no place, when the AI quoted a passage.
     reason: Option<&'static str>,
 }
@@ -112,7 +118,7 @@ fn lead(reading: &Reading, current: &CurrentBook, window: &Window, wanted: &Want
     let location = passage.location;
     Ok(Led::To(Lead {
         place: Some(NotePoint { location, anchor }),
-        quote: Some(passage.quote),
+        passage: Some(passage),
         reason: None,
     }))
 }
@@ -178,6 +184,14 @@ impl Item {
         text.chars().count() + note.map_or(0, |note| note.chars().count())
     }
 
+    /// What it quotes of the book: the text of a card is of who wrote it.
+    fn quoted(&self) -> Option<&Passage> {
+        match self {
+            Self::Highlight(_, highlight) => Some(&highlight.passage),
+            Self::Card(_) | Self::Note(..) | Self::Arrow(_) => None,
+        }
+    }
+
     /// The segment of the book it leads to.
     fn segment(&self) -> Option<u32> {
         let place = match self {
@@ -195,7 +209,15 @@ pub fn read(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let chapters = reading.chapters()?;
     let items = items(reading).map_err(|error| error.code())?;
     let item = |item: &Item, room: usize| shown(reading, &chapters, item, room);
-    paged(reading, "items", items, cursor, Item::size, item)
+    paged(
+        reading,
+        "items",
+        items,
+        cursor,
+        Item::size,
+        item,
+        Item::quoted,
+    )
 }
 
 fn items(reading: &Reading) -> Result<Vec<Item>, StoreError> {
