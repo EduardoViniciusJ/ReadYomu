@@ -95,4 +95,33 @@ describe("movedIn", () => {
     const [before, after] = layersOf(["um coração aberto"], ["nada"]) as [HTMLElement, HTMLElement];
     expect(movedIn(after, saved(before))).toBeNull();
   });
+
+  // Reading a scanned page again may miss a word where it is and find the same one elsewhere.
+  describe("in a scanned page read again", () => {
+    const scanned = (lines: string[]) => {
+      const [layer] = layersOf(lines) as [HTMLElement];
+      layer.setAttribute("data-ocr", "");
+      return layer;
+    };
+    const LINES = ["título", "um coração aberto", "e nada mais"];
+    const highlight = () => {
+      const layer = scanned(LINES);
+      return placeOf([layer], between(layer, "coração", layer, "aberto")) as HighlightPlace;
+    };
+
+    it("never goes to another place with the same text", () => {
+      const place = highlight();
+      const again = scanned(["título", "um coracao abarto", "e nada mais", "outra vez", "um coração aberto", "e nada mais"]);
+      expect(movedIn(again, place)).toBeNull();
+    });
+
+    it("keeps the rectangles and the quote, and only follows the units of the text", () => {
+      const place = highlight();
+      const again = scanned(["o título", "um coração aberto", "e nada mais"]);
+      const [part] = "parts" in place.anchor ? place.anchor.parts : [];
+      const moved = movedIn(again, place);
+      expect(moved).toEqual({ ...place, anchor: { parts: [{ ...part, start: (part?.start ?? 0) + 2, end: (part?.end ?? 0) + 2 }] } });
+      expect(moved?.anchor).toMatchObject({ parts: [{ rects: part?.rects }] });
+    });
+  });
 });

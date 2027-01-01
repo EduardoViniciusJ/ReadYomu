@@ -17,6 +17,7 @@ import type {
 } from "../contracts";
 import { NO_COMFORT } from "../reader/comfort/defaults";
 import { sampleAnnotations } from "./sampleAnnotations";
+import { sampleOcr } from "./sampleOcr";
 import { sampleMemory } from "./sampleMemory";
 import { sampleDictionary } from "./sampleDictionary";
 import { sampleTranslation } from "./sampleTranslation";
@@ -253,6 +254,7 @@ export function sampleBackend(count: number): Backend {
     showSide: async () => {},
     ...sampleMemory(),
     ...sampleTranslation({ saved: () => state.translation, save: (translation) => change({ translation }) }),
+    ...sampleOcr(),
     ...sampleDictionary({ off: () => state.dictionariesOff, save: (dictionariesOff) => change({ dictionariesOff }) }),
     ...sampleCanvas(),
     openExternalLink: async (url) => void window.open(url, "_blank", "noopener"),

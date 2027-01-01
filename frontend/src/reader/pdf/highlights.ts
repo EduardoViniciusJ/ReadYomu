@@ -108,5 +108,19 @@ export function movedIn(layer: HTMLElement, place: HighlightPlace): HighlightPla
   const part = "parts" in anchor && anchor.parts.length === 1 ? anchor.parts[0] : undefined;
   if (!part || sameText((layer.textContent ?? "").slice(part.start, part.end), quote)) return null;
   const found = findAgain(layer, place, part.start);
-  return found && placeOf([layer], found);
+  const moved = found && placeOf([layer], found);
+  if (!moved || !layer.hasAttribute("data-ocr")) return moved;
+  // Read again, a scanned page may have other letters there and the same ones elsewhere.
+  const [now] = "parts" in moved.anchor ? moved.anchor.parts : [];
+  if (!now || !isSamePlace(part.rects, now.rects)) return null;
+  return { ...place, anchor: { parts: [{ ...part, start: now.start, end: now.end }] } };
+}
+
+/** Each line of one is over a line of the other. */
+function isSamePlace(before: PageRect[], after: PageRect[]): boolean {
+  const isOver = (one: PageRect, other: PageRect) => {
+    const [x, y] = [one.x + one.w / 2, one.y + one.h / 2];
+    return x >= other.x && x <= other.x + other.w && y >= other.y && y <= other.y + other.h;
+  };
+  return before.length === after.length && before.every((rect, at) => isOver(rect, after[at] as PageRect) && isOver(after[at] as PageRect, rect));
 }

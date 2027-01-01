@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Backend, BookSummary, ReadingStep } from "../contracts";
+import type { Backend, BookSummary, OcrPage, ReadingStep } from "../contracts";
 import { DEFAULT_READING_SETTINGS, sampleBackend } from "../dev/sampleBackend";
 import { messages } from "../i18n";
+import type { OcrStatus } from "../ocr/contracts";
 import type { OpenPdf } from "./pdf/engine";
 import { PdfView } from "./PdfView";
 import { bookmarksOn } from "./useBookmarks";
@@ -260,5 +261,72 @@ describe("PdfView", () => {
     openPdf.current = () => ({ promise: Promise.resolve({ ...document!, outline: () => Promise.reject(new Error("bad")) }), destroy: async () => {} });
     const { onToc } = show(sampleBackend(0));
     await waitFor(() => expect(onToc).toHaveBeenCalledWith([]));
+  });
+});
+
+describe("a scanned page", () => {
+  const STATUS: OcrStatus = { bookId: "b1", state: "reading", done: 0, total: 4, failed: 0, language: "en", standIn: null, code: null };
+  const PAGE: OcrPage = { width: 10, height: 10, angle: 0, lines: [] };
+
+  /** The fake writes in the text layer what the reader of scanned pages gives. */
+  async function open(pages: Record<number, string>) {
+    const read: number[] = [];
+    let emit = (_: OcrStatus) => {};
+    openPdf.current = (_read, _onError, readOcr) => ({
+      promise: Promise.resolve({
+        pageCount: 1,
+        page: async (index) => ({
+          size: { width: 600, height: 800 },
+          draw: (_scale, _canvas, text) => ({
+            done: (async () => {
+              if (!text) return;
+              read.push(index);
+              const found = await readOcr?.(index);
+              text.toggleAttribute("data-ocr", !!found);
+              text.textContent = found ? (pages[index] ?? "") : "";
+            })(),
+            cancel: () => {},
+          }),
+          links: async () => [],
+          release: () => {},
+        }),
+      }),
+      destroy: async () => {},
+    });
+    const backend: Backend = {
+      ...sampleBackend(0),
+      getOcrStatus: async () => STATUS,
+      getOcrPage: async (_id, page) => (page in pages ? PAGE : null),
+      subscribeOcr: async (listener) => {
+        emit = listener;
+        return () => {};
+      },
+    };
+    show(backend);
+    await waitFor(() => expect(read.length).toBeGreaterThan(0));
+    return { read, emit: (next: Partial<OcrStatus>) => act(async () => emit({ ...STATUS, ...next })) };
+  }
+  const layer = () => document.querySelector("[data-text-layer]")?.textContent;
+
+  it("gets its text as soon as it is read, without opening the book again", async () => {
+    const pages: Record<number, string> = {};
+    const { emit } = await open(pages);
+    expect(layer()).toBe("");
+    pages[0] = "uma noite";
+    await emit({ done: 1 });
+    await waitFor(() => expect(layer()).toBe("uma noite"));
+  });
+
+  it("is not written again for each page of the others, only at the end", async () => {
+    const pages: Record<number, string> = { 0: "uma noite" };
+    const { read, emit } = await open(pages);
+    await waitFor(() => expect(layer()).toBe("uma noite"));
+    const before = read.length;
+    await emit({ done: 2 });
+    await emit({ done: 3 });
+    expect(read).toHaveLength(before);
+    pages[0] = "one night";
+    await emit({ state: "finished", done: 4 });
+    await waitFor(() => expect(layer()).toBe("one night"));
   });
 });

@@ -3,6 +3,8 @@ import { type ReactNode, type RefObject, useDeferredValue, useMemo, useRef } fro
 import { Button } from "../components/ui/button";
 import type { Backend, BookSummary, Collection, UiLanguage } from "../contracts";
 import type { MessageKey, Messages } from "../i18n";
+import type { OcrStore } from "../ocr/OcrNotice";
+import { OcrPanel } from "../ocr/OcrPanel";
 import type { StartAt } from "../reader/types";
 import type { BookActions } from "./BookMenu";
 import { BookShelf, type View } from "./BookShelf";
@@ -17,7 +19,7 @@ import { Toolbar } from "./Toolbar";
 import type { Imports } from "./useImports";
 
 interface ShelfPageProps {
-  backend: Pick<Backend, "getReadingStats">;
+  backend: Pick<Backend, "getReadingStats"> & OcrStore;
   /** Every book of the library; `null` while it is not known. */
   books: BookSummary[] | null;
   /** The one on the screen, in the place of a shelf. */
@@ -78,6 +80,7 @@ export function ShelfPage(props: ShelfPageProps) {
             </p>
           )}
           <ImportPanel imports={imports} language={language} t={t} />
+          <OcrPanel backend={backend} books={all} selectedId={selectedId} language={language} t={t} />
           {!collection && showsAll(query) && inProgress.length > 0 && (
             <ContinueReading backend={backend} books={inProgress} onOpen={onOpen} language={language} t={t} />
           )}

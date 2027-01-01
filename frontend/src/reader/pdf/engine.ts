@@ -1,5 +1,5 @@
 // What the PDF view needs from a PDF library. pdfjs.ts implements it; tests use a fake.
-import type { ByteRange, PageRect } from "../../contracts";
+import type { ByteRange, OcrPage, PageRect } from "../../contracts";
 import type { PageSize, PdfPosition } from "./layout";
 
 /** Reads part of the PDF file. `end` may pass the end of the file. */
@@ -59,5 +59,8 @@ export interface OpeningTask {
   destroy(): Promise<void>;
 }
 
+/** The text read from a page that is a picture; null for the others. Pages count from 0. */
+export type ReadOcr = (index: number) => Promise<OcrPage | null>;
+
 /** `onError` hears a read that fails after the document opened. */
-export type OpenPdf = (read: ReadBytes, onError: (reason: unknown) => void) => OpeningTask;
+export type OpenPdf = (read: ReadBytes, onError: (reason: unknown) => void, readOcr?: ReadOcr) => OpeningTask;

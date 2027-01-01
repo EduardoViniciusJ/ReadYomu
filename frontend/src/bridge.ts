@@ -4,6 +4,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { AppSnapshot, Backend, ByteRange, ImportProgress, PassageRequest } from "./contracts";
 import { BOOK_EXTENSIONS } from "./library/files";
+import { ocrBridge } from "./ocr/bridge";
 import { utcOffsetMinutes } from "./stats/days";
 import { dictionaryBridge, translationBridge } from "./translation/bridge";
 import { vocabularyBridge } from "./vocabulary/bridge";
@@ -58,6 +59,7 @@ export const bridge: Backend = {
   ...translationBridge,
   ...vocabularyBridge,
   ...dictionaryBridge,
+  ...ocrBridge,
   getState: () => invoke("get_state"),
   setUiLanguage: (language) => invoke("set_ui_language", { language }),
   setUiTheme: (theme) => invoke("set_ui_theme", { theme }),
