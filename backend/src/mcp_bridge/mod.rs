@@ -10,6 +10,7 @@ mod lists;
 pub mod memory;
 pub mod passage;
 mod reading;
+mod scanned;
 mod session;
 pub mod tools;
 pub mod writing;

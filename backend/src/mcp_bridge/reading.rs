@@ -5,7 +5,8 @@ use readyomu_domain::{Location, PDF_PAGE_END, chapter_of};
 use readyomu_protocol::{MAX_RESPONSE_CHARS, piece};
 use serde_json::{Value, json};
 
-use super::context::{Answer, Reading, content, join, short};
+use super::context::{Answer, Reading, content, short};
+use super::scanned::{self, BookText};
 use crate::current_book::Span;
 
 /// Nothing is selected in the reader.
@@ -48,7 +49,7 @@ pub fn page(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let (text, truncated) = reading.span_text(span)?;
     let chapters = reading.chapters()?;
     let chapter = reading.chapter_view(&chapters, span.start.segment);
-    let mut answer = with_piece(reading, &text, cursor, chapter);
+    let mut answer = with_piece(reading, &text, cursor, chapter)?;
     answer["truncated"] = truncated.into();
     Ok(answer)
 }
@@ -71,18 +72,25 @@ fn default_page(reading: &Reading) -> Span {
 /// PDF uses what the window saw. `truncated`: this is only its beginning.
 pub fn selection(reading: &Reading) -> Answer<Value> {
     let selected = reading.open.selection.as_ref().ok_or(NO_SELECTION)?;
+    let Span { start: first, end } = selected.span;
     let (text, cut) = match reading.is_pdf() {
         true => (selected.text.clone(), selected.truncated),
-        false => reading.span_text(selected.span)?,
+        false => {
+            let (text, cut) = reading.span_text(selected.span)?;
+            (text.text, cut)
+        }
     };
     let start = piece(&text, 0, MAX_RESPONSE_CHARS);
-    Ok(json!({
+    let mut answer = json!({
         "context": reading.context(),
         "bookId": reading.book.id,
-        "place": { "start": selected.span.start, "end": selected.span.end },
+        "place": { "start": first, "end": end },
         "bookContent": content(json!({ "text": start.text })),
         "truncated": cut || start.next.is_some(),
-    }))
+    });
+    let pages = first.segment..=end.segment;
+    scanned::mark(reading, &mut answer, |page| pages.contains(&page))?;
+    Ok(answer)
 }
 
 /// A chapter by its number from 1, or the one being read.
@@ -95,19 +103,28 @@ pub fn chapter(reading: &Reading, number: Option<u32>, cursor: Option<u32>) -> A
     let index = index.filter(|index| *index < chapters.len());
     let index = index.ok_or(CHAPTER_NOT_FOUND)?;
     let chapter = &chapters[index];
-    let parts = (chapter.first..chapter.end).map(|segment| reading.segment(segment));
-    let text = join(parts.collect::<Answer<Vec<_>>>()?);
+    let part = |segment| Ok((segment, reading.segment(segment)?));
+    let parts = (chapter.first..chapter.end).map(part);
+    let text = BookText::join(parts.collect::<Answer<Vec<_>>>()?);
     let entry = reading.chapter_entry(index, chapter);
-    Ok(with_piece(reading, &text, cursor, entry))
+    with_piece(reading, &text, cursor, entry)
 }
 
 /// The context, a piece of `text` from `cursor`, its chapter and where the next
 /// piece starts.
-fn with_piece(reading: &Reading, text: &str, cursor: Option<u32>, chapter: Value) -> Value {
-    let piece = piece(text, cursor.unwrap_or(0) as usize, MAX_RESPONSE_CHARS);
-    json!({
+fn with_piece(
+    reading: &Reading,
+    text: &BookText,
+    cursor: Option<u32>,
+    chapter: Value,
+) -> Answer<Value> {
+    let start = cursor.unwrap_or(0) as usize;
+    let piece = piece(&text.text, start, MAX_RESPONSE_CHARS);
+    let mut answer = json!({
         "context": reading.context(),
         "bookContent": content(json!({ "chapter": chapter, "text": piece.text })),
         "next": piece.next,
-    })
+    });
+    text.mark(reading, &mut answer, start, piece.text)?;
+    Ok(answer)
 }

@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 
 use super::context::{Answer, Reading, content};
 use super::reading::NO_SELECTION;
+use super::scanned;
 use crate::annotations::parse_color;
 use crate::store::{AiHighlight, NotePoint, StoreError};
 
@@ -83,13 +84,15 @@ pub fn create_highlight(
         AiHighlight::Created(id) => (id, true, color, note.map(str::to_owned)),
         AiHighlight::Existing(there) => (there.id, false, there.color, there.note),
     };
-    Ok(json!({
+    let mut answer = json!({
         "bookId": book_id,
         "id": id,
         "created": created,
         "color": color.tag(),
         "bookContent": content(json!({ "quote": passage.quote, "note": note })),
-    }))
+    });
+    scanned::mark_quotes(reading, &mut answer, [passage])?;
+    Ok(answer)
 }
 
 /// Changes the color, the note or both, all or nothing. An empty note is refused: it

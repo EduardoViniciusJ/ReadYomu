@@ -7,6 +7,7 @@ use readyomu_domain::{
 };
 use serde_json::{Value, json};
 
+use super::scanned::BookText;
 use crate::current_book::{CurrentBook, OpenBook, Span};
 use crate::library;
 use crate::store::{Book, Position, Store};
@@ -121,26 +122,36 @@ impl<'a> Reading<'a> {
         Ok(text.unwrap_or_default())
     }
 
+    /// The pages whose text was read by OCR.
+    pub fn scanned(&self) -> Answer<Vec<u32>> {
+        if !self.book.needs_ocr {
+            return Ok(Vec::new());
+        }
+        let pages = self.store.content.read_by_ocr(&self.book.id);
+        pages.map_err(|e| e.code())
+    }
+
     /// The text from `span.start` to `span.end`, and whether it stopped before the
     /// end, at `MAX_PAGE_SEGMENTS`. A PDF gives whole pages: its places have no unit
     /// inside the text.
-    pub fn span_text(&self, span: Span) -> Answer<(String, bool)> {
+    pub fn span_text(&self, span: Span) -> Answer<(BookText, bool)> {
         let last = span
             .end
             .segment
             .min(span.start.segment.saturating_add(MAX_PAGE_SEGMENTS - 1));
-        Ok((self.text_until(span, last)?, last < span.end.segment))
+        let text = BookText::join(self.text_until(span, last)?);
+        Ok((text, last < span.end.segment))
     }
 
-    /// The same, however many segments it covers.
-    pub fn whole_text(&self, span: Span) -> Answer<String> {
+    /// The same, by segment and however many it covers.
+    pub fn whole_text(&self, span: Span) -> Answer<Vec<(u32, String)>> {
         // The book may have been extracted again with fewer segments.
         let end = (self.lengths.len() as u32).saturating_sub(1);
         self.text_until(span, span.end.segment.min(end))
     }
 
-    /// The text of `span`, up to the segment `last`.
-    fn text_until(&self, span: Span, last: u32) -> Answer<String> {
+    /// The text of each segment of `span`, up to `last`.
+    fn text_until(&self, span: Span, last: u32) -> Answer<Vec<(u32, String)>> {
         let mut parts = Vec::new();
         for segment in span.start.segment..=last {
             let text = self.segment(segment)?;
@@ -154,16 +165,10 @@ impl<'a> Reading<'a> {
                     to.map_or(usize::MAX, |to| to as usize),
                 ),
             };
-            parts.push(part.to_owned());
+            parts.push((segment, part.to_owned()));
         }
-        Ok(join(parts))
+        Ok(parts)
     }
-}
-
-/// The parts with text, a blank line between them.
-pub fn join(parts: Vec<String>) -> String {
-    let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
-    parts.join("\n\n")
 }
 
 /// Book content as the AI gets it, every field marked as data. `fields` is an object.

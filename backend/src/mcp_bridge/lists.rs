@@ -5,8 +5,9 @@ use readyomu_protocol::{MAX_RESPONSE_CHARS, piece};
 use serde_json::{Value, json};
 
 use super::context::{Answer, MAX_TITLE_CHARS, Reading, content};
+use super::scanned;
 use crate::search;
-use crate::store::{Highlight, Note};
+use crate::store::{Highlight, Note, Passage};
 
 /// What an item costs beyond its text: its chapter title and the other fields.
 const ITEM_OVERHEAD: usize = MAX_TITLE_CHARS + 100;
@@ -27,11 +28,15 @@ pub fn search(reading: &Reading, query: &str, cursor: Option<&str>) -> Answer<Va
             })
         })
         .collect();
-    Ok(json!({
+    let mut answer = json!({
         "context": reading.context(),
         "bookContent": content(json!({ "hits": hits })),
         "next": found.next_cursor,
-    }))
+    });
+    scanned::mark(reading, &mut answer, |page| {
+        found.hits.iter().any(|hit| hit.locator.segment == page)
+    })?;
+    Ok(answer)
 }
 
 pub fn highlights(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
@@ -40,7 +45,19 @@ pub fn highlights(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     let chapters = reading.chapters()?;
     let item =
         |highlight: &Highlight, room: usize| highlight_item(reading, &chapters, highlight, room);
-    paged(reading, "highlights", all, cursor, highlight_size, item)
+    paged(
+        reading,
+        "highlights",
+        all,
+        cursor,
+        highlight_size,
+        item,
+        highlight_quoted,
+    )
+}
+
+fn highlight_quoted(highlight: &Highlight) -> Option<&Passage> {
+    Some(&highlight.passage)
 }
 
 fn highlight_item(
@@ -79,6 +96,14 @@ impl Written {
         }
     }
 
+    /// What it quotes of the book.
+    fn quoted(&self) -> Option<&Passage> {
+        match self {
+            Self::Note(_) => None,
+            Self::Highlight(highlight) => highlight_quoted(highlight),
+        }
+    }
+
     fn size(&self) -> usize {
         match self {
             Self::Note(note) => chars(&note.body),
@@ -99,7 +124,15 @@ pub fn notes(reading: &Reading, cursor: Option<u32>) -> Answer<Value> {
     all.sort_by_key(Written::place);
     let chapters = reading.chapters()?;
     let item = |written: &Written, room: usize| written_item(reading, &chapters, written, room);
-    paged(reading, "notes", all, cursor, Written::size, item)
+    paged(
+        reading,
+        "notes",
+        all,
+        cursor,
+        Written::size,
+        item,
+        Written::quoted,
+    )
 }
 
 fn written_item(reading: &Reading, chapters: &[Chapter], written: &Written, room: usize) -> Value {
@@ -144,7 +177,8 @@ fn room_for_each(highlight: &Highlight, room: usize) -> usize {
 }
 
 /// From the item `cursor` on, as many as fit in `MAX_RESPONSE_CHARS` of text.
-/// One item that does not fit alone is cut to fit.
+/// One item that does not fit alone is cut to fit. `quoted`: what an item quotes of the
+/// book.
 pub(super) fn paged<T>(
     reading: &Reading,
     field: &str,
@@ -152,6 +186,7 @@ pub(super) fn paged<T>(
     cursor: Option<u32>,
     size: impl Fn(&T) -> usize,
     item: impl Fn(&T, usize) -> Value,
+    quoted: impl Fn(&T) -> Option<&Passage>,
 ) -> Answer<Value> {
     let start = cursor.unwrap_or(0) as usize;
     let (mut page, mut used, mut next) = (Vec::new(), 0, None);
@@ -165,12 +200,15 @@ pub(super) fn paged<T>(
         page.push(item(value, MAX_RESPONSE_CHARS));
         used += cost;
     }
-    Ok(json!({
+    let shown = items.iter().skip(start).take(page.len());
+    let mut answer = json!({
         "context": reading.context(),
         "bookId": reading.book.id,
         "bookContent": content(json!({ field: page })),
         "next": next,
-    }))
+    });
+    scanned::mark_quotes(reading, &mut answer, shown.filter_map(quoted))?;
+    Ok(answer)
 }
 
 fn chars(text: &str) -> usize {
