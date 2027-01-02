@@ -62,6 +62,15 @@ pub enum DomainError {
     UnsupportedAiAgent,
     /// Not a path to a program the user can pick.
     InvalidProgramPath,
+    /// Nothing to send to the AI.
+    EmptyPrompt,
+    PromptTooLong,
+    /// The AI is still answering.
+    AiTalkBusy,
+    /// The program works only in the terminal, not in a chat.
+    AiOnlyInTerminal,
+    /// The AI does not wait for this answer, or no longer does.
+    UnknownAiRequest,
     /// A path the terminal line cannot carry.
     UnsupportedPath,
     /// A field of a reference, a page or a quote out of its limits.
@@ -127,6 +136,11 @@ impl DomainError {
             Self::InvalidComfortSettings => "invalid_comfort_settings",
             Self::UnsupportedAiAgent => "unsupported_ai_agent",
             Self::InvalidProgramPath => "invalid_program_path",
+            Self::EmptyPrompt => "ai_prompt_empty",
+            Self::PromptTooLong => "ai_prompt_too_long",
+            Self::AiTalkBusy => "ai_talk_busy",
+            Self::AiOnlyInTerminal => "ai_only_in_terminal",
+            Self::UnknownAiRequest => "ai_request_not_found",
             Self::UnsupportedPath => "unsupported_path",
             Self::InvalidCitation => "invalid_citation",
             Self::IncompleteCitation => "incomplete_citation",
