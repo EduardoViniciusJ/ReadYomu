@@ -4,6 +4,7 @@
 mod ai_canvas;
 mod ai_chats;
 mod ai_edits;
+mod ai_messages;
 mod ai_undo;
 mod book_language;
 mod bookmarks;
@@ -91,6 +92,7 @@ const LIBRARY_MIGRATIONS: &[&str] = &[
     include_str!("library_v20.sql"),
     include_str!("library_v21.sql"),
     include_str!("library_v22.sql"),
+    include_str!("library_v23.sql"),
 ];
 
 /// The databases of the app, opened once. Opening and every call do disk work,
