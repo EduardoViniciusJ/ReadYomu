@@ -201,7 +201,9 @@ fn a_version_8_library_gets_the_tabs_and_keeps_its_books() {
             "number",
             "conversation",
             "created_at",
-            "updated_at"
+            "updated_at",
+            // From version 23: the number of a message, never its text.
+            "remembers_from",
         ]
     );
 }

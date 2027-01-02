@@ -539,7 +539,7 @@ fn a_version_14_library_gets_the_passages_with_a_backup() {
     drop(store);
 
     let conn = rusqlite::Connection::open(dir.join("readyomu.db")).unwrap();
-    assert_eq!(version(&conn), 22);
+    assert_eq!(version(&conn), 23);
     let count = |table: &str| {
         let sql = format!("SELECT count(*) FROM {table}");
         conn.query_row(&sql, [], |row| row.get::<_, u32>(0))
@@ -555,17 +555,19 @@ fn a_version_14_library_gets_the_passages_with_a_backup() {
         "side_places",
         "book_citation",
         "vocab",
+        "ai_messages",
     ];
     let (new, old): (Vec<_>, Vec<_>) = schema(&conn)
         .into_iter()
         .filter(|(name, _)| !later.iter().any(|later| name.contains(later)))
         .partition(|(name, _)| name.contains("reading_passages"));
     // Version 21 gives the books the language the user says they are in, and version 22
-    // tells the cards of the AI apart.
+    // tells the cards of the AI apart. Version 23 keeps what a chat remembers.
     let mut old = old;
     for (name, sql) in &mut old {
         let added = match name.as_str() {
             "books" => ", source_language TEXT",
+            "ai_chats" => ", remembers_from INTEGER",
             "canvas_nodes" => ", source TEXT NOT NULL DEFAULT 'user', ai_place TEXT",
             _ => continue,
         };
