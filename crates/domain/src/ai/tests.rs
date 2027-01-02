@@ -92,6 +92,13 @@ fn each_agent_has_its_program_and_login_check() {
 }
 
 #[test]
+fn only_opencode_has_no_chat() {
+    assert!(AiAgent::Claude.has_chat());
+    assert!(AiAgent::Codex.has_chat());
+    assert!(!AiAgent::Opencode.has_chat());
+}
+
+#[test]
 fn only_claude_and_opencode_read_a_settings_file() {
     assert_eq!(AiAgent::Claude.config_file(), Some(CLAUDE_CONFIG_FILE));
     assert_eq!(AiAgent::Codex.config_file(), None);

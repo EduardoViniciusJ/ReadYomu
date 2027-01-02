@@ -8,6 +8,7 @@ mod conversation;
 mod guide;
 mod line;
 mod study;
+pub mod talk;
 
 use serde::{Deserialize, Serialize};
 
@@ -106,6 +107,15 @@ impl AiAgent {
             Self::Claude => "claude",
             Self::Codex => "codex",
             Self::Opencode => "opencode",
+        }
+    }
+
+    /// Whether it answers in the chat of the app, where it has only the tools of ReadYomu and
+    /// the internet. Without the rest, OpenCode refuses to answer with its free model.
+    pub const fn has_chat(self) -> bool {
+        match self {
+            Self::Claude | Self::Codex => true,
+            Self::Opencode => false,
         }
     }
 

@@ -31,6 +31,7 @@ mod terminal;
 mod translation;
 mod vocabulary;
 
+pub use ai::talk;
 pub use ai::{
     AiAction, AiAgent, AiPaths, AiSettings, CLAUDE_CONFIG_FILE, CLAUDE_GUIDE, CLAUDE_GUIDE_FILE,
     Chat, ClaudeServer, Conversation, DEFAULT_QUIZ_QUESTIONS, GUIDE_FILE, MAX_PROGRAM_PATH,
