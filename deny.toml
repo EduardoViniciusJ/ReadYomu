@@ -12,6 +12,8 @@ ignore = [
   # only one we ship for now. Remove before a Linux release (#36), when the plugin
   # accepts zbus 6.9 or newer.
   "RUSTSEC-2026-0724",
+  # The same crate and the same reason: a service on the D-Bus of Linux can stop answering.
+  "RUSTSEC-2026-0752",
 ]
 
 [licenses]
